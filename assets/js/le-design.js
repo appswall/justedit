@@ -373,7 +373,7 @@
     return null;
   }
 
-  var COMMON = ['id', 'name', 'type', 'x', 'y', 'w', 'h', 'rotation', 'opacity', 'blend', 'visible', 'locked', 'flipX', 'flipY', 'groupId', 'shadow', 'anim', 'link'];
+  var COMMON = ['id', 'name', 'type', 'x', 'y', 'w', 'h', 'rotation', 'opacity', 'blend', 'visible', 'locked', 'flipX', 'flipY', 'groupId', 'shadow', 'anim', 'link', 'fxHidden'];
   /* A link (docs/FORMAT-DESIGN.md "Links"): { "url": "https://…" } or the url alone. Web (https:// or http://), mailto:,
      tel:, "#page-<page id>" or one whole "{{field}}". Anything else is refused with the path, so an agent fixes it at the source. */
   function linkAt(v, path, rep) {
@@ -492,6 +492,11 @@
       if (an) l.anim = an;
       if (an && type === 'adjust') rep.warn(path + '/anim', 'anim', 'An adjustment layer does not move; its anim is not used.', l.id);
       else if (an && type !== 'group' && (src.clip === true || src.clip === 'knockout')) rep.warn(path + '/anim', 'anim', 'This layer is clipped to the layer under it, so it moves with that layer; its own anim is not used.', l.id);
+    }
+    if (src.fxHidden != null) {   /* effects hidden from the phone's Effects list, kept so Show brings them back */
+      var fxh = isObj(src.fxHidden) && LE.Scene && LE.Scene.fxHiddenOf ? LE.Scene.fxHiddenOf(src.fxHidden, type) : null;
+      if (fxh) l.fxHidden = fxh;
+      else if (!isObj(src.fxHidden)) rep.err(path + '/fxHidden', 'fxHidden must be an object such as { "shadow": { "blur": 16 } }.');
     }
     if (src.link != null) {   /* a link: clickable in PDFs and in Present */
       var lk = linkAt(src.link, path + '/link', rep);
@@ -1886,6 +1891,7 @@
     if (l.flipY) o.flipY = true;
     if (l.groupId) o.groupId = l.groupId;
     if (l.shadow) o.shadow = { color: l.shadow.color, blur: r2(l.shadow.blur || 0), x: r2(l.shadow.x || 0), y: r2(l.shadow.y || 0) };
+    if (l.fxHidden && typeof l.fxHidden === 'object') o.fxHidden = JSON.parse(JSON.stringify(l.fxHidden));
     if (l.anim && l.anim.in) { o.anim = { in: l.anim.in }; if (l.anim.delay) o.anim.delay = r2(l.anim.delay); if (l.anim.dur != null) o.anim.dur = r2(l.anim.dur); if (l.anim.ease && l.anim.ease !== 'out') o.anim.ease = l.anim.ease; }
     var lkOf = (LE.Scene && LE.Scene.linkOf) || (LE.project && LE.project.linkOf);
     var lk = l.link && lkOf ? lkOf(l.link) : null;

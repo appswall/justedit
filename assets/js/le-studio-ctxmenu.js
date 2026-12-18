@@ -93,6 +93,20 @@
     if (!id) id = sc.hitTest(d.x, d.y);
     return { id: id ? sc._topGroup(id) : null, doc: d };
   }
+  /* "Items here": what is stacked under a point (two or more), front first; what is selected is ticked. A row selects that
+     item alone. */
+  var KIND_ICON = { text: 'text', image: 'image', shape: 'shapes', svg: 'elements', path: 'pen', group: 'group' };
+  function hereGroup(c, at) {
+    if (!at || !c.scene.layersAt) return null;
+    var ids = c.scene.layersAt(at.x, at.y), cur = c.sel();
+    if (ids.length < 2) return null;
+    var items = ids.map(function (id) {
+      var l = c.L(id), nm = !l ? 'Item' : l.type === 'text' && l.text ? '\u201C' + String(l.text).replace(/\s+/g, ' ').slice(0, 28) + '\u201D' : (l.name || label(c, [id]));
+      return { cmd: 'pickHere:' + id, icon: l && l.locked ? 'lock' : KIND_ICON[l && l.type] || 'layers', label: nm + (l && l.locked ? ' (locked)' : ''), checked: cur.indexOf(id) >= 0 };
+    });
+    return { id: 'here', label: 'Items here', items: [{ icon: 'layers', label: 'Items here, front first', sub: items }] };
+  }
+  CMDS.pickHere = function (c, id) { c = c || C(); if (c && c.L(id)) c.scene.select([id]); };
   /* An invisible 1 px anchor at the menu's place, for the popovers its items open (Transparency, Background colour). */
   function anchorAt(c, x, y) {
     var st = c.E.stage;
@@ -305,6 +319,9 @@
       groups.forEach(function (g, i) { if (g.id === 'arrange') after = i; });
       groups.splice(after < 0 ? groups.length : after + 1, 0, comb);
     }
+    /* Touch: everything under the finger, front first, so an item behind another is one tap away. */
+    var here = (o.touch || c.isPhone()) ? hereGroup(c, o.at) : null;
+    if (here) groups.unshift(here);
     M.at = ids.length ? null : (o.at || null);
     M.opener = o.keyboard ? (document.activeElement && document.activeElement !== document.body ? document.activeElement : c.scene.el) : c.scene.el;
     M.anchorEl = anchorAt(c, x, y);
@@ -360,6 +377,9 @@
       run(c, it, anchor, e);
     });
     if (LE && LE.pk && LE.pk.sheet) M.sheet = LE.pk.sheet(host, { title: name, detent: 'half', onClose: function () { M.sheet = null; } });
+    /* The finger that held the long press lifts over the sheet's backdrop: that click must not close what it just opened. */
+    var scrim = M.sheet && M.sheet.el && M.sheet.el.parentNode ? M.sheet.el.parentNode.querySelector('.pk-sheet-scrim') : null;
+    if (scrim) scrim.addEventListener('click', function (e) { if (liftClick()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }
 
   /* Entry point for the stub in le-studio-lazy.js (right-click) and the keys below. */

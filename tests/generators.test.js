@@ -204,6 +204,9 @@ cases['layers: tiles apply in one undo step; gradient layer and generated graphi
 cases['panels: Gradients & generators opens on live tiles; every control explained; Elements categories registered'] = async ({ browser, base, h }) => {
   const page = await blank(h, browser, base, 'desktop');
   await h.openPanel(page, 'background', { tab: 'gradients' });
+  /* the grainy looks are the Grainy tab of Styles */
+  await page.waitForSelector('#sx-panel-body .sxg-tab[data-gtab="grainy-looks"]', { timeout: 15000 });
+  await page.evaluate(() => document.querySelector('#sx-panel-body .sxg-tab[data-gtab="grainy-looks"]').click());
   await page.waitForFunction(() => document.querySelectorAll('#sx-panel-body .sxs-grid .sxg-tile').length >= 9 && document.querySelectorAll('#sx-panel-body .sxw-sec .sxw-tile').length >= 13, null, { timeout: 15000 });
   await page.waitForFunction(() => [...document.querySelectorAll('.sxs-grid .sxg-art')].filter((n) => /url\(/.test(n.style.backgroundImage)).length >= 6, null, { timeout: 20000 });
   /* Show all: every look as a tile. */

@@ -1,7 +1,7 @@
-/* JustEdit studio: Gradient Studio. Background → Gradient opens on "Gradients & generators": 47 grainy looks (mesh,
-   blurred blobs, aurora, liquid swirl, chroma stripes, glow on dark, linear, radial, conic), the Waves & shapes generators
-   (le-studio-generators.js), then the 134 earlier styles (12 featured, every shape in its own fold) and the classic
-   gradients. The editor: shape, a dropdown of 100 palettes plus the brand kit, colours you can add, remove, reorder or take
+/* JustEdit studio: Gradient Studio. Background → Gradient opens on "Gradients & generators": Styles in tabs (Best: the
+   premium featured looks first; Grainy: 47 grainy looks with their shape filter, mesh, blurred blobs, aurora, liquid
+   swirl, chroma stripes, glow on dark, linear, radial, conic; then a tab for each of the 20 families of the 134 earlier
+   styles, the luxe ones first), the Waves & shapes generators (le-studio-generators.js), and the classic gradients. The editor: shape, a dropdown of 100 palettes plus the brand kit, colours you can add, remove, reorder or take
    from a photo, the shape's controls, warp, grain (amount, size, mono or colour), vignette, mesh points dragged on the
    page, and the outputs (page, layer, fill, PNG, JPG, CSS). Live previews are drawn by the real engine in a worker. A
    gradient is plain data (LE.Scene.richOf, le-objects.js) drawn by le-gradients.js; see docs/FORMAT-DESIGN.md.
@@ -180,38 +180,93 @@
     var cur = pageSpec(c);
     if (cur) currentCard(c, host, view, G, cur);
     else host.appendChild(c.h('<div class="sxg-intro"><strong>Gradients &amp; generators</strong><p>Grainy gradients, waves and shapes, drawn live at any size. Tap one for the page, tap it again to fine-tune.</p></div>'));
-    studioLooks(c, host, view, G);
+    styleTabs(c, host, view, G, cur);
     if (P._genSection) P._genSection(c, host, view);
     else genStub(c, host, view);
-    var feat = c.ui.section('More styles', '<span class="sx-count">' + G.featured.length + '</span>');
-    feat.classList.add('sxg-featured');
-    feat.setAttribute('data-le-help', 'gradients.featured');
-    var fg = c.h('<div class="sxg-grid is-featured" role="list"></div>');
-    G.featured.forEach(function (id) { var p = G.preset(id); if (p) fg.appendChild(tile(c, G, p, true)); });
-    feat.querySelector('.sx-sec-body').appendChild(fg);
-    host.appendChild(feat);
-    /* Twelve tiles: drawn straight after the looks above, not when scrolled to, so they are ready on arrival. */
-    setTimeout(function () { if (fg.isConnected) lazy(c, fg, true); }, 60);
-    var byType = {};
-    G.presets.forEach(function (p) { (byType[p.type] = byType[p.type] || []).push(p); });
-    var folds = c.h('<div class="sxg-folds"></div>');
-    G.types.forEach(function (t) {
-      var list = byType[t.id] || [];
-      if (!list.length) return;
-      var d = c.h('<details class="le-fold sxg-fold" data-le-fold="gradients-' + t.id + '" data-le-count="' + list.length + '" data-le-help="gradients.type.' + t.id + '"><summary><span class="le-fold-t">' + c.esc(t.name) + '</span></summary><div class="sxg-grid" role="list"></div></details>');
-      var g = d.querySelector('.sxg-grid');
-      if (cur && cur.type === t.id && !/^st-/.test(cur.id || '')) d.open = true;
-      d.addEventListener('toggle', function () { if (d.open && !g.children.length) fillFold(); });
-      function fillFold() { list.forEach(function (p) { g.appendChild(tile(c, G, p, false)); }); lazy(c, g); }
-      if (d.open) fillFold();
-      folds.appendChild(d);
-    });
-    host.appendChild(folds);
     view.sync.push(function () { markOn(c, host); });
     markOn(c, host);
   }
+  /* ---------- Styles, in tabs ----------
+     Every ready-made gradient in one place, a tab per family so a phone shows a full grid of one kind at a time instead of a
+     long run of folds. Best comes first: the premium featured looks (the featured styles mixed with the featured grainy
+     looks), then Grainy (all 47, with their shape filter), then each family, the luxe ones first. Inside a tab its featured
+     looks lead. The tab follows what is on the page, so its tile shows pressed; the last tab picked is kept. */
+  var FAMILY_ORDER = ['holo', 'silk', 'liquid', 'aurora', 'orbs', 'metal', 'mesh', 'ribbons', 'dunes', 'arch', 'leak', 'conic', 'grainy', 'sunburst', 'rings', 'glow', 'clouds', 'vignette', 'linear', 'radial'];
+  function bestList(G) {
+    var a = (G.featured || []).map(function (id) { return G.preset(id); }).filter(Boolean);
+    var sp = {};
+    (G.studioPresets || []).forEach(function (p) { sp[p.id] = p; });
+    var b = (G.studioFeatured || []).map(function (id) { return sp[id]; }).filter(Boolean);
+    var out = [];
+    for (var i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); }
+    return out;
+  }
+  function styleTabs(c, host, view, G, cur, opts) {
+    var px = (opts && opts.prefix) || 'sxg', eager = !!(opts && opts.eager);
+    var byType = {};
+    G.presets.forEach(function (p) { (byType[p.type] = byType[p.type] || []).push(p); });
+    var fams = FAMILY_ORDER.filter(function (id) { return byType[id]; }).concat(G.types.map(function (t) { return t.id; }).filter(function (id) { return byType[id] && FAMILY_ORDER.indexOf(id) < 0; }));
+    var best = bestList(G);
+    var tabs = [{ id: 'best', name: 'Best', help: 'gradients.featured', n: best.length }, { id: 'grainy-looks', name: 'Grainy', help: 'gradients.studio', n: (G.studioPresets || []).length }]
+      .concat(fams.map(function (id) { return { id: id, name: typeName(G, id), help: 'gradients.type.' + id, n: byType[id].length }; }));
+    var curId = cur && cur.id;
+    var inBest = best.some(function (p) { return p.id === curId; });
+    var want = ST.gtab && tabs.some(function (t) { return t.id === ST.gtab; }) ? ST.gtab : 'best';
+    if (curId && !inBest && !ST.gtabPicked) want = /^st-/.test(curId) ? 'grainy-looks' : (byType[cur.type] ? cur.type : want);
+    var total = G.presets.length + (G.studioPresets || []).length;
+    var sec = c.ui.section((opts && opts.title) || 'Styles', '<span class="sx-count">' + total + '</span>');
+    sec.classList.add('sxg-styles');
+    sec.setAttribute('data-le-help', 'gradients.featured');
+    var body = sec.querySelector('.sx-sec-body');
+    var strip = c.h('<div class="sx-chips is-scroll sxg-tabs" role="tablist" aria-label="Gradient styles"></div>');
+    var panels = c.h('<div class="sxg-panels"></div>');
+    body.appendChild(strip);
+    body.appendChild(panels);
+    var built = {};
+    tabs.forEach(function (t) {
+      var b = c.h('<button type="button" class="sx-chip sxg-tab" role="tab" id="' + px + '-tab-' + t.id + '" data-gtab="' + t.id + '" aria-controls="' + px + '-panel-' + t.id + '" aria-selected="false" tabindex="-1">' + c.esc(t.name) + '<small>' + t.n + '</small></button>');
+      b.onclick = function () { ST.gtabPicked = true; show(t.id, true); };
+      strip.appendChild(b);
+      var pnl = c.h('<div class="sxg-panel" role="tabpanel" id="' + px + '-panel-' + t.id + '" aria-labelledby="' + px + '-tab-' + t.id + '" data-le-help="' + t.help + '" hidden></div>');
+      if (t.id === 'best') pnl.classList.add('sxg-featured');
+      panels.appendChild(pnl);
+    });
+    strip.addEventListener('keydown', function (e) {
+      var k = e.key, list = [].slice.call(strip.querySelectorAll('[role=tab]')), i = list.indexOf(document.activeElement);
+      if (i < 0 || (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End')) return;
+      e.preventDefault();
+      var j = k === 'Home' ? 0 : k === 'End' ? list.length - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+      list[j].focus();
+      ST.gtabPicked = true;
+      show(list[j].getAttribute('data-gtab'), false);
+    });
+    function fill(id, pnl) {
+      if (id === 'grainy-looks') { studioLooks(c, pnl, view, G, true, eager); return; }
+      var items = id === 'best' ? best : byType[id].filter(function (p) { return p.featured; }).concat(byType[id].filter(function (p) { return !p.featured; }));
+      var g = c.h('<div class="sxg-grid" role="list" aria-label="' + c.esc(id === 'best' ? 'Best gradients' : typeName(G, id) + ' gradients') + '"></div>');
+      items.forEach(function (p) { g.appendChild(tile(c, G, p, false)); });
+      pnl.appendChild(g);
+      lazy(c, g, eager);
+    }
+    function show(id, focusTab) {
+      ST.gtab = id;
+      strip.querySelectorAll('[role=tab]').forEach(function (b) {
+        var on = b.getAttribute('data-gtab') === id;
+        b.setAttribute('aria-selected', String(on));
+        b.setAttribute('aria-pressed', String(on));
+        b.tabIndex = on ? 0 : -1;
+        if (on && focusTab !== false) { try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }
+      });
+      panels.querySelectorAll('[role=tabpanel]').forEach(function (pn) { pn.hidden = pn.id !== px + '-panel-' + id; });
+      var pnl = panels.querySelector('#' + px + '-panel-' + id);
+      if (pnl && !built[id]) { built[id] = 1; fill(id, pnl); }
+      markOn(c, host);
+    }
+    host.appendChild(sec);
+    show(want, false);
+  }
   /* The grainy looks: filter chips by shape, eight to start with, all of them a tap away. */
-  function studioLooks(c, host, view, G) {
+  function studioLooks(c, host, view, G, inTab, eager) {
     var list = G.studioPresets || [];
     var sec = c.ui.section('Grainy gradients', '<span class="sx-count">' + list.length + '</span>');
     sec.classList.add('sxs-looks');
@@ -242,7 +297,7 @@
       items.forEach(function (p) { var t = tile(c, G, p, false, true); grid.appendChild(t); });
       more.hidden = !!ST.stype;
       more.textContent = ST.allStudio ? 'Show fewer' : 'Show all ' + list.length;
-      lazy(c, grid);
+      lazy(c, grid, eager);   /* eager: outside the side panel (the colour picker), where scrolling into view is not watched */
       markOn(c, host);
     }
     more.onclick = function () { ST.allStudio = !ST.allStudio; draw(); };
@@ -322,7 +377,7 @@
     if (!page && cur && cur.id === p.id) { openEditor(c, 'page'); return; }
     ST.mode = 'page'; ST.ids = null;
     setPage(c, p.spec);
-    document.querySelectorAll('#sx-panel-body .sxg-tile').forEach(function (t) { t.setAttribute('aria-pressed', String(t.getAttribute('data-id') === p.id)); });
+    document.querySelectorAll('#sx-panel-body .sxg-tile, #sx-pop .sxg-tile').forEach(function (t) { t.setAttribute('aria-pressed', String(t.getAttribute('data-id') === p.id)); });
   }
   function currentCard(c, host, view, G, cur) {
     var card = c.h('<div class="sx-card sxg-cur"><span class="sxg-cur-art" aria-hidden="true"></span><span class="sxg-cur-txt"><span class="sx-eyebrow">On the page</span><strong></strong><small></small></span></div>');
@@ -1169,6 +1224,19 @@
     ]), { title: p.name });
   }
 
+  /* The colour picker's Gradient tab for the page (the toolbar's Background swatch, le-studio-color.js): the same Styles
+     tabs, Best first. A tap puts the style on the page; a second tap on it opens the full editor. */
+  P._gradStyles = function (c, host) {
+    icons(c);
+    host.appendChild(c.h('<div class="le-load-wait" aria-busy="true"><span class="skel skel-cards"></span></div>'));
+    engine().then(function (G) {
+      if (!host.isConnected) return;
+      host.innerHTML = '';
+      ST.target = 'page';
+      styleTabs(c, host, { sync: [] }, G, pageSpec(c), { prefix: 'sxgp', title: 'Premium gradients', eager: true });
+      if (c.placePop) c.placePop();
+    }, function () { host.innerHTML = '<p class="sx-note">Premium gradients did not load. Check your connection and try again.</p>'; });
+  };
   window.LEStudioGradients = {
     classicList: classicList,
     classicSpec: classicSpec,

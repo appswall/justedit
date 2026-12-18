@@ -1,0 +1,118 @@
+/* JustEdit studio: the phone's object toolbar and its layered Effects list (le-studio-objrail.js). Phone widths only. */
+
+/* ---------- The column on the left edge of the canvas ---------- */
+.sx-orail {
+  position: absolute; z-index: 7;
+  left: calc(8px + env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 0; width: 66px; max-height: calc(100% - 16px);
+  padding: 4px; border-radius: 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  background: var(--surface-glass, var(--surface)); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  user-select: none; -webkit-user-select: none; touch-action: pan-y;
+  animation: sx-orail-in 0.16s var(--ease-out, ease-out);
+}
+.sx-orail::-webkit-scrollbar { display: none; }
+.sx-orail[hidden] { display: none; }
+/* fades at the ends while more buttons are scrolled out of view (short landscape canvas) */
+.sx-orail.is-more-down { -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+.sx-orail.is-more-up { -webkit-mask-image: linear-gradient(transparent, #000 24px); mask-image: linear-gradient(transparent, #000 24px); }
+.sx-orail.is-more-up.is-more-down { -webkit-mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.sx-orail.is-wrap { display: grid; grid-auto-flow: column; grid-auto-columns: 58px; width: auto; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.sx-orail.is-wrap .sx-orail-b { min-height: 0; height: 48px; }
+.sx-orail.is-wrap .sx-orail-b.is-danger { margin-bottom: 0; }
+.sx-orail.is-wrap .sx-orail-fold { border-top: 0; border-radius: 12px; margin-top: 0; }
+@keyframes sx-orail-in { from { opacity: 0; transform: translate(-8px, -50%); } }
+
+.sx-orail-b {
+  position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: 100%; min-height: 48px; padding: 4px 0; border: 0; border-radius: 12px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; cursor: pointer;
+  transition: background-color 0.14s var(--ease-out, ease-out), transform 0.12s var(--ease-out, ease-out);
+}
+.sx-orail-b .sx-ic { width: 20px; height: 20px; flex: none; }
+.sx-orail-b span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-orail-b:active:not(:disabled) { transform: scale(0.98); background: var(--surface-2); }
+.sx-orail-b:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ring, var(--primary)); }
+.sx-orail-b:disabled { opacity: 0.4; cursor: default; }
+.sx-orail-b[aria-pressed="true"] { background: var(--surface-2); }
+.sx-orail-b.is-danger, .sx-orail-b.is-danger .sx-ic { color: var(--err); }
+.sx-orail-b.is-danger:not(:disabled) { background: color-mix(in srgb, var(--err) 10%, transparent); }
+.sx-orail-b.is-danger { margin-bottom: 2px; }
+.sx-orail-fold { min-height: 40px; color: var(--muted); border-top: 1px solid var(--line, var(--border)); border-radius: 0 0 12px 12px; margin-top: 2px; }
+.sx-orail-fold .sx-ic { width: 16px; height: 16px; }
+.sx-orail-n {
+  position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--primary); color: var(--gold-ink-strong, var(--gold-ink)); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .sx-orail-b:hover:not(:disabled) { background: var(--surface-2); }
+}
+
+/* Folded: a small labelled tab on the left edge brings the column back. */
+.sx-orail-tab {
+  position: absolute; z-index: 7; left: env(safe-area-inset-left, 0px); top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; width: 44px; padding: 8px 4px 8px 2px;
+  border: 1px solid var(--border); border-left: 0; border-radius: 0 14px 14px 0; background: var(--surface-glass, var(--surface)); color: var(--ink);
+  box-shadow: var(--shadow-lg); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; user-select: none; -webkit-user-select: none;
+}
+.sx-orail-tab[hidden] { display: none; }
+.sx-orail-tab .sx-ic { width: 18px; height: 18px; }
+.sx-orail-tab:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ring, var(--primary)); }
+
+/* One bottom bar at a time (phones): with something selected, the selection toolbar stands in for the tab bar. */
+@media (max-width: 767px) {
+  .sx.is-objsel { --tabs-h: env(safe-area-inset-bottom, 0px); }
+  .sx.is-objsel .sx-tabs { display: none; }
+  .sx.is-objsel .sx-tool { padding-bottom: 0; }
+}
+
+/* Never on wider screens, whatever the script thinks. */
+@media (min-width: 768px) { .sx-orail, .sx-orail-tab { display: none !important; } }
+
+/* ---------- The Effects list (a sheet on a phone) ---------- */
+.sx-ofx { display: flex; flex-direction: column; gap: 8px; }
+.sx-ofx-note, .sx-ofx-empty { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.sx-ofx-empty { padding: 8px 0; }
+.sx-ofx-status { margin: 0; min-height: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.sx-ofx-status:empty { display: none; }
+.sx-ofx-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sx-ofx-row {
+  display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 16px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.sx-ofx-row.is-off .sx-ofx-txt, .sx-ofx-row.is-off .sx-ofx-sw { opacity: 0.5; }
+.sx-ofx-main {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.sx-ofx-main:disabled { cursor: default; }
+.sx-ofx-main:focus-visible, .sx-ofx-act:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ring, var(--primary)); }
+.sx-ofx-sw { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 1px solid var(--border); }
+.sx-ofx-sw.is-none { background: repeating-linear-gradient(45deg, var(--surface-3, var(--surface)) 0 4px, transparent 4px 8px); }
+.sx-ofx-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-ofx-txt strong { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-ofx-txt small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-ofx-acts { flex: none; display: flex; gap: 0; }
+.sx-ofx-act {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 48px; min-height: 48px; padding: 4px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer;
+  user-select: none; -webkit-user-select: none; transition: background-color 0.14s var(--ease-out, ease-out), transform 0.12s var(--ease-out, ease-out);
+}
+.sx-ofx-act .sx-ic { width: 18px; height: 18px; }
+.sx-ofx-act:active:not(:disabled) { transform: scale(0.98); background: var(--surface-3, var(--surface)); }
+.sx-ofx-act:disabled { opacity: 0.4; cursor: default; }
+.sx-ofx-act.is-danger, .sx-ofx-act.is-danger .sx-ic { color: var(--err); }
+.sx-ofx-foot { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.sx-ofx-foot .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; gap: 8px; }
+.sx-ofx-foot .sx-ic { width: 18px; height: 18px; }
+@media (hover: hover) {
+  .sx-ofx-main:hover:not(:disabled), .sx-ofx-act:hover:not(:disabled) { background: var(--surface-3, var(--surface)); }
+}
+/* 360 px: the four row actions stay on one line beside a shorter name */
+@media (max-width: 380px) {
+  .sx-ofx-main { gap: 8px; padding: 4px; }
+  .sx-ofx-act { min-width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .sx-orail { animation: none; } }

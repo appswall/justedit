@@ -358,6 +358,8 @@
       if (MODE.bar && !MODE.bar.hidden && MODE.bar.offsetHeight) top = Math.max(top, MODE.bar.offsetTop + MODE.bar.offsetHeight + 12);
       /* tablet: the panel floats over the left of the canvas, so the page fits beside it */
       var left = pad + (isTablet() && S.panel && !E.panel.hidden ? E.panel.offsetWidth : 0);
+      /* phone: the object toolbar on the left edge (le-studio-objrail.js) sets S.fitLeft, so the page fits beside it */
+      if (isPhone() && S.fitLeft > 0) left = Math.max(left, S.fitLeft);
       var aw = Math.max(8, cw - left - pad), ah = Math.max(8, ch - top - bottom);
       var z = clamp(Math.min(aw / d.width, ah / d.height), 0.05, 8);
       scene.setView(z, left + (aw - d.width * z) / 2, top + (ah - d.height * z) / 2);
@@ -2381,7 +2383,7 @@
       html = swatch('fill', l.fill, 'Fill color', 1, 'Fill') + strokeBtn(l) +
         (boxy ? tb('corners', 'corner', 'Corner radius', { text: 'Corners', pri: 2, popup: 'dialog' }) : '') +
         tb('opacity', 'opacity', 'Transparency', { pri: 3, popup: 'dialog', short: 'Opacity' }) +
-        tb('edit', 'adjust', 'Edit shape', { text: true, pri: 2 }) + tb('effects', 'sparkle', 'Effects', { text: true, pri: 2 }) + common();
+        tb('edit', 'adjust', 'Edit shape', { text: ph ? 'Edit' : true, pri: ph ? 1 : 2 }) + tb('effects', 'sparkle', 'Effects', { text: true, pri: 2 }) + common();   /* phone: Edit stays on the bar (a tap no longer opens it) */
     } else if (kind === 'svg') {
       var tint = /^(lucide|phosphor):/.test(l.assetId || '') || (!l.assetId && l.color);
       var wi = /^withicons:/.test(l.assetId || '');
@@ -4320,7 +4322,7 @@
       case 'addText': openPanel('text'); break;
       case 'elements': openPanel('elements'); break;
       case 'pageBg':
-        colorPop(el, { value: doc().background.type === 'gradient' ? { type: doc().background.kind === 'radial' ? 'radial' : 'linear', colors: doc().background.colors, angle: doc().background.angle } : doc().background.color, gradient: true, title: 'Background', onChange: function (v, k) {
+        colorPop(el, { value: doc().background.type === 'gradient' ? { type: doc().background.kind === 'radial' ? 'radial' : 'linear', colors: doc().background.colors, angle: doc().background.angle } : doc().background.color, gradient: true, premium: true, title: 'Background', onChange: function (v, k) {
           void k;
           if (typeof v === 'string') setBackground({ type: 'color', color: v });
           else if (v && v.colors) setBackground({ type: 'gradient', kind: v.type === 'radial' ? 'radial' : 'linear', colors: v.colors, angle: v.angle || 0 });
@@ -5038,6 +5040,9 @@
   function autoOpen() { return !!(AUTO.opts && S.panel && S.panelOpts === AUTO.opts); }
   function autoPanel(ids) {
     if (S.preview || !E.start.hidden || window.LE_AGENT_HEADLESS === true) return;
+    /* Phone: a pick on the canvas keeps the canvas clear. The selection toolbar (Edit, Effects…) and the object column
+       (le-studio-objrail.js) are right there; Edit opens the sheet when the person asks for it (mobile simplification). */
+    if (isPhone()) return;
     if (xpOn()) return;   /* Expert has its own inspector: a simple panel opened by a canvas click would cover its stage */
     if (Date.now() - Math.max(AUTO.downAt, AUTO.keyAt) > 1500) return;   /* not the person's own pick on the canvas */
     if (S.pinned && S.pinned === S.panel) return;

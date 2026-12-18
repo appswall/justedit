@@ -156,26 +156,30 @@ cases['export: PNG and PDF contain the gradient, shape and text fills drawn at e
   h.assert.noErrors(page);
 };
 
-cases['gallery: featured first, every type in a fold, live tiles; one tap applies (one undo); palette dropdown recolours'] = async ({ browser, base, h }) => {
+cases['gallery: Styles in tabs, Best (premium) first, every family a tab, live tiles; one tap applies (one undo); palette dropdown recolours'] = async ({ browser, base, h }) => {
   const page = await blank(h, browser, base, 'desktop');
   await gradientsTab(h, page);
   const g = await page.evaluate(() => ({
     featured: document.querySelectorAll('.sxg-featured .sxg-tile').length,
-    folds: [...document.querySelectorAll('#sx-panel-body details.sxg-fold')].map((d) => d.getAttribute('data-le-fold')),
+    tabs: [...document.querySelectorAll('#sx-panel-body .sxg-tabs [role=tab]')].map((t) => t.getAttribute('data-gtab')),
+    selected: (document.querySelector('#sx-panel-body .sxg-tabs [aria-selected="true"]') || {}).textContent,
     classic: !!document.querySelector('#sx-panel-body details.sxb-classic'),
-    helped: [...document.querySelectorAll('#sx-panel-body .sxg-tile, #sx-panel-body details.sxg-fold')].every((n) => !!n.getAttribute('data-le-help'))
+    helped: [...document.querySelectorAll('#sx-panel-body .sxg-tile, #sx-panel-body [role=tabpanel]')].every((n) => !!n.getAttribute('data-le-help'))
   }));
-  h.assert.equal(g.featured, 12, '12 featured tiles');
-  h.assert.equal(g.folds.length, 20, 'a fold per type: ' + g.folds.length);
+  h.assert.equal(g.featured, 20, 'Best: the 12 featured styles and the 8 featured grainy looks');
+  h.assert.equal(g.tabs.length, 22, 'Best, Grainy and a tab per family: ' + g.tabs);
+  h.assert(g.tabs[0] === 'best' && g.tabs[1] === 'grainy-looks' && g.tabs[2] === 'holo', 'premium first: ' + g.tabs.slice(0, 4));
+  h.assert(/^Best/.test(g.selected), 'opens on Best: ' + g.selected);
   h.assert(g.classic, 'classic gradients fold');
-  h.assert(g.helped, 'every tile and fold explained');
+  h.assert(g.helped, 'every tile and tab panel explained');
   /* Live previews arrive from the engine. */
   await page.waitForFunction(() => [...document.querySelectorAll('.sxg-featured .sxg-art')].filter((n) => /url\(/.test(n.style.backgroundImage)).length >= 6, null, { timeout: 20000 });
-  /* Open a fold: its tiles appear and render. */
-  await page.evaluate(() => { const d = document.querySelector('details[data-le-fold="gradients-ribbons"]'); d.open = true; d.scrollIntoView(); });
-  await page.waitForFunction(() => document.querySelectorAll('details[data-le-fold="gradients-ribbons"] .sxg-tile').length >= 5, null, { timeout: 8000 });
-  const total = await page.evaluate(() => { document.querySelectorAll('#sx-panel-body details.sxg-fold').forEach((d) => { d.open = true; }); return new Promise((r) => setTimeout(() => r(document.querySelectorAll('#sx-panel-body .sxg-fold .sxg-tile').length), 300)); });
-  h.assert(total >= 120, 'all ready-made gradients in the folds: ' + total);
+  /* Open a family tab: its tiles appear and render. */
+  await page.evaluate(() => document.querySelector('.sxg-tab[data-gtab="ribbons"]').click());
+  await page.waitForFunction(() => document.querySelectorAll('#sxg-panel-ribbons .sxg-tile').length >= 5 && !document.getElementById('sxg-panel-ribbons').hidden && document.getElementById('sxg-panel-best').hidden, null, { timeout: 8000 });
+  const total = await page.evaluate(() => { [...document.querySelectorAll('.sxg-tab')].filter((t) => !/^(best|grainy-looks)$/.test(t.getAttribute('data-gtab'))).forEach((t) => t.click()); return document.querySelectorAll('#sx-panel-body .sxg-panel:not(#sxg-panel-best):not(#sxg-panel-grainy-looks) .sxg-tile').length; });
+  h.assert(total >= 120, 'all ready-made gradients in the family tabs: ' + total);
+  await page.evaluate(() => document.querySelector('.sxg-tab[data-gtab="best"]').click());
   /* One tap applies to the page, one undo step; a second tap opens the editor. */
   const u0 = await undoN(page);
   await page.evaluate(() => document.querySelector('.sxg-featured .sxg-tile[data-id="aurora-north"]').click());
@@ -327,8 +331,10 @@ cases['phone: the gallery rows swipe, the editor and palette dropdown fit, no si
     const page = await blank(h, browser, base, vp);
     await page.evaluate(() => window.LEStudioGradients.applyPage(LE.grad.preset('mesh-champagne').spec));
     await gradientsTab(h, page);
-    const row = await page.evaluate(() => { const g = document.querySelector('.sxg-featured .sxg-grid'); const cs = getComputedStyle(g); return { flow: cs.gridAutoFlow, over: cs.overflowX, scroll: g.scrollWidth > g.clientWidth + 10 }; });
-    h.assert(/column/.test(row.flow) && row.over === 'auto' && row.scroll, vp + ': featured is a swipeable row ' + JSON.stringify(row));
+    /* mesh-champagne is in Best, so Best is open: a full grid of tiles (several to a row, wrapping), and the tab strip swipes */
+    const row = await page.evaluate(() => { const g = document.querySelector('.sxg-featured .sxg-grid'); const cs = getComputedStyle(g); const t = [...g.children].slice(0, 4).map((n) => n.getBoundingClientRect()); const s = document.querySelector('.sxg-tabs'); return { flow: cs.gridAutoFlow, perRow: t.filter((r) => Math.abs(r.top - t[0].top) < 2).length, wraps: t[3].top > t[0].top, strip: getComputedStyle(s).overflowX, stripScroll: s.scrollWidth > s.clientWidth + 10 }; });
+    h.assert(/row/.test(row.flow) && row.perRow >= 3 && row.wraps, vp + ': Best is a wrapping grid ' + JSON.stringify(row));
+    h.assert(row.strip === 'auto' && row.stripScroll, vp + ': the tabs swipe ' + JSON.stringify(row));
     h.assert(await h.noOverflow(page), vp + ': no sideways scroll in the gallery');
     await page.evaluate(() => window.LEStudioGradients.edit('page'));
     await page.waitForFunction(() => !!document.querySelector('.sxg-pal-btn'), null, { timeout: 8000 });
@@ -337,6 +343,31 @@ cases['phone: the gallery rows swipe, the editor and palette dropdown fit, no si
     h.assert(await h.noOverflow(page), vp + ': no sideways scroll in the editor');
     const fits = await page.evaluate(() => { const r = document.querySelector('.sxg-pal-pop').getBoundingClientRect(); return r.left >= -1 && r.right <= window.innerWidth + 1; });
     h.assert(fits, vp + ': palette list fits the screen');
+    h.assert.noErrors(page);
+    await page.context().close();
+  }
+};
+
+cases['phone: the toolbar\'s Background colour picker leads its Gradient tab with the premium styles (Best first), painted, a tap applies'] = async ({ browser, base, h }) => {
+  for (const vp of ['phone', 'small']) {
+    const page = await blank(h, browser, base, vp);
+    await page.evaluate(() => window.LEStudio.scene.select([]));
+    await page.waitForSelector('#sx-tool [data-cmd="pageBg"]', { timeout: 10000 });
+    await page.locator('#sx-tool [data-cmd="pageBg"]').tap();
+    await page.locator('#sx-pop .sx-seg button', { hasText: 'Gradient' }).first().tap();
+    await page.waitForFunction(() => document.querySelectorAll('#sx-pop .sx-cp-premium .sxg-tab').length === 22, null, { timeout: 15000 });
+    const tabs = await page.evaluate(() => [...document.querySelectorAll('#sx-pop .sxg-tab')].slice(0, 3).map((t) => t.getAttribute('data-gtab')));
+    h.assert.equal(JSON.stringify(tabs), JSON.stringify(['best', 'grainy-looks', 'holo']), vp + ': Best first, then Grainy and the luxe families');
+    await page.waitForFunction(() => [...document.querySelectorAll('#sx-pop .sxg-panel:not([hidden]) .sxg-art')].filter((n) => /url\(/.test(n.style.backgroundImage)).length >= 6, null, { timeout: 20000 });
+    h.assert(await h.noOverflow(page), vp + ': no sideways scroll with the premium styles in the picker');
+    const u0 = await undoN(page);
+    await page.locator('#sx-pop .sxg-tab[data-gtab="holo"]').tap();
+    await page.locator('#sx-pop .sxg-panel:not([hidden]) .sxg-tile').first().tap();
+    await page.waitForTimeout(300);
+    const b = await bg(page);
+    h.assert(b.spec && b.spec.kind === 'rich' && b.spec.type === 'holo', vp + ': a holographic gradient on the page: ' + JSON.stringify(b.spec && b.spec.id));
+    h.assert.equal(await undoN(page), u0 + 1, vp + ': one undo step');
+    h.assert(await page.evaluate(() => !!document.querySelector('#sx-pop .sx-cp-own')), vp + ': Make your own is still there below');
     h.assert.noErrors(page);
     await page.context().close();
   }

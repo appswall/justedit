@@ -234,7 +234,8 @@ const PANELS = ['templates', 'elements', 'text', 'photos', 'background', 'photo'
     const page = await h.newDesign(browser, base, vp, 'Instagram post');
     const [a] = await h.addLayers(page, [{ type: 'text', text: 'Hello', x: 100, y: 100, w: 600, h: 150, size: 100 }]);
     await h.select(page, [a]);
-    await page.locator('#sx-tabs [data-panel-btn=elements]').tap();
+    /* with a selection the tab bar steps aside (mobile simplification): open the sheet the way a panel would */
+    await h.openPanel(page, 'elements');
     await page.waitForTimeout(500);
     const r = await page.evaluate(() => {
       const tool = document.getElementById('sx-tool').getBoundingClientRect(); const pan = document.getElementById('sx-panel').getBoundingClientRect();

@@ -352,7 +352,7 @@ PHONES.forEach(([vp, tag]) => {
     await page.evaluate(() => window.LEStudio.toast('Hello from a toast'));
     await page.waitForTimeout(400);
     const t = await box(page, '#sx-toast');
-    const lows = await page.evaluate(() => ['sx-tabs', 'sx-panel', 'sx-tool'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+    const lows = await page.evaluate(() => ['sx-tabs', 'sx-panel', 'sx-tool'].map((id) => document.getElementById(id).getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.top));   /* a bar that stepped aside has no box */
     h.assert(t.bottom <= Math.min(...lows) + 1, 'toast bottom ' + Math.round(t.bottom) + ' vs ' + lows.map(Math.round));
     await page.evaluate(() => window.LEStudio.closePanel());
     await page.evaluate(() => window.LEStudio.size.preview(1080, 1080, 'Instagram post'));
