@@ -272,14 +272,20 @@
         break;
       }
       var iw = Math.max(16, Math.round(W * at)), ih = Math.max(16, Math.round(H * at)), need = size / at, factor = need <= 1.01 ? 1 : need <= 2.02 ? 2 : 4;
-      var input = iw === W && ih === H ? photo : resized(photo, iw, ih), img = pixels(input), began = performance.now();
+      var input = iw === W && ih === H ? photo : resized(photo, iw, ih), began = performance.now();
+      /* as a picture both ways where the worker can draw (le-upscale-worker.js bitmap / bitmapOut): no whole-photo read or
+         write on the page */
+      var msg = { width: iw, height: ih, factor: factor, method: 'ai', tile: tileFor(iw, ih, tile), pad: tile.pad, feather: tile.feather || 0 }, tr;
+      if (pictures()) { msg.bitmap = await createImageBitmap(input); msg.bitmapOut = true; tr = [msg.bitmap]; }
+      else { var img = pixels(input); msg.data = img.data.buffer; tr = [img.data.buffer]; }
       say({ stage: 'clean', fraction: 0, left: null });
-      var res = await call(h, 'run', { width: iw, height: ih, data: img.data.buffer, factor: factor, method: 'ai', tile: tileFor(iw, ih, tile), pad: tile.pad, feather: tile.feather || 0 }, [img.data.buffer], function (q) {
+      var res = await call(h, 'run', msg, tr, function (q) {
         var f = q.total ? q.done / q.total : 0;
         say({ stage: 'clean', fraction: f, left: f > 0.02 ? (performance.now() - began) * (1 - f) / f : null });
       });
       var out = canvasOf(res.width, res.height);
-      out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(res.data), res.width, res.height), 0, 0);
+      if (res.bitmap) { out.getContext('2d').drawImage(res.bitmap, 0, 0); if (res.bitmap.close) res.bitmap.close(); }
+      else out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(res.data), res.width, res.height), 0, 0);
       if (out.width !== W * size || out.height !== H * size) out = resized(out, W * size, H * size);
       return { canvas: out, tier: p.tier, model: model.id, at: at, note: p.note, ms: Math.round(performance.now() - t0) };
     } catch (e) { throw wrap(e, o.signal); } finally { off(); }
@@ -370,8 +376,22 @@
     }
     return c;
   }
+  /* Where the worker can draw (OffscreenCanvas), the picture goes to it and comes back as a picture: the page reads and writes
+     no pixels, even for the small preview a slider asks for (now), which used to be worked out on the page itself.
+     window.LE_ENHANCE_ON_PAGE keeps the old way. */
+  function pictures() { return typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function' && !global.LE_ENHANCE_ON_PAGE; }
   function light(cv, report, k, now) {
     if (!(k > 0)) return Promise.resolve(cv);
+    if (pictures()) {
+      return createImageBitmap(cv).then(function (b) {
+        return call(host('light', LIGHT_WORKER), 'light', { width: cv.width, height: cv.height, bitmap: b, report: report, k: k / 100 }, [b]);
+      }).then(function (r) {
+        var cx = cv.getContext('2d');
+        cx.save(); cx.globalCompositeOperation = 'copy'; cx.drawImage(r.bitmap, 0, 0); cx.restore();
+        if (r.bitmap.close) r.bitmap.close();
+        return cv;
+      });
+    }
     var x = cv.getContext('2d', { willReadFrequently: true }), im = x.getImageData(0, 0, cv.width, cv.height);
     if (now) { core().light(im, report, k / 100); x.putImageData(im, 0, 0); return Promise.resolve(cv); }
     var h = host('light', LIGHT_WORKER);
