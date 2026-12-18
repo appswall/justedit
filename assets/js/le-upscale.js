@@ -198,9 +198,13 @@
   }
   function toCanvas(r) {
     var c = document.createElement('canvas'); c.width = r.width; c.height = r.height;
-    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.data), r.width, r.height), 0, 0);
+    if (r.bitmap) { c.getContext('2d').drawImage(r.bitmap, 0, 0); if (r.bitmap.close) r.bitmap.close(); }
+    else c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.data), r.width, r.height), 0, 0);
     return c;
   }
+  /* Where the worker can draw (OffscreenCanvas), the photo goes to it as a picture and comes back as one: the page neither
+     reads nor writes the pixels of a photo that can be 64 MP after enlarging (window.LE_UPSCALE_ON_PAGE: the old way). */
+  function pictures() { return typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function' && !global.LE_UPSCALE_ON_PAGE; }
 
   async function run(src, o) {
     o = o || {};
@@ -233,10 +237,12 @@
         }
       }
       if (signal && signal.aborted) throw cancelled();
-      var img = pixels(src);
       /* Fixed tile shapes (the graphics path compiles once per shape). Bigger tiles waste less on the overlap. */
-      var tile = ep === 'webgpu' ? 244 : 156;
-      var res = await call('run', { width: w, height: h, data: img.data.buffer, factor: f, method: useAi ? 'ai' : 'classic', tile: tile, pad: 10 }, [img.data.buffer], function (p) {
+      var tile = ep === 'webgpu' ? 244 : 156, msg = { width: w, height: h, factor: f, method: useAi ? 'ai' : 'classic', tile: tile, pad: 10 }, tr;
+      if (pictures()) { msg.bitmap = await createImageBitmap(src); msg.bitmapOut = true; tr = [msg.bitmap]; }
+      else { var img = pixels(src); msg.data = img.data.buffer; tr = [img.data.buffer]; }
+      if (signal && signal.aborted) { if (msg.bitmap && msg.bitmap.close) msg.bitmap.close(); throw cancelled(); }
+      var res = await call('run', msg, tr, function (p) {
         if (o.onProgress) o.onProgress({ stage: 'upscale', fraction: p.total ? p.done / p.total : 0, done: p.done, tiles: useAi ? p.total : 0 });
       });
       return { canvas: toCanvas(res), method: useAi ? 'ai' : 'classic', ep: useAi ? ep : null, ms: Math.round(performance.now() - t0), note: note, aiFailed: aiFailed, width: res.width, height: res.height };

@@ -195,4 +195,39 @@ cases['Precise tools: while a touch-up works the tint steps aside so the working
   h.assert.noErrors(page, [/ERR_FAILED/, /status of 404/]);
 };
 
+cases['upscale: the photo goes to the worker as a picture and comes back as one (no whole-photo read or write on the page), with the same pixels'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/', 'desktop');
+  await page.waitForFunction(() => window.LE && LE.modules && window.LEStudio && LEStudio.scene, null, { timeout: 20000 });
+  await page.evaluate(() => LE.modules.need('upscalelib'));
+  const r = await page.evaluate(async () => {
+    const im = await createImageBitmap(await (await fetch('/assets/photos/collage/arch-01.jpg')).blob());
+    const c = document.createElement('canvas'); c.width = 640; c.height = 480; c.getContext('2d').drawImage(im, 0, 0);
+    const big = []; const g = CanvasRenderingContext2D.prototype.getImageData, p = CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (x, y, w, h) { if (w * h >= 640 * 480) big.push('get ' + w + 'x' + h); return g.apply(this, arguments); };
+    CanvasRenderingContext2D.prototype.putImageData = function (d) { if (d.width * d.height >= 640 * 480) big.push('put ' + d.width + 'x' + d.height); return p.apply(this, arguments); };
+    const now = await LE.upscale.run(c, { factor: 2, method: 'classic' });
+    const onPicture = big.slice();
+    CanvasRenderingContext2D.prototype.getImageData = g; CanvasRenderingContext2D.prototype.putImageData = p;
+    window.LE_UPSCALE_ON_PAGE = true;
+    const old = await LE.upscale.run(c, { factor: 2, method: 'classic' });
+    window.LE_UPSCALE_ON_PAGE = false;
+    const a = now.canvas.getContext('2d').getImageData(0, 0, now.width, now.height).data, b = old.canvas.getContext('2d').getImageData(0, 0, old.width, old.height).data;
+    let diff = a.length === b.length ? 0 : -1; if (!diff) for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+    return { onPicture, size: [now.width, now.height, old.width, old.height], diff };
+  });
+  h.assert.equal(r.onPicture.length, 0, 'whole-photo reads or writes on the page: ' + r.onPicture.join(', '));
+  h.assert(r.size[0] === 1280 && r.size[1] === 960 && r.size[2] === 1280, 'the enlarged size: ' + JSON.stringify(r.size));
+  h.assert.equal(r.diff, 0, 'values that differ between the picture path and the page path');
+  h.assert.noErrors(page);
+};
+
+cases['the working overlay\'s files arrive at an idle moment once an AI tool is on the page, before its first run'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/', 'phone');
+  await page.waitForFunction(() => window.LE && LE.modules && window.LEStudio && LEStudio.scene && LE.fb, null, { timeout: 20000 });
+  h.assert(!(await page.evaluate(() => !!document.querySelector('link[href*="le-orb.css"]'))), 'not on the page at first');
+  await page.evaluate(() => LE.modules.need('cutout'));
+  await page.waitForFunction(() => !!document.querySelector('link[href*="le-orb.css"]') && !!LE.orb, null, { timeout: 15000 });
+  h.assert.noErrors(page);
+};
+
 module.exports = cases;
