@@ -5,7 +5,7 @@
    the same as before, pixel for pixel, and that nothing was taken away. tools/ai-bench/run.js measures the effect
    (docs/AI-FLUID.md has the before and after numbers).
 
-   - Module warm-up waits while an AI job runs (le-load.js hold, LE.aiWorking): each file it adds restyles the page.
+   - Nothing is fetched ahead of use while an AI job runs (le-load.js hold, LE.aiWorking): each file it adds restyles the page.
    - Background removal: the mask's picture and its PNG are made in the engine's worker (le-bgremove-worker.js, rgba/png).
    - The scene reads no mask it knows is white with alpha (LEStudioCutout.storeMask marks it; le-objects.js cutoutAlpha).
    - Cut-out touch-ups (refine hair, clean colour, shift, smooth, hints, colour, shapes) and the Precise tools preview run in
@@ -38,7 +38,7 @@ const maskAlpha = (page, id) => page.evaluate((i) => {
   return { w: m.width, h: m.height, a };
 }, id);
 
-cases['module warm-up waits while an AI job shows its working overlay, and carries on after it'] = async ({ browser, base, h }) => {
+cases['nothing is fetched ahead of use (warm-up, first-touch prefetches) while an AI job shows its working overlay, and it carries on after'] = async ({ browser, base, h }) => {
   const page = await h.open(browser, base, '/studio/', 'phone');
   await page.waitForFunction(() => window.LE && LE.modules && LE.modules.hold && LE.aiWorking && window.LEStudio && LEStudio.scene, null, { timeout: 20000 });
   await page.evaluate(() => {
@@ -218,15 +218,6 @@ cases['upscale: the photo goes to the worker as a picture and comes back as one 
   h.assert.equal(r.onPicture.length, 0, 'whole-photo reads or writes on the page: ' + r.onPicture.join(', '));
   h.assert(r.size[0] === 1280 && r.size[1] === 960 && r.size[2] === 1280, 'the enlarged size: ' + JSON.stringify(r.size));
   h.assert.equal(r.diff, 0, 'values that differ between the picture path and the page path');
-  h.assert.noErrors(page);
-};
-
-cases['the working overlay\'s files arrive at an idle moment once an AI tool is on the page, before its first run'] = async ({ browser, base, h }) => {
-  const page = await h.open(browser, base, '/studio/', 'phone');
-  await page.waitForFunction(() => window.LE && LE.modules && window.LEStudio && LEStudio.scene && LE.fb, null, { timeout: 20000 });
-  h.assert(!(await page.evaluate(() => !!document.querySelector('link[href*="le-orb.css"]'))), 'not on the page at first');
-  await page.evaluate(() => LE.modules.need('cutout'));
-  await page.waitForFunction(() => !!document.querySelector('link[href*="le-orb.css"]') && !!LE.orb, null, { timeout: 15000 });
   h.assert.noErrors(page);
 };
 

@@ -15,8 +15,12 @@
 
   /* ahead: a module fetched before anyone asked for it (idle, warm-up, a pointer resting on a button). Its 'le-load' event
      says so, and le-feedback.js never counts it as the work of the control that was pressed last. */
-  var ahead = 0;
-  function warmNeed(id) { ahead++; try { return need(id); } finally { ahead--; } }
+  var ahead = 0, holds = 0, waiting = [];
+  function warmNeed(id) {
+    /* while an AI job runs (hold, below), nothing is fetched ahead of use: it waits for the end of the job */
+    if (holds > 0) return new Promise(function (res, rej) { waiting.push(function () { warmNeed(id).then(res, rej); }); });
+    ahead++; try { return need(id); } finally { ahead--; }
+  }
   function emit(id, state, err) {
     var d = { id: id, state: state, error: err ? String((err && err.message) || err) : null, ahead: ahead > 0 };
     listeners.slice().forEach(function (fn) { try { fn(d); } catch (e) {} });
@@ -413,7 +417,7 @@
   /* While an AI job runs (LE.modules.hold), the warm-up waits: each file it adds is a script to run and a style sheet that
      makes the browser restyle the whole page, long tasks on a phone's busy thread just when its working animation and
      progress should move. It carries on a moment after the last job ends. */
-  var holds = 0, held = null;
+  var held = null;
   function runWarm() {
     if (warm.done) return;
     if (holds > 0) { held = runWarm; return; }
@@ -433,7 +437,12 @@
       if (!on) return;
       on = false;
       holds = Math.max(0, holds - 1);
-      if (!holds && held) { var f = held; held = null; setTimeout(function () { if (!holds) idle(f, 3000); else held = f; }, 1500); }
+      if (holds) return;
+      setTimeout(function () {
+        if (holds) return;
+        waiting.splice(0).forEach(function (go) { go(); });
+        if (held) { var f = held; held = null; idle(f, 3000); }
+      }, 1500);
     };
   }
   /* Starts on the first pointer, key or touch after the app is interactive, or a few seconds after it, whichever is first. */
@@ -488,7 +497,8 @@
     need: need,
     /* need(id) for something nobody is waiting for yet (idle, hover): no pressed control shows a wait for it. */
     warm: warmNeed,
-    /* hold() -> release(): no background warm-up until every hold is released (an AI job running; see runWarm). */
+    /* hold() -> release(): nothing fetched ahead of use (warm-up, LE.modules.warm) until every hold is released (an AI job
+       running; see runWarm); what was asked meanwhile is fetched 1.5 s after the last release. */
     hold: hold,
     holding: function () { return holds; },
     /* need(ids...) for several; resolves when all are there. */
