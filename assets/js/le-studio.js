@@ -4636,6 +4636,7 @@
     var fromTool = !!(el && el.closest && el.closest('#sx-tool'));
     var extra = fromTool ? overflowHtml() + extrasHtml() : '';
     var objs = fromTool || !miniShown();
+    if (fromTool && isPhone()) { phoneMoreMenu(el, ids, extra); return; }
     var parts = [], tail = '';
     objectActions(ids).forEach(function (gr) {
       var out = '';
@@ -4647,6 +4648,29 @@
       if (out) parts.push(out);
     });
     openPop(el, '<div class="sx-menu">' + (extra ? extra + '<hr>' : '') + parts.join('<hr>') + (tail ? '<hr>' + tail : '') + '</div>', { cls: 'sx-pop-menu' });
+  }
+  /* Phone: the same items, laid out the way phone apps do. The everyday object actions first as big tiles (Duplicate,
+     Lock, Delete), then this item's own tools that did not fit on the bar (tiles too), then the rest in short labelled
+     groups (Arrange, Object, Style, Link, Animate, Select). Nothing is dropped; every button runs the same command. */
+  function phoneMoreMenu(el, ids, extra) {
+    var l = ids.length === 1 ? L(ids[0]) : null;
+    var word = !l ? 'selection' : ({ text: 'text', image: 'photo', shape: 'shape', svg: 'graphic', path: 'drawing', group: 'group' })[l.type] || 'item';
+    var objTiles = '', groups = [];
+    /* tiles: every one gets a picture (a button added by another module may have none) and loses the trailing "…" */
+    extra = extra.replace(/<button([^>]*)>(?!\s*<(svg|i)\b)/g, function (m, a) { return '<button' + a + '>' + ic(/data-cmd="fields:/.test(a) ? 'sheet' : 'more'); }).replace(/\u2026(?=\s*(<svg[^>]*class="sx-ic sx-menu-on|<\/button>))/g, '');
+    objectActions(ids).forEach(function (gr) {
+      var rows = '';
+      gr.items.forEach(function (it) {
+        if (it.ctx) return;
+        if (it.obj) { objTiles += actionHtml(it); return; }
+        (it.sub && !it.cmd ? it.sub : [it]).forEach(function (x) { if (extra.indexOf('data-cmd="' + x.cmd + '"') < 0) rows += actionHtml(x); });
+      });
+      if (rows) groups.push('<div class="sx-mgroup" role="group" aria-label="' + esc(gr.label || 'More') + '">' + (gr.label ? '<div class="sx-mgroup-h">' + esc(gr.label) + '</div>' : '') + '<div class="sx-mrows">' + rows + '</div></div>');
+    });
+    openPop(el, '<div class="sx-menu sx-menu-phone">' +
+      (objTiles ? '<div class="sx-mtiles is-obj">' + objTiles + '</div>' : '') +
+      (extra ? '<div class="sx-mgroup" role="group" aria-label="More for this ' + word + '"><div class="sx-mgroup-h">More for this ' + esc(word) + '</div><div class="sx-mtiles">' + extra + '</div></div>' : '') +
+      groups.join('') + '</div>', { cls: 'sx-pop-menu sx-pop-phonemore' });
   }
   /* The desktop toolbar's More: what did not fit, then the selection's rarer properties (spec §8). When the mini bar is not
      on screen (typing, a short screen), the object actions follow, so they are never out of reach. */

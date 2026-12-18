@@ -55,3 +55,21 @@
 @media (prefers-reduced-motion: reduce) {
   .sx-ra, .sx-ra.is-on { transform: none; transition: opacity 120ms linear; }
 }
+
+/* Phone sheet: the everyday actions as big tiles, then each group under its name, rows two to a line. */
+.sx-ctx-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; padding: 4px 4px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.sx-ctx-tiles .pk-menu-row.is-tile {
+  flex-direction: column; justify-content: center; gap: 6px; min-height: 72px; padding: 8px 4px; border-radius: 14px; background: var(--surface-2);
+  font-size: 12px; font-weight: 620; text-align: center; transition: transform 0.12s var(--ease-out, ease-out);
+}
+.sx-ctx-tiles .pk-menu-row.is-tile > span { flex: none; white-space: normal; }
+.sx-ctx-tiles .pk-menu-row.is-tile > svg, .sx-ctx-tiles .pk-menu-row.is-tile > .sx-ic { width: 22px; height: 22px; color: var(--ink); }
+.sx-ctx-tiles .pk-menu-row.is-tile.is-danger, .sx-ctx-tiles .pk-menu-row.is-tile.is-danger > svg { color: var(--err); }
+.sx-ctx-tiles .pk-menu-row.is-tile.is-danger { background: color-mix(in srgb, var(--err) 10%, var(--surface-2)); }
+.sx-ctx-tiles .pk-menu-row.is-tile:active:not(:disabled) { transform: scale(0.98); }
+.sx-ctx-h.is-group { padding: 14px 10px 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.sx-ctx-sheet .sx-ctx-run .pk-menu-row { min-height: 48px; gap: 12px; font-size: 15px; }
+.sx-ctx-sheet .sx-ctx-run .pk-menu-row > svg, .sx-ctx-sheet .sx-ctx-run .pk-menu-row > .sx-ic { box-sizing: border-box; width: 32px; height: 32px; padding: 7px; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--ink); }
+.sx-ctx-sheet .sx-ctx-run .pk-menu-row > span { white-space: normal; line-height: 1.2; }
+.sx-ctx-sheet .sx-ctx-run .pk-menu-row.is-danger > svg { color: var(--err); }
+

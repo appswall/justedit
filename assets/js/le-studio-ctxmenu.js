@@ -352,10 +352,22 @@
     host.className = 'sx-ctx-sheet';
     host.setAttribute('role', 'menu');
     host.setAttribute('aria-label', name + ' actions');
-    groups.forEach(function (g, gi) {
-      if (gi) { var hr = document.createElement('hr'); hr.className = 'pk-menu-sep'; host.appendChild(hr); }
+    /* Phone layout: the everyday actions (Cut, Copy, Paste, Duplicate, Delete; Paste and Select all on the empty canvas)
+       as a row of big tiles first, then every other group under its name, its rows two to a line. Same items, same order. */
+    var quick = [], rest = [];
+    groups.forEach(function (g) { if (g.id === 'edit' || g.id === 'delete') g.items.forEach(function (it) { if (!it.sub) quick.push(it); }); else rest.push(g); });
+    if (quick.length) {
+      var tiles = document.createElement('div');
+      tiles.className = 'sx-ctx-tiles';
+      quick.forEach(function (it) { var b = row(c, it, 0); b.classList.add('is-tile'); tiles.appendChild(b); });
+      host.appendChild(tiles);
+    }
+    rest.forEach(function (g) {
+      var loose = null;
+      if (g.label && g.id !== 'here') { var gh = document.createElement('div'); gh.className = 'sx-ctx-h is-group'; gh.textContent = g.label; host.appendChild(gh); }
       g.items.forEach(function (it) {
-        if (it.sub) {
+        if (it.sub) {   /* a submenu becomes a short labelled run of rows, in place */
+          loose = null;
           var hd = document.createElement('div');
           hd.className = 'sx-ctx-h';
           hd.textContent = it.label;
@@ -364,7 +376,10 @@
           wrap.className = 'sx-ctx-run';
           it.sub.forEach(function (s) { wrap.appendChild(row(c, s, 0)); });
           host.appendChild(wrap);
-        } else host.appendChild(row(c, it, 0));
+          return;
+        }
+        if (!loose) { loose = document.createElement('div'); loose.className = 'sx-ctx-run'; host.appendChild(loose); }
+        loose.appendChild(row(c, it, 0));
       });
     });
     host.querySelectorAll('.pk-menu-row').forEach(function (b) { b.tabIndex = 0; });
