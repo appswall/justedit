@@ -663,10 +663,16 @@
           canvas.getContext('2d').drawImage(r.cut, 0, 0);
           r.cut.close();
         }
-        var m8 = new Uint8ClampedArray(r.mask), rgba = new Uint8ClampedArray(r.width * r.height * 4);
-        for (var i = 0; i < m8.length; i++) { rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = 255; rgba[i * 4 + 3] = m8[i]; }
-        r.mask = m8 = null;
-        return { mask: new ImageData(rgba, r.width, r.height), canvas: canvas, width: r.width, height: r.height, timings: r.timings, stats: r.stats, model: current && current.id };
+        var rgba;
+        if (r.rgba) rgba = new Uint8ClampedArray(r.rgba);   /* built by the worker (opts.rgba): no loop on the page */
+        else {
+          var m8 = new Uint8ClampedArray(r.mask);
+          rgba = new Uint8ClampedArray(r.width * r.height * 4);
+          for (var i = 0; i < m8.length; i++) { rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = 255; rgba[i * 4 + 3] = m8[i]; }
+          m8 = null;
+        }
+        r.mask = r.rgba = null;
+        return { mask: new ImageData(rgba, r.width, r.height), png: r.png || null, canvas: canvas, width: r.width, height: r.height, timings: r.timings, stats: r.stats, model: current && current.id };
       } finally {
         if (signal && onAbort) signal.removeEventListener('abort', onAbort);
         idleArm();
@@ -695,7 +701,7 @@
           started = true;
           if (!mine) note();
           if (opts.onProgress) opts.onProgress({ fraction: 1, stage: 'running' });
-          res = await API.run(src, { refine: opts.refine || 'guided', harden: [0.2, 0.8], matte: opts.matte !== false, box: opts.box || null, despeckle: opts.despeckle == null ? 0.03 : opts.despeckle, maxSide: maxSide, stats: true, maskOnly: true, signal: opts.signal });
+          res = await API.run(src, { refine: opts.refine || 'guided', harden: [0.2, 0.8], matte: opts.matte !== false, box: opts.box || null, despeckle: opts.despeckle == null ? 0.03 : opts.despeckle, maxSide: maxSide, stats: true, maskOnly: true, rgba: true, png: true, signal: opts.signal });
           break;
         } catch (e) {
           if (isAbort(e) || (opts.signal && opts.signal.aborted)) throw aborted();
@@ -730,7 +736,8 @@
       c.width = res.width; c.height = res.height;
       c.getContext('2d').putImageData(res.mask, 0, 0);
       res.mask = null;
-      return { mask: c, coverage: coverage, width: res.width, height: res.height, model: id, matte: !!(res.stats && res.stats.matte), band: res.stats && res.stats.band, box: res.stats && res.stats.box, timings: Object.assign({ wallMs: performance.now() - t0, loadMs: info && info.timings }, res.timings), maxSide: maxSide, retried: tries > 0 };
+      /* png: the mask's PNG file, made by the worker (LEStudioCutout stores it as it is, with no encode on the page) */
+      return { mask: c, png: res.png || null, coverage: coverage, width: res.width, height: res.height, model: id, matte: !!(res.stats && res.stats.matte), band: res.stats && res.stats.band, box: res.stats && res.stats.box, timings: Object.assign({ wallMs: performance.now() - t0, loadMs: info && info.timings }, res.timings), maxSide: maxSide, retried: tries > 0 };
     },
 
     /* Re-compose a cut-out from any source plus a stored mask (ImageData with alpha, or a canvas whose alpha is the mask). */

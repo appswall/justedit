@@ -2918,6 +2918,8 @@
     var m = assetCanvas(mrec);
     if (!m || !m.width) return null;
     if (mrec._cutOf === m && mrec._cutAlpha) return mrec._cutAlpha;
+    /* a mask this app just made is white with alpha (LEStudioCutout.storeMask marks it): no 12 MP read to find out */
+    if (m._leAlpha) { mrec._cutOf = m; mrec._cutAlpha = m; return m; }
     var w = m.width, h = m.height, d = m.getContext('2d').getImageData(0, 0, w, h).data, opaque = true, i;
     for (i = 3; i < d.length; i += 4) if (d[i] < 255) { opaque = false; break; }
     var out = m;
