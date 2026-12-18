@@ -115,11 +115,12 @@ module.exports = [
       if (!has(ctx.root, 'assets/models/u2netp.onnx')) return { skip: 'assets/models/u2netp.onnx not on disk' };
       const id = await photoLayer(ctx);
       await ctx.page.evaluate(() => LE.lazy('/assets/js/le-bgremove.js').then(() => LE.bgRemove.prefetch('u2netp')));
-      return { id, region: layerRegion(ctx, id) };
+      return { id, region: stageRegion(ctx, '.sxtb-stage') };
     },
+    regionLate: true,
     run: async (ctx) => {
       await ctx.page.evaluate(() => window.LEStudio.cmd('photoTextBehind'));
-      await until(ctx.page, () => document.querySelector('.sxtb-posbtn') && !document.querySelector('.sxtb-bar'));
+      await until(ctx.page, () => { const g = document.querySelector('.sxtb-go'); return g && !g.disabled; });
     }
   },
   {
@@ -139,11 +140,11 @@ module.exports = [
     }
   },
   {
-    id: 'upscale AI 2x (480x360)',
+    id: 'upscale AI 2x (320x240)',
     async setup(ctx) {
       if (!has(ctx.root, 'assets/models/upscale/realesr-general-x4v3.onnx')) return { skip: 'the upscale model is not on disk' };
       await serveHF(ctx, /x4v3|general/, 'assets/models/upscale/realesr-general-x4v3.onnx');
-      const id = await photoOf(ctx, await sized(ctx, 480, 360));
+      const id = await photoOf(ctx, await sized(ctx, 320, 240));
       await ctx.page.evaluate(() => LE.modules.need('upscale'));
       await ctx.page.evaluate(() => window.LEStudio.openPanel('apps', { app: 'upscale' }));
       await until(ctx.page, () => document.querySelector('.sxu-go'), null, 30000);

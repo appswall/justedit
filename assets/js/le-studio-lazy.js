@@ -85,6 +85,16 @@
     ['stop', 'done'].forEach(function (k) { var f = wv[k]; wv[k] = function () { offs.splice(0).forEach(function (o) { o(); }); f(); }; });
     return wv;
   };
+  /* The working overlay's own files (le-orb.css and .js, through le-feedback.js) come at an idle moment once an AI tool's
+     module is here, before its first run: a style sheet added while a run starts restyles the whole page just as the wave
+     should begin to move (a long task of its own on a phone). */
+  var AI_MODS = { cutout: 1, upscale: 1, eraser: 1, enhance: 1, aitools: 1, textfx: 1 }, kitAsked = false;
+  if (M.on) M.on(function (d) {
+    if (kitAsked || d.state !== 'loaded' || !AI_MODS[d.id] || !(LE.fb && LE.fb.kit)) return;
+    kitAsked = true;
+    var go = function () { LE.fb.kit(function () {}); };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 600);
+  });
   /* The wave over a photo for as long as a job (a promise) runs; it only fades when the job gave nothing or was quick.
      A job that keeps the page busy is given as a function: it starts once the wave has been painted, and is wv.job. */
   LE.aiWhile = function (c, id, text, job) {

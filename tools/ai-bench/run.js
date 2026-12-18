@@ -147,7 +147,9 @@ async function overlayMotion(browser, shots, region, vw) {
 
 (async () => {
   const { server, base } = await h.serve();
-  const browser = await h.chromium.launch({ args: ['--enable-unsafe-webgpu'] });
+  /* No WebGPU: Chromium here would run it on a software GPU, far slower than any phone's graphics; the processor path (WASM) is
+     what every phone can run, and what the numbers describe. */
+  const browser = await h.chromium.launch();
   const photo = await bigPhoto(browser, base);
   const rows = [];
   const list = SCEN.filter((s) => !filter || s.id.indexOf(filter) >= 0);
