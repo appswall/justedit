@@ -283,4 +283,41 @@ cases['object remover: the parts go to the worker as pictures and the finished p
   h.assert.noErrors(page, [/ERR_FAILED/, /status of 404/]);
 };
 
+cases['enhance photo: the light pass (preview and full size) runs in its worker on pictures, with the same pixels as on the page'] = async ({ browser, base, h }) => {
+  const page = await studioPhoto(browser, base, h, 'desktop', 'people-07');
+  await page.evaluate(() => LE.modules.need('enhancelib'));
+  const r = await page.evaluate(async () => {
+    const ph = LEStudio.mem[LEStudio.scene.layers().find((x) => x.type === 'image').src].canvas;
+    const rep = LE.enhance.analyse(ph), copy = () => { const c = document.createElement('canvas'); c.width = ph.width; c.height = ph.height; c.getContext('2d', { willReadFrequently: true }).drawImage(ph, 0, 0); return c; };
+    let onPage = 0; const core = window.LEEnhanceCore || (LE.enhanceCore); const L = core.light; core.light = function () { onPage++; return L.apply(this, arguments); };
+    const a = await LE.enhance.light(copy(), rep, 70, true), b = await LE.enhance.light(copy(), rep, 70);
+    const worker = onPage;
+    window.LE_ENHANCE_ON_PAGE = true;
+    const c = await LE.enhance.light(copy(), rep, 70, true);
+    window.LE_ENHANCE_ON_PAGE = false; core.light = L;
+    const px = (cv) => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    const da = px(a), db = px(b), dc = px(c), d0 = px(copy());
+    let ab = 0, ac = 0, ch = 0; for (let i = 0; i < da.length; i++) { if (da[i] !== db[i]) ab++; if (da[i] !== dc[i]) ac++; if (da[i] !== d0[i]) ch++; }
+    return { worker, ab, ac, ch };
+  });
+  h.assert.equal(r.worker, 0, 'the light pass ran on the page while the worker could do it');
+  h.assert(r.ch > 1000, 'the light pass changed the photo: ' + JSON.stringify(r));
+  h.assert(r.ab === 0 && r.ac === 0, 'the preview, the full pass and the page\'s own pass give the same pixels: ' + JSON.stringify(r));
+  h.assert.noErrors(page);
+};
+
+cases['every studio AI progress bar moves by transform and opacity only (the compositor runs it while the page is busy)'] = async ({ h }) => {
+  const css = ['studio-cutout', 'studio-upscale', 'studio-bench', 'studio-textfx', 'studio-ai'].map((n) => [n, fs.readFileSync(path.join(ROOT, 'assets/css/' + n + '.css'), 'utf8')]);
+  const js = ['le-studio-cutout-editor', 'le-studio-textfx', 'le-studio-upscale', 'le-studio-bench', 'le-studio-ai', 'le-studio-cutout'].map((n) => [n, fs.readFileSync(path.join(ROOT, 'assets/js/' + n + '.js'), 'utf8')]);
+  const bad = [];
+  for (const [n, src] of css.concat(js)) {
+    if (/transition\s*:\s*width/.test(src)) bad.push(n + ': a width transition');
+    /* a bar's share set as a width (the editor and poster type set --p now) */
+    if (/(bar|Bar)[^;\n]{0,80}\.style\.width\s*=/.test(src)) bad.push(n + ': a bar sized by style.width');
+    const kf = src.match(/@keyframes\s+[\w-]*(bar|slide|Ind|ind|busy)[\w-]*\s*\{[^@]*?\}\s*\}/g) || [];
+    kf.forEach((k) => { const props = (k.match(/[{;]\s*([a-z-]+)\s*:/g) || []).map((x) => x.replace(/[{;:\s]/g, '')); if (props.some((p) => p !== 'transform' && p !== 'opacity')) bad.push(n + ': ' + k.slice(0, 60)); });
+  }
+  h.assert.equal(bad.length, 0, 'progress bars moved by something other than transform or opacity: ' + bad.join(' | '));
+};
+
 module.exports = cases;

@@ -181,6 +181,20 @@ module.exports = [
     regionLate: true
   },
   {
+    id: 'enhance photo: open + light (12 MP)',
+    async setup(ctx) {
+      const id = await photoLayer(ctx);
+      return { id, region: stageRegion(ctx, '.bench-stage') };
+    },
+    regionLate: true,
+    run: async (ctx) => {
+      await ctx.page.evaluate(() => window.LEStudio.cmd('enhancePhoto'));
+      await until(ctx.page, () => window.LEStudioEnhance && LEStudioEnhance.state().open && LEStudioEnhance.state().status && LEStudioEnhance.state().report, null, 120000);
+      await ctx.page.evaluate(() => LEStudioEnhance.set({ light: 60, clean: 0, size: 1 }));
+      await ctx.page.evaluate(() => LEStudioEnhance.result().then(() => null));
+    }
+  },
+  {
     id: 'object remover (12 MP, stand-in model)',
     async setup(ctx) {
       const id = await photoLayer(ctx);
