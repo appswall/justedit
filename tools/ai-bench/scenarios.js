@@ -1,0 +1,234 @@
+/* The AI runs tools/ai-bench/run.js measures. Each: { id, url?, setup(ctx) -> prep | { skip }, run(ctx, prep), check?(ctx, out) -> problem | null }.
+   ctx: { page, base, h, photo (a 4032 x 3024 JPEG), root }. A run returns when the feature has finished and its result is on screen. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const has = (root, rel) => fs.existsSync(path.join(root, rel));
+
+/* The studio with the 12 MP photo as the selected layer. */
+async function photoLayer(ctx) {
+  const { page, h, photo } = ctx;
+  await page.waitForFunction(() => window.LEStudio && window.LEStudio.scene, null, { timeout: 30000 });
+  await page.evaluate(() => window.LEStudio.useSample());
+  await page.waitForFunction(() => window.LEStudio.scene.layers().length > 0);
+  await h.addPhoto(page, photo);
+  const id = await page.evaluate(() => { const c = window.LEStudio, l = c.scene.layers().filter((x) => x.type === 'image').slice(-1)[0]; c.scene.select([l.id]); return l.id; });
+  await page.waitForFunction((i) => { const c = window.LEStudio, l = c.L(i), m = l && c.mem[l.src]; return !!(m && m.canvas); }, id, { timeout: 30000 });
+  await page.waitForTimeout(800);
+  return id;
+}
+/* The layer's on-screen box, inset a little, clipped to the viewport: where the working overlay shows. */
+const layerRegion = (ctx, id) => () => ctx.page.evaluate((i) => {
+  const r = window.LEStudio.scene.screenRect(i), vw = innerWidth, vh = innerHeight;
+  const x = Math.max(0, r.x + r.width * 0.1), y = Math.max(0, r.y + r.height * 0.1), x2 = Math.min(vw, r.x + r.width * 0.9), y2 = Math.min(vh, r.y + r.height * 0.6);
+  return { x, y, width: Math.max(8, x2 - x), height: Math.max(8, y2 - y) };
+}, id);
+/* Wait in the page for a condition, polling (works while the page is busy). */
+const until = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 240000, polling: 100 });
+
+/* A photo of a given size from one of the site's pictures, as a file (for runs that would take minutes at 12 MP). */
+async function sized(ctx, w, hgt) { return ctx.h.makeJpeg(ctx.page.context().browser(), ctx.base, w, hgt, 'aib-' + w + 'x' + hgt + '.jpg'); }
+async function photoOf(ctx, file) {
+  const { page, h } = ctx;
+  await page.waitForFunction(() => window.LEStudio && window.LEStudio.scene, null, { timeout: 30000 });
+  await page.evaluate(() => window.LEStudio.useSample());
+  await page.waitForFunction(() => window.LEStudio.scene.layers().length > 0);
+  await h.addPhoto(page, file);
+  const id = await page.evaluate(() => { const c = window.LEStudio, l = c.scene.layers().filter((x) => x.type === 'image').slice(-1)[0]; c.scene.select([l.id]); return l.id; });
+  await page.waitForFunction((i) => { const c = window.LEStudio, l = c.L(i), m = l && c.mem[l.src]; return !!(m && m.canvas); }, id, { timeout: 30000 });
+  await page.waitForTimeout(800);
+  return id;
+}
+/* A full-screen editor's stage (the photo workspace or the background editor). */
+const stageRegion = (ctx, sel) => () => ctx.page.evaluate((q) => {
+  const r = document.querySelector(q).getBoundingClientRect();
+  return { x: r.x + r.width * 0.15, y: r.y + r.height * 0.15, width: r.width * 0.7, height: r.height * 0.4 };
+}, sel);
+/* Hugging Face answers with the local copy of a model (the bench otherwise refuses every outside host). */
+async function serveHF(ctx, match, rel) {
+  const file = path.join(ctx.root, rel);
+  await ctx.page.context().route('https://huggingface.co/**', (r) => match.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'application/octet-stream', body: fs.readFileSync(file), headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 404, body: 'no' }));
+}
+/* A stand-in worker for a model that is not on disk: it answers the engine's messages after `ms`, so everything the page
+   does around the model is real. reply(msg) -> [payload, transfer]. Installed before the module makes its worker. */
+async function fakeWorker(page, match, ms, replyFn) {
+  await page.evaluate(([src, ms, fn]) => {
+    const Real = window.__RealWorker || window.Worker, reply = new Function('m', 'return (' + fn + ')(m)');
+    window.__RealWorker = Real;
+    window.Worker = function (url, o) {
+      if (!new RegExp(src).test(String(url))) return new Real(url, o);
+      const me = { onmessage: null, onerror: null, terminate() { me.dead = true; }, addEventListener(t, f) { if (t === 'message') me.onmessage = f; }, removeEventListener() {} };
+      me.postMessage = (m) => setTimeout(() => { if (me.dead) return; const r = reply(m); if (r && me.onmessage) me.onmessage({ data: r[0] }); }, m.type === 'init' ? 50 : ms);
+      return me;
+    };
+  }, [match.source, ms, replyFn.toString()]);
+}
+
+module.exports = [
+  {
+    id: 'cutout (Quick model)',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/u2netp.onnx')) return { skip: 'assets/models/u2netp.onnx not on disk' };
+      const id = await photoLayer(ctx);
+      /* the model is fetched once before the measured run, as on a second use */
+      await ctx.page.evaluate(() => LE.lazy('/assets/js/le-bgremove.js').then(() => LE.bgRemove.prefetch('u2netp')));
+      return { id, region: layerRegion(ctx, id) };
+    },
+    run: (ctx, p) => ctx.page.evaluate((id) => LEStudioCutout.run(id, { quiet: true, model: 'u2netp', confirmed: true }), p.id),
+    check: (ctx, out) => out && out.asset ? null : 'no cut-out made'
+  },
+  {
+    id: 'cutout touch-up: Refine hair',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/u2netp.onnx')) return { skip: 'assets/models/u2netp.onnx not on disk' };
+      const id = await photoLayer(ctx);
+      const ok = await ctx.page.evaluate((i) => LEStudioCutout.run(i, { quiet: true, model: 'u2netp', confirmed: true }), id);
+      if (!ok) return { skip: 'no cut-out to touch up' };
+      await ctx.page.evaluate((i) => LE.lazy('/assets/js/le-cutout-kit.js').then(() => LE.lazy('/assets/js/le-studio-cutout-tools.js')).then(() => LEStudioCutoutTools.open(i, 'edges')), id);
+      await until(ctx.page, () => window.LEStudioCutoutTools.state() && window.LEStudioCutoutTools.state().tool === 'edges' && !window.LEStudioCutoutTools.state().busy, null, 30000);
+      await ctx.page.waitForTimeout(1500);
+      return { id, region: layerRegion(ctx, id) };
+    },
+    run: async (ctx) => {
+      await ctx.page.evaluate(() => LEStudio.cmd('cutk:matte'));
+      return ctx.page.evaluate(() => LEStudioCutoutTools.apply());
+    }
+  },
+  {
+    id: 'background editor (open + run)',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/u2netp.onnx')) return { skip: 'assets/models/u2netp.onnx not on disk' };
+      const id = await photoLayer(ctx);
+      await ctx.page.evaluate(() => LE.lazy('/assets/js/le-bgremove.js').then(() => LE.bgRemove.prefetch('u2netp')));
+      await ctx.page.evaluate(() => { try { localStorage.setItem('le-cutout-model', '"u2netp"'); } catch (e) { /* */ } });
+      return { id };
+    },
+    run: async (ctx, p) => {
+      await ctx.page.evaluate((id) => { window.__ed = LEStudioCutout.editor({ layer: id }); }, p.id);
+      await until(ctx.page, () => window.LEStudioCutoutEditor && LEStudioCutoutEditor.state().open && LEStudioCutoutEditor.state().ready && !LEStudioCutoutEditor.state().busy);
+    }
+  },
+  {
+    id: 'text behind subject',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/u2netp.onnx')) return { skip: 'assets/models/u2netp.onnx not on disk' };
+      const id = await photoLayer(ctx);
+      await ctx.page.evaluate(() => LE.lazy('/assets/js/le-bgremove.js').then(() => LE.bgRemove.prefetch('u2netp')));
+      return { id, region: layerRegion(ctx, id) };
+    },
+    run: async (ctx) => {
+      await ctx.page.evaluate(() => window.LEStudio.cmd('photoTextBehind'));
+      await until(ctx.page, () => document.querySelector('.sxtb-posbtn') && !document.querySelector('.sxtb-bar'));
+    }
+  },
+  {
+    id: 'upscale Standard 2x (1600x1200)',
+    async setup(ctx) {
+      const id = await photoOf(ctx, await sized(ctx, 1600, 1200));
+      await ctx.page.evaluate(() => LE.modules.need('upscale'));
+      await ctx.page.evaluate(() => window.LEStudio.openPanel('apps', { app: 'upscale' }));
+      await until(ctx.page, () => document.querySelector('.sxu-go'), null, 30000);
+      await ctx.page.evaluate(() => { const S = window.LEStudioUpscale.state; S.factor = 2; S.method = 'classic'; window.LEStudio.renderPanel(true); });
+      await ctx.page.waitForTimeout(600);
+      return { id, region: layerRegion(ctx, id) };
+    },
+    run: async (ctx) => {
+      await ctx.page.evaluate(() => document.querySelector('.sxu-go').click());
+      await until(ctx.page, () => window.LEStudioUpscale.state.result && !window.LEStudioUpscale.state.job);
+    }
+  },
+  {
+    id: 'upscale AI 2x (480x360)',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/upscale/realesr-general-x4v3.onnx')) return { skip: 'the upscale model is not on disk' };
+      await serveHF(ctx, /x4v3|general/, 'assets/models/upscale/realesr-general-x4v3.onnx');
+      const id = await photoOf(ctx, await sized(ctx, 480, 360));
+      await ctx.page.evaluate(() => LE.modules.need('upscale'));
+      await ctx.page.evaluate(() => window.LEStudio.openPanel('apps', { app: 'upscale' }));
+      await until(ctx.page, () => document.querySelector('.sxu-go'), null, 30000);
+      await ctx.page.evaluate(() => { const S = window.LEStudioUpscale.state; S.factor = 2; S.method = 'ai'; window.LEStudio.renderPanel(true); });
+      /* the model is downloaded and checked before the measured run */
+      await ctx.page.evaluate(() => LE.upscale.status && LE.upscale.prefetch ? LE.upscale.prefetch() : null).catch(() => {});
+      await ctx.page.waitForTimeout(600);
+      return { id, region: layerRegion(ctx, id) };
+    },
+    run: async (ctx) => {
+      await ctx.page.evaluate(() => document.querySelector('.sxu-go').click());
+      await until(ctx.page, () => (window.LEStudioUpscale.state.result || window.LEStudioUpscale.state.error) && !window.LEStudioUpscale.state.job, null, 400000);
+      const err = await ctx.page.evaluate(() => window.LEStudioUpscale.state.error && window.LEStudioUpscale.state.error.message);
+      if (err) throw new Error(err);
+    }
+  },
+  {
+    id: 'enhance photo (Quick, 1x, 640x480)',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/upscale/realesr-general-x4v3.onnx')) return { skip: 'the upscale model is not on disk' };
+      await serveHF(ctx, /x4v3|general/, 'assets/models/upscale/realesr-general-x4v3.onnx');
+      const id = await photoOf(ctx, await sized(ctx, 640, 480));
+      return { id, region: stageRegion(ctx, '.bench-stage') };
+    },
+    run: async (ctx) => {
+      await ctx.page.evaluate(() => window.LEStudio.cmd('enhancePhoto'));
+      await until(ctx.page, () => window.LEStudioEnhance && LEStudioEnhance.state().open && LEStudioEnhance.state().status, null, 60000);
+      await ctx.page.evaluate(() => LEStudioEnhance.set({ light: 40, clean: 100, size: 1, tier: 'quick' }));
+      const r = await ctx.page.evaluate(() => LEStudioEnhance.run());
+      if (!r) throw new Error('no result: ' + await ctx.page.textContent('.bench-status'));
+      await ctx.page.evaluate(() => LEStudioEnhance.result());
+    },
+    /* the stage only exists once the editor is open: measure the overlay from the run's start anyway */
+    regionLate: true
+  },
+  {
+    id: 'object remover (12 MP, stand-in model)',
+    async setup(ctx) {
+      const id = await photoLayer(ctx);
+      const { page } = ctx;
+      await page.evaluate(() => LE.modules.need('inpaintlib'));
+      await page.evaluate(() => LE.lazy('/assets/js/le-model-fetch.js'));
+      await page.evaluate(() => {
+        LE.inpaint.status = () => Promise.resolve({ quick: { state: 'ready', why: '', downloadBytes: 0, modelBytes: 0, cached: true }, best: { state: 'unsupported', why: 'no graphics card', downloadBytes: 0, modelBytes: 0, cached: false } });
+        const g = LE.modelFetch.get; LE.modelFetch.get = (e, o) => /inpaint/.test(e.key || '') ? Promise.resolve({ buf: new ArrayBuffer(8), cached: true }) : g(e, o);
+      });
+      /* the model's answer: the hole filled with grey, the rest see-through (what the worker sends back) */
+      await fakeWorker(page, /le-inpaint-worker/, 1500, function (m) {
+        if (m.type !== 'fill') return [{ id: m.id, ok: true }];
+        const d = new Uint8ClampedArray(m.data), mk = new Uint8Array(m.mask), out = new Uint8ClampedArray(d.length);
+        for (let i = 0; i < mk.length; i++) if (mk[i]) { out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = 128; out[i * 4 + 3] = 255; }
+        return [{ id: m.id, ok: true, width: m.width, height: m.height, data: out.buffer }];
+      });
+      await page.evaluate(() => window.LEStudio.cmd('eraseObjects'));
+      await until(page, () => window.LEStudioEraser && window.LEStudioEraser.state().open && window.LEStudioEraser.state().status, null, 30000);
+      await page.evaluate(() => { const s = LEStudioEraser.state().size; LEStudioEraser.set({ size: 90 }); LEStudioEraser.stroke([[s[0] * 0.3, s[1] * 0.4], [s[0] * 0.5, s[1] * 0.45], [s[0] * 0.6, s[1] * 0.55]]); });
+      await page.waitForTimeout(800);
+      return { id, stub: true, region: stageRegion(ctx, '.bench-stage') };
+    },
+    run: async (ctx) => {
+      await ctx.page.evaluate(() => LEStudioEraser.remove());
+      await until(ctx.page, () => !LEStudioEraser.state().busy && LEStudioEraser.state().removed);
+    }
+  },
+  {
+    id: 'depth map (12 MP)',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/maps/depth_anything_v2_small_q4.onnx')) return { skip: 'depth model not on disk' };
+      const id = await photoLayer(ctx);
+      await ctx.page.evaluate(() => LE.lazy('/assets/js/le-maps.js'));
+      return { id, region: layerRegion(ctx, id) };
+    },
+    run: (ctx, p) => ctx.page.evaluate((id) => LE.maps.generate(window.LEStudio.scene, id, 'depth'), p.id)
+  },
+  {
+    id: 'face maps (12 MP)',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/maps/face_landmarks.onnx')) return { skip: 'face models not on disk' };
+      const id = await photoLayer(ctx);
+      await ctx.page.evaluate(() => LE.lazy('/assets/js/le-maps.js'));
+      return { id, region: layerRegion(ctx, id) };
+    },
+    run: (ctx, p) => ctx.page.evaluate((id) => LE.maps.generate(window.LEStudio.scene, id, 'face'), p.id)
+  }
+];
+module.exports.photoLayer = photoLayer;
+module.exports.until = until;
+module.exports.layerRegion = layerRegion;

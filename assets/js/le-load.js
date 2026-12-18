@@ -410,15 +410,31 @@
       .map(function (x) { return x.m; });
   }
   function idle(fn, t) { if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: t || 2000 }); else setTimeout(fn, 250); }
+  /* While an AI job runs (LE.modules.hold), the warm-up waits: each file it adds is a script to run and a style sheet that
+     makes the browser restyle the whole page, long tasks on a phone's busy thread just when its working animation and
+     progress should move. It carries on a moment after the last job ends. */
+  var holds = 0, held = null;
   function runWarm() {
     if (warm.done) return;
+    if (holds > 0) { held = runWarm; return; }
     var why = canWarm();
     if (why) { warm.skipped = why; return; }
     var next = warmOrder().filter(function (m) { return !m.p && (m.tries || 0) < 2; })[0];
     if (!next) { warm.done = true; return; }
     idle(function () {
+      if (holds > 0) { held = runWarm; return; }
       warmNeed(next.id).then(function () { idle(runWarm, 3000); }, function () { idle(runWarm, 3000); });
     }, 3000);
+  }
+  function hold() {
+    holds++;
+    var on = true;
+    return function release() {
+      if (!on) return;
+      on = false;
+      holds = Math.max(0, holds - 1);
+      if (!holds && held) { var f = held; held = null; setTimeout(function () { if (!holds) idle(f, 3000); else held = f; }, 1500); }
+    };
   }
   /* Starts on the first pointer, key or touch after the app is interactive, or a few seconds after it, whichever is first. */
   function scheduleWarm() {
@@ -472,6 +488,9 @@
     need: need,
     /* need(id) for something nobody is waiting for yet (idle, hover): no pressed control shows a wait for it. */
     warm: warmNeed,
+    /* hold() -> release(): no background warm-up until every hold is released (an AI job running; see runWarm). */
+    hold: hold,
+    holding: function () { return holds; },
     /* need(ids...) for several; resolves when all are there. */
     needAll: function (ids) { return Promise.all(list(ids).map(need)); },
     forDoc: forDoc,
