@@ -149,11 +149,43 @@
 
   async function drop(m) { var s = sessions[m.name]; delete sessions[m.name]; if (s && s.release) { try { await s.release(); } catch (e) { /* ignore */ } } return {}; }
 
+  /* The page's preparation (le-ocr-paddle.js prepare), here: draw the page on white, flatten shading, straighten skew over
+     0.5 degrees, and make the line finder's input, with the very functions the page uses (that file, loaded in its
+     maths-only mode). -> the prepared page as a picture, the finder's RGBA and what was done. */
+  function prep(m) {
+    if (!self.LEOcrPrep) importScripts('le-ocr-paddle.js');
+    var P = self.LEOcrPrep, w = m.w, h = m.h, c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+    x.drawImage(m.bitmap, 0, 0, w, h);
+    if (m.bitmap.close) m.bitmap.close();
+    var stats = { skew: 0, flattened: false, rot: null };
+    if (m.prep !== 'none') {
+      var im = x.getImageData(0, 0, w, h);
+      var fl = P.flattenShading(im.data, w, h, 40);
+      stats.flattened = fl.flattened;
+      if (fl.flattened) x.putImageData(im, 0, 0);
+      var deg = P.estimateSkew(P.greyOf(im.data, w * h), w, h);
+      if (Math.abs(deg) > 0.5) {
+        var t = new OffscreenCanvas(w, h); t.getContext('2d').drawImage(c, 0, 0);
+        x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+        x.save(); x.translate(w / 2, h / 2); x.rotate(deg * Math.PI / 180); x.drawImage(t, -w / 2, -h / 2); x.restore();
+        t.width = t.height = 1;
+        stats.skew = deg; stats.rot = { a: deg * Math.PI / 180, cx: w / 2, cy: h / 2 };
+      }
+    }
+    var dc = new OffscreenCanvas(m.ds.w, m.ds.h), dx = dc.getContext('2d', { willReadFrequently: true });
+    dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
+    dx.drawImage(c, 0, 0, m.ds.w, m.ds.h);
+    var det = dx.getImageData(0, 0, m.ds.w, m.ds.h).data, bmp = c.transferToImageBitmap();
+    return { bitmap: bmp, det: det, stats: stats, transfer: [bmp, det.buffer] };
+  }
+
   self.onmessage = async function (e) {
     var m = e.data, id = m.id;
     try {
       var r;
-      if (m.type === 'init') r = await init(m);
+      if (m.type === 'prep') r = prep(m);
+      else if (m.type === 'init') r = await init(m);
       else if (m.type === 'session') r = await session(m);
       else if (m.type === 'det') r = await det(m);
       else if (m.type === 'rec') r = await rec(m);

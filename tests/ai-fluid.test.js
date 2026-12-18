@@ -320,4 +320,36 @@ cases['every studio AI progress bar moves by transform and opacity only (the com
   h.assert.equal(bad.length, 0, 'progress bars moved by something other than transform or opacity: ' + bad.join(' | '));
 };
 
+cases['text reading: the page is prepared in the reader\'s worker (shading, skew, the line finder\'s input), the same pixels as on the page'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/', 'desktop');
+  await page.waitForFunction(() => window.LE && LE.lazy && window.LEStudio, null, { timeout: 20000 });
+  await page.evaluate(() => LE.lazy('/assets/js/le-ocr-paddle.js'));
+  const r = await page.evaluate(async () => {
+    /* a shaded, tilted page of text: the preparation flattens it and turns it straight */
+    const c = document.createElement('canvas'); c.width = 2400; c.height = 3200; const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 2400, 3200); g.addColorStop(0, '#f4f1ea'); g.addColorStop(1, '#8c877c'); x.fillStyle = g; x.fillRect(0, 0, 2400, 3200);
+    x.save(); x.translate(1200, 1600); x.rotate(2.2 * Math.PI / 180); x.translate(-1200, -1600); x.fillStyle = '#1a1a1a'; x.font = '42px serif';
+    for (let i = 0; i < 52; i++) x.fillText('The quick brown fox jumps over the lazy dog ' + i + ' and keeps on running', 160, 200 + i * 56);
+    x.restore();
+    const big = []; const gi = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (a, b, w, hh) { if (w * hh > 2e6) big.push(w + 'x' + hh); return gi.apply(this, arguments); };
+    const off = await LE.ocrPaddle._prep.worker(c, {}, 1280);
+    CanvasRenderingContext2D.prototype.getImageData = gi;
+    const on = LE.ocrPaddle._prep.page(c, {});
+    const a = off.canvas.getContext('2d').getImageData(0, 0, off.canvas.width, off.canvas.height).data, b = on.canvas.getContext('2d').getImageData(0, 0, on.canvas.width, on.canvas.height).data;
+    let diff = a.length === b.length ? 0 : -1; if (!diff) for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+    /* the line finder's input, as the page makes it */
+    const dc = document.createElement('canvas'); dc.width = off.ds.w; dc.height = off.ds.h; const dx = dc.getContext('2d', { willReadFrequently: true }); dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high'; dx.drawImage(on.canvas, 0, 0, dc.width, dc.height);
+    const dd = dx.getImageData(0, 0, dc.width, dc.height).data; let ddiff = 0; for (let i = 0; i < dd.length; i++) if (dd[i] !== off.det[i]) ddiff++;
+    const p1 = off.toSrc(100, 100), p2 = on.toSrc(100, 100);
+    return { diff, ddiff, skew: [off.skew, on.skew], flat: [off.flattened, on.flattened], big, map: [p1, p2] };
+  });
+  h.assert(r.skew[0] !== 0 && r.skew[0] === r.skew[1] && r.flat[0] === true && r.flat[1] === true, 'shading flattened and skew found the same way: ' + JSON.stringify(r));
+  h.assert.equal(r.diff, 0, 'prepared page values that differ between the worker and the page');
+  h.assert.equal(r.ddiff, 0, 'line finder input values that differ');
+  h.assert.equal(JSON.stringify(r.map[0]), JSON.stringify(r.map[1]), 'the same way back to the source');
+  h.assert.equal(r.big.length, 0, 'the page read no large picture: ' + r.big.join(', '));
+  h.assert.noErrors(page, [/ERR_FAILED/, /status of 404/]);
+};
+
 module.exports = cases;

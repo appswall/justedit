@@ -218,6 +218,25 @@ module.exports = [
       await until(ctx.page, () => !LEStudioEraser.state().busy && LEStudioEraser.state().removed);
     }
   },
+  /* Text reading's page preparation (PaddleOCR) on a 9 MP scan, the step before the line finder: on the page (the way it was
+     before) and in the reader's worker. The models are not needed for this step. */
+  ...['page', 'worker'].map((where) => ({
+    id: 'text reading: prepare 9 MP (' + where + ')',
+    async setup(ctx) {
+      await ctx.page.waitForFunction(() => window.LE && LE.lazy && window.LEStudio, null, { timeout: 30000 });
+      await ctx.page.evaluate(() => LE.lazy('/assets/js/le-ocr-paddle.js'));
+      await ctx.page.evaluate(() => {
+        const c = document.createElement('canvas'); c.width = 2600; c.height = 3460; const x = c.getContext('2d');
+        const g = x.createLinearGradient(0, 0, 2600, 3460); g.addColorStop(0, '#f4f1ea'); g.addColorStop(1, '#8c877c'); x.fillStyle = g; x.fillRect(0, 0, 2600, 3460);
+        x.save(); x.translate(1300, 1730); x.rotate(1.8 * Math.PI / 180); x.translate(-1300, -1730); x.fillStyle = '#1a1a1a'; x.font = '44px serif';
+        for (let i = 0; i < 56; i++) x.fillText('A shaded, tilted page of text to read, line ' + i, 160, 200 + i * 58);
+        x.restore(); window.__scan = c;
+        if (LE.ocrPaddle._prep) return LE.ocrPaddle._prep.worker(document.createElement('canvas'), {}, 1280).catch(() => null);   /* the worker started */
+      });
+      return {};
+    },
+    run: (ctx) => ctx.page.evaluate((w) => w === 'worker' ? LE.ocrPaddle._prep.worker(window.__scan, {}, 1280).then(() => null) : Promise.resolve(LE.ocrPaddle._prep ? LE.ocrPaddle._prep.page(window.__scan, {}) : null).then(() => null), where)
+  })),
   {
     id: 'depth map (12 MP)',
     async setup(ctx) {
