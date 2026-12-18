@@ -206,6 +206,9 @@
     for (var i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] > 100 ? 255 : 0;
     return out;
   }
+  /* Where a worker can draw (OffscreenCanvas), the parts go to it as pictures (le-inpaint-worker.js): the page reads none
+     of a part's pixels (up to 9 MP each). window.LE_INPAINT_ON_PAGE keeps the old way. */
+  function pictures() { return typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function' && !window.LE_INPAINT_ON_PAGE; }
   function maskCanvas(m) {
     var c = canvasOf(m.width, m.height), x = c.getContext('2d'), im = x.createImageData(m.width, m.height);
     for (var i = 0; i < m.data.length; i++) im.data[i * 4 + 3] = m.data[i];
@@ -235,20 +238,40 @@
       await load(t, function (q) { say(q.stage === 'start' ? q : { stage: 'download', loaded: q.loaded, total: q.total, fraction: q.fraction, cached: q.cached }); }, signal);
       var edge = Math.max(2, Math.round(Math.max(W, H) * 0.0022));   /* the painted line plus a hair, so no outline of the object is left */
       var list = C.regions(m.data, m.width, m.height, { W: W, H: H, min: MODEL_SIDE, grow: edge * 2 });
-      var mcv = maskCanvas(m), sx = m.width / W, sy = m.height / H;
+      var mcv = maskCanvas(m), sx = m.width / W, sy = m.height / H, pics = pictures(), sent = false;
       for (var k = 0; k < list.length; k++) {
         if (signal && signal.aborted) throw cancelled();
         say({ stage: 'fill', part: k + 1, parts: list.length, fraction: k / list.length });
         var v = list[k].view, q = Math.min(1, Math.sqrt(MAX_VIEW / (v.w * v.h))), w = Math.max(1, Math.round(v.w * q)), h = Math.max(1, Math.round(v.h * q));
-        var part = canvasOf(w, h), px = part.getContext('2d', { willReadFrequently: true });
-        px.imageSmoothingQuality = 'high';
-        px.drawImage(cv, v.x, v.y, v.w, v.h, 0, 0, w, h);
-        var img = px.getImageData(0, 0, w, h), mk = C.grow(maskPart(mcv, sx, sy, v, w, h), w, h, Math.max(1, Math.round(edge * q)));
-        var res = await call('fill', { width: w, height: h, data: img.data.buffer, mask: mk.buffer, feather: Math.max(1, Math.round(edge * q)) }, [img.data.buffer, mk.buffer]);
-        var out = canvasOf(w, h);
-        out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(res.data), w, h), 0, 0);
+        var res, out, b;
+        if (pics) {
+          /* pictures to the worker: it draws, reads, grows and fills exactly as below, lays the fill on its copy of the photo
+             the same way, and gives back the finished patch around the hole */
+          var msg = { width: w, height: h, rect: [v.x, v.y, v.w, v.h], mrect: [v.x * sx, v.y * sy, v.w * sx, v.h * sy], grow: Math.max(1, Math.round(edge * q)), feather: Math.max(1, Math.round(edge * q)), last: k === list.length - 1 };
+          msg.mask = await createImageBitmap(mcv);
+          if (!sent) { msg.photo = await createImageBitmap(cv); sent = true; }
+          res = await call('fill', msg, [msg.mask].concat(msg.photo ? [msg.photo] : []));
+          if (res.patch) {
+            /* the worker laid the fill on the photo already: the finished patch goes in as it is, and is what undo keeps */
+            var pw = res.patch.width, ph = res.patch.height;
+            undo.push({ x: res.at[0], y: res.at[1], before: x.getImageData(res.at[0], res.at[1], pw, ph) });
+            x.save(); x.globalCompositeOperation = 'copy'; x.beginPath(); x.rect(res.at[0], res.at[1], pw, ph); x.clip();
+            x.drawImage(res.patch, res.at[0], res.at[1]);
+            x.restore();
+            res.patch.close();
+          }
+          continue;
+        } else {
+          var part = canvasOf(w, h), px = part.getContext('2d', { willReadFrequently: true });
+          px.imageSmoothingQuality = 'high';
+          px.drawImage(cv, v.x, v.y, v.w, v.h, 0, 0, w, h);
+          var img = px.getImageData(0, 0, w, h), mk = C.grow(maskPart(mcv, sx, sy, v, w, h), w, h, Math.max(1, Math.round(edge * q)));
+          res = await call('fill', { width: w, height: h, data: img.data.buffer, mask: mk.buffer, feather: Math.max(1, Math.round(edge * q)) }, [img.data.buffer, mk.buffer]);
+          out = canvasOf(w, h);
+          out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(res.data), w, h), 0, 0);
+          b = box(new Uint8ClampedArray(res.data), w, h);
+        }
         /* only the hole's own box is kept for undo, and only painted pixels are drawn over */
-        var b = box(new Uint8ClampedArray(res.data), w, h);
         if (b) {
           var X = Math.max(0, Math.floor(v.x + b.x / q) - 1), Y = Math.max(0, Math.floor(v.y + b.y / q) - 1);
           var X2 = Math.min(W, Math.ceil(v.x + (b.x + b.w) / q) + 1), Y2 = Math.min(H, Math.ceil(v.y + (b.y + b.h) / q) + 1);
@@ -259,11 +282,13 @@
           if (q === 1) x.drawImage(out, v.x, v.y); else x.drawImage(out, 0, 0, w, h, v.x, v.y, v.w, v.h);
           x.restore();
         }
+        if (out && out.close) out.close();
       }
       say({ stage: 'fill', part: list.length, parts: list.length, fraction: 1 });
       return { tier: p.tier, note: p.note, ms: Math.round(performance.now() - t0), undo: undo };
     } catch (e) {
       undo.reverse().forEach(function (u) { x.putImageData(u.before, u.x, u.y); });
+      if (worker) try { worker.postMessage({ type: 'forget' }); } catch (e0) { /* gone */ }   /* the photo the worker kept for the parts */
       if (isAbort(e) || (signal && signal.aborted)) throw cancelled();
       if (!e.code) e.code = /memory|allocation/i.test((e && e.message) || '') ? 'memory' : 'engine';
       if (e.code === 'memory' || e.code === 'engine') kill(e);

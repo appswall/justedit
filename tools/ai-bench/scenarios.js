@@ -92,7 +92,7 @@ module.exports = [
     },
     run: async (ctx) => {
       await ctx.page.evaluate(() => LEStudio.cmd('cutk:matte'));
-      return ctx.page.evaluate(() => LEStudioCutoutTools.apply());
+      return ctx.page.evaluate(() => LEStudioCutoutTools.apply().then(() => null));
     }
   },
   {
@@ -191,13 +191,8 @@ module.exports = [
         LE.inpaint.status = () => Promise.resolve({ quick: { state: 'ready', why: '', downloadBytes: 0, modelBytes: 0, cached: true }, best: { state: 'unsupported', why: 'no graphics card', downloadBytes: 0, modelBytes: 0, cached: false } });
         const g = LE.modelFetch.get; LE.modelFetch.get = (e, o) => /inpaint/.test(e.key || '') ? Promise.resolve({ buf: new ArrayBuffer(8), cached: true }) : g(e, o);
       });
-      /* the model's answer: the hole filled with grey, the rest see-through (what the worker sends back) */
-      await fakeWorker(page, /le-inpaint-worker/, 1500, function (m) {
-        if (m.type !== 'fill') return [{ id: m.id, ok: true }];
-        const d = new Uint8ClampedArray(m.data), mk = new Uint8Array(m.mask), out = new Uint8ClampedArray(d.length);
-        for (let i = 0; i < mk.length; i++) if (mk[i]) { out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = 128; out[i * 4 + 3] = 255; }
-        return [{ id: m.id, ok: true, width: m.width, height: m.height, data: out.buffer }];
-      });
+      /* the real worker, with a stand-in engine in place of onnxruntime (tests/fixtures/ai/fake-ort.js): only the model is not real */
+      await page.context().route('**/assets/vendor/ort/ort.wasm.min.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(ctx.root, 'tests/fixtures/ai/fake-ort.js')) }));
       await page.evaluate(() => window.LEStudio.cmd('eraseObjects'));
       await until(page, () => window.LEStudioEraser && window.LEStudioEraser.state().open && window.LEStudioEraser.state().status, null, 30000);
       await page.evaluate(() => { const s = LEStudioEraser.state().size; LEStudioEraser.set({ size: 90 }); LEStudioEraser.stroke([[s[0] * 0.3, s[1] * 0.4], [s[0] * 0.5, s[1] * 0.45], [s[0] * 0.6, s[1] * 0.55]]); });
@@ -205,7 +200,7 @@ module.exports = [
       return { id, stub: true, region: stageRegion(ctx, '.bench-stage') };
     },
     run: async (ctx) => {
-      await ctx.page.evaluate(() => LEStudioEraser.remove());
+      await ctx.page.evaluate(() => LEStudioEraser.remove().then(() => null));   /* (its answer holds undo pixels: not sent back here) */
       await until(ctx.page, () => !LEStudioEraser.state().busy && LEStudioEraser.state().removed);
     }
   },
@@ -217,7 +212,7 @@ module.exports = [
       await ctx.page.evaluate(() => LE.lazy('/assets/js/le-maps.js'));
       return { id, region: layerRegion(ctx, id) };
     },
-    run: (ctx, p) => ctx.page.evaluate((id) => LE.maps.generate(window.LEStudio.scene, id, 'depth'), p.id)
+    run: (ctx, p) => ctx.page.evaluate((id) => LE.maps.generate(window.LEStudio.scene, id, 'depth').then(() => null), p.id)
   },
   {
     id: 'face maps (12 MP)',
@@ -227,7 +222,7 @@ module.exports = [
       await ctx.page.evaluate(() => LE.lazy('/assets/js/le-maps.js'));
       return { id, region: layerRegion(ctx, id) };
     },
-    run: (ctx, p) => ctx.page.evaluate((id) => LE.maps.generate(window.LEStudio.scene, id, 'face'), p.id)
+    run: (ctx, p) => ctx.page.evaluate((id) => LE.maps.generate(window.LEStudio.scene, id, 'face').then(() => null), p.id)
   }
 ];
 module.exports.photoLayer = photoLayer;

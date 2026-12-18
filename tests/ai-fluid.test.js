@@ -230,4 +230,57 @@ cases['the working overlay\'s files arrive at an idle moment once an AI tool is 
   h.assert.noErrors(page);
 };
 
+/* the real object remover worker with onnxruntime replaced (tests/fixtures/ai/fake-ort.js): only the model is not real */
+async function fakeEngine(page) {
+  await page.context().route('**/assets/vendor/ort/ort.wasm.min.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'tests/fixtures/ai/fake-ort.js')) }));
+}
+cases['object remover: the parts go to the worker as pictures and the finished patch comes back, the same photo as on the page, and Undo restores it'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/', 'desktop');
+  await fakeEngine(page);
+  await page.waitForFunction(() => window.LE && LE.modules && window.LEStudio && LEStudio.scene, null, { timeout: 20000 });
+  await page.evaluate(() => LE.modules.need('inpaintlib'));
+  await page.evaluate(() => LE.lazy('/assets/js/le-model-fetch.js'));
+  const r = await page.evaluate(async () => {
+    LE.inpaint.status = () => Promise.resolve({ quick: { state: 'ready', why: '', downloadBytes: 0, modelBytes: 0, cached: true }, best: { state: 'unsupported', why: 'no', downloadBytes: 0, modelBytes: 0, cached: false } });
+    const g = LE.modelFetch.get; LE.modelFetch.get = (e, o) => /inpaint/.test(e.key || '') ? Promise.resolve({ buf: new ArrayBuffer(8), cached: true }) : g(e, o);
+    const im = await createImageBitmap(await (await fetch('/assets/photos/collage/people-07.jpg')).blob());
+    const read = (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const one = async (W, H, paint, limit) => {
+      const photo = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(im, 0, 0, W, H); return c; };
+      const mw = Math.round(W / 4), mh = Math.round(H / 4), md = new Uint8Array(mw * mh); paint(md, mw, mh);
+      const big = []; const gi = CanvasRenderingContext2D.prototype.getImageData;
+      CanvasRenderingContext2D.prototype.getImageData = function (x, y, w, h) { if (w * h > limit) big.push(w + 'x' + h); return gi.apply(this, arguments); };
+      const a = photo(), ra = await LE.inpaint.fill({ canvas: a, mask: { data: md, width: mw, height: mh }, tier: 'quick' });
+      CanvasRenderingContext2D.prototype.getImageData = gi;
+      window.LE_INPAINT_ON_PAGE = true;
+      const b = photo(), rb = await LE.inpaint.fill({ canvas: b, mask: { data: md, width: mw, height: mh }, tier: 'quick' });
+      window.LE_INPAINT_ON_PAGE = false;
+      const da = read(a), db = read(b), d0 = read(photo());
+      let diff = 0, changed = 0, maxd = 0, where = []; for (let i = 0; i < da.length; i++) { if (da[i] !== db[i]) { diff++; maxd = Math.max(maxd, Math.abs(da[i] - db[i])); if (where.length < 6) where.push([((i / 4) | 0) % W, ((i / 4 / W) | 0), i % 4, da[i], db[i]]); } if (da[i] !== d0[i]) changed++; }
+      window.__dbg = { maxd, where, undo: ra.undo.map((u) => [u.x, u.y, u.before.width, u.before.height]) };
+      const x = a.getContext('2d'); ra.undo.slice().reverse().forEach((u) => x.putImageData(u.before, u.x, u.y));
+      const du = read(a); let left = 0; for (let i = 0; i < du.length; i++) if (du[i] !== d0[i]) left++;
+      return { diff, changed, left, big, n: da.length, parts: [ra.undo.length, rb.undo.length], dbg: window.__dbg };
+    };
+    /* a large hole on a 10.8 MP photo: its square is over 9 MP, so it is scaled down for the model and back up */
+    const scaled = await one(3600, 3000, (md, mw, mh) => { for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) if ((x - mw / 2) ** 2 / (mw * 0.3) ** 2 + (y - mh / 2) ** 2 / (mh * 0.3) ** 2 < 1) md[y * mw + x] = 255; }, 9.5e6);
+    /* two small holes far apart: two parts, one after the other */
+    const two = await one(1600, 2400, (md, mw) => { for (let y = 20; y < 40; y++) for (let x = 20; x < 40; x++) md[y * mw + x] = 255; for (let y = 540; y < 560; y++) for (let x = 350; x < 370; x++) md[y * mw + x] = 255; }, 1.6e6);
+    return { scaled, two };
+  });
+  const da0 = (q) => q.n;
+  for (const k of ['scaled', 'two']) {
+    const q = r[k];
+    h.assert(q.changed > 1000, k + ': the fill changed the photo: ' + JSON.stringify(q));
+    /* unscaled: the same bytes; scaled up into the photo, Skia may round its high-quality blend one step differently on a
+       smaller canvas (a few values in a million, never more than 1 of 255) */
+    if (k === 'scaled') h.assert(q.dbg.maxd <= 1 && q.diff < da0(q) * 1e-5, k + ': only rounding differs from the page\'s own fill: ' + JSON.stringify({ diff: q.diff, dbg: q.dbg }));
+    else h.assert.equal(q.diff, 0, k + ': values that differ between the worker\'s patches and the page\'s own fill ' + JSON.stringify(q.dbg));
+    h.assert.equal(q.left, 0, k + ': values Undo did not restore');
+    h.assert.equal(q.big.length, 0, k + ': the page read no part of the photo: ' + q.big.join(', '));
+  }
+  h.assert(r.scaled.parts[0] === 1 && r.two.parts[0] === 2 && r.two.parts[1] === 2, 'one part, then two: ' + JSON.stringify([r.scaled.parts, r.two.parts]));
+  h.assert.noErrors(page, [/ERR_FAILED/, /status of 404/]);
+};
+
 module.exports = cases;
