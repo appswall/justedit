@@ -576,7 +576,10 @@ async function fitCase(browser, base, h, kind, vp) {
   await page.waitForTimeout(200);
   const st = await page.evaluate(() => {
     const wv = document.querySelector('.le-wave.is-own'), q = wv.getBoundingClientRect(), pins = wv.parentNode, pg = window.LEStudio.scene.pageRect(), pr = pins.getBoundingClientRect();
-    const hd = [...document.querySelectorAll('.le-sel [data-h]')].filter((e) => getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.left > 0 && b.top > 0 && b.right < innerWidth && b.bottom < innerHeight)[0];
+    /* a handle under the phone's object toolbar (a bar over the top of the canvas) is not one a finger can reach anyway */
+    const ob = document.getElementById('sx-objrail'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
+    const bar = (r) => !!obr && r.right > obr.left && r.left < obr.right && r.bottom > obr.top && r.top < obr.bottom;
+    const hd = [...document.querySelectorAll('.le-sel [data-h]')].filter((e) => getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.left > 0 && b.top > 0 && b.right < innerWidth && b.bottom < innerHeight && !bar(b))[0];
     const at = hd && document.elementFromPoint(hd.left + hd.width / 2, hd.top + hd.height / 2), mid = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
     return { pe: getComputedStyle(wv).pointerEvents + getComputedStyle(pins).pointerEvents, handle: !hd || !!(at && at.closest('.le-sel')), through: !!mid && !mid.closest('.le-wave, .le-pins'), page: Math.abs(pr.left - pg.left) <= 1 && Math.abs(pr.width - pg.width) <= 1 && Math.abs(pr.height - pg.height) <= 1 && getComputedStyle(pins).overflow === 'hidden' };
   });

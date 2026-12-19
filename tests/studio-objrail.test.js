@@ -1,5 +1,6 @@
 'use strict';
-/* The phone's object toolbar (le-studio-objrail.js): a labelled column on the canvas's left edge while something is selected,
+/* The phone's object toolbar (le-studio-objrail.js): a labelled bar while something is selected (a row across the top of the
+   canvas when the phone is upright, a column on the left edge when it is on its side),
    with Delete, Duplicate, Effects, Opacity, Forward, Back, Lock and Layers, and the layered Effects list (select, hide and
    show, remove, reorder Expert effects). 390x844 and 360x740 with touch, landscape, dark; desktop never shows it. */
 const cases = {};
@@ -37,7 +38,7 @@ async function openEffects(page) {
 ['phone', 'small'].forEach((vp) => {
   const tag = vp === 'phone' ? '390x844' : '360x740';
 
-  cases[tag + ' object toolbar: shows on a selection, every button labelled and a real target, beside the page, gone when nothing is selected'] = async ({ browser, base, h }) => {
+  cases[tag + ' object toolbar: shows on a selection as a row under the header, every button labelled and a real target, above the page, gone when nothing is selected'] = async ({ browser, base, h }) => {
     const { page, id } = await setup(h, browser, base, vp);
     h.assert(await page.locator('#sx-objrail').isHidden(), 'hidden before anything is selected');
     await tapLayer(page, id);
@@ -45,7 +46,7 @@ async function openEffects(page) {
       const rail = document.getElementById('sx-objrail'), stage = document.getElementById('sx-stage');
       const rr = rail.getBoundingClientRect(), sr = stage.getBoundingClientRect();
       const btns = [...rail.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return { cmd: b.dataset.cmd || b.dataset.orail, label: (b.querySelector('span') || {}).textContent || '', w: r.width, h: r.height, full: b.querySelector('span').scrollWidth <= b.querySelector('span').clientWidth + 1 }; });
-      return { btns, rr: { l: rr.left, r: rr.right, t: rr.top, b: rr.bottom }, sr: { l: sr.left, t: sr.top, b: sr.bottom }, fitLeft: window.LEStudio.S.fitLeft };
+      return { btns, rr: { l: rr.left, r: rr.right, t: rr.top, b: rr.bottom }, sr: { l: sr.left, t: sr.top, b: sr.bottom }, fitLeft: window.LEStudio.S.fitLeft, fitTop: window.LEStudio.S.fitTop, top: rail.classList.contains('is-top'), orient: rail.getAttribute('aria-orientation') };
     });
     const cmds = info.btns.map((b) => b.cmd);
     ['del', 'dup', 'objFx', 'opacity', 'order:forward', 'order:backward', 'lock', 'layers', 'fold'].forEach((c) => h.assert(cmds.includes(c), 'has ' + c + ': ' + cmds));
@@ -54,24 +55,35 @@ async function openEffects(page) {
     h.assert(info.btns.every((b) => b.full), 'no label is cut short: ' + JSON.stringify(info.btns.filter((b) => !b.full).map((b) => b.label)));
     h.assert(info.btns.every((b) => b.w >= 44 && b.h >= 40), 'touch targets: ' + JSON.stringify(info.btns.filter((b) => b.w < 44 || b.h < 40)));
     h.assert(info.rr.l >= info.sr.l + 4 && info.rr.t >= info.sr.t && info.rr.b <= info.sr.b + 1, 'inside the canvas area: ' + JSON.stringify(info));
-    h.assert(info.fitLeft >= info.rr.r - info.sr.l, 'the page fits beside the column: ' + info.fitLeft);
-    /* the page itself starts right of the column */
-    const pageLeft = await page.evaluate(() => { const S = window.LEStudio; const r = S.scene.screenRect(S.scene.layers().find((l) => l.type === 'image').id); return r.left; });
-    h.assert(pageLeft >= info.rr.r, 'the page is not under the column: page ' + pageLeft + ' column ' + info.rr.r);
+    h.assert(info.top && info.orient === 'horizontal', 'upright: a row across the top: ' + JSON.stringify(info));
+    h.assert(info.rr.t - info.sr.t <= 16, 'the row sits just under the header: ' + JSON.stringify(info.rr));
+    h.assert(info.fitTop >= info.rr.b - info.sr.t && !info.fitLeft, 'the page fits below the row, full width: ' + info.fitTop + ' / ' + info.fitLeft);
+    /* the page itself starts below the row and keeps the width of the screen (minus the usual edge) */
+    const pg = await page.evaluate(() => { const S = window.LEStudio; const r = S.scene.screenRect(S.scene.layers().find((l) => l.type === 'image').id); return { t: r.top, l: r.left, w: r.width }; });
+    h.assert(pg.t >= info.rr.b, 'the page is not under the row: page ' + pg.t + ' row ' + info.rr.b);
+    h.assert(pg.l <= 30, 'the page is not pushed sideways: ' + JSON.stringify(pg));
+    /* more buttons than fit: the row swipes sideways (never the page) and every one can be reached */
+    const reach = await page.locator('#sx-objrail').evaluate((r) => { r.scrollLeft = r.scrollWidth; const last = r.querySelector('[data-orail="fold"]').getBoundingClientRect(), rb = r.getBoundingClientRect(); return { ok: last.right <= rb.right + 1 && last.left >= rb.left - 1, more: r.classList.contains('is-more-up') }; });
+    h.assert(reach.ok, 'the last button scrolls into view: ' + JSON.stringify(reach));
+    await page.locator('#sx-objrail').evaluate((r) => { r.scrollLeft = 0; });
+    /* arrow keys move across the row */
+    await page.locator('#sx-objrail [data-cmd="del"]').focus();
+    await page.keyboard.press('ArrowRight');
+    h.assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-cmd')), 'dup', 'ArrowRight moves to the next button');
     h.assert(await h.noOverflow(page), 'no sideways scroll');
     const ink = await h.inkContrast(page, '#sx-objrail [data-cmd="dup"], #sx-objrail [data-cmd="del"]');
     h.assert(ink.length === 2 && ink.every((x) => x.ratio >= 4.5), 'label contrast in light: ' + JSON.stringify(ink));
     /* upright with a tall sheet (More): the column steps aside, and comes back when the sheet closes */
     await h.openPanel(page, 'more');
     await page.waitForFunction(() => document.getElementById('sx-objrail').hidden, null, { timeout: 5000 });
-    h.assert.equal(await page.evaluate(() => window.LEStudio.S.fitLeft), 0, 'no inset while the sheet is up');
+    h.assert(await page.evaluate(() => !window.LEStudio.S.fitLeft && !window.LEStudio.S.fitTop), 'no inset while the sheet is up');
     await page.evaluate(() => window.LEStudio.closePanel());
     await page.waitForFunction(() => !document.getElementById('sx-objrail').hidden, null, { timeout: 5000 });
     /* tap empty canvas: nothing selected, the column goes and the page gets its room back */
     await page.evaluate(() => window.LEStudio.scene.select([]));
     await page.waitForTimeout(300);
     h.assert(await page.locator('#sx-objrail').isHidden(), 'hidden when nothing is selected');
-    h.assert.equal(await page.evaluate(() => window.LEStudio.S.fitLeft), 0, 'inset released');
+    h.assert(await page.evaluate(() => !window.LEStudio.S.fitLeft && !window.LEStudio.S.fitTop), 'inset released');
     h.assert.noErrors(page);
   };
 
@@ -238,6 +250,28 @@ cases['hidden effects survive the project file cleaner and the open design forma
   h.assert.noErrors(page);
 };
 
+cases['390x844 a tall story: the row would cover the page, so the page moves below it; Done gives the room back'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'phone', 'Instagram post');
+  await page.evaluate(() => { const c = window.LEStudio; c.scene.resizePage(1080, 1920); c.fit(); });
+  await page.waitForTimeout(300);
+  const [, t] = await h.addLayers(page, [
+    { type: 'shape', shape: 'rectangle', x: 0, y: 0, w: 1080, h: 1920, fill: { type: 'solid', color: '#1E6B45' } },
+    { type: 'text', text: 'Story time', x: 140, y: 860, w: 800, h: 160, size: 120 }
+  ]);
+  await page.evaluate(() => window.LEStudio.scene.select([]));
+  await page.waitForTimeout(500);
+  const c = await h.centerOf(page, t);
+  await page.touchscreen.tap(c.x, c.y);
+  await page.waitForSelector('#sx-objrail:not([hidden]) .sx-orail-b', { timeout: 15000 });
+  await page.waitForTimeout(700);
+  const g = await page.evaluate(() => { const S = window.LEStudio, r = document.getElementById('sx-objrail').getBoundingClientRect(), p = S.scene.pageRect(); return { railB: r.bottom, pageT: p.top, pageB: p.bottom, vh: innerHeight }; });
+  h.assert(g.pageT >= g.railB, 'the page is below the row: ' + JSON.stringify(g));
+  await page.locator('#sx-objrail [data-cmd="objDone"]').click();
+  await page.waitForTimeout(700);
+  h.assert(await page.evaluate(() => !window.LEStudio.S.fitTop && !window.LEStudio.sel().length), 'Done: nothing selected, no inset');
+  h.assert.noErrors(page);
+};
+
 cases['landscape 740x360 and dark theme: the column stays on screen (short columns when the canvas is short) and reads in both themes'] = async ({ browser, base, h }) => {
   const { page, id } = await setup(h, browser, base, 'small', { viewport: { width: 740, height: 360 }, colorScheme: 'dark' });
   await page.evaluate(() => { try { localStorage.setItem('le-theme', 'dark'); } catch (e) {} document.documentElement.setAttribute('data-theme', 'dark'); });
@@ -253,6 +287,7 @@ cases['landscape 740x360 and dark theme: the column stays on screen (short colum
   });
   h.assert(box.inside, 'every button on screen: ' + JSON.stringify(box));
   h.assert(box.wrap, 'short columns on a short canvas');
+  h.assert(await page.evaluate(() => { const r = document.getElementById('sx-objrail'); return !r.classList.contains('is-top') && r.getAttribute('aria-orientation') === 'vertical' && window.LEStudio.S.fitLeft > 0 && !window.LEStudio.S.fitTop; }), 'on its side: a column on the left, the page beside it');
   h.assert(await page.locator('#sx-objrail [data-cmd="dup"] span').evaluate((s) => s.scrollWidth <= s.clientWidth + 1), 'labels whole');
   /* the glass background is translucent: measure against the stage colour behind it */
   const c = (await h.inkContrast(page, '#sx-objrail [data-cmd="dup"], #sx-objrail [data-cmd="del"]'));
@@ -276,7 +311,8 @@ cases['desktop: no object column (the mini bar stays), and Hide folds the phone 
   await page.waitForTimeout(250);
   h.assert(await page.locator('#sx-objrail').isHidden() && await page.locator('#sx-objrail-tab').isVisible(), 'folded to a tab');
   h.assert.equal((await page.locator('#sx-objrail-tab').textContent()).trim(), 'Tools', 'the tab is labelled');
-  h.assert.equal(await page.evaluate(() => window.LEStudio.S.fitLeft), 0, 'the page has its room back');
+  h.assert(await page.evaluate(() => !window.LEStudio.S.fitLeft && !window.LEStudio.S.fitTop), 'the page has its room back');
+  h.assert(await page.evaluate(() => { const t = document.getElementById('sx-objrail-tab').getBoundingClientRect(), st = document.getElementById('sx-stage').getBoundingClientRect(); return t.top - st.top <= 2 && t.height >= 44 && document.getElementById('sx-objrail-tab').classList.contains('is-top'); }), 'upright: the tab hangs from the top, a real target');
   await page.evaluate(() => window.LEStudio.scene.select([]));
   await page.waitForTimeout(200);
   h.assert(await page.locator('#sx-objrail-tab').isHidden(), 'no tab without a selection');

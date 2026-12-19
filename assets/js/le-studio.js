@@ -358,8 +358,10 @@
       if (MODE.bar && !MODE.bar.hidden && MODE.bar.offsetHeight) top = Math.max(top, MODE.bar.offsetTop + MODE.bar.offsetHeight + 12);
       /* tablet: the panel floats over the left of the canvas, so the page fits beside it */
       var left = pad + (isTablet() && S.panel && !E.panel.hidden ? E.panel.offsetWidth : 0);
-      /* phone: the object toolbar on the left edge (le-studio-objrail.js) sets S.fitLeft, so the page fits beside it */
+      /* phone: the object toolbar (le-studio-objrail.js), a row at the top when upright and a column on the left on its side,
+         sets S.fitTop or S.fitLeft, so the page fits below or beside it */
       if (isPhone() && S.fitLeft > 0) left = Math.max(left, S.fitLeft);
+      if (isPhone() && S.fitTop > 0) top = Math.max(top, S.fitTop);
       var aw = Math.max(8, cw - left - pad), ah = Math.max(8, ch - top - bottom);
       var z = clamp(Math.min(aw / d.width, ah / d.height), 0.05, 8);
       scene.setView(z, left + (aw - d.width * z) / 2, top + (ah - d.height * z) / 2);
@@ -2287,6 +2289,9 @@
   function holdView() {
     var hgt = E.sceneEl.clientHeight, prev = S.stageH || hgt;
     S.stageH = hgt;
+    /* phone: the tab bar just stepped aside for a selection (le-studio-objrail.js): the canvas grew, nothing is covered, so
+       the page stays put under the finger */
+    if (isPhone() && hgt > prev && S.selGrow && Date.now() - S.selGrow < 1000) return (S.held = true);
     if (!isPhone() || !S.project || S.editing || hgt > prev || (S.panel && S.sheet !== 'peek') || !scene.selection || !scene.selection().length) return (S.held = false);
     if (hgt === prev) return !!S.held;
     var st = E.sceneEl.getBoundingClientRect(), top = Infinity, bottom = -Infinity, m = 12;

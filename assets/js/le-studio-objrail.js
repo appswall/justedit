@@ -1,5 +1,7 @@
 /* JustEdit studio: the phone's object toolbar (deferred module "objrail", loaded by le-studio-lazy.js on the first selection
-   on a phone). A slim labelled column on the left edge of the canvas while something is selected, so the common object
+   on a phone). A slim labelled bar while something is selected: a row across the top of the canvas, just under the header,
+   when the phone is upright (width is what limits the page there, and the left edge is the system's back swipe), and a
+   column on the left edge when it is on its side (height is short there). Either way the common object
    actions are one tap away: Delete, Duplicate, Behind (when items are stacked where you tapped: selects the one under it),
    Effects, Opacity, Forward, Backward, Lock and Layers. Every button runs the
    studio's own command (the same ones the toolbar's More and the right-click menu use), so nothing here is a second copy.
@@ -10,8 +12,8 @@
    moved up or down. A hidden effect's value is kept in layer.fxHidden (le-objects.js), so Show puts it back exactly and it
    survives saving. Every change is one undo step.
 
-   The page fits beside the column (S.fitLeft, read by fit() in le-studio.js), the way it already fits above the sheet.
-   "Hide" folds the column into a small Tools tab (remembered in localStorage 'le-objrail-folded'). Desktop is unchanged. */
+   The page fits below the row or beside the column (S.fitTop / S.fitLeft, read by fit() in le-studio.js), the way it
+   already fits above the sheet. "Hide" folds the bar into a small Tools tab (remembered in localStorage 'le-objrail-folded'). Desktop is unchanged. */
 (function () {
   'use strict';
   var LE = window.LE;
@@ -37,7 +39,7 @@
     /* Upright, a sheet pulled up past its peek (More, Text, a tall panel) means the person is working in the sheet: the
        column steps aside so the page keeps its room, and is back when the sheet goes down. On its side, short columns. */
     var h = C.E.stage.clientHeight, snap = C.sheet ? C.sheet() : null;
-    if (portrait()) return !(snap && snap !== 'peek') && h >= 5 * ROW + 26;
+    if (portrait()) return !(snap && snap !== 'peek') && h >= ROW + 200;
     return h >= 72;
   }
 
@@ -95,24 +97,27 @@
       var first = rail.querySelector('button:not([disabled])');
       if (first) try { first.focus({ preventScroll: true }); } catch (er) {}
     });
-    /* Arrow keys move along the column (a vertical toolbar). */
+    /* Arrow keys move along the bar (across when it is a row, down when it is a column). */
     rail.addEventListener('keydown', function (e) {
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+      var across = rail.classList.contains('is-top');
+      var next = across ? 'ArrowRight' : 'ArrowDown', prev = across ? 'ArrowLeft' : 'ArrowUp';
+      if (e.key !== next && e.key !== prev && e.key !== 'Home' && e.key !== 'End') return;
       var list = [].slice.call(rail.querySelectorAll('button:not([disabled])'));
       var i = list.indexOf(document.activeElement);
       if (i < 0) return;
       e.preventDefault();
-      var j = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+      var j = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (i + (e.key === next ? 1 : -1) + list.length) % list.length;
       list[j].focus();
     });
     rail.addEventListener('scroll', edges, { passive: true });
   }
 
-  /* Soft fades at the ends when the column scrolls (a short landscape stage). */
+  /* Soft fades at the ends while more buttons are scrolled out of view (the row on a narrow phone, a short column). */
   function edges() {
     if (!rail) return;
-    rail.classList.toggle('is-more-up', rail.scrollTop > 2);
-    rail.classList.toggle('is-more-down', rail.scrollTop + rail.clientHeight < rail.scrollHeight - 2);
+    var across = rail.classList.contains('is-top');
+    rail.classList.toggle('is-more-up', across ? rail.scrollLeft > 2 : rail.scrollTop > 2);
+    rail.classList.toggle('is-more-down', across ? rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 2 : rail.scrollTop + rail.clientHeight < rail.scrollHeight - 2);
   }
 
   /* A short canvas (a phone on its side, the sheet open) cannot hold one column: the buttons go into a few short columns
@@ -121,6 +126,15 @@
   var ROW = 48;
   function portrait() { return window.innerHeight >= window.innerWidth; }
   function layout() {
+    var top = portrait();
+    rail.classList.toggle('is-top', top);
+    tab.classList.toggle('is-top', top);
+    rail.setAttribute('aria-orientation', top ? 'horizontal' : 'vertical');
+    /* upright: a row under the header (and under the size bar when that is showing at the top of the canvas) */
+    var bar = C.E.bar, under = bar && !bar.hidden && bar.offsetHeight ? bar.offsetTop + bar.offsetHeight + 8 : 8;
+    rail.style.top = top ? under + 'px' : '';
+    tab.style.top = top ? (under - 8) + 'px' : '';
+    if (top) { rail.classList.remove('is-wrap'); rail.style.gridTemplateRows = ''; return; }
     var n = rail.querySelectorAll('.sx-orail-b').length;
     var room = C.E.stage.clientHeight - 16 - 10;
     var per = Math.max(1, Math.floor(room / ROW));
@@ -129,14 +143,28 @@
     rail.style.gridTemplateRows = wrap ? 'repeat(' + per + ', ' + ROW + 'px)' : '';
   }
 
-  /* The page fits beside the column: an inset the studio's fit() reads. Only refit when the view follows fit (not after the
-     person zoomed in by hand). */
-  function setInset(px) {
-    px = Math.round(px || 0);
-    if ((C.S.fitLeft || 0) === px) return;
-    C.S.fitLeft = px;
+  /* The page fits below the row or beside the column: insets the studio's fit() reads. The page only moves when the bar
+     would actually cover it (most designs have room to spare above and beside them), so what was just tapped stays under
+     the finger; and only when the view follows fit (not after the person zoomed in by hand). */
+  var shrunk = false;
+  function covers(left, top) {
+    var pr = C.scene.pageRect ? C.scene.pageRect() : null;
+    if (!pr) return true;
+    var sr = C.E.stage.getBoundingClientRect();
+    return (top > 0 && pr.top < sr.top + top - 4) || (left > 0 && pr.left < sr.left + left - 4);
+  }
+  function setInset(left, top) {
+    left = Math.round(left || 0); top = Math.round(top || 0);
+    if ((C.S.fitLeft || 0) === left && (C.S.fitTop || 0) === top) return;
+    C.S.fitLeft = left; C.S.fitTop = top;
     clearTimeout(fitDue);
-    fitDue = setTimeout(function () { if (C.S.autoFit && !C.S.pointer) C.fit(); }, 40);
+    fitDue = setTimeout(function () {
+      if (!C.S.autoFit || C.S.pointer) return;
+      var need = left || top ? covers(left, top) : shrunk;
+      if (!need) return;
+      shrunk = !!(left || top);
+      C.fit();
+    }, 40);
   }
 
   /* One bottom bar at a time: while something is selected on a phone, the selection toolbar takes the tab bar's place
@@ -145,7 +173,12 @@
     var root = document.getElementById('sx');
     if (!root) return;
     var on = !!(C.isPhone() && C.S.project && C.sel().length && !root.classList.contains('is-start'));
-    if (root.classList.contains('is-objsel') !== on) { root.classList.toggle('is-objsel', on); setTimeout(function () { if (C.S.autoFit && !C.S.pointer) C.fit(); }, 60); }
+    if (root.classList.contains('is-objsel') === on) return;
+    /* Picking something: the tab bar steps aside and the canvas grows, but the page stays where it is (le-studio.js
+       holdView reads S.selGrow), so the thing just tapped does not jump. Done: the tabs come back and the page refits. */
+    if (on) C.S.selGrow = Date.now();
+    root.classList.toggle('is-objsel', on);
+    if (!on) setTimeout(function () { if (C.S.autoFit && !C.S.pointer) { shrunk = false; C.fit(); } }, 60);
   }
   function update(force) {
     if (!C) return;
@@ -175,7 +208,8 @@
       if (rail.hidden) return;
       edges();
       var sr = C.E.stage.getBoundingClientRect(), rr = rail.getBoundingClientRect();
-      setInset(rr.right - sr.left + 8);
+      if (rail.classList.contains('is-top')) setInset(0, rr.bottom - sr.top + 8);
+      else setInset(rr.right - sr.left + 8, 0);
     });
   }
 
