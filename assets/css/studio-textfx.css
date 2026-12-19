@@ -95,7 +95,7 @@
 .sxtb-spin[hidden] { display: none; }
 .sxtb-bar { flex: 1 0 100%; position: relative; height: 4px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; }
 .sxtb-bar[hidden] { display: none; }
-.sxtb-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--gold, #F2CF86); transition: width .2s ease; }
+.sxtb-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: inherit; background: var(--gold, #F2CF86); transform: translateX(calc(var(--p, 0) * 100% - 100%)); transition: transform .2s ease; }   /* the share moves by transform: the compositor runs it */
 .sxtb-bar.is-busy i { width: 34%; animation: sxtb-slide 1.15s ease-in-out infinite; }
 @keyframes sxtb-slide { from { transform: translateX(-100%); } to { transform: translateX(294%); } }   /* transform, not left: it keeps moving while the subject finder holds the page's thread */
 .sxtb-acts { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 0 100%; }
@@ -191,5 +191,5 @@ html.sx-kb .sx-modal-foot.sxtb-foot { padding-top: 6px; padding-bottom: 6px; }
 html.sx-kb .sxtb-view { padding-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .sxtb-spin, .sxtb-stage.is-busy::after, .sxtb-stage.has-subject .sxtb-subject { animation: none; }
-  .sxtb-bar.is-busy i { animation: none; width: 100%; opacity: .45; }
+  .sxtb-bar.is-busy i { animation: none; width: 100%; transform: none; opacity: .45; }
 }

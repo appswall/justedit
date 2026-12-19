@@ -6,6 +6,9 @@
  *
  * Messages in:  { id, type: 'init', bytes, kind: 'migan' | 'lama', ep: 'wasm' | 'webgpu', ortBase, webgpuBase }
  *               { id, type: 'fill', width, height, data (RGBA), mask (Uint8, 255 = remove), feather }
+ *               { id, type: 'fill', width, height, photo?: ImageBitmap, rect, mask: ImageBitmap, mrect, grow, feather, last }
+ *                 -> { patch: ImageBitmap | null, at: [x, y] }   the finished photo around the hole (a copy of the photo is kept
+ *                    from one part to the next until `last`; 'forget' lets it go)
  *               { id, type: 'dispose' }
  * Messages out: { id, ok, ... } and { type: 'progress', id, step }
  */
@@ -137,9 +140,63 @@
     return out;
   }
 
+  /* ---------- pictures in, a patch out (le-inpaint.js, where OffscreenCanvas works in a worker) ----------
+     The page sends the photo once per fill and the painted mask, and says which square of each to look at and at what
+     size. Here they are drawn exactly as the page drew them, read, the mask grown and filled, and the fill is laid on a
+     copy of the photo the way the page laid it (source-atop, high-quality scaling). What comes back is only the finished
+     patch around the hole and where it goes, so the page reads no pixels of a part (up to 9 MP) and does no scaled blend
+     over a 12 MP photo. The copy here takes each patch too, so a later part sees the earlier fill, as on the page. */
+  var work = null, wx = null;
+  function drawn(b, r, w, h) {
+    var c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.drawImage(b, r[0], r[1], r[2], r[3], 0, 0, w, h);
+    return x.getImageData(0, 0, w, h).data;
+  }
+  function box(d, w, h) {   /* le-inpaint.js box(): where the fill is not see-through */
+    var x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+  function forget() { if (work) work.width = work.height = 0; work = wx = null; }
+  function fillPictures(m) {
+    if (m.photo) {
+      forget();
+      work = new OffscreenCanvas(m.photo.width, m.photo.height); wx = work.getContext('2d', { willReadFrequently: true });
+      wx.drawImage(m.photo, 0, 0);
+      if (m.photo.close) m.photo.close();
+    }
+    if (!work) throw new Error('The photo was not sent');
+    var W = work.width, H = work.height, w = m.width, h = m.height, v = m.rect;
+    var px = drawn(work, v, w, h), md = drawn(m.mask, m.mrect, w, h), mk = new Uint8Array(w * h), i;
+    if (m.mask.close) m.mask.close();
+    for (i = 0; i < mk.length; i++) mk[i] = md[i * 4 + 3] > 100 ? 255 : 0;   /* le-inpaint.js maskPart */
+    mk = C.grow(mk, w, h, m.grow);
+    return fill({ id: m.id, width: w, height: h, data: px.buffer, mask: mk.buffer, feather: m.feather }).then(function (out) {
+      var b = box(out, w, h), patch = null, at = null;
+      if (b) {
+        var q = w / v[2], pad = Math.ceil(2 / q) + 2;   /* the scaled fill's softest reach past its last opaque pixel */
+        var X = Math.max(0, Math.floor(v[0] + b.x / q) - pad), Y = Math.max(0, Math.floor(v[1] + b.y / q) - pad);
+        var X2 = Math.min(W, Math.ceil(v[0] + (b.x + b.w) / q) + pad), Y2 = Math.min(H, Math.ceil(v[1] + (b.y + b.h) / q) + pad);
+        var oc = new OffscreenCanvas(w, h); oc.getContext('2d').putImageData(new ImageData(out, w, h), 0, 0);
+        var pc = new OffscreenCanvas(X2 - X, Y2 - Y), x = pc.getContext('2d');
+        x.drawImage(work, X, Y, X2 - X, Y2 - Y, 0, 0, X2 - X, Y2 - Y);
+        x.globalCompositeOperation = 'source-atop';   /* a see-through photo keeps its shape */
+        x.imageSmoothingQuality = 'high';
+        if (w === v[2] && h === v[3]) x.drawImage(oc, v[0] - X, v[1] - Y); else x.drawImage(oc, 0, 0, w, h, v[0] - X, v[1] - Y, v[2], v[3]);
+        wx.save(); wx.globalCompositeOperation = 'copy'; wx.beginPath(); wx.rect(X, Y, X2 - X, Y2 - Y); wx.clip(); wx.drawImage(pc, X, Y); wx.restore();
+        patch = pc.transferToImageBitmap(); at = [X, Y];
+      }
+      if (m.last) forget();
+      post(m.id, true, { width: w, height: h, patch: patch, at: at }, patch ? [patch] : []);
+    });
+  }
+
   self.onmessage = function (e) {
     var m = e.data, job;
     if (m.type === 'init') job = init(m).then(function (r) { post(m.id, true, r); });
+    else if (m.type === 'fill' && m.mask && m.mask.width) job = Promise.resolve().then(function () { if (!session) throw new Error('The AI model is not loaded'); return fillPictures(m); });
+    else if (m.type === 'forget') { forget(); return; }
     else if (m.type === 'fill') job = Promise.resolve().then(function () { if (!session) throw new Error('The AI model is not loaded'); return fill(m); }).then(function (o) { post(m.id, true, { width: m.width, height: m.height, data: o.buffer }, [o.buffer]); });
     else if (m.type === 'dispose') job = (session && session.release ? session.release() : Promise.resolve()).then(function () { session = null; post(m.id, true, {}); });
     else return;

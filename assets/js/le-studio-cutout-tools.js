@@ -191,8 +191,9 @@
     if (!T) return;
     var my = ++seq;
     if (T.view === 'off') { T.bmp = null; draw(); return; }
-    K().preview({ id: T.id, show: T.view === 'checker' ? 'checker' : 'tint', max: 1400 }).then(function (r) {
+    K().preview({ id: T.id, show: T.view === 'checker' ? 'checker' : 'tint', max: 1400, canvas: true }).then(function (r) {
       if (!T || my !== seq || !r.ok) return;
+      if (r.canvas) { T.bmp = r.canvas; draw(); return; }
       var img = new Image();
       img.onload = function () { if (T && my === seq) { T.bmp = img; draw(); } };
       img.src = r.image;
@@ -232,7 +233,8 @@
     if (!T || !T.cv) return;
     var x = T.cv.getContext('2d');
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, T.cv.width, T.cv.height); x.setTransform(T.dpr, 0, 0, T.dpr, 0, 0);
-    if (T.bmp && T.tool !== 'crop') frameDraw(x, T.bmp);
+    /* while a touch-up works, the tint steps aside so the working wave over the photo is seen (it lies under this canvas) */
+    if (T.bmp && T.tool !== 'crop' && !T.busy) frameDraw(x, T.bmp);
     if (T.live && T.tool === 'color') frameDraw(x, T.live);
     var pts = T.down && T.down.lasso ? T.down.lasso : T.pts;
     if (T.tool === 'outline' && pts.length) {
@@ -293,13 +295,13 @@
         job = live('cutout.refine', k.specs['cutout.refine'](o, '', E)).then(function (r) { T.matte = false; T.decon = false; return r; });
       } else return Promise.resolve(null);
     } catch (e) { announce(e.message); c.toast(e.message); return Promise.resolve(null); }
-    T.busy = true; refreshBar();
+    T.busy = true; refreshBar(); draw();
     return job.then(function (r) {
       if (!T) return r;
       T.busy = false; refreshBar(); rebuild();
       announce(r ? 'Applied. Undo is one step.' : 'Nothing changed.');
       return r;
-    }, function (e) { if (T) { T.busy = false; refreshBar(); } c.toast('That did not work: ' + String(e && e.message || e).slice(0, 120)); });
+    }, function (e) { if (T) { T.busy = false; refreshBar(); draw(); } c.toast('That did not work: ' + String(e && e.message || e).slice(0, 120)); });
   }
   function setTool(t) {
     if (!T) return;

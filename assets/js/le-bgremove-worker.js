@@ -537,6 +537,17 @@
       if (keep) st.box = { x: ox, y: oy, w: w, h: h, scale: k };
       t.composeMs = now() - T; t.totalMs = Object.keys(t).reduce(function (a2, kk) { return a2 + (typeof t[kk] === 'number' ? t[kk] : 0); }, 0);
       img = null; alpha = null; lum = null;
+      if (o.rgba) {
+        /* The page's picture of the mask (white, alpha = mask) is made here, and with o.png its PNG file too, so the page has
+           no loop over the mask and no encode to do while its working animation runs. Same bytes as the page made. */
+        var rg = new Uint8ClampedArray(ow * oh * 4), j4;
+        for (j4 = 0; j4 < mOnly.length; j4++) { rg[j4 * 4] = rg[j4 * 4 + 1] = rg[j4 * 4 + 2] = 255; rg[j4 * 4 + 3] = mOnly[j4]; }
+        var pay = { width: ow, height: oh, rgba: rg.buffer, cut: null, timings: t, stats: st, raw: t.raw };
+        if (!(o.png && typeof OffscreenCanvas === 'function' && OffscreenCanvas.prototype.convertToBlob)) return { payload: pay, transfer: [rg.buffer] };
+        var pc = new OffscreenCanvas(ow, oh);
+        pc.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rg.buffer.slice(0)), ow, oh), 0, 0);
+        return pc.convertToBlob({ type: 'image/png' }).then(function (blob) { pay.png = blob; return { payload: pay, transfer: [rg.buffer] }; }, function () { return { payload: pay, transfer: [rg.buffer] }; });
+      }
       return { payload: { width: ow, height: oh, mask: mOnly.buffer, cut: null, timings: t, stats: st, raw: t.raw }, transfer: [mOnly.buffer] };
     }
     if (o.decontaminate) decontaminate(rgba, alpha, w, h, Math.max(2, Math.round(Math.max(w, h) / 160)));

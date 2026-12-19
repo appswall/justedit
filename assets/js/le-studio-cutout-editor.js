@@ -74,7 +74,7 @@
     '.cxe-busy{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);min-width:240px;max-width:calc(100% - 32px);padding:16px 18px;border-radius:var(--radius-sm,12px);background:var(--surface,#fff);box-shadow:0 10px 40px rgba(0,0,0,.18);text-align:center;font-size:var(--text-sm,.875rem)}',
     '.cxe-busy[hidden]{display:none}',
     '.cxe-bar{height:6px;border-radius:3px;background:var(--fill-2,rgba(120,120,128,.2));overflow:hidden;margin:10px 0 4px}',
-    '.cxe-bar i{display:block;height:100%;width:0;background:var(--primary,#0369DA);transition:width .2s}',
+    '.cxe-bar{position:relative}.cxe-bar i{display:block;height:100%;width:100%;background:var(--primary,#0369DA);transform:translateX(calc(var(--p,0) * 100% - 100%));transition:transform .2s}',
     '.cxe-bar.is-ind i{width:35%;animation:cxeInd 1.2s ease-in-out infinite}',
     '@keyframes cxeInd{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}',
     '.cxe-view{display:flex;align-items:center;gap:6px;padding:8px 12px;flex-wrap:wrap;border-top:1px solid var(--line,rgba(60,60,67,.16));background:var(--surface,#fff)}',
@@ -140,7 +140,7 @@
     ' .cxe-view .cxe-sp{flex:0 0 4px}',
     ' .cxe-view>*{flex:none}',
     '}',
-    '@media (prefers-reduced-motion:reduce){.cxe-bar i{transition:none}.cxe-bar.is-ind i{animation:none;width:100%;opacity:.5}}'
+    '@media (prefers-reduced-motion:reduce){.cxe-bar i{transition:none}.cxe-bar.is-ind i{animation:none;width:100%;transform:none;opacity:.5}}'
   ].join('\n');
   function styles() {
     if (document.getElementById('cxe-css')) return;
@@ -514,7 +514,7 @@
     if (LE.fb && LE.fb.think && !n.querySelector('.cxe-orb')) { var orb = document.createElement('span'); orb.className = 'cxe-orb'; LE.fb.think(n.insertBefore(orb, n.firstChild), '', 24); }
     n.querySelector('[data-act="stop"]').style.display = '';
     n.querySelector('p').textContent = text;
-    var bar = n.querySelector('.cxe-bar'); bar.classList.toggle('is-ind', !!ind); bar.querySelector('i').style.width = ind ? '' : Math.round((frac || 0) * 100) + '%';
+    var bar = n.querySelector('.cxe-bar'); bar.classList.toggle('is-ind', !!ind); bar.querySelector('i').style.setProperty('--p', ind ? '0' : Math.max(0, Math.min(1, frac || 0)).toFixed(3));   /* by transform: the compositor runs it */
   }
   function status(t, warn) { var s = E.root.querySelector('.cxe-status'); s.textContent = t; s.classList.toggle('cxe-warn', !!warn); }
   function askDownload(m) {

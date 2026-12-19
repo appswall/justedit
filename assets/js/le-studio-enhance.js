@@ -30,12 +30,21 @@
   function changed(now) {
     var ed = E, p = parts(), long = Math.max(ed.w, ed.h) * p.size;
     ed.token++;
-    var small = LE.enhance.compose(Object.assign({ side: PREVIEW }, p));
-    LE.enhance.light(small, ed.report, ed.light, true);
-    ed.shown = small; ed.full = long <= PREVIEW ? small : null;
-    ed.W.draw(); buttons();
+    var small = LE.enhance.compose(Object.assign({ side: PREVIEW }, p)), token = ed.token, whole = long <= PREVIEW;
+    /* The small copy's light pass may come from the worker a moment later: the last picture stays on the stage until then.
+       A photo no bigger than the preview has its result once that pass is back (full() waits for it). */
+    var lit = LE.enhance.light(small, ed.report, ed.light, true).then(function (cv) {
+      if (E === ed && ed.token === token && !(ed.full && ed.full !== cv)) { ed.shown = cv; if (whole) ed.full = cv; ed.W.draw(); }   /* never over a full-size one */
+      return cv;
+    });
+    ed.full = null;
+    if (whole) {
+      ed.fullJob = { token: token, p: lit.then(function (cv) { if (E !== ed) throw Object.assign(new Error('Closed'), { code: 'cancelled' }); return ed.token === token ? cv : full(); }) };
+      ed.fullJob.p.catch(function () { /* told to whoever asked */ });
+    } else lit.catch(function () { /* the full-size pass says what went wrong */ });
+    buttons();
     clearTimeout(ed.timer);
-    if (!ed.full) ed.timer = setTimeout(function () { if (E === ed) full(); }, now ? 0 : 450);
+    if (!whole) ed.timer = setTimeout(function () { if (E === ed) full(); }, now ? 0 : 450);
   }
   /* The full-size result for the strengths as they are: shared by the stage, Download and Use photo. */
   function full() {

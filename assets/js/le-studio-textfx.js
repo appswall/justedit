@@ -1117,7 +1117,7 @@
       var bar = busy.querySelector('.sxtb-bar');
       bar.hidden = !(state === 'busy' || state === 'download');
       bar.classList.toggle('is-busy', frac == null);
-      bar.firstChild.style.width = frac == null ? '' : Math.round(frac * 100) + '%';
+      bar.firstChild.style.setProperty('--p', frac == null ? '0' : Math.max(0, Math.min(1, frac)).toFixed(3));   /* by transform (studio-textfx.css) */
       busy.querySelector('.sxtb-spin').hidden = !(state === 'busy' || state === 'download');
       var ac = busy.querySelector('.sxtb-acts');
       ac.innerHTML = '';

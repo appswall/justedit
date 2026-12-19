@@ -93,11 +93,13 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden && idle() && LE.bgRemove && LE.bgRemove.shared) scheduleUnload(tight() ? 1500 : 30000); });
 
   /* ---------- masks as assets ---------- */
-  function storeMask(c, canvas) {
+  /* blob: the mask's PNG when it was already made (off the page's thread, le-kit-worker.js); otherwise it is encoded here */
+  function storeMask(c, canvas, blob0) {
     c = c || studio;
-    return LE.toBlob(canvas, 'image/png').then(function (blob) {
+    return (blob0 ? Promise.resolve(blob0) : LE.toBlob(canvas, 'image/png')).then(function (blob) {
       return LE.project.putAsset({ blob: blob, name: MASK_NAME, type: 'image/png', width: canvas.width, height: canvas.height });
     }).then(function (meta) {
+      canvas._leAlpha = true;   /* white, alpha = the mask: the scene need not read it to find out (le-objects.js cutoutAlpha) */
       c.mem[meta.id] = { meta: meta, canvas: canvas };
       c.scene.addAsset(meta.id, canvas);
       if (c.S.project) c.S.project.assets[meta.id] = meta;
@@ -271,7 +273,7 @@
       if (!ran || !res || !res.mask) { ST.run = null; refresh(c); return null; }
       var cur = c.L(job.layerId);
       if (!cur || cur.src !== job.src) { ST.run = null; refresh(c); return null; }
-      return storeMask(c, res.mask).then(function (assetId) {
+      return storeMask(c, res.mask, res.png).then(function (assetId) {
         ST.run = null;
         var now = c.L(job.layerId);
         if (!now) { refresh(c); return null; }
@@ -2293,7 +2295,7 @@
       done: function (o) { return endRefine(studio, true, o); }, cancel: function (o) { return endRefine(studio, false, o); }
     },
     putOn: function (layerId, kind, color) { return putOn(studio, layerId, kind, color); },
-    storeMask: function (canvas) { return storeMask(studio, canvas); },
+    storeMask: function (canvas, blob) { return storeMask(studio, canvas, blob); },
     isMask: isMask,
     thumbnail: {
       layouts: function () { return LAYOUTS.map(function (l) { return { id: l.id, name: l.name }; }); },

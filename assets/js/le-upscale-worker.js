@@ -261,19 +261,38 @@
   }
 
   var cancelled = {};
+  /* The photo's pixels from the picture the page sent (m.bitmap): read here, so the page does not read a whole photo. */
+  function readBitmap(b, w, h) {
+    var c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(b, 0, 0);
+    if (b.close) b.close();
+    return x.getImageData(0, 0, w, h).data;
+  }
   self.onmessage = function (e) {
     var m = e.data, job;
     if (m.type === 'cancel') { cancelled[m.job] = true; return; }
     if (m.type === 'init') job = init(m).then(function (r) { post(m.id, true, r); });
     else if (m.type === 'run') {
       job = Promise.resolve().then(function () {
-        var px = new Uint8ClampedArray(m.data), f = m.factor === 4 ? 4 : m.factor === 1 && m.method === 'ai' ? 1 : 2;
+        var px = m.bitmap ? readBitmap(m.bitmap, m.width, m.height) : new Uint8ClampedArray(m.data), f = m.factor === 4 ? 4 : m.factor === 1 && m.method === 'ai' ? 1 : 2;
         if (m.method === 'ai') {
           if (!session) throw new Error('The AI model is not loaded');
           return ai(m.id, px, m.width, m.height, f, m.tile || 128, m.pad || 10, function () { return !!cancelled[m.id]; }, m.feather);
         }
         return classic(m.id, px, m.width, m.height, f);
-      }).then(function (r) { delete cancelled[m.id]; post(m.id, true, { width: r.width, height: r.height, data: r.data.buffer, ep: m.method === 'ai' ? ep : 'js' }, [r.data.buffer]); });
+      }).then(function (r) {
+        delete cancelled[m.id];
+        /* m.bitmapOut: the result as a picture the page only has to draw (no putImageData of up to 64 MP on its thread) */
+        if (m.bitmapOut && typeof OffscreenCanvas === 'function') {
+          var oc = new OffscreenCanvas(r.width, r.height);
+          oc.getContext('2d').putImageData(new ImageData(r.data, r.width, r.height), 0, 0);
+          r.data = null;
+          var bmp = oc.transferToImageBitmap();
+          post(m.id, true, { width: r.width, height: r.height, bitmap: bmp, ep: m.method === 'ai' ? ep : 'js' }, [bmp]);
+          return;
+        }
+        post(m.id, true, { width: r.width, height: r.height, data: r.data.buffer, ep: m.method === 'ai' ? ep : 'js' }, [r.data.buffer]);
+      });
     } else if (m.type === 'infer' || m.type === 'speed') {
       job = Promise.resolve().then(function () {
         if (!session) throw new Error('The AI model is not loaded');

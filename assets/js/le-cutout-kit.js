@@ -959,11 +959,86 @@
     return live(c, l.id, 'cutout.points', s).then(function (r) { return r ? r.info : {}; });
   }
 
+  /* ---------- off the page's thread: le-kit-worker.js ----------
+     Where a worker can draw and encode (OffscreenCanvas with convertToBlob), a touch-up's pixel reads, its mask operation
+     (the same CORE functions), the statistics and both PNG encodes run in le-kit-worker.js, so the page and the working
+     animation over the photo stay free on a phone; elsewhere (or with window.LE_KIT_ON_PAGE) they run here, as before. */
+  var KIT_SRC = (root.document && root.document.currentScript && root.document.currentScript.src) || '';
+  var kw = null, kseq = 0, kwait = {};
+  function offThread() {
+    return !!(root.document && typeof root.Worker === 'function' && typeof root.OffscreenCanvas === 'function' && root.OffscreenCanvas.prototype.convertToBlob &&
+      typeof root.createImageBitmap === 'function' && !root.LE_KIT_ON_PAGE);
+  }
+  function kitDrop(err) { var w = kw; kw = null; kwPhoto = ''; if (w) w.terminate(); Object.keys(kwait).forEach(function (k) { kwait[k].reject(err); delete kwait[k]; }); }
+  function kitCall(msg, transfer) {
+    if (!kw) {
+      kw = new root.Worker(new URL('le-kit-worker.js', KIT_SRC || root.location.href).href);
+      kw.onmessage = function (e) { var d = e.data, p = kwait[d.id]; if (!p) return; delete kwait[d.id]; if (d.ok) p.resolve(d); else p.reject(new Error(d.error || 'The touch-up stopped.')); };
+      kw.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); kitDrop(new Error((e && e.message) || 'The touch-up stopped.')); };
+    }
+    return new Promise(function (resolve, reject) { msg.id = ++kseq; kwait[msg.id] = { resolve: resolve, reject: reject }; kw.postMessage(msg, transfer); }).then(function (d) { kitIdle(); return d; }, function (e) { kitIdle(); throw e; });
+  }
+  /* The worker keeps the last photo it was sent (by asset id), so a touch-up and the preview after it do not each copy a
+     12 MP photo; 30 s after the last call the page tells it to let the photo go (a phone's memory). */
+  var kwPhoto = '', kwIdle = 0;
+  function withPhoto(key, photo, go) {
+    if (kwPhoto === key && kw) return go(null, key);
+    return root.createImageBitmap(photo).then(function (pb) { kwPhoto = key; return go(pb, key); });
+  }
+  function kitIdle() {
+    clearTimeout(kwIdle);
+    kwIdle = setTimeout(function () { if (kw && kwPhoto) { kwPhoto = ''; kw.postMessage({ op: 'forget' }); } }, 30000);
+  }
+  /* the operations that read the photo's colours (ctx.rgb in CORE) */
+  function needsRgb(name, s) { return name === 'cutout.color' || (name === 'cutout.refine' && !!(s.matte || s.decontaminate)) || (name === 'cutout.clean' && !!s.holes); }
+  function bitmapCanvas(b) { var cv = root.document.createElement('canvas'); cv.width = b.width; cv.height = b.height; cv.getContext('2d').drawImage(b, 0, 0); if (b.close) b.close(); return cv; }
+  /* -> { a: null, w, h, info, stats, mask: { blob, canvas }, photo: { blob, canvas } | null } or null (nothing to do) */
+  function liveOff(c, l, name, s) {
+    return canvasOf(c, null, l.src).then(function (photo) {
+      if (!photo) return null;
+      var sc = Math.min(1, MAX_SIDE / Math.max(photo.width, photo.height)), w = Math.max(1, Math.round(photo.width * sc)), h = Math.max(1, Math.round(photo.height * sc));
+      var cut = l.cutout && l.cutout.asset ? l.cutout : null;
+      return canvasOf(c, null, cut ? cut.asset : null).then(function (mk) {
+        return mk ? root.createImageBitmap(mk) : null;
+      }).then(function (mb) {
+        if (!needsRgb(name, s)) return kitCall({ op: name, f: frame(l), w: w, h: h, s: s, mask: mb, photo: null }, mb ? [mb] : []);
+        return withPhoto(l.src, photo, function (pb, key) { return kitCall({ op: name, f: frame(l), w: w, h: h, s: s, mask: mb, photo: pb, photoKey: key }, [mb, pb].filter(Boolean)); });
+      }).then(function (d) {
+        if (d.empty) return null;
+        return { w: w, h: h, info: d.info, stats: d.stats, mask: { blob: d.mask.blob, canvas: bitmapCanvas(d.mask.bitmap) }, photo: d.photo ? { blob: d.photo.blob, canvas: bitmapCanvas(d.photo.bitmap) } : null };
+      });
+    });
+  }
+  function liveCommit(c, id, l, r) {
+    var C = root.LEStudioCutout;
+    return C.storeMask(r.mask.canvas, r.mask.blob).then(function (assetId) {
+      var patch = { cutout: cutSpec(l.cutout, { asset: assetId, enabled: true, model: l.cutout && l.cutout.model ? l.cutout.model : 'manual' }) };
+      if (!r.photo) return patch;
+      var cv = r.photo.canvas;
+      return root.LE.project.putAsset({ blob: r.photo.blob, name: 'photo-decontaminated.png', type: 'image/png', width: cv.width, height: cv.height }).then(function (meta) {
+        memOf(c)[meta.id] = { meta: meta, canvas: cv }; c.scene.addAsset(meta.id, cv); if (c.S.project) c.S.project.assets[meta.id] = meta;
+        patch.src = meta.id; patch.crop = l.crop;
+        return patch;
+      });
+    }).then(function (patch) { c.patch(id, patch); return { info: Object.assign(r.info, r.stats) }; });
+  }
+
   /* ---------- the same engine on the committed design (people's tools) → one undo step ---------- */
   function live(c, id, name, s) {
     var l = c.L(id);
     if (!l || l.type !== 'image') return Promise.resolve(null);
     if (name === 'image.crop') { var r = cropCompute(l, l, s, '', function (code, m) { return new Error(m); }); c.patch(id, { x: r.x, y: r.y, w: r.w, h: r.h, crop: r.crop }); return Promise.resolve({ info: r }); }
+    if (offThread() && CORE[name]) {
+      return liveOff(c, l, name, s).then(function (r) { return r ? liveCommit(c, id, c.L(id) || l, r) : null; }, function (e) {
+        /* a worker that cannot start here (a strict policy, a lost worker): the same work on the page */
+        if (root.console) root.console.warn('Touch-up on the page instead: ' + ((e && e.message) || e));
+        kitDrop(e);
+        return liveOn(c, id, l, name, s);
+      });
+    }
+    return liveOn(c, id, l, name, s);
+  }
+  function liveOn(c, id, l, name, s) {
     return planes(c, null, l).then(function (P) {
       if (!P) return null;
       var out = CORE[name]({ f: frame(l), w: P.w, h: P.h, base: P.base, rgb: P.rgb }, s);
@@ -982,6 +1057,23 @@
     });
   }
 
+  /* The preview's pixels (removed areas tinted red, checkerboard or the mask itself, and the cyan edge), in place. Shared with
+     le-kit-worker.js, which paints the studio's preview off the page's thread. -> the number of edge pixels */
+  function previewPaint(d, a, W2, H2, show, scale) {
+    var cell = Math.max(4, Math.round(8 * Math.max(1, scale) / 2) * 2), edge = 0, i;
+    for (var y = 0; y < H2; y++) for (var xx = 0; xx < W2; xx++) {
+      i = y * W2 + xx; var al = a[i], j = i * 4;
+      if (show === 'mask') { d[j] = d[j + 1] = d[j + 2] = Math.round(al * 255); }
+      else if (show === 'checker') { var bg = ((Math.floor(xx / cell) + Math.floor(y / cell)) % 2) ? 204 : 255; for (var k = 0; k < 3; k++) d[j + k] = Math.round(d[j + k] * al + bg * (1 - al)); }
+      else { var t = 0.62 * (1 - al); d[j] = Math.round(d[j] * (1 - t) + 255 * t); d[j + 1] = Math.round(d[j + 1] * (1 - t) + 36 * t); d[j + 2] = Math.round(d[j + 2] * (1 - t) + 48 * t); }
+      if (show !== 'mask') {
+        var on = al >= 0.5, nb = (xx + 1 < W2 && (a[i + 1] >= 0.5) !== on) || (y + 1 < H2 && (a[i + W2] >= 0.5) !== on);
+        if (nb) { edge++; d[j] = 0; d[j + 1] = 229; d[j + 2] = 255; }
+      }
+      d[j + 3] = 255;
+    }
+    return edge;
+  }
   /* ---------- cutout.preview: the photo with removed areas tinted red and the edge outlined ---------- */
   function preview(o) {
     o = o || {};
@@ -1017,6 +1109,21 @@
       var scale = zoom ? zoom : Math.min(1, max / Math.max(sw, sh));
       if (Math.max(sw, sh) * scale > max) scale = max / Math.max(sw, sh);
       var W2 = Math.max(1, Math.round(sw * scale)), H2 = Math.max(1, Math.round(sh * scale));
+      var subs0 = l.cutout && Array.isArray(l.cutout.subjects) && l.cutout.subjects.length && o.subjects;
+      /* the studio's own preview, where a worker can draw: the same drawing and the same pixel loop in le-kit-worker.js */
+      if (o.canvas && !subs0 && offThread()) {
+        var mrect = mk ? [R.x * mk.width, R.y * mk.height, Math.max(1e-3, R.w * mk.width), Math.max(1e-3, R.h * mk.height)] : null;
+        return (mk ? root.createImageBitmap(mk) : Promise.resolve(null)).then(function (mb) {
+          return withPhoto(l.src, photo, function (pb, key) {
+            return kitCall({ op: 'preview', photoKey: key, photo: pb, mask: mb, rect: [sx, sy, sw, sh], mrect: mrect, W2: W2, H2: H2, scale: scale, show: show,
+              smoothPhoto: scale < 1, smoothMask: mk ? scale * mk.width / photo.width < 1 : false }, [pb, mb].filter(Boolean));
+          });
+        }).then(function (dd) {
+          return { ok: true, id: l.id, image: null, canvas: bitmapCanvas(dd.bitmap), width: W2, height: H2, scale: r4(scale), native: Math.abs(scale - 1) < 1e-6,
+            region: { units: 'photo', x: r4(R.x), y: r4(R.y), w: r4(R.w), h: r4(R.h) }, photo: { width: photo.width, height: photo.height }, mask: mk ? { width: mk.width, height: mk.height } : null,
+            kept: dd.stats.kept, soft: dd.stats.soft, edgePixels: dd.edge };
+        }, function (e) { kitDrop(e); return preview(Object.assign({}, o, { canvas: false })).then(function (r) { if (r && r.ok && r.image) { var im = new root.Image(); im.src = r.image; r.canvas = im; } return r; }); });
+      }
       var cv = root.document.createElement('canvas'); cv.width = W2; cv.height = H2;
       var x = cv.getContext('2d', { willReadFrequently: true });
       x.imageSmoothingEnabled = scale < 1; x.imageSmoothingQuality = 'high';
@@ -1031,18 +1138,7 @@
         for (i = 3; i < md.length; i += 4) if (md[i] < 255) { opaque = false; break; }
         for (i = 0; i < n; i++) a[i] = opaque ? (0.299 * md[i * 4] + 0.587 * md[i * 4 + 1] + 0.114 * md[i * 4 + 2]) / 255 : md[i * 4 + 3] / 255;
       } else a.fill(1);
-      var cell = Math.max(4, Math.round(8 * Math.max(1, scale) / 2) * 2), edge = 0;
-      for (var y = 0; y < H2; y++) for (var xx = 0; xx < W2; xx++) {
-        i = y * W2 + xx; var al = a[i], j = i * 4;
-        if (show === 'mask') { d[j] = d[j + 1] = d[j + 2] = Math.round(al * 255); }
-        else if (show === 'checker') { var bg = ((Math.floor(xx / cell) + Math.floor(y / cell)) % 2) ? 204 : 255; for (var k = 0; k < 3; k++) d[j + k] = Math.round(d[j + k] * al + bg * (1 - al)); }
-        else { var t = 0.62 * (1 - al); d[j] = Math.round(d[j] * (1 - t) + 255 * t); d[j + 1] = Math.round(d[j + 1] * (1 - t) + 36 * t); d[j + 2] = Math.round(d[j + 2] * (1 - t) + 48 * t); }
-        if (show !== 'mask') {
-          var on = al >= 0.5, nb = (xx + 1 < W2 && (a[i + 1] >= 0.5) !== on) || (y + 1 < H2 && (a[i + W2] >= 0.5) !== on);
-          if (nb) { edge++; d[j] = 0; d[j + 1] = 229; d[j + 2] = 255; }
-        }
-        d[j + 3] = 255;
-      }
+      var edge = previewPaint(d, a, W2, H2, show, scale);
       x.putImageData(img, 0, 0);
       var subs = l.cutout && Array.isArray(l.cutout.subjects) && l.cutout.subjects.length ? l.cutout.subjects : null;
       if (subs && o.subjects) {   /* numbered boxes: green = kept, red dashed = erased */
@@ -1056,7 +1152,8 @@
         });
       }
       var st = stats(a);
-      return { ok: true, id: l.id, image: cv.toDataURL('image/png'), width: W2, height: H2, scale: r4(scale), native: Math.abs(scale - 1) < 1e-6,
+      /* o.canvas (the studio's own preview): the picture itself, with no PNG made on the page's thread */
+      return { ok: true, id: l.id, image: o.canvas ? null : cv.toDataURL('image/png'), canvas: o.canvas ? cv : undefined, width: W2, height: H2, scale: r4(scale), native: Math.abs(scale - 1) < 1e-6,
         region: { units: 'photo', x: r4(R.x), y: r4(R.y), w: r4(R.w), h: r4(R.h) }, photo: { width: photo.width, height: photo.height }, mask: mk ? { width: mk.width, height: mk.height } : null,
         kept: st.kept, soft: st.soft, edgePixels: edge, subjects: subs ? subjectsOut(subs) : undefined, legend: show === 'tint' ? 'Red tint = removed, cyan line = the edge (alpha 0.5).' : show === 'checker' ? 'The subject on a checkerboard; cyan line = the edge.' : 'White = kept, black = removed.' };
     });
@@ -1759,8 +1856,9 @@
 
   var K = {
     VERSION: 1, MAX_SIDE: MAX_SIDE, OPS: ['image.crop', 'cutout.shape', 'cutout.brush', 'cutout.points', 'cutout.color', 'cutout.refine', 'cutout.clean'],
+    offThread: offThread,
     frame: frame, pageToN: pageToN, nToPage: nToPage, toN: toN, cropCompute: cropCompute, parsePath: parsePath, specs: SPEC, core: CORE,
-    raster: rasterPolys, blur: blur, morph: morph, matte: matte, autoMatte: autoMatte, boxSpec: boxSpec, boxToPhoto: boxToPhoto, decontaminate: decontaminate, guided: guided, resample: resample, components: components, colorRemoval: colorRemoval, stats: stats,
+    previewPaint: previewPaint, raster: rasterPolys, blur: blur, morph: morph, matte: matte, autoMatte: autoMatte, boxSpec: boxSpec, boxToPhoto: boxToPhoto, decontaminate: decontaminate, guided: guided, resample: resample, components: components, colorRemoval: colorRemoval, stats: stats,
     pngEncode: pngEncode, pngDecode: pngDecode, imageSize: imageSize, fileOp: fileOp, codec: null, pixels: null,
     analyse: analyse, suggestions: suggestions, feedbackOf: feedbackOf, feedbackLive: feedbackLive, quickPreview: quickPreview, inspect: inspect, compare: compare, chooseOp: chooseOp,
     bind: bind, agentOp: agentOp, live: live, preview: preview, keepOp: keepOp, subjectsQuery: subjectsQuery, subjectsLive: subjectsLive, withMissing: withMissing, keepLive: keepLive, ownership: ownership, recompose: recompose, candidates: candidates, photoCanvas: function (id) { return canvasOf(studio(), null, id); }, planes: planes, planeCanvas: planeCanvas, frameOf: frame,

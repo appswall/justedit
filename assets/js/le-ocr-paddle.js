@@ -20,6 +20,9 @@
  */
 (function (global) {
   'use strict';
+  /* In the reader's own worker (le-ocr-paddle-worker.js 'prep'): only the page-preparation maths, so the worker prepares a
+     page with the very same functions the page used. */
+  if (!global.document) { global.LEOcrPrep = { flattenShading: flattenShading, estimateSkew: estimateSkew, greyOf: greyOf }; return; }
   var LE = global.LE = global.LE || {};
   if (LE.ocrPaddle) return;
 
@@ -1313,11 +1316,38 @@
 
   /* Render the source to a working canvas (white behind transparency), flatten shading on photos, straighten skew over
      0.5 degrees. -> { canvas, toSrc(x, y), scale, skew, flattened } */
-  function prepare(src, o) {
+  function prepSize(src, o) {
     var s = srcSize(src);
     if (!s.w || !s.h) throw coded('The image has no size (not loaded yet?).', 'invalid');
     var k = Math.min(1, (o.maxSide || cfg.maxSide) / Math.max(s.w, s.h), Math.sqrt((o.maxPixels || cfg.maxPixels) / (s.w * s.h)));
-    var w = Math.max(1, Math.round(s.w * k)), h = Math.max(1, Math.round(s.h * k)), c = makeCanvas(w, h), x = ctx2d(c);
+    return { s: s, k: k, w: Math.max(1, Math.round(s.w * k)), h: Math.max(1, Math.round(s.h * k)) };
+  }
+  function prepOut(c, z, stats) {
+    var k = z.k, rot = stats.rot, ca = rot ? Math.cos(-rot.a) : 1, sa = rot ? Math.sin(-rot.a) : 0;
+    var toSrc = function (px, py) {
+      if (rot) { var dx = px - rot.cx, dy = py - rot.cy; px = rot.cx + dx * ca - dy * sa; py = rot.cy + dx * sa + dy * ca; }
+      return [px / k, py / k];
+    };
+    return { canvas: c, toSrc: toSrc, scale: k, skew: stats.skew, flattened: stats.flattened, srcW: z.s.w, srcH: z.s.h };
+  }
+  /* The same preparation in the reader's worker, where it can draw (OffscreenCanvas): the page sends the picture and gets the
+     prepared page and the line finder's input back, so it reads and loops over none of up to 9 MP. window.LE_OCR_ON_PAGE:
+     the old way. -> prepare()'s answer plus { det: RGBA at ds } */
+  function offPrep() { return typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function' && !global.LE_OCR_ON_PAGE; }
+  function prepareOff(src, o, limit) {
+    var z = prepSize(src, o), ds = detSize(z.w, z.h, limit);
+    return createImageBitmap(z.s.el).then(function (b) {
+      return call('prep', { bitmap: b, w: z.w, h: z.h, prep: o.prep || 'auto', ds: ds }, [b]);
+    }).then(function (r) {
+      var c = makeCanvas(z.w, z.h); ctx2d(c).drawImage(r.bitmap, 0, 0); if (r.bitmap.close) r.bitmap.close();
+      var out = prepOut(c, z, r.stats);
+      out.det = r.det; out.ds = ds;
+      return out;
+    });
+  }
+  function prepare(src, o) {
+    var z = prepSize(src, o), s = z.s;
+    var w = z.w, h = z.h, c = makeCanvas(w, h), x = ctx2d(c);
     x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
     x.drawImage(s.el, 0, 0, w, h);
     var stats = { skew: 0, flattened: false, rot: null };
@@ -1335,12 +1365,7 @@
         stats.skew = deg; stats.rot = { a: deg * Math.PI / 180, cx: w / 2, cy: h / 2 };
       }
     }
-    var rot = stats.rot, ca = rot ? Math.cos(-rot.a) : 1, sa = rot ? Math.sin(-rot.a) : 0;
-    var toSrc = function (px, py) {
-      if (rot) { var dx = px - rot.cx, dy = py - rot.cy; px = rot.cx + dx * ca - dy * sa; py = rot.cy + dx * sa + dy * ca; }
-      return [px / k, py / k];
-    };
-    return { canvas: c, toSrc: toSrc, scale: k, skew: stats.skew, flattened: stats.flattened, srcW: s.w, srcH: s.h };
+    return prepOut(c, z, stats);
   }
 
   /* A quad of the working canvas as a strip H pixels high (W wide, or `width`), with `pad` white pixels around. */
@@ -1585,15 +1610,20 @@
     var t0 = performance.now(), signal = opts.signal, progress = opts.onProgress || function () {};
     var info = await load(rt, opts);
     var tLoad = performance.now();
-    var prep = prepare(src, opts), cw = prep.canvas.width, ch = prep.canvas.height;
+    var limit = opts.limitSide || DET_LIMIT[rt.tier] || 1280, prep, ds, rgba;
+    if (offPrep()) { prep = await prepareOff(src, opts, limit); ds = prep.ds; rgba = prep.det; delete prep.det; }
+    else prep = prepare(src, opts);
+    var cw = prep.canvas.width, ch = prep.canvas.height;
     /* 1. find lines */
     progress({ stage: 'find', fraction: 0 });
-    var limit = opts.limitSide || DET_LIMIT[rt.tier] || 1280, ds = detSize(cw, ch, limit);
-    var dc = makeCanvas(ds.w, ds.h), dx = ctx2d(dc);
-    dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
-    dx.drawImage(prep.canvas, 0, 0, ds.w, ds.h);
-    var rgba = dx.getImageData(0, 0, ds.w, ds.h).data;
-    dc.width = dc.height = 1;
+    if (!rgba) {
+      ds = detSize(cw, ch, limit);
+      var dc = makeCanvas(ds.w, ds.h), dx = ctx2d(dc);
+      dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
+      dx.drawImage(prep.canvas, 0, 0, ds.w, ds.h);
+      rgba = dx.getImageData(0, 0, ds.w, ds.h).data;
+      dc.width = dc.height = 1;
+    }
     var det = await call('det', { name: rt.det, data: rgba, w: ds.w, h: ds.h }, [rgba.buffer]);
     var tDet = performance.now();
     var boxes = dbBoxes(det.prob, ds.w, ds.h, { vertical: rt.cjk });
@@ -1706,6 +1736,11 @@
   }
 
   LE.ocrPaddle = {
+    /* tests and tools/ai-bench: the page preparation on the page, or in the worker (started without any model) */
+    _prep: {
+      page: function (src, o) { return prepare(src, o || {}); },
+      worker: function (src, o, limit) { if (!worker) startWorker('wasm'); return prepareOff(src, o || {}, limit || 1280); }
+    },
     MODELS: MODELS,
     ROUTES: ROUTES,
     DET_LIMIT: DET_LIMIT,
@@ -1731,4 +1766,4 @@
       idleArmed: function () { return !!idleT; }
     }
   };
-})(window);
+})(typeof window !== 'undefined' ? window : self);

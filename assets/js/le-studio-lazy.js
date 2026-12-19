@@ -52,6 +52,8 @@
   M.defer({ id: 'aishimmer', src: JS + 'le-ai-shimmer.js', css: CSS + 'le-ai-shimmer.css', label: 'working overlay' });
   LE.aiWorking = function (target, opts) {
     var h = null, off = false, f = null, tx = null;
+    /* while it shows, no module is fetched in the background (le-load.js hold): the job and its animation get the thread */
+    var release = M.hold ? M.hold() : function () {};
     var go = function () {
       if (off || !(LE.wave || LE.aiShimmer)) return;
       h = LE.wave ? LE.wave(target, opts) : LE.aiShimmer.attach(target, opts);
@@ -63,9 +65,9 @@
     return {
       setProgress: function (v) { f = v; if (h) h.setProgress(v); },
       setText: function (t) { tx = t; if (h) h.setText(t); },
-      stop: function () { off = true; if (h) h.stop(); h = null; },
+      stop: function () { off = true; release(); if (h) h.stop(); h = null; },
       /* the result is there: one last pass of the light, then it fades */
-      done: function () { off = true; if (h) (h.done || h.stop)(); h = null; },
+      done: function () { off = true; release(); if (h) (h.done || h.stop)(); h = null; },
       place: function () { if (h && h.place) h.place(); }
     };
   };
