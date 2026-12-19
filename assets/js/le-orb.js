@@ -81,8 +81,6 @@
       say(1); place();
       if (pill && LE.fb && LE.fb.own) LE.fb.own();
       EV.forEach(function (k) { w.addEventListener(k, soon, cap); });
-      /* pinned (it moves with the canvas by itself): the timer only keeps the pill in place, so it measures the page less often;
-         a zoom, a pan, a change to the layer, a touch or a transition still places it at once */
       iv = setInterval(soon, pin ? 1500 : 300);
       if (io) io.observe(host);
       [host, pill].forEach(function (e) { if (e) { e.style.setProperty('--d', (opts.delay || 0) + 'ms'); w.getComputedStyle(e).opacity; e.classList.add('is-on'); } });
