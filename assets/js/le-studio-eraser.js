@@ -527,9 +527,9 @@
     var W = ed.W, meta0 = c.mem[ed.src] && c.mem[ed.src].meta, name = baseName(c, ed.src) + '-edited';
     W.busy('Saving…', null);
     /* PNG keeps every untouched pixel exactly as it was. A very large photo is saved as a top-quality JPEG instead. */
-    return LE.toBlob(ed.work, 'image/png').then(function (png) {
+    return (LE.encode || LE.toBlob)(ed.work, 'image/png').then(function (png) {
       if (png.size <= 60e6 || alpha(ed.work)) return png;
-      return LE.toBlob(ed.work, 'image/jpeg', 0.97);
+      return (LE.encode || LE.toBlob)(ed.work, 'image/jpeg', 0.97);
     }).then(function (blob) {
       var file = new File([blob], name + (blob.type === 'image/jpeg' ? '.jpg' : '.png'), { type: blob.type });
       file._leResized = true;   /* keep it as it is */
@@ -546,7 +546,7 @@
   }
   function download() {
     var c = studio(), name = baseName(c, E.src), m = c.mem[E.src] && c.mem[E.src].meta, png = alpha(E.work) || /png/i.test((m && m.type) || '');
-    LE.toBlob(E.work, png ? 'image/png' : 'image/jpeg', png ? undefined : 0.95).then(function (b) { c.download(b, name + '-edited.' + (png ? 'png' : 'jpg')); });
+    (LE.encode || LE.toBlob)(E.work, png ? 'image/png' : 'image/jpeg', png ? undefined : 0.95).then(function (b) { c.download(b, name + '-edited.' + (png ? 'png' : 'jpg')); });
   }
 
   /* ================================================================ open */

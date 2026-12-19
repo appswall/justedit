@@ -200,7 +200,7 @@
     var dl = h(c, '<button type="button" class="btn btn-ghost sx-block">' + c.ic('download') + '<span>Download the enlarged photo</span></button>');
     dl.onclick = function () {
       var alpha = hasAlpha(cv);
-      LE.toBlob(cv, alpha ? 'image/png' : 'image/jpeg', alpha ? undefined : 0.95).then(function (b) { c.download(b, baseName(c, img) + '-' + r.factor + 'x.' + (alpha ? 'png' : 'jpg')); });
+      (LE.encode || LE.toBlob)(cv, alpha ? 'image/png' : 'image/jpeg', alpha ? undefined : 0.95).then(function (b) { c.download(b, baseName(c, img) + '-' + r.factor + 'x.' + (alpha ? 'png' : 'jpg')); });
     };
     var again = h(c, '<button type="button" class="btn btn-ghost btn-sm sxu-again">Start over</button>');
     again.onclick = function () { ST.result = null; c.renderPanel(true); };
@@ -220,7 +220,7 @@
     btnEl.disabled = true;
     var alpha = hasAlpha(r.canvas), type = alpha ? 'image/png' : 'image/jpeg';
     var name = baseName(c, cur) + '-' + r.factor + 'x.' + (alpha ? 'png' : 'jpg');
-    LE.toBlob(r.canvas, type, alpha ? undefined : 0.95).then(function (blob) {
+    (LE.encode || LE.toBlob)(r.canvas, type, alpha ? undefined : 0.95).then(function (blob) {
       var file = new File([blob], name, { type: type });
       file._leResized = true;   /* already the size we want: ingest keeps it as it is */
       var m0 = c.mem[cur.src] && c.mem[cur.src].meta;

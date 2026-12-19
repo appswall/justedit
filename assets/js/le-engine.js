@@ -2178,6 +2178,28 @@
     });
   }
   LE.toBlob = toBlob;
+  /* LE.encode(canvas, type, quality) -> Promise<Blob>: the same file as LE.toBlob, encoded in a worker. A full-size PNG or
+     JPEG of a phone photo is one task of 0.8 s on the page's thread at 4x CPU when the page is busy (the browser's own
+     encoder falls back to the page once it finds no idle time); here the page only hands the picture over
+     (docs/ANIMATION-LOAD.md). Falls back to LE.toBlob where a worker cannot draw (no OffscreenCanvas), and with
+     window.LE_ENCODE_ON_PAGE. */
+  var encW = null, encN = 0, encWait = {};
+  function encoder() {
+    if (encW) return encW;
+    var src = 'onmessage=function(e){var m=e.data;try{var c=new OffscreenCanvas(m.b.width,m.b.height);c.getContext("2d").drawImage(m.b,0,0);m.b.close();' +
+      'c.convertToBlob({type:m.t,quality:m.q}).then(function(b){postMessage({id:m.id,blob:b})},function(r){postMessage({id:m.id,err:String(r)})})}catch(r){postMessage({id:m.id,err:String(r)})}}';
+    encW = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    encW.onmessage = function (e) { var w = encWait[e.data.id]; delete encWait[e.data.id]; if (w) w(e.data); };
+    encW.onerror = function () { var all = encWait; encWait = {}; encW = null; Object.keys(all).forEach(function (k) { all[k]({ err: 'stopped' }); }); };
+    return encW;
+  }
+  LE.encode = function (canvas, type, quality) {
+    type = type || 'image/png';
+    if (global.LE_ENCODE_ON_PAGE || typeof OffscreenCanvas !== 'function' || !global.Worker || !global.createImageBitmap || !/^image\/(png|jpeg|webp)$/.test(type)) return toBlob(canvas, type, quality);
+    return createImageBitmap(canvas).then(function (b) {   /* as it is held (premultiplied): the encoder sees the same numbers */
+      return new Promise(function (res) { var id = ++encN; encWait[id] = res; encoder().postMessage({ id: id, b: b, t: type, q: quality }, [b]); });
+    }).then(function (r) { return r.blob && r.blob.type === type ? r.blob : toBlob(canvas, type, quality); }, function () { return toBlob(canvas, type, quality); });
+  };
 
   function searchQuality(canvas, mime, target) {
     var lo = 0.35, hi = 0.95, best = null, i = 0;

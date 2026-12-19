@@ -264,7 +264,7 @@
     var c = studio(), name = baseName(c) + '-enhanced';
     return full().then(function (cv) {
       var see = alpha(cv);
-      return LE.toBlob(cv, see ? 'image/png' : 'image/jpeg', see ? undefined : 0.95).then(function (b) { return { blob: b, name: name + (see ? '.png' : '.jpg'), width: cv.width, height: cv.height }; });
+      return (LE.encode || LE.toBlob)(cv, see ? 'image/png' : 'image/jpeg', see ? undefined : 0.95).then(function (b) { return { blob: b, name: name + (see ? '.png' : '.jpg'), width: cv.width, height: cv.height }; });
     });
   }
   function use() {
