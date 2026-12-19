@@ -861,8 +861,8 @@
         dlg.classList.add('is-running');
         $('.wfk-run').hidden = false; $('.wfk-go').hidden = true;
         var bar = $('.wfk-bar i'), txt = $('.wfk-run-t');
-        bar.style.width = '2%'; txt.textContent = 'Getting the look ready…';
-        var job = S.job = run(S.files, v.kit, { c: c, favourites: S.favs, logo: S.logo, onProgress: function (a, b, l) { bar.style.width = Math.max(2, Math.round(a / b * 100)) + '%'; txt.textContent = l; } });
+        bar.style.setProperty('--p', '0.02'); txt.textContent = 'Getting the look ready…';   /* moved by transform (wf-kit.css) */
+        var job = S.job = run(S.files, v.kit, { c: c, favourites: S.favs, logo: S.logo, onProgress: function (a, b, l) { bar.style.setProperty('--p', String(Math.max(2, Math.round(a / b * 100)) / 100)); txt.textContent = l; } });
         $('[data-a="cancel"]').onclick = function () { job.cancel(); txt.textContent = 'Stopping…'; };
         job.done.then(function (r) {
           if (r.cancelled) { if (c && c.toast) c.toast('Stopped. Nothing was saved.'); return; }

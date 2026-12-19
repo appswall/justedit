@@ -156,8 +156,8 @@ textarea.wfk-in { resize: vertical; min-height: 64px; }
 .wfk-go { min-height: 48px; padding: 0 22px; font-size: 15px; }
 .wfk-go.is-wait { opacity: 0.78; }
 .wfk-run { flex: 1 1 320px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
-.wfk-bar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
-.wfk-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--primary); transition: width 0.3s var(--ease-out, ease); }
+.wfk-bar { position: relative; grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.wfk-bar i { position: absolute; inset: 0; border-radius: inherit; background: var(--primary); transform: translateX(calc(var(--p, 0) * 100% - 100%)); transition: transform 0.3s var(--ease-out, ease); }   /* moved, never resized: the compositor runs it while the photos are worked on */
 .wfk-run-t { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* result */

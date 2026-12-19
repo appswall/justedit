@@ -242,7 +242,7 @@
     var box = E.progress;
     box.hidden = false;
     $('.ps-prog-label', box).textContent = label || 'Working…';
-    $('.ps-prog-bar i', box).style.width = '0%';
+    $('.ps-prog-bar i', box).style.setProperty('--p', '0');   /* moved by transform (pdf-studio.css) */
     $('.ps-prog-sub', box).textContent = '';
     var cancelBtn = $('.ps-prog-cancel', box);
     cancelBtn.hidden = !cancellable;
@@ -272,7 +272,7 @@
       set: function (done, total, sub) {
         if (st.cancelled) { var err = new Error('Cancelled'); err.cancelled = true; throw err; }
         var pct = total ? Math.round(done / total * 100) : 0;
-        $('.ps-prog-bar i', box).style.width = pct + '%';
+        $('.ps-prog-bar i', box).style.setProperty('--p', String(pct / 100));
         if (window.LE && LE.fb) LE.fb.progress(null, total ? done / total : null);   /* the pressed button shows the same share */
         if (sub != null) $('.ps-prog-sub', box).textContent = sub;
         else if (total) $('.ps-prog-sub', box).textContent = done + ' of ' + total;

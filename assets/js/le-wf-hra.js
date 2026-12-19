@@ -461,11 +461,11 @@
       dlg.classList.add('is-running');
       $('.wfk-run').hidden = false; $('.wfk-go').hidden = true;
       var bar = $('.wfk-bar i'), txt = $('.wfk-run-t');
-      bar.style.width = '4%'; txt.textContent = 'Starting…';
+      bar.style.setProperty('--p', '0.04'); txt.textContent = 'Starting…';   /* moved by transform (wf-kit.css) */
       $('[data-a="cancel"]').onclick = function () { job.cancelled = true; txt.textContent = 'Stopping…'; };
       run(S.det, S.proofs, {
         signature: S.signature, isCancelled: function () { return job.cancelled; },
-        onProgress: function (dn, total, label) { bar.style.width = Math.max(4, Math.round((total ? dn / total : 0) * 100)) + '%'; if (label) txt.textContent = label; }
+        onProgress: function (dn, total, label) { bar.style.setProperty('--p', String(Math.max(4, Math.round((total ? dn / total : 0) * 100)) / 100)); if (label) txt.textContent = label; }
       }).then(function (r) {
         S.result = r;
         if (S.remember) { try { save(S.det); } catch (e) { say(e.message); } }

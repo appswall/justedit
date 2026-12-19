@@ -88,7 +88,7 @@
     q('[data-tw-stage]').textContent = t;
     var m = prog.querySelector('.tw-meter');
     m.classList.toggle('is-wait', f == null);
-    m.querySelector('i').style.width = f == null ? '' : Math.round(f * 100) + '%';
+    m.querySelector('i').style.setProperty('--p', f == null ? '' : String(Math.round(f * 100) / 100));   /* moved by transform (le-tool-pages.css): a width here left the fill out of sight */
   }
   function run(pictures) {
     if (!S.file || S.busy) return Promise.resolve();

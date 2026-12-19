@@ -1017,7 +1017,7 @@
     var j = S.job;
     pr.hidden = !j;
     if (!j) return;
-    pr.querySelector('i').style.width = (j.total ? j.done / j.total * 100 : 0) + '%';
+    pr.querySelector('i').style.setProperty('--p', String(j.total ? j.done / j.total : 0));   /* moved by transform (studio-batch.css) */
     pr.querySelector('.bw-prog-t').textContent = j.cancelled ? 'Stopping after this photo…' : 'Editing ' + Math.min(j.done + 1, j.total) + ' of ' + j.total + (j.current ? ' · ' + j.current : '');
   }
   function renderReview(c, body) {
@@ -1240,7 +1240,7 @@
     if (!pr) return;
     pr.hidden = !ex || ex.finished;
     if (!ex) return;
-    pr.querySelector('i').style.width = Math.round((ex.frac || 0) * 100) + '%';
+    pr.querySelector('i').style.setProperty('--p', String(Math.round((ex.frac || 0) * 100) / 100));
     pr.querySelector('.bw-prog-t').textContent = ex.text || '';
   }
   function exportZip() {

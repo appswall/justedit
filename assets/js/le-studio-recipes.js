@@ -1309,7 +1309,7 @@
       prog.hidden = false;
       var bar = prog.querySelector('i'), text = prog.querySelector('span');
       var job = runBatch(files, { steps: steps, fx: fx2, max: cfg.max, format: cfg.format, quality: 0.88, label: label }, function (i, n, name) {
-        bar.style.width = (i / n * 100) + '%';
+        bar.style.setProperty('--p', String(i / n));   /* moved by transform (studio-recipes.css) */
         text.textContent = i + ' of ' + n + ' · ' + name;
       });
       prog.querySelector('button').onclick = function () { job.cancel(); };

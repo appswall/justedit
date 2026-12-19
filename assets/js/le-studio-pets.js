@@ -945,7 +945,7 @@
     sprite.classList.add('is-think');
     return function (t) {
       var sayEl = bubble.querySelector('.pt-say'); if (sayEl) sayEl.textContent = t;
-      var m = /(\d+)%/.exec(t); bar.style.width = (m ? m[1] : 100) + '%';
+      var m = /(\d+)%/.exec(t); bar.style.setProperty('--p', String((m ? +m[1] : 100) / 100));   /* moved by transform (studio-pets.css) */
       if (!/%/.test(t)) sprite.classList.remove('is-think');
     };
   }

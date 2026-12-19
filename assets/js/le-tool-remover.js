@@ -214,7 +214,7 @@
     if (LE.fb && LE.fb.think && !busy.querySelector('.tw-orb')) { var orb = h('<span class="tw-orb"></span>'); LE.fb.think(busy.insertBefore(orb, busy.firstChild), '', 28); }   /* the thinking orb (docs/FEEDBACK.md) */
     var mtr = busy.querySelector('.tw-meter');
     mtr.classList.toggle('is-wait', f == null);
-    mtr.querySelector('i').style.width = f == null ? '' : Math.round(f * 100) + '%';
+    mtr.querySelector('i').style.setProperty('--p', f == null ? '' : String(Math.round(f * 100) / 100));   /* moved by transform (le-tool-pages.css): a width here left the fill out of sight */
   }
   q('[data-tw-cancel]').addEventListener('click', function () { if (S.ac) S.ac.abort(); });
   function fail(e) {

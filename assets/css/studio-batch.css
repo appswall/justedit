@@ -191,8 +191,8 @@
 
 /* 4 review */
 .bw-prog { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
-.bw-bar { height: 8px; border-radius: 999px; background: var(--fill); overflow: hidden; }
-.bw-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--primary); transition: width 0.2s; }
+.bw-bar { position: relative; height: 8px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.bw-bar i { position: absolute; inset: 0; border-radius: inherit; background: var(--primary); transform: translateX(calc(var(--p, 0) * 100% - 100%)); transition: transform 0.2s; }   /* moved, never resized: the compositor runs it while a cut-out or an upscale holds the page */
 .bw-prog-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
 .bw-rsum { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 .bw-rsum p { margin: 0; font-size: 14px; }

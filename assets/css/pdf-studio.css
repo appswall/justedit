@@ -1165,14 +1165,11 @@ body.ps-drop .ps-dropveil { display: grid; }
   box-shadow: var(--shadow-lg);
 }
 .ps-prog-label { font-weight: 720; font-size: 15px; }
-.ps-prog-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.ps-prog-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--aurora); }
-@supports (width: 1cqw) {
-  .ps-prog-bar { position: relative; }   /* the fill is placed in the bar: a size container no longer holds it in newer browsers (a blue slab lay over the page) */
-  .ps-prog-bar i { container-type: inline-size; background: none; }
-  .ps-prog-bar i::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 200vw; border-radius: inherit; background: var(--aurora); transform: translateX(calc(100cqw - 100%)); transition: transform 200ms ease; }
-  @media (prefers-reduced-motion: reduce) { .ps-prog-bar i::before { transition: none; } }
-}
+.ps-prog-bar { position: relative; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+/* The share moves by transform (--p, 0 to 1, set by le-pdf-studio.js progress()), never by width: the compositor runs it while
+   the page's thread is busy with the job (docs/ANIMATION-LOAD.md). */
+.ps-prog-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: inherit; background: var(--aurora); transform: translateX(calc(var(--p, 0) * 100% - 100%)); transition: transform 200ms ease; }
+@media (prefers-reduced-motion: reduce) { .ps-prog-bar i { transition: none; } }
 .ps-prog-sub { font-size: 12.5px; color: var(--muted); min-height: 1em; }
 .ps-prog-cancel { justify-self: end; }
 .ps-prog-cancel[hidden] { display: none; }

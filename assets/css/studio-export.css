@@ -76,8 +76,8 @@
 .sxe-progress { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .sxe-progress-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .sxe-progress-top .btn { min-height: 44px; }
-.sxe-bar { height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.sxe-bar i { display: block; height: 100%; width: 0; background: var(--amethyst); transition: width var(--dur-2, 200ms) var(--ease, ease); }
+.sxe-bar { position: relative; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.sxe-bar i { position: absolute; inset: 0; background: var(--amethyst); transform: translateX(calc(var(--p, 0) * 100% - 100%)); transition: transform var(--dur-2, 200ms) var(--ease, ease); }   /* moved, never resized: Download right after an AI run still moves while the page encodes */
 
 /* Every size. */
 .sxe-count { font-size: 12px; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; }

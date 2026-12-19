@@ -240,8 +240,8 @@
 .sxr-dropzone:hover, .sxr-dropzone.is-drop { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
 .sxr-progress { display: grid; gap: 8px; }
 .sxr-progress[hidden], .sxr-result[hidden] { display: none; }
-.sxr-bar { height: 8px; border-radius: 99px; background: var(--surface-3, #EBEBEB); overflow: hidden; }
-.sxr-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--primary); transition: width 0.2s; }
+.sxr-bar { position: relative; height: 8px; border-radius: 99px; background: var(--surface-3, #EBEBEB); overflow: hidden; }
+.sxr-bar i { position: absolute; inset: 0; border-radius: inherit; background: var(--primary); transform: translateX(calc(var(--p, 0) * 100% - 100%)); transition: transform 0.2s; }   /* moved, never resized (docs/ANIMATION-LOAD.md) */
 .sxr-progress-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sxr-progress-row span { font-size: 12.5px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sxr-result { display: grid; gap: 8px; }

@@ -145,9 +145,9 @@
   q('[data-tw-fmt]').addEventListener('click', function (e) { var b = e.target.closest('[data-fmt]'); if (b) setFmt(b.getAttribute('data-fmt')); });
   function nameOf(file, o) { return K.baseName((file && file.name) || 'photo') + '-' + o.style + '.' + S.fmt; }
   function full(sess, o, label) {     /* -> Promise of a Blob */
-    S.busy = true; busy.hidden = false; q('[data-tw-stage]').textContent = label; var bar = busy.querySelector('i'); bar.style.width = '0%'; dlBtn.disabled = true;
+    S.busy = true; busy.hidden = false; q('[data-tw-stage]').textContent = label; var bar = busy.querySelector('.tw-meter i'); bar.style.setProperty('--p', '0'); dlBtn.disabled = true;   /* moved by transform (le-tool-pages.css) */
     function end() { S.busy = false; busy.hidden = true; dlBtn.disabled = false; }
-    return sess.render(o, { onProgress: function (p) { bar.style.width = Math.round(p * 100) + '%'; if (LE.fb && LE.fb.progress) LE.fb.progress(null, p); } }).then(function (c) {
+    return sess.render(o, { onProgress: function (p) { bar.style.setProperty('--p', String(Math.round(p * 100) / 100)); if (LE.fb && LE.fb.progress) LE.fb.progress(null, p); } }).then(function (c) {
       return new Promise(function (res, rej) {
         c.toBlob(function (b) { c.width = c.height = 1; end(); if (b) res(b); else rej(new Error('memory')); }, S.fmt === 'png' ? 'image/png' : 'image/jpeg', S.fmt === 'png' ? undefined : 0.92);
       });
