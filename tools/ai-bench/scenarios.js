@@ -65,6 +65,26 @@ async function fakeWorker(page, match, ms, replyFn) {
   }, [match.source, ms, replyFn.toString()]);
 }
 
+/* The object remover open on the 12 MP photo, with the real worker and a stand-in engine (tests/fixtures/ai/fake-ort.js), a
+   stroke painted over part of it. */
+async function eraserReady(ctx) {
+  const id = await photoLayer(ctx);
+  const { page } = ctx;
+  await page.evaluate(() => LE.modules.need('inpaintlib'));
+  await page.evaluate(() => LE.lazy('/assets/js/le-model-fetch.js'));
+  await page.evaluate(() => {
+    LE.inpaint.status = () => Promise.resolve({ quick: { state: 'ready', why: '', downloadBytes: 0, modelBytes: 0, cached: true }, best: { state: 'unsupported', why: 'no graphics card', downloadBytes: 0, modelBytes: 0, cached: false } });
+    const g = LE.modelFetch.get; LE.modelFetch.get = (e, o) => /inpaint/.test(e.key || '') ? Promise.resolve({ buf: new ArrayBuffer(8), cached: true }) : g(e, o);
+  });
+  /* the real worker, with a stand-in engine in place of onnxruntime (tests/fixtures/ai/fake-ort.js): only the model is not real */
+  await page.context().route('**/assets/vendor/ort/ort.wasm.min.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(ctx.root, 'tests/fixtures/ai/fake-ort.js')) }));
+  await page.evaluate(() => window.LEStudio.cmd('eraseObjects'));
+  await until(page, () => window.LEStudioEraser && window.LEStudioEraser.state().open && window.LEStudioEraser.state().status, null, 30000);
+  await page.evaluate(() => { const s = LEStudioEraser.state().size; LEStudioEraser.set({ size: 90 }); LEStudioEraser.stroke([[s[0] * 0.3, s[1] * 0.4], [s[0] * 0.5, s[1] * 0.45], [s[0] * 0.6, s[1] * 0.55]]); });
+  await page.waitForTimeout(800);
+  return { id, stub: true, region: stageRegion(ctx, '.bench-stage') };
+}
+
 module.exports = [
   {
     id: 'cutout (Quick model)',
@@ -93,6 +113,30 @@ module.exports = [
     run: async (ctx) => {
       await ctx.page.evaluate(() => LEStudio.cmd('cutk:matte'));
       return ctx.page.evaluate(() => LEStudioCutoutTools.apply().then(() => null));
+    }
+  },
+  {
+    /* Painting by hand on a cut-out (docs/ANIMATION-LOAD.md): a finger stroke of about a second over a 12 MP photo's mask. */
+    id: 'refine brush: a stroke on a 12 MP cut-out',
+    async setup(ctx) {
+      if (!has(ctx.root, 'assets/models/u2netp.onnx')) return { skip: 'assets/models/u2netp.onnx not on disk' };
+      const id = await photoLayer(ctx);
+      const ok = await ctx.page.evaluate((i) => LEStudioCutout.run(i, { quiet: true, model: 'u2netp', confirmed: true }), id);
+      if (!ok) return { skip: 'no cut-out to refine' };
+      await ctx.page.evaluate((i) => LEStudioCutout.refine(i), id);
+      await ctx.page.waitForSelector('.sxc-refine-ov');
+      await ctx.page.evaluate(() => LEStudioCutout.brush.set({ mode: 'erase', size: 60 }));
+      await ctx.page.waitForTimeout(1200);
+      return { id };
+    },
+    run: async (ctx) => {
+      const { page } = ctx;
+      const r = await page.evaluate(() => { const b = document.querySelector('.sxc-refine-ov').getBoundingClientRect(); return { x: b.left + b.width * 0.25, y: b.top + b.height * 0.35, w: b.width * 0.5, h: b.height * 0.3 }; });
+      await page.mouse.move(r.x, r.y);
+      await page.mouse.down();
+      for (let i = 1; i <= 36; i++) { await page.mouse.move(r.x + r.w * i / 36, r.y + r.h * Math.sin(i / 5)); await page.waitForTimeout(25); }
+      await page.mouse.up();
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
     }
   },
   {
@@ -196,26 +240,25 @@ module.exports = [
   },
   {
     id: 'object remover (12 MP, stand-in model)',
-    async setup(ctx) {
-      const id = await photoLayer(ctx);
-      const { page } = ctx;
-      await page.evaluate(() => LE.modules.need('inpaintlib'));
-      await page.evaluate(() => LE.lazy('/assets/js/le-model-fetch.js'));
-      await page.evaluate(() => {
-        LE.inpaint.status = () => Promise.resolve({ quick: { state: 'ready', why: '', downloadBytes: 0, modelBytes: 0, cached: true }, best: { state: 'unsupported', why: 'no graphics card', downloadBytes: 0, modelBytes: 0, cached: false } });
-        const g = LE.modelFetch.get; LE.modelFetch.get = (e, o) => /inpaint/.test(e.key || '') ? Promise.resolve({ buf: new ArrayBuffer(8), cached: true }) : g(e, o);
-      });
-      /* the real worker, with a stand-in engine in place of onnxruntime (tests/fixtures/ai/fake-ort.js): only the model is not real */
-      await page.context().route('**/assets/vendor/ort/ort.wasm.min.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(ctx.root, 'tests/fixtures/ai/fake-ort.js')) }));
-      await page.evaluate(() => window.LEStudio.cmd('eraseObjects'));
-      await until(page, () => window.LEStudioEraser && window.LEStudioEraser.state().open && window.LEStudioEraser.state().status, null, 30000);
-      await page.evaluate(() => { const s = LEStudioEraser.state().size; LEStudioEraser.set({ size: 90 }); LEStudioEraser.stroke([[s[0] * 0.3, s[1] * 0.4], [s[0] * 0.5, s[1] * 0.45], [s[0] * 0.6, s[1] * 0.55]]); });
-      await page.waitForTimeout(800);
-      return { id, stub: true, region: stageRegion(ctx, '.bench-stage') };
-    },
+    setup: eraserReady,
     run: async (ctx) => {
       await ctx.page.evaluate(() => LEStudioEraser.remove().then(() => null));   /* (its answer holds undo pixels: not sent back here) */
       await until(ctx.page, () => !LEStudioEraser.state().busy && LEStudioEraser.state().removed);
+    }
+  },
+  {
+    /* After a run: Use photo keeps the full-size result in the design (docs/ANIMATION-LOAD.md). */
+    id: 'object remover: Use photo (12 MP)',
+    async setup(ctx) {
+      const p = await eraserReady(ctx);
+      await ctx.page.evaluate(() => LEStudioEraser.remove().then(() => null));
+      await until(ctx.page, () => !LEStudioEraser.state().busy && LEStudioEraser.state().removed);
+      await ctx.page.waitForTimeout(800);
+      return p;
+    },
+    run: async (ctx) => {
+      const ok = await ctx.page.evaluate(() => LEStudioEraser.use().then((m) => !!m));
+      if (!ok) throw new Error('Use photo gave nothing');
     }
   },
   /* Text reading's page preparation (PaddleOCR) on a 9 MP scan, the step before the line finder: on the page (the way it was

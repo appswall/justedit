@@ -100,6 +100,10 @@ Frame strips (the wave over the photo every 150 ms, before and after) are in the
 
 ## Not changed, for later
 
+Followed up on 19 December 2026 in docs/ANIMATION-LOAD.md (branch `feat/anim-load`): the Refine brush, the page-side scaling
+before background removal, PDF Studio's bar and the encode on Use photo and Download are done there; the panel redraw partly.
+The list below is as it was written.
+
 - Refine brush (painting by hand on a cut-out): each frame of a stroke still re-reads the whole working mask in the scene
   (`rec._cutAlpha` cleared on every frame, `le-studio-cutout.js` liveUpdate). Interactive painting, not a model run.
 - The photo is still scaled down to the model's working size on the page before the background remover's worker gets it

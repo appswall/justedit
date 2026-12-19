@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit: how smooth the on-device AI runs feel on a phone.  node tools/ai-bench/run.js [filter] [--rate 4] [--vp phone|small] [--runs 1] [--json out.json]
+/* JustEdit: how smooth the on-device AI runs feel on a phone.  node tools/ai-bench/run.js [filter] [--rate 4] [--vp phone|small] [--runs 1] [--json out.json] [--gpu] [--profile] [--trace]
  *
  * Each scenario opens the studio at a phone size (390x844 or 360x740, touch), loads a 12 MP photo the way a phone camera
  * makes them, slows the page's processor with Chromium's CPU throttling (default 4x) and runs one AI feature from start to
@@ -22,7 +22,7 @@ const SCEN = require('./scenarios');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const filter = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
-const PROF = args.indexOf('--profile') >= 0, TRACE = args.indexOf('--trace') >= 0;
+const PROF = args.indexOf('--profile') >= 0, TRACE = args.indexOf('--trace') >= 0, GPU = args.indexOf('--gpu') >= 0;
 const RATE = Number(opt('rate', 4)), VP = opt('vp', 'phone'), RUNS = Number(opt('runs', 1)), OUT = opt('json', null);
 
 /* A photo the size a phone camera makes (4032 x 3024), from one of the site's own pictures. */
@@ -77,7 +77,19 @@ async function measure(page, run, keep) {
       self.set(k, (self.get(k) || 0) + (dt[i] || 0));
     });
     console.log('  top self time (ms, throttled):');
-    [...self.entries()].filter((e) => e[0] !== '(idle)').sort((a, b) => b[1] - a[1]).slice(0, 22).forEach((e) => console.log('   ' + String(Math.round(e[1] / 1000)).padStart(6) + '  ' + e[0]));
+    /* who called each (the four nearest functions of this site's own code), for the built-ins at the top */
+    const parent = new Map(); profile.nodes.forEach((n) => (n.children || []).forEach((c) => parent.set(c, n.id)));
+    const callers = new Map();
+    profile.samples.forEach((id, i) => {
+      const n = byId.get(id), f = n.callFrame; if (f.url) return;
+      const k = (f.functionName || '(anon)') + ' ' + ':' + (f.lineNumber + 1); const chain = [];
+      for (let p = parent.get(id); p && chain.length < 4; p = parent.get(p)) { const pf = byId.get(p).callFrame; if (pf.url) chain.push(pf.functionName + ' ' + pf.url.split('/').pop() + ':' + (pf.lineNumber + 1)); }
+      const m = callers.get(k) || new Map(), ck = chain.join(' < ') || '-'; m.set(ck, (m.get(ck) || 0) + (dt[i] || 0)); callers.set(k, m);
+    });
+    [...self.entries()].filter((e) => e[0] !== '(idle)').sort((a, b) => b[1] - a[1]).slice(0, 22).forEach((e) => {
+      console.log('   ' + String(Math.round(e[1] / 1000)).padStart(6) + '  ' + e[0]);
+      const m = callers.get(e[0]); if (m && e[1] > 30000) [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).forEach((c) => console.log('            ' + String(Math.round(c[1] / 1000)).padStart(5) + ' from ' + c[0]));
+    });
   }
   if (TRACE) {
     const done = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok));
@@ -97,7 +109,7 @@ async function measure(page, run, keep) {
       [...inv.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).forEach((e) => console.log('   ' + String(e[1]).padStart(5) + '  ' + e[0].slice(0, 170)));
     }
     /* the longest tasks, and what took the time inside each */
-    const tasks = tev.filter((e) => e.ph === 'X' && e.dur > 250000 && main.has(e.pid + ':' + e.tid) && /RunTask/.test(e.name)).sort((a, b) => b.dur - a.dur).slice(0, 4);
+    const tasks = tev.filter((e) => e.ph === 'X' && e.dur > (process.env.AIB_TASK || 250) * 1000 && main.has(e.pid + ':' + e.tid) && /RunTask/.test(e.name)).sort((a, b) => b.dur - a.dur).slice(0, 4);
     tasks.forEach((tk) => {
       const kids = tev.filter((e) => e.ph === 'X' && e !== tk && e.pid === tk.pid && e.tid === tk.tid && e.ts >= tk.ts && e.ts + e.dur <= tk.ts + tk.dur && e.dur > 15000 && !/RunTask/.test(e.name));
       console.log('  task ' + Math.round(tk.dur / 1000) + ' ms: ' + kids.sort((a, b) => b.dur - a.dur).slice(0, 8).map((e) => e.name + (e.args && e.args.data && e.args.data.functionName ? '(' + e.args.data.functionName + ' ' + String(e.args.data.url || '').split('/').pop() + ':' + e.args.data.lineNumber + ')' : '') + ' ' + Math.round(e.dur / 1000)).join(', '));
@@ -149,7 +161,9 @@ async function overlayMotion(browser, shots, region, vw) {
   const { server, base } = await h.serve();
   /* No WebGPU: Chromium here would run it on a software GPU, far slower than any phone's graphics; the processor path (WASM) is
      what every phone can run, and what the numbers describe. */
-  const browser = await h.chromium.launch();
+  /* --gpu: canvases are drawn by a graphics card (SwiftShader, in the GPU process), as on phones, where a 2D canvas lives on the
+     card; without it every canvas here is drawn in memory by the page's own thread. */
+  const browser = await h.chromium.launch(GPU ? { args: ['--enable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] } : undefined);
   const photo = await bigPhoto(browser, base);
   const rows = [];
   const list = SCEN.filter((s) => !filter || s.id.indexOf(filter) >= 0);
