@@ -1,5 +1,4 @@
-/* The thinking orb (LE.orb) and the wave (LE.wave): docs/FEEDBACK.md, "The thinking orb and the wave". Fetched by
-   le-feedback.js on first need. Few comments on purpose: the file ships as it is, and its size is tested. */
+/* LE.orb and LE.wave: docs/FEEDBACK.md. Fetched by le-feedback.js on first need. Size tested: few comments. */
 (function (w) {
   'use strict';
   var d = w.document, LE = w.LE = w.LE || {};
@@ -70,7 +69,7 @@
       }
       if (Date.now() < till) soon();
     }
-    function soon(e) { if (e && e.type) till = Date.now() + 500; if (!raf && !dead) raf = w.requestAnimationFrame(place); }
+    function soon(e) { if (e && e.type) { if (e.propertyName && !e.target.contains(target) && !e.target.matches('[id^=sx-],.sx-pop,.le-sheet')) return; till = Date.now() + 500; } if (!raf && !dead) raf = w.requestAnimationFrame(place); }
     var EV = ['pointermove', 'wheel', 'touchmove', 'scroll', 'resize', 'transitionrun', 'keydown', 'click'], cap = { capture: true, passive: true }, till = 0;
     function show() {
       if (dead || !target.isConnected) return;

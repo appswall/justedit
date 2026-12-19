@@ -154,9 +154,12 @@
     var el = d.querySelector('#sx-stage,#ps-stage,[data-fb="stage"]');
     if (!el) return null;
     var nw = n ? n.offsetWidth / 2 + 4 : 0, nh = n ? n.offsetHeight : 0, hs = n ? [].map.call(d.querySelectorAll('.le-h,.sx-mini,.sxk-act,.sxk-tip,#sx-stage>:not(.sx-scene)'), function (h) { return h.getBoundingClientRect(); }).filter(function (h) { return h.height < 120; }) : [], got = null;
-    for (var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = Math.min(r.bottom, w.innerHeight) - 8, t; y > r.top + nh + 8; y -= 8) {
-      t = got || d.elementFromPoint(x, y);
-      if (!got && !(t && el.contains(t))) continue;
+    /* the canvas's lowest uncovered point, 32 px steps then 8 (docs/ANIMATION-LOAD.md) */
+    var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y0 = Math.min(r.bottom, w.innerHeight) - 8, top = r.top + nh + 8, t, y, k;
+    var on = function (yy) { var e = d.elementFromPoint(x, yy); return !!(e && el.contains(e)); };
+    for (y = y0; y > top && !on(y); y -= 32) { /* coarse */ }
+    if (y > top) { for (k = Math.min(24, y0 - y); k > 0; k -= 8) if (on(y + k)) { y += k; break; } }
+    for (; y > top; y -= 8) {
       t = { x: x, y: y - nh };
       got = got || t;
       if (!hs.some(function (h) { return h.width && h.right > x - nw && h.left < x + nw && h.bottom > t.y - 4 && h.top < y + 4; })) return t;
