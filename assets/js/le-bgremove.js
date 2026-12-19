@@ -631,7 +631,14 @@
          given back as soon as its bitmap exists. (ImageData cannot be drawn; it goes whole, as before.) */
       var W = src.naturalWidth || src.videoWidth || src.width || 0, H = src.naturalHeight || src.videoHeight || src.height || 0, bmp = null;
       var g = W && H && !(global.ImageData && src instanceof ImageData) ? plan(W, H, opts) : null;
-      if (g && (g.keep || g.w !== W || g.h !== H)) {
+      /* Up to a phone camera's 12 MP, on a device with memory to spare (not device().older), the worker gets the whole photo
+         and scales it itself: the page's scaling was its longest task in a cut-out (0.45 s at 4x CPU; the copy of the photo
+         for the worker shows no long task). Bigger photos and older phones keep the page's scaling, one copy at a time.
+         LE_BGREMOVE_PAGE_SCALE keeps the page's way everywhere (docs/ANIMATION-LOAD.md). */
+      if (g && W * H <= 12.6e6 && !device().older && global.LE_BGREMOVE_PAGE_SCALE !== true && src.getContext) {
+        try { bmp = await createImageBitmap(src); } catch (eW) { bmp = null; }
+      }
+      if (!bmp && g && (g.keep || g.w !== W || g.h !== H)) {
         /* An OffscreenCanvas hands its picture over without a copy (transferToImageBitmap); createImageBitmap of a page
            canvas copies it, a long task of its own on a phone while the working animation runs. Same pixels either way
            (tests/ai-shimmer-smooth.test.js compares them). */

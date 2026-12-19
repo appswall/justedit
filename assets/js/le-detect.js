@@ -107,11 +107,17 @@
     if (src && src.decode && !src.complete) await src.decode();
     var W = src.naturalWidth || src.videoWidth || src.width, H = src.naturalHeight || src.videoHeight || src.height;
     if (!W || !H) throw coded('The photo has no size (not loaded yet?).', 'invalid');
+    /* The same photo asked about again (the background editor asks when it opens and again for its subjects): its small copy
+       is kept for a minute. Scaling a 12 MP photo down is 0.27 s of the page's thread on a phone at 4x CPU. Canvases only:
+       the studio's photos are not drawn on again once made. */
+    if (last && last.src === src && last.max === maxSide && last.W === W && last.H === H && Date.now() - last.at < 60000) return { bmp: await createImageBitmap(last.canvas), canvas: last.canvas, W: W, H: H };
     var k = Math.min(1, maxSide / Math.max(W, H));
     var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
     var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+    last = src.getContext ? { src: src, max: maxSide, W: W, H: H, canvas: c, at: Date.now() } : null;
     return { bmp: await createImageBitmap(c), canvas: c, W: W, H: H };
   }
+  var last = null;
 
   /* Per-class non-maximum suppression (YOLOS rarely needs it; duplicates still happen on crowded shots). */
   function nms(list, th) {
