@@ -129,7 +129,8 @@ cases['a photo selected by a panel (just added): a click on it opens Edit photo;
   h.assert.noErrors(page, [/Failed to load resource/]);
 };
 
-cases['phone: a tap on a shape opens Edit in the bottom sheet at peek'] = async ({ browser, base, h }) => {
+/* Mobile simplification (feat/mobile-simplify): on a phone the tap keeps the canvas clear; Edit opens the sheet on request. */
+cases['phone: a tap on a shape selects it without a sheet; the toolbar\'s Edit opens Edit in the bottom sheet'] = async ({ browser, base, h }) => {
   const { page, s } = await setup(h, browser, base, 'phone');
   const p = await h.centerOf(page, s);
   await page.touchscreen.tap(p.x, p.y);
@@ -137,7 +138,9 @@ cases['phone: a tap on a shape opens Edit in the bottom sheet at peek'] = async 
   if (!(await h.selection(page)).length) { await page.mouse.click(p.x, p.y); await page.waitForTimeout(600); }   /* the tap's synthetic pointer events */
   const st = await state(page);
   h.assert.equal((await h.selection(page)).join(), s, 'the tap selected the shape');
-  h.assert(st.panel === 'edit' && st.sheet === 'peek', 'Edit in the sheet at peek: ' + JSON.stringify(st));
+  h.assert(!st.panel, 'no sheet popped up: ' + JSON.stringify(st));
+  await page.locator('#sx-tool [data-cmd="edit"]').first().tap();
+  await page.waitForFunction(() => window.LEStudio.S.panel === 'edit', null, { timeout: 8000 });
   h.assert(await h.noOverflow(page), 'no sideways scroll');
 };
 

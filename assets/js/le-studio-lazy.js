@@ -156,6 +156,10 @@
   /* Round 4: the right-click menu (also long press, Shift+F10, the menu key) and the "change all" suggestion. The first
      selection loads it; a right-click before that loads it through the ctxMenu stub, kept below so it is listening from the start. */
   M.defer({ id: 'ctxmenu', src: JS + 'le-studio-ctxmenu.js', css: CSS + 'studio-ctxmenu.css', label: 'menus', deps: ['color'], cmds: ['ctxMenu', 'cut', 'copy', 'paste', 'selectAll'], on: ['select'], replay: ['key'], idle: 1 });
+  /* The phone's object toolbar (le-studio-objrail.js): Delete, Duplicate, Effects (a layered list of the item's effects),
+     Opacity, Forward, Back, Lock and Layers on the canvas's left edge. The first selection on a phone loads it. */
+  M.defer({ id: 'objrail', src: JS + 'le-studio-objrail.js', css: CSS + 'studio-objrail.css', label: 'quick tools' });
+  (P._hooks.select = P._hooks.select || []).push(function (c, ids) { if (ids && ids.length && c.isPhone() && !M.loaded('objrail')) M.need('objrail'); });
   document.addEventListener('contextmenu', function (e) {
     var c = window.LEStudio, t = e.target;
     if (!c || !c.S || !c.S.project || !t || !t.closest || !t.closest('#sx-stage')) return;

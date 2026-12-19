@@ -358,6 +358,10 @@
       if (MODE.bar && !MODE.bar.hidden && MODE.bar.offsetHeight) top = Math.max(top, MODE.bar.offsetTop + MODE.bar.offsetHeight + 12);
       /* tablet: the panel floats over the left of the canvas, so the page fits beside it */
       var left = pad + (isTablet() && S.panel && !E.panel.hidden ? E.panel.offsetWidth : 0);
+      /* phone: the object toolbar (le-studio-objrail.js), a row at the top when upright and a column on the left on its side,
+         sets S.fitTop or S.fitLeft, so the page fits below or beside it */
+      if (isPhone() && S.fitLeft > 0) left = Math.max(left, S.fitLeft);
+      if (isPhone() && S.fitTop > 0) top = Math.max(top, S.fitTop);
       var aw = Math.max(8, cw - left - pad), ah = Math.max(8, ch - top - bottom);
       var z = clamp(Math.min(aw / d.width, ah / d.height), 0.05, 8);
       scene.setView(z, left + (aw - d.width * z) / 2, top + (ah - d.height * z) / 2);
@@ -2285,6 +2289,9 @@
   function holdView() {
     var hgt = E.sceneEl.clientHeight, prev = S.stageH || hgt;
     S.stageH = hgt;
+    /* phone: the tab bar just stepped aside for a selection (le-studio-objrail.js): the canvas grew, nothing is covered, so
+       the page stays put under the finger */
+    if (isPhone() && hgt > prev && S.selGrow && Date.now() - S.selGrow < 1000) return (S.held = true);
     if (!isPhone() || !S.project || S.editing || hgt > prev || (S.panel && S.sheet !== 'peek') || !scene.selection || !scene.selection().length) return (S.held = false);
     if (hgt === prev) return !!S.held;
     var st = E.sceneEl.getBoundingClientRect(), top = Infinity, bottom = -Infinity, m = 12;
@@ -2381,7 +2388,7 @@
       html = swatch('fill', l.fill, 'Fill color', 1, 'Fill') + strokeBtn(l) +
         (boxy ? tb('corners', 'corner', 'Corner radius', { text: 'Corners', pri: 2, popup: 'dialog' }) : '') +
         tb('opacity', 'opacity', 'Transparency', { pri: 3, popup: 'dialog', short: 'Opacity' }) +
-        tb('edit', 'adjust', 'Edit shape', { text: true, pri: 2 }) + tb('effects', 'sparkle', 'Effects', { text: true, pri: 2 }) + common();
+        tb('edit', 'adjust', 'Edit shape', { text: ph ? 'Edit' : true, pri: ph ? 1 : 2 }) + tb('effects', 'sparkle', 'Effects', { text: true, pri: 2 }) + common();   /* phone: Edit stays on the bar (a tap no longer opens it) */
     } else if (kind === 'svg') {
       var tint = /^(lucide|phosphor):/.test(l.assetId || '') || (!l.assetId && l.color);
       var wi = /^withicons:/.test(l.assetId || '');
@@ -4320,7 +4327,7 @@
       case 'addText': openPanel('text'); break;
       case 'elements': openPanel('elements'); break;
       case 'pageBg':
-        colorPop(el, { value: doc().background.type === 'gradient' ? { type: doc().background.kind === 'radial' ? 'radial' : 'linear', colors: doc().background.colors, angle: doc().background.angle } : doc().background.color, gradient: true, title: 'Background', onChange: function (v, k) {
+        colorPop(el, { value: doc().background.type === 'gradient' ? { type: doc().background.kind === 'radial' ? 'radial' : 'linear', colors: doc().background.colors, angle: doc().background.angle } : doc().background.color, gradient: true, premium: true, title: 'Background', onChange: function (v, k) {
           void k;
           if (typeof v === 'string') setBackground({ type: 'color', color: v });
           else if (v && v.colors) setBackground({ type: 'gradient', kind: v.type === 'radial' ? 'radial' : 'linear', colors: v.colors, angle: v.angle || 0 });
@@ -4634,6 +4641,7 @@
     var fromTool = !!(el && el.closest && el.closest('#sx-tool'));
     var extra = fromTool ? overflowHtml() + extrasHtml() : '';
     var objs = fromTool || !miniShown();
+    if (fromTool && isPhone()) { phoneMoreMenu(el, ids, extra); return; }
     var parts = [], tail = '';
     objectActions(ids).forEach(function (gr) {
       var out = '';
@@ -4645,6 +4653,29 @@
       if (out) parts.push(out);
     });
     openPop(el, '<div class="sx-menu">' + (extra ? extra + '<hr>' : '') + parts.join('<hr>') + (tail ? '<hr>' + tail : '') + '</div>', { cls: 'sx-pop-menu' });
+  }
+  /* Phone: the same items, laid out the way phone apps do. The everyday object actions first as big tiles (Duplicate,
+     Lock, Delete), then this item's own tools that did not fit on the bar (tiles too), then the rest in short labelled
+     groups (Arrange, Object, Style, Link, Animate, Select). Nothing is dropped; every button runs the same command. */
+  function phoneMoreMenu(el, ids, extra) {
+    var l = ids.length === 1 ? L(ids[0]) : null;
+    var word = !l ? 'selection' : ({ text: 'text', image: 'photo', shape: 'shape', svg: 'graphic', path: 'drawing', group: 'group' })[l.type] || 'item';
+    var objTiles = '', groups = [];
+    /* tiles: every one gets a picture (a button added by another module may have none) and loses the trailing "…" */
+    extra = extra.replace(/<button([^>]*)>(?!\s*<(svg|i)\b)/g, function (m, a) { return '<button' + a + '>' + ic(/data-cmd="fields:/.test(a) ? 'sheet' : 'more'); }).replace(/\u2026(?=\s*(<svg[^>]*class="sx-ic sx-menu-on|<\/button>))/g, '');
+    objectActions(ids).forEach(function (gr) {
+      var rows = '';
+      gr.items.forEach(function (it) {
+        if (it.ctx) return;
+        if (it.obj) { objTiles += actionHtml(it); return; }
+        (it.sub && !it.cmd ? it.sub : [it]).forEach(function (x) { if (extra.indexOf('data-cmd="' + x.cmd + '"') < 0) rows += actionHtml(x); });
+      });
+      if (rows) groups.push('<div class="sx-mgroup" role="group" aria-label="' + esc(gr.label || 'More') + '">' + (gr.label ? '<div class="sx-mgroup-h">' + esc(gr.label) + '</div>' : '') + '<div class="sx-mrows">' + rows + '</div></div>');
+    });
+    openPop(el, '<div class="sx-menu sx-menu-phone">' +
+      (objTiles ? '<div class="sx-mtiles is-obj">' + objTiles + '</div>' : '') +
+      (extra ? '<div class="sx-mgroup" role="group" aria-label="More for this ' + word + '"><div class="sx-mgroup-h">More for this ' + esc(word) + '</div><div class="sx-mtiles">' + extra + '</div></div>' : '') +
+      groups.join('') + '</div>', { cls: 'sx-pop-menu sx-pop-phonemore' });
   }
   /* The desktop toolbar's More: what did not fit, then the selection's rarer properties (spec §8). When the mini bar is not
      on screen (typing, a short screen), the object actions follow, so they are never out of reach. */
@@ -5038,6 +5069,9 @@
   function autoOpen() { return !!(AUTO.opts && S.panel && S.panelOpts === AUTO.opts); }
   function autoPanel(ids) {
     if (S.preview || !E.start.hidden || window.LE_AGENT_HEADLESS === true) return;
+    /* Phone: a pick on the canvas keeps the canvas clear. The selection toolbar (Edit, Effects…) and the object column
+       (le-studio-objrail.js) are right there; Edit opens the sheet when the person asks for it (mobile simplification). */
+    if (isPhone()) return;
     if (xpOn()) return;   /* Expert has its own inspector: a simple panel opened by a canvas click would cover its stage */
     if (Date.now() - Math.max(AUTO.downAt, AUTO.keyAt) > 1500) return;   /* not the person's own pick on the canvas */
     if (S.pinned && S.pinned === S.panel) return;

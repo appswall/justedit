@@ -422,6 +422,7 @@
         "flipY": { "type": "boolean", "default": false },
         "groupId": { "$ref": "#/$defs/id" },
         "shadow": { "$ref": "#/$defs/shadow" },
+        "fxHidden": { "description": "Effects switched off with Hide in the Effects list, kept so Show puts them back exactly: shadow, stroke, background, fill, curve, tfx (text), filter and border (photos). Not drawn.", "type": "object", "maxProperties": 8, "properties": { "shadow": { "$ref": "#/$defs/shadow" }, "stroke": { "type": "object" }, "background": { "type": "object" }, "fill": { "type": "object" }, "curve": { "type": "number", "minimum": -360, "maximum": 360 }, "tfx": { "type": "object" }, "filter": { "type": "object" }, "border": { "type": "object" } }, "additionalProperties": false },
         "anim": { "$ref": "#/$defs/anim" },
         "link": { "$ref": "#/$defs/link" },
         "bind": { "$ref": "#/$defs/bind" },

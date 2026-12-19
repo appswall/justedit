@@ -18,7 +18,7 @@ async function pinch(page, c, d0, d1, turn) {
 ['phone', 'small'].forEach((vp) => {
   const tag = vp === 'phone' ? '390x844' : '360x740';
 
-  cases[tag + ' tapping words keeps them under the finger while the sheet rises, and a second tap on them starts typing'] = async ({ browser, base, h }) => {
+  cases[tag + ' tapping words keeps them under the finger while the toolbars change, and a second tap on them starts typing'] = async ({ browser, base, h }) => {
     const page = await h.newDesign(browser, base, vp, 'Instagram post');
     const [, t] = await h.addLayers(page, [
       { type: 'shape', shape: 'rectangle', x: 0, y: 0, w: 1080, h: 1080, fill: { type: 'solid', color: '#1E6B45' } },
@@ -30,7 +30,8 @@ async function pinch(page, c, d0, d1, turn) {
     await page.touchscreen.tap(c0.x - 60, c0.y);
     await page.waitForTimeout(1000);   /* the sheet's rise and any refit are over */
     h.assert.equal((await h.selection(page)).join(), t, 'the words are selected');
-    h.assert.equal(await page.evaluate(() => window.LEStudio.S.sheet), 'peek', 'the sheet peeks');
+    /* phones: a tap on the canvas opens no sheet (the selection toolbar takes the tab bar's place; Edit opens the sheet) */
+    h.assert(await page.evaluate(() => !window.LEStudio.S.panel), 'no sheet pops up over the words');
     const c1 = await h.centerOf(page, t);
     h.assert(Math.abs(c1.y - c0.y) < 3 && Math.abs(c1.x - c0.x) < 3, 'the words did not move: ' + JSON.stringify([c0, c1]));
     await page.touchscreen.tap(c1.x - 60, c1.y);

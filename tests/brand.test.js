@@ -278,6 +278,8 @@ cases['components: slider thumb is findable, phone tab labels are 11 px or more,
   await page.waitForFunction(() => window.LEStudio && window.LEStudio.scene);
   await page.evaluate(async () => { const r = await fetch('/assets/photos/collage/arch-02.jpg'); const b = await r.blob(); await window.LEStudio.newFromPhoto(new File([b], 'a.jpg', { type: 'image/jpeg' })); });
   await page.waitForTimeout(400);
+  await page.evaluate(() => window.LEStudio.scene.select([]));   /* with a selection the tab bar steps aside for the selection toolbar */
+  await page.waitForTimeout(300);
   const tabs = await page.evaluate(() => [...document.querySelectorAll('.sx-tabs .sx-rail-btn')].filter((b) => b.offsetParent).map((b) => parseFloat(getComputedStyle(b).fontSize)));
   h.assert(tabs.length >= 4 && tabs.every((x) => x >= 11), 'tab labels: ' + tabs.join(', '));
   await page.evaluate(() => window.LEStudio.openPanel('export'));

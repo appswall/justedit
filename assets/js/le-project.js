@@ -1295,6 +1295,8 @@
     if (l.type === 'group' && src.chart && LE.Scene && LE.Scene.chartOf) { var chart = LE.Scene.chartOf(src.chart); if (chart) l.chart = chart; }   /* docs/CHARTS.md */
     var anim = animSpec(src.anim);   /* entrance animation (le-studio-animate.js) */
     if (anim) l.anim = anim;
+    var fxh = src.fxHidden && LE.Scene && LE.Scene.fxHiddenOf ? LE.Scene.fxHiddenOf(src.fxHidden, l.type) : null;   /* effects hidden in the phone's Effects list */
+    if (fxh) l.fxHidden = fxh;
     /* Expert fields (fx, layerMask, transform, retouch, maps, raw): the same shape check LE.Scene applies; LE.fx validates entries before they run. */
     if (LE.Scene && LE.Scene.expertOf) LE.Scene.expertOf(src, l);
     if (LE.Scene && LE.Scene.bindOf) LE.Scene.bindOf(src, l);   /* template fields: bind, overflow, minSize (docs/VARIABLES.md) */

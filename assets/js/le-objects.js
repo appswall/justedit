@@ -839,6 +839,39 @@
     return Object.keys(o).length ? o : null;
   }
 
+  /* Effects hidden from the phone's Effects list (le-studio-objrail.js): each hidden effect's value is kept here, out of the
+     drawing, so Show puts it back exactly. Only these keys, each checked the way the live field is. Returns null when empty. */
+  function fxHiddenOf(h, type) {
+    if (!h || typeof h !== 'object' || Array.isArray(h)) return null;
+    var o = {}, paint = function (v, d) { return typeof v === 'string' && v.length < 80 && !/[<>;{}]/.test(v) ? v : d; };
+    if (h.shadow && typeof h.shadow === 'object') o.shadow = shadowOf(h.shadow);
+    var st = h.stroke;
+    if (st && typeof st === 'object' && (type === 'text' || type === 'shape')) {
+      o.stroke = { width: Math.max(0, num(st.width, 0)), color: paint(st.color, '#17131F') };
+      if (type === 'shape') {
+        o.stroke.dash = Array.isArray(st.dash) ? st.dash.slice(0, 8).map(function (v) { return Math.max(0, num(v, 0)); }) : null;
+        o.stroke.cap = /^(butt|round|square)$/.test(st.cap || '') ? st.cap : 'butt';
+        o.stroke.join = /^(miter|round|bevel)$/.test(st.join || '') ? st.join : 'miter';
+      }
+    }
+    if (type === 'text') {
+      var b = h.background;
+      if (b && typeof b === 'object') o.background = { color: paint(b.color, 'rgba(255,255,255,.92)'), radius: num(b.radius, 999), padding: num(b.padding, 8), padY: clamp(num(b.padY, 0), 0, 2000),
+        soft: clamp(num(b.soft, 0), 0, 400), opacity: clamp(num(b.opacity, 1), 0, 1), shape: /^(block|marker)$/.test(b.shape || '') ? b.shape : 'line', tilt: clamp(num(b.tilt, 0), -15, 15) };
+      if (h.fill && typeof h.fill === 'object' && !Array.isArray(h.fill)) o.fill = h.fill.type === 'rich' ? richFillOf(h.fill) : clone(h.fill);
+      var cv = clamp(num(h.curve, 0), -360, 360);
+      if (cv) o.curve = cv;
+      var tf = tfxOf(h.tfx);
+      if (tf) o.tfx = tf;
+    }
+    if (type === 'image') {
+      if (h.filter && typeof h.filter === 'object' && h.filter.name) o.filter = { name: String(h.filter.name).slice(0, 60), intensity: num(h.filter.intensity, 100) };
+      if (h.border && typeof h.border === 'object') o.border = { width: Math.max(0, num(h.border.width, 0)), color: paint(h.border.color, '#17131F') };
+    }
+    Object.keys(o).forEach(function (k) { if (o[k] == null) delete o[k]; });
+    return Object.keys(o).length ? o : null;
+  }
+
   var M3_LIGHT = { studio: 1, soft: 1, dramatic: 1, flat: 1 }, M3_FINISH = { glossy: 1, matte: 1, clay: 1, glass: 1 };
   function model3dOf(m) {
     if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,47}$/.test(m.id)) return null;
@@ -1092,6 +1125,8 @@
     /* Links to named styles in the brand kit (Expert styles): colour style of a fill or text colour, a text style. */
     ['fillStyle', 'colorStyle', 'textStyle'].forEach(function (k) { if (typeof src[k] === 'string' && /^[\w-]{1,40}$/.test(src[k])) layer[k] = src[k]; });
     if (type === 'shape' && src.frame === true) layer.frame = true;
+    var fxh = fxHiddenOf(src.fxHidden, type);   /* effects hidden from the phone's Effects list (le-studio-objrail.js) */
+    if (fxh) layer.fxHidden = fxh;
     return bindOf(src, expertOf(src, layer));
   }
 
@@ -2303,6 +2338,7 @@
       this._direct(layer.id).forEach(function (m) { self._shiftTree(m, dx, dy); });
     }
     if (layer.type === 'text' && patch.tfx !== undefined) { var tf = tfxOf(layer.tfx); if (tf) layer.tfx = tf; else delete layer.tfx; }
+    if (patch.fxHidden !== undefined) { var fxh = fxHiddenOf(layer.fxHidden, layer.type); if (fxh) layer.fxHidden = fxh; else delete layer.fxHidden; }
     if (patch.anim !== undefined) { var an = patch.anim ? animOf(patch.anim) : null; if (an) layer.anim = an; else delete layer.anim; }   /* replaced whole, never merged */
     if (patch.link !== undefined) { var lk = linkOf(patch.link); if (lk) layer.link = lk; else delete layer.link; }   /* the same; a bad link is dropped */
     if (layer.type === 'image' && patch.maskPath != null) {
@@ -4444,6 +4480,18 @@
       for (var yy = Math.max(0, py - 1); yy <= Math.min(95, py + 1); yy++) for (var xx = Math.max(0, px - 1); xx <= Math.min(95, px + 1); xx++) if (mrec._hitMap[yy * 96 + xx] > 24) return false;
       return true;
     } catch (e) { return false; }
+  };
+  /* Everything under a page point, front first, as the ids a tap would select (a group's members give the group). Locked items
+     count (a menu is how they get unlocked); hidden ones do not. The phone's "Items here" list and Behind button use it. */
+  P.layersAt = function (x, y) {
+    var out = [], seen = {}, ls = this._doc.layers;
+    for (var i = ls.length - 1; i >= 0; i--) {
+      var l = ls[i];
+      if (l.type === 'group' || l.type === 'adjust' || l.visible === false || this._hidden(l) || !this._hits(l, x, y)) continue;
+      var id = this._topGroup(l.id) || l.id;
+      if (!seen[id]) { seen[id] = 1; out.push(id); }
+    }
+    return out;
   };
   P._hits = function (layer, x, y) {
     if (layer.type === 'path') return this._hitPath(layer, x, y);
@@ -6690,6 +6738,7 @@
   LE.Scene.printOf = printOf;
   LE.Scene.chartOf = chartOf;
   LE.Scene.tfxOf = tfxOf;   /* poster type effects (le-text-fx.js) */
+  LE.Scene.fxHiddenOf = fxHiddenOf;   /* hidden effects kept for Show (le-studio-objrail.js) */
   LE.Scene.animOf = animOf;   /* entrance animation (le-studio-animate.js) */
   LE.Scene.pageAnimOf = pageAnimOf;
   LE.Scene.linkOf = linkOf;   /* links on layers (le-studio-links.js) */

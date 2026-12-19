@@ -683,7 +683,9 @@
     var val = o.value;
     var isGrad = val && typeof val === 'object' && (val.type === 'linear' || val.type === 'radial');
     var cur = typeof val === 'string' ? val : val && val.color ? val.color : isGrad ? (val.colors || [])[0] : '#7457f0';
-    var tab = isGrad && o.gradient ? 'gradient' : c.S.cpTab === 'palettes' ? 'palettes' : 'solid';
+    /* o.premium (the page background): the Gradient tab leads with the premium styles; a page that already has one opens there. */
+    var richNow = !!(o.premium && c.doc().background && c.doc().background.spec && c.doc().background.spec.kind === 'rich');
+    var tab = (isGrad || richNow) && o.gradient ? 'gradient' : c.S.cpTab === 'palettes' ? 'palettes' : 'solid';
     var root = c.h('<div class="sx-cp"><div class="sx-cp-tabs" data-le-help="color.picker"></div><div class="sx-cp-body"></div></div>');
     var body = root.querySelector('.sx-cp-body');
     var ed = null;
@@ -713,6 +715,14 @@
         var lib = swRow(c, 'JustEdit palette', c.PALETTE, cur, pickSolid);
         if (lib) body.appendChild(lib);
       } else if (tab === 'gradient') {
+        if (o.premium) {
+          var prem = c.h('<div class="sx-cp-sec sx-cp-premium"></div>');
+          body.appendChild(prem);
+          var draw = function () { if (prem.isConnected && P._gradStyles) P._gradStyles(c, prem); };
+          if (P._gradStyles) draw();
+          else if (LE.modules && LE.modules.need) LE.modules.need('gradients').then(draw, function () { prem.innerHTML = '<p class="sx-note">Premium gradients did not load. Check your connection and try again.</p>'; });
+          body.appendChild(c.h('<div class="sx-cp-sec-h sx-cp-own" data-le-help="color.gradient"><span>Make your own</span></div>'));
+        }
         var g0 = isGrad ? fromFill(val) : { type: 'linear', angle: 135, stops: st([cur, mix(cur, '#ffffff', 0.55)]) };
         var ge = gradEditor(c, g0, { types: ['linear', 'radial'], onInput: function (g, commit) { val = toFill(g); isGrad = true; emit(val, commit); } });
         body.appendChild(ge);
