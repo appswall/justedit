@@ -1015,6 +1015,9 @@
       var wx = work.getContext('2d');
       wx.fillStyle = '#fff'; wx.fillRect(0, 0, work.width, work.height);
     }
+    /* Every tool paints the working mask white with an alpha: the scene need not read it back to find out on each frame of a
+       stroke (le-objects.js cutoutAlpha; liveUpdate drops the scene's cached copy every frame). */
+    work._leAlpha = true;
     var prev = document.createElement('canvas');
     prev.width = work.width; prev.height = work.height;
     var tool = RT.some(function (t) { return t[0] === opts.tool; }) ? opts.tool : 'brush';
@@ -1295,9 +1298,21 @@
     liveRaf = requestAnimationFrame(function () {
       liveRaf = 0;
       if (!BR) return;
-      var rec = BR.c.scene._assets[BR.key];
-      if (rec) { rec._cutOf = null; rec._cutAlpha = null; }
-      BR.c.scene._scheduleImage(BR.id);
+      var rec = BR.c.scene._assets[BR.key], sc = BR.c.scene;
+      if (rec && BR.stroke && rec.canvas === BR.work && window.LE_BRUSH_FULL !== true) {
+        /* While the finger is down the layer is drawn from a copy of the mask at most 2048 px a side, made with a plain
+           scaled draw, and at the size it shows on screen (the scene's live draft, as for a slider). Drawing it from the
+           whole mask smoothed for quality rebuilt that 12 MP picture's smaller sizes on every frame. When the stroke ends the
+           layer is drawn from the whole mask again, the same picture as before (docs/ANIMATION-LOAD.md). */
+        var W0 = BR.work.width, H0 = BR.work.height, k = Math.min(1, 2048 / Math.max(W0, H0)), lw = Math.max(1, Math.round(W0 * k)), lh = Math.max(1, Math.round(H0 * k));
+        var sm = BR.live || (BR.live = document.createElement('canvas'));
+        if (sm.width !== lw || sm.height !== lh) { sm.width = lw; sm.height = lh; }
+        var sx = sm.getContext('2d');
+        sx.globalCompositeOperation = 'copy'; sx.drawImage(BR.work, 0, 0, lw, lh); sx.globalCompositeOperation = 'source-over';
+        rec._cutOf = BR.work; rec._cutAlpha = sm;
+        if (sc._liveAt) sc._liveAt[BR.id] = Date.now();
+      } else if (rec) { rec._cutOf = null; rec._cutAlpha = null; if (sc._liveAt) delete sc._liveAt[BR.id]; }
+      sc._scheduleImage(BR.id);
       refreshGhost();
       drawOverlay();
     });
@@ -1324,6 +1339,7 @@
     if (revert) { BR.wctx.putImageData(before, r.x, r.y); liveUpdate(); return; }
     pushUndo({ r: r, data: before, what: (BR.mode === 'keep' ? 'keep' : 'erase') + ' stroke' });
     BR.c.renderToolbar();
+    liveUpdate();   /* the layer from the whole mask again (the stroke drew it from a smaller copy) */
   }
 
   /* ---------- fills (pen, lasso, magic): a coverage canvas, optionally feathered, keeps or erases as one undo step ---------- */

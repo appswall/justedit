@@ -2923,6 +2923,9 @@
       var src = got[2] || (rec && assetCanvas(rec));
       if (!src) return null;
       var base = src;
+      /* A cut-out draws the picture into a new canvas of its own (cutoutApply): the kept preview is lent to it, not copied first
+         (a copy of up to 2048 px a side each time the layer is drawn: every frame of a Refine brush stroke). */
+      var lend = !!(cut && mrec && !(layer._fxRaw && layer.retouch));
       if (LE.fit && Math.max(src.width, src.height) > targetMax) {
         /* Preview only: shrink a big original once to preview size and reuse it, so a zoom or resize does not re-scale 48 MP each time. */
         var pm = preview ? self._previewMax() : 0;
@@ -2931,14 +2934,15 @@
           if (Math.max(rec._prev.width, rec._prev.height) > targetMax) {
             /* A smaller size (a live draft) is made once and kept while the slider moves: each step below works on a copy. */
             if (!rec._small || rec._smallOf !== rec._prev || rec._smallMax !== targetMax) { rec._small = drawSmall(rec._prev, targetMax); rec._smallOf = rec._prev; rec._smallMax = targetMax; }
-            base = cloneCanvas(rec._small);
-          } else base = cloneCanvas(rec._prev);
+            base = lend ? rec._small : cloneCanvas(rec._small);
+          } else base = lend ? rec._prev : cloneCanvas(rec._prev);
         } else base = LE.fit(src, targetMax);
       }
       var rt = layer._fxRaw && layer.retouch ? assetCanvas(self._assets[layer.retouch.asset]) : null;
       if (rt) { if (base === src) base = cloneCanvas(base); base.getContext('2d').drawImage(rt, 0, 0, base.width, base.height); }   /* retouch overlay */
       /* Cut-out first, so crop, adjust, filters and the outline all see the subject on transparency. */
       if (cut && mrec) base = cutoutApply(base, mrec, cut.feather * base.width * ((layer.crop && layer.crop.w) || 1) / Math.max(1, layer.w));
+      if (lend && (base === rec._prev || base === rec._small)) base = cloneCanvas(base);   /* no mask after all: the steps work on a copy */
       function finish(c) { return cut && cut.outline && c ? cutoutOutline(c, cut.outline.width * c.width / Math.max(1, layer.w), cut.outline.color) : c; }
       var steps = imageSteps(layer, preview && self._level() === 'low');
       if (!steps.length || !LE.applySteps) return finish(base === src ? cloneCanvas(base) : base);
