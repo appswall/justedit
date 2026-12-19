@@ -1854,7 +1854,28 @@
     if (img.classList.contains('le-iw') && !bad) img.classList.add('le-in');
     img.classList.remove('le-iw');
     img.classList.toggle('le-ib', bad);
-    if (t) { t.classList.remove('le-iwp'); t.classList.toggle('le-ibp', bad); }
+    if (t) { t.classList.remove('le-iwp', 'le-iws'); t.classList.toggle('le-ibp', bad); }
+  }
+  /* le-iws (app.css): the sweep moved by transform, on tiles that are positioned, clip and have ::before free. Once a frame. */
+  var upq = [], upRaf = 0;
+  function upgrade() {
+    upRaf = 0;
+    var list = upq, ok = []; upq = [];
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (!t.classList.contains('le-iwp') || !t.isConnected) continue;
+      var cs = getComputedStyle(t);
+      if (cs.position === 'static' || cs.overflowX === 'visible' || cs.overflowY === 'visible' || cs.display === 'inline' || cs.display === 'contents') continue;
+      var bc = getComputedStyle(t, '::before').content; if (bc && bc !== 'none' && bc !== 'normal') continue;
+      ok.push(t);
+    }
+    for (var j = 0; j < ok.length; j++) ok[j].classList.add('le-iws');
+  }
+  function waitOn(t) {
+    t.classList.add('le-iwp');
+    if (t.classList.contains('le-iws')) return;
+    upq.push(t);
+    if (!upRaf) upRaf = window.requestAnimationFrame ? requestAnimationFrame(upgrade) : setTimeout(upgrade, 16);
   }
   function watch(img) {
     if (img.__leIw || img.hasAttribute('data-noskel')) return;
@@ -1863,7 +1884,7 @@
     if (src && img.complete) { if (!img.naturalWidth && !/\.svg(\?|#|$)/i.test(src)) settle(img, true); return; }
     img.classList.add('le-iw');
     var t = tile(img);
-    if (t) t.classList.add('le-iwp');
+    if (t) waitOn(t);
   }
   function scan(node) {
     if (node.nodeType !== 1) return;
@@ -1877,7 +1898,7 @@
   new MutationObserver(function (recs) {
     for (var i = 0; i < recs.length; i++) {
       var r = recs[i];
-      if (r.type === 'attributes') { var im = r.target; if (im.__leIw && !im.complete && im.classList.contains('le-ib')) { im.classList.remove('le-ib'); im.classList.add('le-iw'); var t = tile(im); if (t) t.classList.add('le-iwp'); } continue; }
+      if (r.type === 'attributes') { var im = r.target; if (im.__leIw && !im.complete && im.classList.contains('le-ib')) { im.classList.remove('le-ib'); im.classList.add('le-iw'); var t = tile(im); if (t) waitOn(t); } continue; }
       for (var j = 0; j < r.addedNodes.length; j++) scan(r.addedNodes[j]);
     }
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });

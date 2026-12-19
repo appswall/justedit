@@ -3240,7 +3240,12 @@ img.le-in { animation: le-img-in 180ms cubic-bezier(0.23, 1, 0.32, 1); }
 /* A state over the tile's own look: a card's background shorthand (background: var(--surface-2)) used to wipe the shimmer, leaving a flat box. */
 .le-iwp { background-image: linear-gradient(90deg, var(--fill) 0%, var(--fill-2) 50%, var(--fill) 100%) !important; background-size: 200% 100% !important; animation: le-skel 1.3s linear infinite; }
 .le-ibp { background: var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238F8F8F' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2.5'/%3E%3Ccircle cx='9' cy='10' r='1.6'/%3E%3Cpath d='m4 17 5-4.5 3.5 3 3-2.5 4.5 4'/%3E%3C/svg%3E") center / 28px no-repeat; }
-@media (prefers-reduced-motion: reduce) { .le-iwp { animation: none; background-image: none !important; background-color: var(--fill); } img.le-in { animation: none; } }
+/* The same sweep moved instead of repainted (app.js upgrade(): tiles that are positioned and clip already): a layer four tiles
+   wide with two highlights two tiles apart slides two tiles a cycle, which is the painted 200% gradient's own motion. */
+.le-iwp.le-iws { background-image: linear-gradient(var(--fill), var(--fill)) !important; animation: none; isolation: isolate; }
+.le-iwp.le-iws::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 0; width: 400%; background: linear-gradient(90deg, transparent 0%, var(--fill-2) 25%, transparent 50%, var(--fill-2) 75%, transparent 100%); transform: translateX(-50%); animation: le-iws 1.3s linear infinite; pointer-events: none; }
+@keyframes le-iws { to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .le-iwp { animation: none; background-image: none !important; background-color: var(--fill); } .le-iwp.le-iws::before { display: none; } img.le-in { animation: none; } }
 
 /* Appearance picker (LE.appearance.picker): mode segments and theme cards with live miniatures. */
 .ap { display: grid; gap: var(--s-4); }
@@ -3984,7 +3989,9 @@ body.xp-body .sx-pop, .sx-stage.is-dragging ~ .sx-pop, body.is-dragging .sx-pop 
    "Downloaded" / "Saved" toasts and the photo privacy check's clean copy. One small check that draws
    itself and one soft Apricot ring. Nothing loops, nothing bounces, all of it off under reduced motion. */
 @keyframes le-done-pop { from { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } to { transform: scale(1); } }
-@keyframes le-done-ring { from { box-shadow: 0 0 0 0 rgba(239, 140, 87, 0.6); } to { box-shadow: 0 0 0 9px rgba(239, 140, 87, 0); } }
+/* The ring is a disc behind the check that grows and fades (transform and opacity: the compositor runs it while the page is
+   busy right after a job); it used to be an animated box-shadow. 38 px = the 20 px check and 9 px on each side. */
+@keyframes le-done-ring { from { transform: scale(0.5263); opacity: 1; } to { transform: none; opacity: 0; } }
 @keyframes le-done-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .toast.is-done { display: flex; align-items: center; gap: 10px; }
 .toast.is-done::before, .sx-toast.is-done::before {
@@ -3994,9 +4001,15 @@ body.xp-body .sx-pop, .sx-stage.is-dragging ~ .sx-pop, body.is-dragging .sx-pop 
   height: 20px;
   border-radius: 50%;
   background: var(--ok-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 10.5 3 3 6-6.5'/%3E%3C/svg%3E") center / 20px no-repeat;
-  animation: le-done-pop 300ms var(--ease-out) both, le-done-ring 350ms 120ms ease-out both;
+  animation: le-done-pop 300ms var(--ease-out) both;
+}
+.toast.is-done::after, .sx-toast.is-done::after {
+  content: ""; position: absolute; z-index: -1; top: 50%; inset-inline-start: 7px; width: 38px; height: 38px; margin-top: -19px;
+  border-radius: 50%; background: rgba(239, 140, 87, 0.6); pointer-events: none; opacity: 0;
+  animation: le-done-ring 350ms 120ms ease-out forwards;   /* nothing shows in the delay: the check is still small then */
 }
 .sx-toast.is-done { padding-left: 12px; }
+.sx-toast.is-done::after { inset-inline-start: 3px; }
 .pp-done-line svg { animation: le-done-draw 320ms 80ms var(--ease-out) both; }
 .pp-done { animation: le-rise 300ms var(--ease-out) both; }
 
