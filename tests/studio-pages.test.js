@@ -65,6 +65,80 @@ cases['the strip: hidden for one page, toggled by the Page button, shown by a se
   h.assert.noErrors(page);
 };
 
+/* A saved design opened in the studio: two pages, the first with four photos (red left half, blue right half), a word and a
+   template field; page backgrounds as given. */
+async function photoPages(h, browser, base, vp, bg) {
+  const page = await h.newDesign(browser, base, vp, 'Instagram post');
+  await page.waitForFunction(() => window.LEStudio.pages && document.getElementById('sx-pages'), null, { timeout: 15000 });
+  await page.evaluate(async (bg) => {
+    const pic = (w, hh, draw) => new Promise((r) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; draw(c.getContext('2d')); c.toBlob(r, 'image/png'); });
+    const put = async (id, w, hh, draw) => { const m = await LE.project.putAsset({ blob: await pic(w, hh, draw), name: id + '.png', type: 'image/png', width: w, height: hh }); assets[m.id] = m; return m.id; };
+    const assets = {}, layers = [];
+    for (let i = 0; i < 4; i++) {
+      const src = await put('p' + i, 2400, 1800, (x) => { x.fillStyle = '#e00000'; x.fillRect(0, 0, 1200, 1800); x.fillStyle = '#0000e0'; x.fillRect(1200, 0, 1200 - i, 1800); });
+      layers.push({ type: 'image', id: 'im' + i, src, x: (i % 2) * 500 + 60, y: (i >> 1) * 400 + 60, w: 440, h: 330 });
+    }
+    window.__mask = await put('mask', 240, 180, (x) => { x.fillStyle = '#fff'; x.fillRect(120, 0, 120, 180); });
+    layers.push({ type: 'text', id: 'tx', text: 'Word', x: 60, y: 900, w: 400, h: 120, size: 90, color: '#101010' });
+    const back = { type: 'color', color: bg }, pr = LE.project.create({ name: 'Strip', width: 1080, height: 1080, assets, pages: [
+      { v: 1, width: 1080, height: 1080, background: back, layers }, { v: 1, width: 1080, height: 1080, background: back, layers: [{ type: 'text', id: 't2', text: 'Two', x: 300, y: 300, w: 400, h: 120, size: 90, color: '#101010' }] }] });
+    await LE.project.save(pr);
+    await LEStudio.openProject(pr.id);
+  }, bg);
+  await page.waitForFunction(() => { const i = [...document.querySelectorAll('#sx-pages .sxp-img')]; return i.length === 2 && i.every((x) => /^data:image/.test(x.getAttribute('src') || '')); }, null, { timeout: 20000 });
+  return page;
+}
+/* Colours in the strip's picture of page n, at points given in page units. */
+const stripPx = (page, n, pts) => page.evaluate(async ([n, pts]) => {
+  const im = new Image(); im.src = document.querySelectorAll('#sx-pages .sxp-img')[n].src; await im.decode();
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  return pts.map((p) => [...x.getImageData(Math.round(p[0] / 1080 * c.width), Math.round(p[1] / 1080 * c.height), 1, 1).data].slice(0, 3));
+}, [n, pts]);
+/* Does fn on the page, then waits for the strip's picture of the open page to change and settle. */
+async function stripAfter(page, fn, arg) {
+  const src = () => page.evaluate(() => document.querySelector('#sx-pages .sxp-item.is-current .sxp-img').getAttribute('src'));
+  const b = await src();
+  await page.evaluate(fn, arg);
+  await page.waitForFunction((b) => document.querySelector('#sx-pages .sxp-item.is-current .sxp-img').getAttribute('src') !== b, b, { timeout: 10000 });
+}
+const isNear = (a, b, t) => a.every((v, i) => Math.abs(v - b[i]) <= (t || 40));
+
+cases['the strip follows edits from the pictures on screen: no photo is processed again for it, and a filter, a cut-out and a filled field show'] = async ({ browser, base, h }) => {
+  const page = await photoPages(h, browser, base, 'phone', '#ffffff');
+  h.assert(isNear((await stripPx(page, 0, [[160, 200]]))[0], [224, 0, 0]), 'the photo is in the strip');
+  await page.evaluate(() => {
+    const P = LE.Scene.prototype, one = P._processImage, r = P.render; window.__full = 0; window.__renders = [];
+    P._processImage = function (l, m, preview) { if (!preview) window.__full++; return one.apply(this, arguments); };
+    P.render = function (s) { window.__renders.push(s); return r.apply(this, arguments); };
+  });
+  await stripAfter(page, () => { LEStudio.scene.update('tx', { x: 400 }); });
+  await stripAfter(page, () => { LEStudio.scene.update('im0', { filter: { name: 'noir', intensity: 100 } }); });
+  let c = (await stripPx(page, 0, [[160, 200], [660, 200]]));
+  h.assert(Math.max(...c[0]) - Math.min(...c[0]) < 30, 'the filtered photo is grey in the strip ' + c[0]);
+  h.assert(isNear(c[1], [224, 0, 0]), 'the others kept their colour ' + c[1]);
+  await stripAfter(page, () => { LEStudio.scene.update('im1', { cutout: { asset: window.__mask, feather: 0, enabled: true } }); });
+  c = await stripPx(page, 0, [[660, 200], [900, 200]]);
+  h.assert(isNear(c[0], [255, 255, 255]) && isNear(c[1], [0, 0, 224]), 'the cut-out shows in the strip ' + JSON.stringify(c));
+  await stripAfter(page, () => { LEStudio.scene.add({ type: 'text', id: 'fld', text: '{{name}}', x: 60, y: 600, w: 900, h: 200, size: 180, weight: 700, color: '#00a000' }); });
+  await stripAfter(page, () => { const d = LEStudio.scene.toJSON(); d.values = { name: 'WWWWWW' }; LEStudio.scene.load(d); LEStudio.scene.update('tx', { x: 380 }); });
+  const green = await page.evaluate(async () => { const im = new Image(); im.src = document.querySelector('#sx-pages .is-current .sxp-img').src; await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0, right = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > d[i] + 60 && d[i + 1] > d[i + 2] + 60) { n++; right = Math.max(right, (i / 4) % c.width); } return { n, right }; });
+  h.assert(green.n > 300 && green.right > 150, 'the filled field shows ' + JSON.stringify(green));
+  const seen = await page.evaluate(() => ({ full: window.__full, renders: window.__renders }));
+  h.assert.equal(seen.full, 0, 'no photo was processed at full size for the strip');
+  h.assert.equal(JSON.stringify(seen.renders), '[]', 'and the page was not rendered the way a download is');
+  /* while a photo is being cropped the strip keeps its picture (no faded ghost of the parts cut off) */
+  const kept = await page.evaluate(() => { LEStudio.scene.select(['im2']); LEStudio.scene._beginCrop(LEStudio.scene._find('im2')); return { crop: !!LEStudio.scene._crop, t: LEStudio.scene.thumb(240, true) }; });
+  h.assert(kept.crop && kept.t === false, 'no strip picture during a crop ' + JSON.stringify(kept));
+  h.assert.noErrors(page);
+};
+
+cases['a see-through page is white in the strip, not black, open or not'] = async ({ browser, base, h }) => {
+  const page = await photoPages(h, browser, base, 'desktop', 'transparent');
+  const at = [[1050, 1050], [20, 20]];
+  for (const n of [0, 1]) h.assert((await stripPx(page, n, at)).every((c) => isNear(c, [255, 255, 255], 6)), 'page ' + (n + 1) + ' has white paper: ' + JSON.stringify(await stripPx(page, n, at)));
+  h.assert.noErrors(page);
+};
+
 cases['drag to reorder with the mouse; Ctrl+Z puts it back and Ctrl+Shift+Z again'] = async ({ browser, base, h }) => {
   const page = await setup(h, browser, base, 'desktop', 3);
   h.assert.equal(await order(page), 'P1,P2,P3', 'start');
@@ -280,6 +354,103 @@ cases['phone 360: a compact strip with 44 px targets, the grid in the sheet, lon
   await page.waitForTimeout(500);
   h.assert.equal((await st(page)).active, 0, 'tapped page is current');
   h.assert.equal(await page.evaluate(() => window.LEStudio.S.panel), null, 'sheet stepped aside');
+  h.assert.noErrors(page);
+};
+
+/* One straight line of Undo over the whole design (le-studio-pages.js "Undo"). */
+const design = (page) => page.evaluate(() => { const c = LEStudio; c.syncProject(); return JSON.stringify(c.S.project.pages); });
+
+cases['undo and redo across an added page: what was made on it comes back, and page 1 keeps its own steps'] = async ({ browser, base, h }) => {
+  const page = await setup(h, browser, base, 'desktop', 1);
+  await page.evaluate(() => { const c = LEStudio; c.scene._hist.undo = []; c.scene.add({ type: 'shape', id: 'box', shape: 'rect', x: 10, y: 10, w: 90, h: 90 }); });
+  await page.click('#sx-foot [data-cmd=pages]');
+  await page.click(STRIP + ' .sxp-add');
+  await page.evaluate(() => { const c = LEStudio; c.scene.add({ type: 'text', text: 'One', x: 50, y: 50, w: 300, h: 90 }); c.scene.add({ type: 'text', text: 'Two', x: 50, y: 250, w: 300, h: 90 }); });
+  const full = await design(page);
+  const undo = () => page.click('#sx-head [data-cmd="undo"]'), redo = () => page.click('#sx-head [data-cmd="redo"]');
+  const now = () => page.evaluate(() => { const c = LEStudio; c.syncProject(); return c.S.project.pages.map((p) => p.layers.length).join() + '@' + c.S.project.activePage; });
+  const seen = [];
+  for (let i = 0; i < 4; i++) { await undo(); seen.push(await now()); }
+  h.assert.equal(seen.join(' '), '2,1@1 2,0@1 2@0 1@0', 'each Undo takes one thing back');
+  h.assert(await page.locator('#sx-head [data-cmd="undo"]').isDisabled(), 'nothing before that');
+  for (let i = 0; i < 4; i++) await redo();
+  h.assert.equal(await design(page), full, 'Redo brings all of it back');
+  h.assert(await page.locator('#sx-head [data-cmd="redo"]').isDisabled(), 'nothing after that');
+  h.assert.noErrors(page);
+};
+
+cases['a few hundred mixed steps undo to the start and redo to the end (seeded)'] = async ({ browser, base, h }) => {
+  const page = await setup(h, browser, base, 'desktop', 3);
+  const r = await page.evaluate(async () => {
+    const c = LEStudio, sc = c.scene, P = c.pages, out = { fails: [], steps: 0, kinds: {}, landed: 0 };
+    LE.Scene.prototype._histCap = () => 1000;   /* the limit is tested on its own below */
+    let seed = 20261223;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const n = (k) => Math.floor(rnd() * k);
+    const state = () => { c.syncProject(); return JSON.stringify(c.S.project.pages.map((p) => { const o = Object.assign({}, p), m = [o.name || '', !!o.hidden]; delete o.name; delete o.hidden; return [m, o]; })); };
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    sc._hist.undo = []; P.forget();
+    const acts = {
+      add: () => sc.add({ type: 'text', text: 'T' + n(9999), x: n(800), y: n(800), w: 200, h: 80, size: 40 }),
+      shape: () => sc.add({ type: 'shape', shape: 'rect', x: n(800), y: n(800), w: 50 + n(200), h: 60, fill: { type: 'solid', color: '#3060' + (10 + n(80)) } }),
+      move: () => { const l = sc.layers()[n(sc.layers().length)]; if (l) sc.update(l.id, { x: l.x + 1 + n(50) }); },
+      remove: () => { const l = sc.layers()[n(sc.layers().length)]; if (l && sc.layers().length > 2) { sc.select([l.id]); sc.remove([l.id]); } },
+      paste: () => { const l = sc.layers()[0]; if (l) { sc.select([l.id]); document.activeElement && document.activeElement.blur(); ['c', 'v'].forEach((key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true }))); } },
+      background: () => sc.setBackground({ type: 'color', color: '#1020' + (10 + n(80)) }),
+      size: () => { const d = sc.toJSON(); d.width = 600 + n(800); c.replaceDoc(d, true); },
+      go: () => c.switchPage(n(c.S.project.pages.length)),
+      addPage: () => { if (c.S.project.pages.length < 9) P.add(); },
+      dupPage: () => { if (c.S.project.pages.length < 9) P.duplicate([n(c.S.project.pages.length)]); },
+      delPage: () => { const k = c.S.project.pages.length; if (k > 2) P.remove(k > 4 && rnd() < 0.4 ? [0, k - 1] : [n(k)]); },
+      movePage: () => { const k = c.S.project.pages.length; P.move([n(k)], n(k + 1)); },
+      name: () => P.rename(n(c.S.project.pages.length), 'N' + n(999)),
+      hide: () => { const i = n(c.S.project.pages.length); P.hide([i], !c.S.project.pages[i].hidden); },
+      everywhere: () => LEStudioPanels._applyAcross(c, (d) => { const o = JSON.parse(JSON.stringify(d)); let hit = 0; o.layers.forEach((l) => { if (l.type === 'text') { l.text += '!'; hit++; } }); return hit ? o : null; }, 'text')
+    };
+    const names = Object.keys(acts), weights = { add: 4, move: 5, go: 4, shape: 2 };
+    const bag = names.flatMap((k) => Array(weights[k] || 1).fill(k));
+    const start = state(), trail = [start], what = [];
+    for (let i = 0; i < 320; i++) {
+      const k = bag[n(bag.length)], was = state();
+      acts[k](); await tick();
+      const is = state();
+      out.kinds[k] = (out.kinds[k] || 0) + 1;
+      if (is !== was) { what[trail.length] = k; trail.push(is); out.steps++; }
+      if (rnd() < 0.08) {   /* a few steps back and on again in the middle */
+        const back = 1 + n(4);
+        for (let j = 0; j < back; j++) sc.undo();
+        for (let j = 0; j < back; j++) sc.redo();
+        if (state() !== is) out.fails.push('mid ' + i);
+      }
+    }
+    const end = state();
+    for (let i = trail.length - 2; i >= 0; i--) {
+      const before = c.S.project.pages.map((p) => p._k + JSON.stringify(p));
+      sc.undo();
+      const s = state();
+      if (s !== trail[i]) { out.fails.push('undo to ' + i); if (out.fails.length > 4) break; }
+      const shown = c.S.project.pages[c.S.project.activePage];
+      const touched = c.S.project.pages.filter((p) => before.indexOf(p._k + JSON.stringify(p)) < 0);
+      if (!touched.length || touched.indexOf(shown) >= 0) out.landed++; else out.fails.push('landed elsewhere at ' + i);
+    }
+    out.start = state() === start; out.canUndo = c.S.canUndo;
+    sc.undo();
+    out.still = state() === start;
+    for (let i = 1; i < trail.length; i++) { sc.redo(); if (state() !== trail[i]) { out.fails.push('redo to ' + i + ' (' + what[i] + ')'); if (out.fails.length > 9) break; } }
+    out.end = state() === end; out.canRedo = c.S.canRedo;
+    /* a new step after an Undo ends the Redo, and the limit holds for the whole line */
+    sc.undo(); acts.add(); await tick(); out.cut = c.S.canRedo;
+    LE.Scene.prototype._histCap = () => 30;
+    for (let i = 0; i < 80; i++) { acts[i % 7 ? 'add' : 'go'](); await tick(); }
+    let left = 0; while (c.S.canUndo && left < 200) { sc.undo(); left++; }
+    out.left = left;
+    return out;
+  });
+  h.assert.equal(r.fails.join(', '), '', 'every step matches ' + JSON.stringify(r));
+  h.assert(r.steps > 200 && r.start && r.end && r.still, 'both ends are the same design ' + JSON.stringify(r));
+  h.assert(!r.canUndo && !r.canRedo && !r.cut, 'the ends are the ends ' + JSON.stringify(r));
+  h.assert(r.left === 30, 'the limit is one for the whole design: ' + r.left);
+  console.log('      mixed steps: ' + JSON.stringify(r));
   h.assert.noErrors(page);
 };
 

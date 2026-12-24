@@ -29,6 +29,8 @@ function chunks(buf) {
   while (p + 12 <= buf.length) { const len = buf.readUInt32BE(p); out.push({ type: buf.slice(p + 4, p + 8).toString(), data: buf.slice(p + 8, p + 8 + len) }); p += 12 + len; }
   return out;
 }
+/* Two lists or values, compared as text. */
+function same(h, a, b, msg) { h.assert.equal(JSON.stringify(a), JSON.stringify(b), msg); }
 async function svgInfo(page, text) {
   return page.evaluate((t) => {
     const doc = new DOMParser().parseFromString(t, 'image/svg+xml');
@@ -154,6 +156,48 @@ cases['PDF Print quality: selectable text, embedded font, correct page size'] = 
   h.assert.noErrors(page);
 };
 
+cases['SVG and PDF: Hindi and accents keep their marks, Arabic its joins, and both lines show, as on the page'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+  await h.addLayers(page, [
+    { type: 'text', text: 'दिवाली की', font: 'Noto Sans Devanagari', size: 60, x: 40, y: 40, w: 900, h: 80, color: '#111111', letterSpacing: 6 },
+    { type: 'text', text: 'مرحبا بكم', font: 'Noto Sans Arabic', size: 60, x: 40, y: 200, w: 900, h: 80, color: '#111111', letterSpacing: 6 },
+    { type: 'text', text: 'cafe\u0301', font: 'Inter', size: 60, x: 40, y: 520, w: 900, h: 80, color: '#111111', letterSpacing: 6 },
+    { type: 'text', text: '\ud83c\udf89 Party', font: 'Inter', size: 60, x: 40, y: 680, w: 900, h: 80, color: '#111111' },
+    { type: 'text', text: 'Plain', font: 'Inter', size: 60, x: 40, y: 360, w: 900, h: 80, color: '#111111', letterSpacing: 6, underline: true, strike: true }
+  ]);
+  await h.openPanel(page, 'export', { tab: 'image' });
+  await openMore(page, h);
+  const svg = (await h.capture(page, () => page.locator('[data-xo="svg"]').click(), 60000)).buf.toString('utf8');
+  const v = await page.evaluate((t) => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'); return { texts: [...d.querySelectorAll('text')].map((x) => [x.textContent, x.getAttribute('letter-spacing')]), lines: d.querySelectorAll('line').length }; }, svg);
+  same(h, v.texts, [['दिवाली की', '6'], ['مرحبا بكم', null], ['cafe\u0301', '6'], ['\ud83c\udf89 Party', null], ['Plain', '6']], 'SVG: Arabic is not spaced');
+  h.assert.equal(v.lines, 2, 'SVG: underline and strike-through');
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await page.waitForTimeout(250);
+  await openMore(page, h);
+  await pick(page, 'Print quality');
+  await page.evaluate(async () => {   /* what is written into the file */
+    const W = window.Worker;   /* on the page, where the calls can be watched: the same code as in the worker */
+    window.Worker = function (u, o) { if (/le-pdf-make/.test(u)) throw new Error('no worker'); return new W(u, o); };
+    if (window.LE.pdfMake) window.LE.pdfMake._end();
+    if (!window.LE.pdf) await window.LE.lazy('/assets/js/le-pdf.js');
+    await window.LE.pdf.ready();
+    window.__pdf = { text: [], lines: 0, pictures: 0 };
+    const P = window.PDFLib.PDFPage.prototype, t = P.drawText, l = P.drawLine, m = P.drawImage;
+    P.drawImage = function () { window.__pdf.pictures++; return m.apply(this, arguments); };
+    P.drawText = function (s) { window.__pdf.text.push(s); return t.apply(this, arguments); };
+    P.drawLine = function () { window.__pdf.lines++; return l.apply(this, arguments); };
+  });
+  const pdf = await h.capture(page, () => page.locator(DOWNLOAD).click(), 90000);
+  h.assert(pdf.buf.slice(0, 5).toString() === '%PDF-', 'a PDF');
+  const p = await page.evaluate(() => window.__pdf);
+  same(h, p.text, ['c', 'a', 'f', 'e\u0301', 'Plain'], 'PDF: spaced accents letter by letter, the rest in one go');
+  h.assert.equal(p.pictures, 3, 'PDF: Hindi, Arabic and emoji, which the PDF writer cannot set as the page does, are pictures');
+  const read = (await h.pdfRead(browser, base, pdf.buf)).text;
+  for (const w of ['दिवाली', 'مرحبا', 'Party']) h.assert(read.includes(w), 'the words of a picture can still be searched: ' + w + ' in ' + read);
+  h.assert.equal(p.lines, 2, 'PDF: underline and strike-through');
+  h.assert.noErrors(page);
+};
+
 cases['PDF Small file is smaller than Print quality when the page holds a photo, and keeps its text'] = async ({ browser, base, h }) => {
   const page = await h.openPhotoDesign(browser, base, 'desktop', h.PHOTO(0));
   await h.addLayers(page, [{ type: 'text', text: 'Annual report', font: 'Inter', size: 64, x: 40, y: 40, w: 700, h: 90, color: '#ffffff' }]);
@@ -187,6 +231,122 @@ cases['selection only: exports just the selected layers, cropped, as PNG and SVG
   const info = await svgInfo(page, s.buf.toString('utf8'));
   h.assert(!info.error && info.texts.length === 1 && info.texts[0] === 'Certificate of Merit' && info.paths === 0, 'only the selected text: ' + JSON.stringify(info.texts));
   h.assert.noErrors(page);
+};
+
+cases['Print quality and Small file: Hindi and emoji words are pictures that can still be searched, the panel says so, and a round photo keeps its see-through corners'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+  await h.addLayers(page, [
+    { type: 'shape', shape: 'rect', x: 0, y: 0, w: 1080, h: 1080, fill: { type: 'solid', color: '#0B6E4F' } },
+    { type: 'text', text: 'प्रिया शर्मा', font: 'Noto Sans Devanagari', size: 70, x: 60, y: 60, w: 900, h: 100, color: '#ffffff' },
+    { type: 'text', text: 'Plain words', font: 'Inter', size: 70, x: 60, y: 260, w: 900, h: 100, color: '#ffffff' }
+  ]);
+  await h.addPhoto(page);
+  const r = await page.evaluate(async () => {
+    const c = LEStudio;
+    await LE.modules.need('exportmore');
+    const im = c.scene.layers().find((l) => l.type === 'image');
+    c.scene.update(im.id, { x: 200, y: 450, w: 500, h: 500, crop: null, radius: 250 });
+    c.syncProject();
+    if (!LE.pdf) await LE.lazy('/assets/js/le-pdf.js');
+    await LE.pdf.ready();
+    const out = {};
+    for (const mode of ['print', 'small']) {
+      const items = await LEStudioExportMore.make(c, { format: 'pdf', pages: 'current' }, { pdfMode: mode }, 'a');
+      const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await items[0].blob.arrayBuffer()), isEvalSupported: false }).promise, pg = await pdf.getPage(1);
+      const words = (await pg.getTextContent()).items.map((i) => i.str).join(' ');
+      const v = pg.getViewport({ scale: 1 }), pc = document.createElement('canvas'); pc.width = v.width; pc.height = v.height;
+      await pg.render({ canvasContext: pc.getContext('2d'), viewport: v }).promise;
+      const at = (X, Y) => [...pc.getContext('2d').getImageData(Math.round(X * v.width / 1080), Math.round(Y * v.height / 1080), 1, 1).data].slice(0, 3);
+      out[mode] = { pictured: items.pictured, words, corner: at(210, 460), middle: at(450, 700) };
+    }
+    return out;
+  });
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 14);
+  for (const m of ['print', 'small']) {
+    h.assert.equal(r[m].pictured, 1, m + ': one text is a picture');
+    h.assert(/प्रिया/.test(r[m].words) && /Plain words/.test(r[m].words), m + ': every word can be searched: ' + r[m].words);
+    h.assert(near(r[m].corner, [11, 110, 79]), m + ': no box round the photo ' + r[m].corner);
+    h.assert(!near(r[m].middle, [11, 110, 79]), m + ': the photo is there ' + r[m].middle);
+  }
+  await h.openPanel(page, 'export', { tab: 'image' });
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await openMore(page, h);
+  await pick(page, 'Print quality');
+  const line = page.locator('#sx-panel-body .sxe-aspic');
+  await line.waitFor({ state: 'visible' });
+  h.assert(/^One text is saved as a picture/.test(await line.textContent()), 'the panel says so');
+  h.assert.noErrors(page);
+};
+
+cases['PDFs are written in a worker: the page never loads the library, Cancel stops it, and without a worker the file is the same'] = async ({ browser, base, h }) => {
+  const make = async (blocked) => {
+    const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+    if (blocked) await page.evaluate(() => { const W = window.Worker; window.Worker = function (u, o) { if (/le-pdf-make/.test(u)) throw new Error('no worker here'); return new W(u, o); }; });
+    await h.addLayers(page, [
+      { type: 'shape', shape: 'rect', x: 0, y: 0, w: 1080, h: 1080, fill: { type: 'linear', colors: ['#E0668E', '#F5B042'], angle: 45 } },
+      { type: 'text', text: 'Quiet page', font: 'Inter', size: 90, x: 60, y: 200, w: 900, h: 120, color: '#111111', shadow: { x: 4, y: 4, blur: 10, color: '#00000066' } },
+      { type: 'text', text: 'Sharp words', font: 'Inter', size: 60, x: 60, y: 500, w: 900, h: 90, color: '#111111' }
+    ]);
+    await h.need(page, ['export', 'exportmore']);
+    const r = await page.evaluate(async () => {
+      const c = LEStudio, X = LEStudioExportMore;
+      const b = (await X.make(c, { format: 'pdf', pages: 'current' }, { pdfMode: 'print' }, 'a'))[0].blob, lib = !!window.PDFLib;
+      const sig = { cancelled: false }, t = performance.now();
+      const p = X.make(c, { format: 'pdf', pages: 'current', signal: sig }, { pdfMode: 'print' }, 'a').then(() => 'made', (e) => e.cancelled ? 'cancelled' : String(e));
+      sig.cancelled = true;
+      const end = await p, ms = performance.now() - t;
+      const again = (await X.make(c, { format: 'pdf', pages: 'current' }, { pdfMode: 'print' }, 'a'))[0].blob.size;
+      const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+      return { lib, end, ms, again, size: b.size, b64: btoa(s) };
+    });
+    const read = await h.pdfRead(browser, base, Buffer.from(r.b64, 'base64'));
+    h.assert(/Quiet page/.test(read.text) && /Sharp words/.test(read.text), 'every word is there: ' + read.text);
+    h.assert.equal(r.end, 'cancelled', 'Cancel stops it');
+    h.assert(r.ms < 3000, 'soon: ' + r.ms);
+    h.assert(Math.abs(r.again - r.size) < 50, 'and the next one is whole');
+    await page.context().close();
+    return r;
+  };
+  const there = await make(false), here = await make(true);
+  h.assert(!there.lib, 'the page did not load the PDF library');
+  h.assert(here.lib, 'without a worker the page does it');
+  h.assert(Math.abs(there.size - here.size) < there.size * 0.02, 'the same file: ' + there.size + ' and ' + here.size);
+};
+
+cases['a page drawn in strips is the page drawn in one go'] = async ({ browser, base, h }) => {
+  const { page } = await designWith(browser, base, h);
+  await h.addPhoto(page);
+  const r = await page.evaluate(async () => {
+    const c = LEStudio, d = c.doc(), k = 1.7, sheet = document.createElement('canvas');
+    let n = 0;
+    const each = (cv, y, w, hh) => { if (!n++) { sheet.width = w; sheet.height = hh; } sheet.getContext('2d').drawImage(cv, 0, y); };
+    const none = await c.hiddenRender(d, k, { strips: each }), whole = await c.hiddenRender(d, k);
+    const a = sheet.getContext('2d').getImageData(0, 0, sheet.width, sheet.height).data, b = whole.getContext('2d').getImageData(0, 0, whole.width, whole.height).data;
+    let off = 0; for (let i = 0; i < b.length; i++) if (Math.abs(a[i] - b[i]) > 12) off++;
+    return { n, none: none === null, same: a.length === b.length, off: off / b.length };
+  });
+  h.assert(r.none && r.same && r.n > 3, 'several strips make the whole size ' + JSON.stringify(r));
+  h.assert(r.off < 0.0005, 'and the same picture ' + r.off);
+  h.assert.noErrors(page);
+};
+
+cases['links on layers are in a sharp PDF and in a picture PDF of a paper size'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+  await h.addLayers(page, [{ type: 'text', text: 'Visit us', font: 'Inter', size: 90, x: 60, y: 200, w: 900, h: 120, color: '#111111', link: { url: 'https://example.com/shop' } }]);
+  await h.need(page, ['export', 'exportmore']);
+  const r = await page.evaluate(async () => {
+    const c = LEStudio, out = {}, had = !!window.PDFLib;
+    const links = async (b) => (await (await (await window.pdfjsLib.getDocument({ data: new Uint8Array(await b.arrayBuffer()), isEvalSupported: false }).promise).getPage(1)).getAnnotations()).map((a) => a.url || a.unsafeUrl);
+    const sharp = (await LEStudioExportMore.make(c, { format: 'pdf', pages: 'current' }, { pdfMode: 'print' }, 'a'))[0].blob;
+    out.sharp = await links(sharp);
+    const d = c.doc(); d.print = { v: 1, paper: 'square', w: 210, h: 210, dpi: 300 }; c.replaceDoc(d, true);
+    c.lsSet('le-studio-export-more', { printMode: '' }); c.S._xo = null;
+    out.picture = await links(await c.exportImage({ format: 'pdf', pages: 'current', dryRun: true, name: 'x' }));
+    return Object.assign(out, { had });
+  });
+  h.assert(!r.had, 'the library was not on the page before');
+  h.assert.equal(JSON.stringify(r.sharp), '["https://example.com/shop"]', 'sharp');
+  h.assert.equal(JSON.stringify(r.picture), '["https://example.com/shop"]', 'picture');
 };
 
 module.exports = cases;

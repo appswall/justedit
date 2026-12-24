@@ -25,7 +25,7 @@
     } catch (e) { return 0; }
   })();
   function free(c) { try { if (c && c.getContext) { c.width = 0; c.height = 0; } } catch (e) { /* gone */ } }
-  var BACKS = [['none', 'No background'], ['#FFFFFF', 'White'], ['#111113', 'Black'], ['#F5E6D3', 'Cream'], ['#DCEBFF', 'Pale blue'], ['#FFD9E2', 'Pink'], ['#D9F2E1', 'Mint'], ['blur', 'The photo, blurred']];
+  var BACKS = [['none', 'See-through'], ['#FFFFFF', 'White'], ['#111113', 'Black'], ['#F5E6D3', 'Cream'], ['#DCEBFF', 'Pale blue'], ['#FFD9E2', 'Pink'], ['#D9F2E1', 'Mint'], ['blur', 'Blurred']];
   var S = { file: null, img: null, w: 0, h: 0, mask: null, model: null, bg: 'none', feather: 0, tool: null, size: 40, undo: [], redo: [], ac: null, busy: false };
 
   var ERR = {
@@ -46,10 +46,26 @@
   app.innerHTML = '';
   var ui = h('<div class="tw-rm"></div>');
   app.appendChild(ui);
-  var drop = K.drop({ title: 'Drop a photo here', sub: 'JPG, PNG, WebP or HEIC. Or paste one. It stays on this device.', button: 'Choose a photo', accept: 'image/*,.heic,.heif', paste: true,
+  var drop = K.drop({ title: 'Drop a photo here', sub: 'JPG, PNG, WebP or HEIC. Or paste one. It stays on this device.', button: 'Choose photos', multiple: true, accept: 'image/*,.heic,.heif', paste: true,
     samples: [{ src: 'assets/photos/stock/portrait-lifestyle/portrait-lifestyle-001.webp', thumb: 'assets/photos/stock/portrait-lifestyle/portrait-lifestyle-001-t.webp', alt: 'a portrait' }, { src: 'assets/photos/stock/product-tech/product-tech-001.webp', thumb: 'assets/photos/stock/product-tech/product-tech-001-t.webp', alt: 'a product' }, { src: 'assets/photos/stock/pets/pets-002.webp', thumb: 'assets/photos/stock/pets/pets-002-t.webp', alt: 'a cat' }],
-    onFiles: function (fs) { openFile(fs[0]); } });
+    onFiles: function (fs) { if (fs.length > 1) many(fs); else { few.hidden = true; openFile(fs[0]); } } });
   ui.appendChild(drop.el);
+  /* More than one photo: Batch edit does them all, one at a time; or the first one here. */
+  var few = h('<div class="tw-many" hidden role="group" aria-label="Several photos"><p></p><div><button type="button" class="btn btn-gold" data-all></button><button type="button" class="btn" data-one>Just the first one</button></div></div>');
+  ui.appendChild(few);
+  function many(fs) {
+    few.querySelector('p').textContent = 'You chose ' + fs.length + ' photos. Remove the background from all of them?';
+    var all = few.querySelector('[data-all]'), one = few.querySelector('[data-one]');
+    all.textContent = 'Do all ' + fs.length; all.disabled = false;
+    few.hidden = false;
+    one.onclick = function () { few.hidden = true; openFile(fs[0]); };
+    all.onclick = function () {
+      all.disabled = true; all.textContent = 'Opening Batch edit…';
+      var goOn = function () { K.open('studio/?tool=batch&from=remover'); };
+      K.handOff(null, { files: fs }, 'handoff-batch').then(goOn, goOn);   /* not stored: Batch edit asks for the photos again */
+    };
+    try { few.scrollIntoView({ block: 'nearest' }); all.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+  }
 
   var work = h('<div class="tw-work" hidden>' +
     '<div class="tw-view-col"><div class="tw-view is-checker" data-tw-view><canvas aria-label="Your photo with the background removed" role="img"></canvas><span class="tw-cursor" aria-hidden="true"></span>' +
@@ -65,13 +81,25 @@
         '<div class="tw-row"><button type="button" class="btn btn-sm" data-tw-undo disabled>Undo</button><button type="button" class="btn btn-sm" data-tw-redo disabled>Redo</button></div>' +
         '<p class="tw-note">Drag on the photo to erase or bring back parts. Hair, outlines, precise tools and a colour picker for plain backgrounds are in the Design Studio.</p></div>' +
       '<details class="tw-sec tw-fold" data-tw-qual><summary>Quality</summary><div class="tw-models" data-tw-models role="radiogroup" aria-label="Quality"></div><div class="tw-ask" data-tw-ask hidden></div></details>' +
-      '<div class="tw-sec"><div class="tw-actions"><button type="button" class="btn btn-gold" data-tw-png>Download PNG</button><button type="button" class="btn" data-tw-new>Another photo</button></div>' +
+      '<div class="tw-sec"><div class="tw-actions"><button type="button" class="btn btn-gold" data-tw-png>Download PNG</button><button type="button" class="btn" data-tw-square>White square for shops</button><button type="button" class="btn" data-tw-new>Another photo</button></div>' +
         '<p class="tw-status" data-tw-status role="status" aria-live="polite"></p></div>' +
       '<div class="tw-studio"><button type="button" class="btn btn-lg tw-open" data-tw-studio><span>Open in Design Studio</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p>Keeps this cut-out. Add text, a new background, shadows and more, with every touch-up tool.</p></div>' +
     '</div></div>');
   ui.appendChild(work);
+  /* Phones: the two downloads stay at the bottom of the screen while the tool is in view (le-tool-pages.css shows it there only). */
+  var bar = h('<div class="tw-bar" hidden role="group" aria-label="Download"><button type="button" class="btn btn-gold" data-bar-dl>Download PNG</button><button type="button" class="btn" data-bar-sq>White square</button></div>');
+  document.body.appendChild(bar);
+  bar.querySelector('[data-bar-dl]').onclick = function () { q('[data-tw-png]').click(); };
+  bar.querySelector('[data-bar-sq]').onclick = function () { q('[data-tw-square]').click(); };
+  var inView = true, endSeen = false;
+  function syncBar() { bar.hidden = !S.mask || S.busy || !!S.tool || !inView || endSeen || work.hidden; }
   function q(s) { return work.querySelector(s); }
   var view = q('[data-tw-view]'), cv = view.querySelector('canvas'), cursor = view.querySelector('.tw-cursor'), busy = q('[data-tw-busy]'), status = q('[data-tw-status]');
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) { inView = es[es.length - 1].isIntersecting; syncBar(); }).observe(work);
+    new IntersectionObserver(function (es) { endSeen = es[es.length - 1].isIntersecting; syncBar(); }).observe(q('[data-tw-png]'));   /* the same buttons are on the screen */
+  }
 
   /* ---------- Opening a photo ---------- */
   function decode(file) {
@@ -182,7 +210,7 @@
   }
   function run(bg, id, m, o) {
     if (o.again) bg.unload();   /* everything leaves memory before another try */
-    S.busy = true; S.ac = new AbortController();
+    S.busy = true; S.ac = new AbortController(); syncBar();
     busy.hidden = false; setStage('Getting ready…', null);
     /* on a phone the button can be a screen below the photo: bring the photo, which shows the progress, into view */
     if (view.getBoundingClientRect().bottom < 240 && view.scrollIntoView) view.scrollIntoView({ block: 'center', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -196,7 +224,7 @@
     var job = bg.gate ? bg.gate(id, { title: 'Remove background', run: go, again: o.again }) : go();
     if (LE.fb) LE.fb.stale(cv, Promise.resolve(job));
     return Promise.resolve(job).then(function (res) {
-      S.busy = false; busy.hidden = true;
+      S.busy = false; busy.hidden = true; syncBar();
       if (!res || !res.mask) throw coded('engine');
       setMask(res.mask);
       if (LE.support && LE.support.reportSuccess && m) LE.support.reportSuccess(m.supportId);
@@ -218,7 +246,7 @@
   }
   q('[data-tw-cancel]').addEventListener('click', function () { if (S.ac) S.ac.abort(); });
   function fail(e) {
-    S.busy = false; busy.hidden = true;
+    S.busy = false; busy.hidden = true; syncBar();
     if (e && (e.name === 'AbortError' || e.code === 'cancelled')) { say('Cancelled. Nothing changed.'); return; }
     if (e && e.name === 'QuotaExceededError') e.code = 'quota';
     var bg = LE.bgRemove, id = S.model || 'u2netp', m = bg && bg.model && bg.model(id), code = (e && e.code) || 'engine', t = ERR[code] || ERR.engine;
@@ -247,7 +275,7 @@
     var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(S.w * k)); c.height = Math.max(1, Math.round(S.h * k));
     c.getContext('2d').drawImage(m, 0, 0, c.width, c.height);
     if (S.mask !== m) free(S.mask);
-    S.mask = c; S.undo = []; S.redo = []; syncUndo(); draw();
+    S.mask = c; S.undo = []; S.redo = []; syncUndo(); syncBar(); draw();
   }
 
   /* ---------- Drawing ---------- */
@@ -298,13 +326,13 @@
   var bgs = q('[data-tw-bgs]');
   BACKS.forEach(function (b) {
     var btn = h('<button type="button"></button>');
-    btn.setAttribute('aria-label', b[1]); btn.title = b[1];
+    btn.innerHTML = '<i aria-hidden="true"></i><span>' + b[1] + '</span>';
     btn.setAttribute('data-bg', b[0]);
-    if (b[0] === 'none') btn.className = 'is-none'; else if (b[0] === 'blur') btn.className = 'is-blur'; else btn.style.background = b[0];
+    if (b[0] === 'none') btn.className = 'is-none'; else if (b[0] === 'blur') btn.className = 'is-blur'; else btn.firstChild.style.background = b[0];
     btn.onclick = function () { setBg(b[0]); };
     bgs.appendChild(btn);
   });
-  var custom = h('<button type="button" class="is-custom" aria-label="Pick any colour" title="Pick any colour"><input type="color" value="#ffcc66" tabindex="-1" aria-hidden="true"></button>');
+  var custom = h('<button type="button" class="is-custom" ><i aria-hidden="true"></i><span>Your colour</span><input type="color" value="#ffcc66" tabindex="-1" aria-hidden="true"></button>');
   var ci = custom.querySelector('input');
   custom.onclick = function () { try { if (ci.showPicker) ci.showPicker(); else ci.click(); } catch (e) { ci.click(); } };
   ci.addEventListener('input', function () { setBg(ci.value.toUpperCase(), true); });
@@ -312,7 +340,8 @@
   function setBg(v, isCustom) {
     S.bg = v;
     [].forEach.call(bgs.children, function (b) { b.setAttribute('aria-pressed', String(isCustom ? b === custom : b.getAttribute('data-bg') === v)); });
-    q('[data-tw-png]').textContent = v === 'none' ? 'Download PNG' : 'Download JPG';
+    if (isCustom) custom.firstChild.style.background = v;
+    q('[data-tw-png]').textContent = bar.querySelector('[data-bar-dl]').textContent = v === 'none' ? 'Download PNG' : 'Download JPG';
     draw();
   }
   setBg('none');
@@ -325,6 +354,7 @@
     [].forEach.call(brushSeg.children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-tool') || null) === S.tool)); });
     q('[data-tw-sizerow]').hidden = !S.tool;
     view.classList.toggle('is-brush', !!S.tool);
+    syncBar();
     draw();
   }
   sizeIn.addEventListener('input', function () { S.size = +sizeIn.value; q('[data-tw-sizeout]').textContent = sizeIn.value; });
@@ -403,7 +433,25 @@
       K.save(b, name); say('Saved to Downloads: ' + name + ' (' + K.bytes(b.size) + ')');
     }, jpg ? 'image/jpeg' : 'image/png', 0.92);
   });
-  q('[data-tw-new]').addEventListener('click', function () { if (S.ac) S.ac.abort(); free(S.img); free(S.mask); S.img = null; S.mask = null; S.undo = []; S.redo = []; work.hidden = true; drop.el.hidden = false; say(''); drop.pick(); });
+  /* 2000 x 2000 px on pure white, the product centred: the same place as the studio's Ready to sell (le-subject-frame.js). */
+  var square = q('[data-tw-square]');
+  square.addEventListener('click', function () {
+    if (!S.mask) { say(S.busy ? 'Still working on it…' : 'Remove the background first.'); return; }
+    if (square.getAttribute('aria-busy') === 'true') return;
+    square.setAttribute('aria-busy', 'true');
+    K.load('assets/js/le-subject-frame.js').then(function () {
+      var F = LE.subjectFrame, p = F.preset('white-square'), m = F.read(S.mask);
+      if (!m) throw new Error('There is nothing left of the photo. Bring some of it back first.');
+      var at = F.place(m, { photo: { w: S.w, h: S.h }, width: p.width, height: p.height, fill: p.fill / 100 });
+      var c = F.render({ photo: S.img, mask: S.mask, place: at, width: p.width, height: p.height, background: p.background, feather: S.feather * Math.max(S.w, S.h) / 1080 * at.scale });
+      return new Promise(function (res, rej) { c.toBlob(function (b) { free(c); if (b) res(b); else rej(new Error('That picture could not be made. Try a smaller photo.')); }, 'image/jpeg', 0.92); }).then(function (b) {
+        var name = K.baseName(S.file && S.file.name) + '-white-square.jpg';
+        K.save(b, name);
+        say('Saved to Downloads: ' + name + ' (2000 × 2000 px, ' + K.bytes(b.size) + ').' + (at.touches.length ? ' The product is cut off at the edge of the photo, so it sits against that side.' : at.enlarged ? ' The product is small in this photo, so it may look soft.' : ''));
+      });
+    }).catch(function (e) { say(/Could not load/.test(e && e.message) ? 'This could not load. Check your connection and try again.' : (e && e.message) || 'That picture could not be made.'); }).then(function () { square.removeAttribute('aria-busy'); });
+  });
+  q('[data-tw-new]').addEventListener('click', function () { if (S.ac) S.ac.abort(); free(S.img); free(S.mask); S.img = null; S.mask = null; S.undo = []; S.redo = []; work.hidden = true; drop.el.hidden = false; syncBar(); say(''); drop.pick(); });
   var studioBtn = q('[data-tw-studio]');
   studioBtn.addEventListener('click', function () {
     if (!S.img || studioBtn.getAttribute('aria-busy') === 'true') return;

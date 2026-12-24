@@ -24,7 +24,7 @@ async function routeModel(target, hf, site) {
   });
   await target.route('**/assets/models/upscale/**', (r) => { seen.site++; return site === '404' ? r.fulfill({ status: 404, contentType: 'text/html', body: 'Not found' }) : r.continue(); });
   /* The backup copy (docs/DEPLOY.md 4h) is this site's second address: it answers as the site does, never the real network. */
-  await target.route('https://agents.justedit.io/models/**', (r) => site === '404' ? r.fulfill({ status: 404, contentType: 'text/html', body: 'Not found' }) : r.fulfill({ status: 200, contentType: 'application/octet-stream', body: fs.readFileSync(MODEL_FILE), headers: { 'access-control-allow-origin': '*' } }));
+  await target.route('https://agents.justedit.io/models/**', (r) => site === '404' || !HAVE_MODEL ? r.fulfill({ status: 404, contentType: 'text/html', body: 'Not found' }) : r.fulfill({ status: 200, contentType: 'application/octet-stream', body: fs.readFileSync(MODEL_FILE), headers: { 'access-control-allow-origin': '*' } }));   /* no local copy: it answers as the site does (reading the missing file left the request unanswered) */
   return seen;
 }
 async function lib(h, browser, base, opts) {
@@ -148,6 +148,7 @@ module.exports = {
       const caps = { up: LE.capabilities.for('upscale-ai', 'desktop'), bg: LE.capabilities.for('background-ai', 'desktop') };
       const c = document.createElement('canvas'); c.width = 30; c.height = 20; c.getContext('2d').fillStyle = '#336699'; c.getContext('2d').fillRect(0, 0, 30, 20);
       const res = await LE.applySteps(c, [{ id: 's1', operation: 'upscale-ai', parameters: { factor: 2 } }]);
+      await LE.modules.need('recipelist');
       const wf = JSON.parse(JSON.stringify(LE.recipes.builtins[0]));
       wf.steps = [{ id: 'a', label: 'Bigger', operation: 'upscale-ai', parameters: { factor: 4 } }];
       const v = LE.recipes.validate(wf);
@@ -158,7 +159,7 @@ module.exports = {
     h.assert.equal(r.w, 60); h.assert.equal(r.h, 40);
     h.assert(!r.notices.some((n) => /unavailable|isn.t available/.test(n)), 'notices: ' + r.notices.join(' | '));
     h.assert.equal(r.validFactor, 4);
-    h.assert.noErrors(page);
+    h.assert.noErrors(page, HAVE_MODEL ? [] : [/status of 404/]);   /* no model on disk: every source says so, and Standard is used */
   },
 
   'Apps → Upscale in the studio: Standard, use in design, undo': async ({ browser, base, h }) => {

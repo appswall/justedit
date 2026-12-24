@@ -98,11 +98,12 @@ async function walk(page, fingers, o) {
     await W.settle(page);
     const a = await state(), m1 = M.byId(a, t.sid);
     if (!m1) { bad('the dragged thing is gone'); return; }
+    if (!isMouse && M.isPage(st, t.sid)) { if (m1.x !== m0.x || m1.y !== m0.y) bad('a swipe on the opened photo moved it'); return; }
     const dx = (m1.x - m0.x) * st.zoom, dy = (m1.y - m0.y) * st.zoom;
     if (Math.abs(dx - d.x) > 7.1 || Math.abs(dy - d.y) > 7.1) bad('THE CANVAS DOES NOT ANSWER: a drag of ' + [d.x, d.y] + ' px on ' + m0.type + ' moved it ' + [dx, dy].map((v) => v.toFixed(1)) + ' (panel ' + a.panel + ', sel ' + a.sel + ', mid-drag ' + JSON.stringify(was) + ', view before ' + [st.zoom, st.panX, st.panY] + ', finger ' + [g.q.x, g.q.y].map(Math.round) + ')');
   }
   const ui = {
-    tab: async () => { const ids = await page.evaluate(() => [].slice.call(document.querySelectorAll((window.LEStudio.isPhone() ? '#sx-tabs' : '#sx-rail') + ' [data-panel-btn]')).filter((n) => n.getClientRects().length).map((b) => b.getAttribute('data-panel-btn'))); const id = rnd.pick(ids); const r = await tapEl('[data-panel-btn="' + id + '"]'); return id + (r ? ' (' + r + ')' : ''); },
+    tab: async () => { if (await page.evaluate(() => window.LEStudio.isPhone())) await PW.putDown(page); const ids = await page.evaluate(() => [].slice.call(document.querySelectorAll((window.LEStudio.isPhone() ? '#sx-tabs' : '#sx-rail') + ' [data-panel-btn]')).filter((n) => n.getClientRects().length).map((b) => b.getAttribute('data-panel-btn'))); const id = rnd.pick(ids); const r = await tapEl('[data-panel-btn="' + id + '"]'); return id + (r ? ' (' + r + ')' : ''); },
     open: async () => { const id = rnd.pick(PANELS), opts = id === 'background' ? { tab: rnd.pick(['gradients', 'solid', 'patterns', '']) } : {}; await page.evaluate(([i, p]) => { if (window.LEStudioPanels[i] || i === 'photo') window.LEStudio.openPanel(i, p); }, [id, opts]); return id; },
     burst: async () => { const ids = [rnd.pick(PANELS), rnd.pick(PANELS), rnd.pick(PANELS)]; await page.evaluate((a) => a.forEach((i) => { if (window.LEStudioPanels[i]) window.LEStudio.openPanel(i); }), ids); return ids.join('>'); },
     close: async () => (await tapEl('#sx-panel-head [data-cmd="closePanel"]')) || '',

@@ -310,7 +310,7 @@ cases['round trip: a chart survives the project sanitiser and the open format; a
   h.assert(!r.badChart && /chart is an object/.test(r.badMsg), 'a chart that is not an object is refused: ' + r.badMsg);
 };
 
-cases['in the studio a redraw is one undo step; hand edits are replaced and the panel says so once; a resized group reflows'] = async ({ browser, base, h }) => {
+cases['in the studio a redraw is one undo step; typed words stay, other hand edits are replaced and the panel says so once; a resized group reflows'] = async ({ browser, base, h }) => {
   const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
   await h.need(page, ['charts']);
   const depth = () => page.evaluate(() => LEStudio.scene._hist.undo.length);
@@ -328,14 +328,16 @@ cases['in the studio a redraw is one undo step; hand edits are replaced and the 
   h.assert.equal(await depth(), d0 + 2);
   const g2 = await group();
   h.assert(g2.kids === g1.kids && g2.fills.filter((c) => /2563EB/i.test(c)).length === 1 && g2.w === g1.w && g2.x === g1.x, 'redrawn inside the same box, one bar in the accent');
-  /* a hand edit to one label, then a theme change: the edit is replaced, and the panel says so */
-  await page.evaluate(() => { const L = LEStudio.scene.layers(), t = L.find((l) => l.groupId && l.type === 'text' && l.text === '70 feet'); LEStudio.scene.update(t.id, { text: 'SEVENTY' }); });
+  /* words typed on a label and a bar coloured by hand, then a theme change: the words stay (LE.charts.adopt), the bar is
+     redrawn, and the panel says so */
+  await page.evaluate(() => { const L = LEStudio.scene.layers(), t = L.find((l) => l.groupId && l.type === 'text' && l.text === '70 feet'); LEStudio.scene.update(t.id, { text: 'SEVENTY' }); const b = L.find((l) => l.groupId && l.type === 'shape' && l.fill && /2563EB/i.test(l.fill.color || '')); LEStudio.scene.update(b.id, { fill: { type: 'solid', color: '#ff00aa' } }); });
   const d3 = await depth();
   await page.click('.cx-theme[data-theme="paper"]');
   await page.waitForFunction(() => { const g = LEStudio.scene.layers().find((l) => l.chart); return g && g.chart.theme === 'paper'; });
   const g3 = await group();
   h.assert.equal(await depth(), d3 + 1);
-  h.assert(g3.texts.indexOf('SEVENTY') < 0 && g3.texts.indexOf('70 feet') >= 0, 'the hand edit was replaced');
+  h.assert(g3.texts.indexOf('SEVENTY') >= 0 && g3.texts.indexOf('70 feet') < 0, 'the typed words stay');
+  h.assert(!g3.fills.some((c) => /ff00aa/i.test(c)), 'the bar coloured by hand was redrawn');
   await page.waitForFunction(() => /redraws it from its data/.test(document.body.textContent));
   /* undo brings the hand edit back; redo the theme */
   await page.evaluate(() => LEStudio.scene.undo());
@@ -345,6 +347,53 @@ cases['in the studio a redraw is one undo step; hand edits are replaced and the 
   /* a smaller box: the next redraw lays the chart out again for it */
   const small = await page.evaluate(async () => { const g = LEStudio.scene.layers().find((l) => l.chart), doc = LEStudio.scene.toJSON(), q = doc.layers.find((l) => l.id === g.id); q.w = 420; q.h = 300; const r = LE.charts.regenerate(doc, g.id, {}); return { n: r.layers.filter((l) => l.groupId === g.id).length, inside: r.layers.filter((l) => l.groupId === g.id).every((l) => l.x >= q.x - 1 && l.x + l.w <= q.x + 421 && l.y >= q.y - 1 && l.y + l.h <= q.y + 301), size: Math.max(...r.layers.filter((l) => l.type === 'text').map((l) => l.size)) }; });
   h.assert(small.inside && small.size < 22, 'the same chart in a 420 × 300 box fits it, with smaller text: ' + JSON.stringify(small));
+  h.assert.noErrors(page);
+};
+
+cases['a table cell typed on the page: words wrap in their column, rows grow, nothing is cut or broken; one undo step'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+  await h.need(page, ['charts']);
+  await page.evaluate(() => { LEStudio.openPanel('chart'); LEStudioCharts.add({ type: 'table', theme: 'clean', title: 'Prices', data: { columns: ['Service', 'What you get', 'Price'], rows: [['Basic', 'Colour', '$10'], ['Plus', 'Colour and cut', '$25'], ['Full', 'Everything', '$40']] } }); });
+  await page.waitForFunction(() => LEStudio.scene.layers().some((l) => l.chart));
+  const state = () => page.evaluate(() => {
+    const L = LEStudio.scene.layers(), g = L.find((l) => l.chart), T = L.filter((l) => l.groupId === g.id && l.type === 'text'), cx = document.createElement('canvas').getContext('2d');
+    const bad = [];
+    T.forEach((t) => {
+      cx.font = LE.Scene.fitFont ? LE.Scene.fitFont(t, t.size) : (t.weight || 400) + ' ' + t.size + 'px "' + t.font + '"';
+      t.text.split(/\s+/).forEach((w) => { if (cx.measureText(w).width > t.w + 1.5) bad.push('broken: ' + w); });
+      if (/…/.test(t.text)) bad.push('cut: ' + t.text);
+      if (t.x < g.x - 1 || t.x + t.w > g.x + g.w + 1 || t.y < g.y - 1 || t.y + t.h > g.y + g.h + 1) bad.push('outside: ' + t.text);
+      T.forEach((o) => { if (o !== t && Math.min(o.x + o.w, t.x + t.w) - Math.max(o.x, t.x) > 1 && Math.min(o.y + o.h, t.y + t.h) - Math.max(o.y, t.y) > 1) bad.push(t.text + ' over ' + o.text); });
+    });
+    return { bad, g: [g.w, g.h], words: T.map((t) => t.text.replace(/\s+/g, ' ')), rows: g.chart.data.rows, steps: LEStudio.scene._hist.undo.length, doc: JSON.stringify(L), sel: LEStudio.scene.selection ? LEStudio.scene.selection() : null };
+  });
+  const type = async (from, to) => {
+    const id = await page.evaluate((t) => LEStudio.scene.layers().find((l) => l.type === 'text' && l.text.replace(/\s+/g, ' ') === t).id, from);
+    await page.evaluate((i) => { LEStudio.scene.select([i]); LEStudio.startTextEdit(i); }, id);
+    await page.waitForTimeout(250);
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type(to);
+    await page.evaluate(() => LEStudio.scene._commitEdit());
+    await page.waitForTimeout(700);
+  };
+  const s0 = await state();
+  h.assert.equal(s0.bad.join(), '', 'the table as it is made');
+  await type('$10', '₹1,250');
+  const s1 = await state();
+  h.assert(s1.words.includes('₹1,250') && s1.rows[0][2] === '₹1,250', JSON.stringify(s1.words) + JSON.stringify(s1.rows));
+  h.assert.equal(s1.bad.join(), '', 'after a longer price');
+  h.assert.equal(s1.steps, s0.steps + 1, 'one undo step');
+  const long = 'Full colour and highlights with a wash, a cut and a blow dry on the same day';
+  await type('Colour', long);
+  const s2 = await state();
+  h.assert(s2.words.includes(long) && s2.rows[0][1] === long, JSON.stringify(s2.words));
+  h.assert.equal(s2.bad.join(), '', 'after a long cell');
+  h.assert.equal(s2.steps, s1.steps + 1, 'one undo step');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/table.png' });
+  await page.evaluate(() => LEStudio.scene.undo());
+  h.assert.equal((await state()).doc, s1.doc, 'one Undo: the table as it was');
+  await page.evaluate(() => LEStudio.scene.redo());
+  h.assert.equal((await state()).doc, s2.doc, 'and Redo');
   h.assert.noErrors(page);
 };
 
@@ -372,7 +421,7 @@ cases['agents: chart.add, chart.update and chart.data are one undo step per batc
   h.assert(!r.ok && /Unknown chart type .{1,3}spiral.*See catalog\(.{1,3}charts/.test(JSON.stringify(r)), 'a wrong type is refused with the list: ' + JSON.stringify(r).slice(0, 300));
   const cat = await page.evaluate(() => LEAgent.catalog('charts'));
   h.assert(cat.ok && cat.types.length === 23 && cat.themes.length === 9 && cat.operations['chart.add'] && /highlight/.test(cat.options), 'catalog("charts") lists types, options and themes');
-  const help = await page.evaluate(() => LEAgent.help());
+  const help = await page.evaluate(() => LEAgent.help('charts'));
   h.assert(help.operations['chart.add'] && help.operations['chart.update'] && help.operations['chart.data'], 'help names the operations');
   await page.evaluate(() => LEStudio.scene.undo());
   h.assert.equal(await page.evaluate(() => LEStudio.scene.layers().find((l) => l.id === 'seats').chart.type), 'bar');

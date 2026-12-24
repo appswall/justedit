@@ -67,7 +67,17 @@
         
         <section class="pg-sec pg-short" aria-label="In short">
           <p class="k-label pg-short-k">In short</p>
-          <p class="pg-answer">Write a design with a small JavaScript builder or as plain .jedesign.json, build pictures headlessly, review changes as a short list of layers, and let a pull request fail when a design overflows or leaves the brand. It all reads and writes the same open design format, so a built design opens in the studio as an ordinary one. It is free, needs no account and runs in your browser, so your files are never uploaded.</p>
+          <p class="pg-answer" id="pg-answer">Write a design with a small JavaScript builder or as plain .jedesign.json, build pictures headlessly, review changes as a short list of layers, and let a pull request fail when a design overflows or leaves the brand. It all reads and writes the same open design format, so a built design opens in the studio as an ordinary one. It is free, needs no account and runs in your browser, so your files are never uploaded.</p>
+          <button type="button" class="pg-readmore" data-pg-more aria-controls="pg-answer" aria-expanded="false" hidden>Read more</button>
+          <nav class="pg-jump" aria-label="On this page">
+            <ul>
+              <li><a href="#pg-does-title">What it does</a></li>
+              <li><a href="#pg-flow-title">How it works</a></li>
+              <li><a href="#pg-vault-title">Privacy</a></li>
+              <li><a href="#pg-faq-title">Questions</a></li>
+              <li><a href="#pg-rel-title">Related</a></li>
+            </ul>
+          </nav>
         </section>
         
         <section class="pg-sec pg-does" aria-labelledby="pg-does-title">
@@ -76,12 +86,12 @@
             <h2 class="k-title pg-h2" id="pg-does-title">What can design as code do?</h2>
             
           </div>
-          <ul class="k-grid pg-bal pg-does-list" data-n="5" style="--k-min:250px">
-            <li class="k-card"><span class="k-icon" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>A builder of about 150 lines with no dependencies, for pages, text, images, shapes, icons and effects</p></li>
-            <li class="k-card"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Build, check and diff commands; diff can also write a picture of what changed</p></li>
-            <li class="k-card"><span class="k-icon k-icon--3" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Check exits with an error when a design has problems, and takes an optional brand file</p></li>
-            <li class="k-card"><span class="k-icon" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>A GitHub Action in the agent kit runs the checks on a pull request</p></li>
-            <li class="k-card"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>A built design is plain data: nothing in it runs when the studio opens it</p></li>
+          <ul class="pg-does-list pg-ticks" data-n="5">
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>A builder of about 150 lines with no dependencies, for pages, text, images, shapes, icons and effects</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Build, check and diff commands; diff can also write a picture of what changed</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Check exits with an error when a design has problems, and takes an optional brand file</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>A GitHub Action in the agent kit runs the checks on a pull request</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>A built design is plain data: nothing in it runs when the studio opens it</p></li>
           </ul>
         </section>
         <section class="pg-sec pg-flow" aria-labelledby="pg-flow-title">
@@ -90,10 +100,10 @@
             <h2 class="k-title pg-h2" id="pg-flow-title">How does it work?</h2>
             
           </div>
-          <ol class="pg-flow-list">
-            <li class="k-card k-card--hue" id="pg-step-1"><span class="k-icon" aria-hidden="true">1</span><p>Install Node 20 or later and a Chromium-based browser, and set up the command line.</p></li>
-            <li class="k-card k-card--hue" id="pg-step-2"><span class="k-icon k-icon--2" aria-hidden="true">2</span><p>Write poster.design.js with the builder, or a .jedesign.json by hand, and run the build command.</p></li>
-            <li class="k-card k-card--hue" id="pg-step-3"><span class="k-icon k-icon--3" aria-hidden="true">3</span><p>Run check (with --brand if you have a brand file) and diff on old and new files, and add the Action to your pull requests.</p></li>
+          <ol class="pg-flow-list pg-line">
+            <li id="pg-step-1"><span class="pg-step-n" aria-hidden="true">1</span><p>Install Node 20 or later and a Chromium-based browser, and set up the command line.</p></li>
+            <li id="pg-step-2"><span class="pg-step-n" aria-hidden="true">2</span><p>Write poster.design.js with the builder, or a .jedesign.json by hand, and run the build command.</p></li>
+            <li id="pg-step-3"><span class="pg-step-n" aria-hidden="true">3</span><p>Run check (with --brand if you have a brand file) and diff on old and new files, and add the Action to your pull requests.</p></li>
           </ol>
         </section>
         
@@ -109,9 +119,11 @@
               <p><b>No.</b> Works offline. Your bills, IDs, and photos never leave your device. Everything runs on your own machine in a headless browser that cannot reach the network. Nothing is sent to JustEdit.</p>
               <a class="pg-link" href="../privacy-proof/">Check it yourself<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">0</span><span class="k-stat__label">bytes of your files uploaded</span><div class="k-meter" style="--v:0.02" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Free</span><span class="k-stat__label">No account, nothing to sign up for</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Here</span><span class="k-stat__label">The work happens in this browser</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
+            <ul class="pg-facts" aria-label="In three facts">
+              <li><b>0 bytes</b><span>of your files uploaded</span></li>
+              <li><b>Free</b><span>No account, nothing to sign up for</span></li>
+              <li><b>On this device</b><span>The work happens in this browser</span></li>
+            </ul>
           </div>
         </section>
         <section class="pg-sec pg-faq" aria-labelledby="pg-faq-title">
@@ -132,7 +144,7 @@
             <h2 class="k-title pg-h2" id="pg-rel-title">What goes well with it?</h2>
             
           </div>
-          <ul class="k-related pg-bal pg-related" data-n="3">
+          <ul class="k-related pg-bal pg-related pg-swipe" data-n="3">
             <li><a class="k-card" href="../agent-cli/"><span class="k-icon" aria-hidden="true"><svg data-icon="code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><h3>Command line and MCP</h3><p>Command line, MCP server and local API</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../brand-file/"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.3 4.7 5.2.8-3.8 3.6.9 5.2L12 15.4l-4.6 2.4.9-5.2-3.8-3.6 5.2-.8z"/><path d="M5 21h14"/></svg></span><h3>Brand file</h3><p>Colours, fonts and logos in a file a person or an agent can read</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../open-design-format/"><span class="k-icon k-icon--3" aria-hidden="true"><svg data-icon="code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><h3>Open design file format</h3><p>Readable design files for people and agents</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
@@ -149,6 +161,7 @@
             <div class="k-actions"><a class="btn btn-gold btn-lg k-btn-on-deep" href="../agent-kit/README.md">Open the agent kit<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
           </div>
         </section>
+        <div class="pg-stick" data-pg-stick hidden><a class="btn btn-gold btn-lg" href="../agent-kit/README.md">Open the agent kit<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
         <!-- BEGIN site footer -->
         <footer class="hp-foot lh-mega">
           <div class="lh-sky lh-deco" aria-hidden="true"></div>
@@ -193,6 +206,20 @@
 <script src="../assets/js/app.js"></script>
 <script src="../assets/js/le-footer.js" defer></script>
 <script>(function(){var a=document.querySelector('[data-ph-art]');if(!a||!('IntersectionObserver' in window))return;new IntersectionObserver(function(x){a.classList.toggle('is-off',!x[0].isIntersecting)},{threshold:0.05}).observe(a)})();</script>
+<script>(function(){var d=document,ph=window.matchMedia&&matchMedia('(max-width: 719px)');
+var a=d.getElementById('pg-answer'),m=d.querySelector('[data-pg-more]');
+var rm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||d.documentElement.classList.contains('lh-still'),open=false,an;
+if(a&&m&&ph&&ph.matches){a.classList.add('is-clamp');if(a.scrollHeight>a.clientHeight+8){m.hidden=false;m.addEventListener('click',function(){var h0=a.offsetHeight;if(an)an.cancel();open=!open;a.classList.toggle('is-clamp',!open);var h1=a.offsetHeight;m.setAttribute('aria-expanded',open?'true':'false');m.textContent=open?'Show less':'Read more';
+if(rm||!a.animate||h0===h1)return;a.classList.remove('is-clamp');a.style.overflow='hidden';var me=an=a.animate([{height:h0+'px'},{height:h1+'px'}],{duration:260,easing:'cubic-bezier(0.23,1,0.32,1)'});
+me.onfinish=me.oncancel=function(){if(an!==me)return;an=null;a.style.overflow='';a.classList.toggle('is-clamp',!open)}})}else a.classList.remove('is-clamp')}
+if(!('IntersectionObserver' in window))return;
+if(!rm){var io=new IntersectionObserver(function(xs){xs.forEach(function(x){if(!x.isIntersecting)return;var t=x.target;io.unobserve(t);t.classList.add('is-in');setTimeout(function(){t.classList.remove('pg-rv','is-in')},600)})},{rootMargin:'0px 0px -8% 0px'});
+[].forEach.call(d.querySelectorAll('main .pg-sec, main .pg-endwrap'),function(t){if(t.getBoundingClientRect().top>innerHeight+80){t.classList.add('pg-rv');io.observe(t)}})}
+var s=d.querySelector('[data-pg-stick]');if(!s)return;
+var seen={},els=[['.pg-hero .k-actions','cta'],['#tool','tool'],['.pg-endwrap','end'],['footer','foot']],past=false;
+function up(){var on=past&&!seen.cta&&!seen.tool&&!seen.end&&!seen.foot;s.classList.toggle('is-on',on);if(on)s.removeAttribute('inert');else s.setAttribute('inert','')}
+s.hidden=false;s.setAttribute('inert','');
+els.forEach(function(p){var el=d.querySelector(p[0]);if(!el)return;new IntersectionObserver(function(x){seen[p[1]]=x[0].isIntersecting;if(p[1]==='cta'&&!x[0].isIntersecting&&x[0].boundingClientRect.top<0)past=true;if(p[1]==='cta'&&x[0].isIntersecting)past=false;up()},{threshold:0}).observe(el)})})();</script>
 <script>(function(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var S='.pg-sec .k-section-head,.pg-sec .k-card,.pg-sec .k-frame,.pg-sec .k-faq,.pg-sec .pg-sample-parts,.pg-group .k-card',vh=innerHeight,els=[].filter.call(document.querySelectorAll(S),function(el){return !el.closest('.pg-hx,.pg-hero,.hp-dir-list')&&!(el.parentElement&&el.parentElement.closest(S))&&el.getBoundingClientRect().top>vh*0.92});if(!els.length)return;var io=new IntersectionObserver(function(x){var k=0;x.forEach(function(i){if(!i.isIntersecting)return;var el=i.target;io.unobserve(el);el.style.transitionDelay=Math.min(k++,6)*50+'ms';el.classList.add('is-in');setTimeout(function(){el.classList.remove('pg-rv','is-in');el.style.transitionDelay=''},1500)})},{threshold:0.1,rootMargin:'0px 0px -6% 0px'});els.forEach(function(el){el.classList.add('pg-rv');io.observe(el)})})();</script>
 </body>
 </html>

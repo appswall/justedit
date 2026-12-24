@@ -6,14 +6,16 @@
 </p>
 
 <p align="center">
+  <b>The free, open source alternative to Canva, Photoshop and iLovePDF.</b><br>
   Edit photos, make posts and invitations, and sign and merge PDFs, all in your browser.<br>
-  Free, open source and works offline. No account, no watermark.
+  Works offline. No account, no watermark, and your files are never uploaded.
 </p>
 
 <p align="center">
   <a href="https://justedit.io/"><b>Open JustEdit</b></a> &nbsp;·&nbsp;
   <a href="https://justedit.io/studio/">Design Studio</a> &nbsp;·&nbsp;
   <a href="https://justedit.io/pdf-studio/">PDF Studio</a> &nbsp;·&nbsp;
+  <a href="#new-in-version-10">What’s new</a> &nbsp;·&nbsp;
   <a href="#made-for-agents-too">Agents</a> &nbsp;·&nbsp;
   <a href="#run-it-locally">Run locally</a> &nbsp;·&nbsp;
   <a href="#built-on-open-source">Credits</a> &nbsp;·&nbsp;
@@ -34,6 +36,35 @@
 <p align="center">
   <img src="docs/readme/studio.gif" width="830" alt="Screen recording of the Design Studio: a brunch template opens, its title is retyped as Friends Club, a photo of two friends is added, its background is removed, and the design is downloaded">
 </p>
+
+## New in version 1.0
+
+Version 1.0 is the first official release. It adds new studios and designs, and makes the whole app faster and easier on a phone.
+
+**Light a photo again.** Pick one of 17 looks, such as Afterglow, Golden back light or Moonlight. JustEdit finds the sky, the background and the people in your photo and lights each one. Then change where the light comes from, soften the shadows or light one person.
+
+<p align="center">
+  <img src="assets/photos/lighting/afterglow@2x.webp" width="203" alt="A white cottage beside a canal under a pink and violet evening sky">
+  <img src="assets/photos/lighting/golden-rim@2x.webp" width="203" alt="A family in a park with warm golden light behind them">
+  <img src="assets/photos/lighting/sunbeams@2x.webp" width="203" alt="Sunbeams falling through a misty autumn wood">
+  <img src="assets/photos/lighting/moonlight@2x.webp" width="203" alt="The same cottage in cool blue moonlight">
+</p>
+
+**Make a pattern that repeats without a seam.** The [Pattern maker](https://justedit.io/pattern-maker/) starts you with 110 ready-made patterns. Change the colours and the arrangement, then save a tile, a picture or CSS.
+
+<p align="center">
+  <img src="assets/photos/pages/hero/pattern-maker-1040.webp" width="430" alt="Four seamless patterns and a paper bag printed with a blue and white one">
+</p>
+
+**Also new**
+
+- **More designs for your business:** 106 modern designs for business cards, letterheads, loyalty cards, vouchers, certificates, ID badges, flyers and tickets, and 20 for invoices and other documents. Pick a look, type your words and finish.
+- **A steadier PDF Studio:** recent files, passwords typed once, safer saving, and tools that fit every screen.
+- **Better on phones:** a lighter first download, smoother touch editing, and AI tools that need much less memory.
+- **Your work is safer:** restore everything from a backup, and keep working in two tabs without losing changes.
+- **Three calligraphy fonts:** Swanloop, Quillmere and Ravenpsalm.
+
+[Read the full release notes](CHANGELOG.md)
 
 ## Start from something beautiful
 

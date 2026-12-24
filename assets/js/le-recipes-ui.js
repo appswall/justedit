@@ -54,7 +54,7 @@
 
   var ST = {
     photo: null, photoFull: null, photoName: '', photoKey: '', sample: false,
-    look: null, mode: null, rows: [], fx: [], strength: 100, adj: {}, geo: { rot: 0, flipH: false, flipV: false, aspect: 'original' },
+    look: null, mode: null, rows: [], fx: [], light: null, strength: 100, adj: {}, geo: { rot: 0, flipH: false, flipV: false, aspect: 'original' },
     name: '', savedId: null, shared: null, view: 'after', split: 50, zoom: 0, tab: 'looks', group: 'popular', q: '',
     undo: [], redo: [], dirty: false
   };
@@ -183,11 +183,21 @@
       if (!fx.length) return { canvas: res.canvas, notes: notes };
       return fxReady().then(function (FX) {
         var r = R2.resolve({ fx: fx }, FX);
-        var entries = r.entries.filter(function (e) { return !['depth', 'face', 'segments'].some(function (m) { return R2.needsMap(e, m); }); });
-        if (entries.length < r.entries.length) notes.push('Some effects need a map of the photo (face, depth or people) and are drawn in the Design Studio only.');
+        /* Lighting entries (and depth masks) are drawn when the caller has the maps of this picture (`opts.maps`, made for `src`);
+           a crop or turn among the steps is applied to them too. */
+        var maps = opts && opts.maps && LE.lighting ? LE.lighting.geo(opts.maps, steps) : null, light = 0;
+        var entries = r.entries.filter(function (e) {
+          if (R2.needsMap(e, 'face') || R2.needsMap(e, 'segments')) return false;
+          if (R2.needsMap(e, 'areas')) { if (!maps) light++; return !!maps; }
+          return !R2.needsMap(e, 'depth') || !!(maps && maps.depth);
+        });
+        if (light) notes.push('This recipe lights each part of the photo. Open the Lighting tab and find the light in this photo to see it.');
+        if (entries.length + light < r.entries.length) notes.push('Some effects need a map of the photo (face, depth or people) and are drawn in the Design Studio only.');
         notes = notes.concat(r.notes);
         return Promise.resolve(FX.needs ? FX.needs(entries) : null).then(function () {
-          var out = FX.apply(res.canvas, { fx: entries, box: { w: res.canvas.width, h: res.canvas.height } });
+          var how = maps ? LE.lighting.forRender(maps) : {};
+          how.fx = entries; how.box = { w: res.canvas.width, h: res.canvas.height };
+          var out = FX.apply(res.canvas, how);
           if (out !== res.canvas) release(res.canvas);
           return { canvas: out, notes: notes };
         });
@@ -268,11 +278,13 @@
   }
 
   /* ---------- The recipe as it stands ---------- */
+  /* Light set for one person belongs to the photo it was made on; a saved or shared recipe opens without it. */
+  function anyPhoto(fx) { return clone(fx || []).filter(function (e) { return e.type !== 'person-light'; }); }
   function lookStrength() { return ST.strength / 100; }
-  function compose(src) {
+  function compose(src, an) {
     var base = ST.look;
     var meta = base ? clone(base.metadata) : { id: 'my-recipe', name: 'My recipe', description: '', author: 'You', category: 'personal', difficulty: 'beginner', tags: [], license: 'Free to use and share' };
-    meta.name = String(ST.name || '').trim().slice(0, 80) || meta.name;
+    meta.name = String(ST.name || '').trim().slice(0, 80) || (!base && ST.light && lightName()) || meta.name;
     var steps = geoSteps(src || ST.photo).concat(ST.rows.map(function (r) {
       var s = clone(r.step);
       s.parameters = foldParams(s.operation, s.parameters, r.k * lookStrength());
@@ -281,6 +293,8 @@
     var a = adjStep();
     if (a) steps.push(a);
     var fx = ST.fx.map(function (e) { var c = clone(e); c.amount = Math.round(Math.max(0, Math.min(1, (e.amount == null ? 1 : e.amount) * lookStrength())) * 10000) / 10000; return c; });
+    if (an) fx = anyPhoto(fx);   /* another photo (batch) */
+    fx = lightFx(an).concat(fx);
     var wf = {
       format: 'justedit-recipe', version: fx.length ? '2.0' : '1.1', metadata: meta,
       compatibility: { minimumEditorVersion: fx.length ? '2.0' : '1.1', mobileSupported: true },
@@ -299,8 +313,87 @@
     return v.ok ? v.workflow : null;
   }
 
+  /* ---------- Lighting (docs/LIGHTING.md) ----------
+     ST.light is { look, on, opts }: a plan made by LE.lighting from what is in this photo, so it is worked out again for another
+     photo, a crop or a batch. LT keeps what was read from the open photo: the maps as made (for ST.photo) and the same maps
+     and reading after this recipe's crop and turns. le-lighting.js and le-lighting-ui.js load when the tab first opens. */
+  var LT = { key: '', maps: null, job: null, jobKey: '', stop: null, geoKey: '', geo: null, an: null, ui: null, lib: null };
+  function lightLib() {
+    if (!LT.lib) {
+      LT.lib = Promise.resolve(LE.modelFetch || LE.lazy(JS_DIR + 'le-model-fetch.js')).then(function () { return LE.maps && LE.maps.shared || LE.lazy(JS_DIR + 'le-maps.js'); })
+        .then(function () { return LE.lighting || LE.lazy(JS_DIR + 'le-lighting.js'); });
+      LT.lib.catch(function () { LT.lib = null; });
+    }
+    return LT.lib;
+  }
+  function dropLight() { if (LT.stop) LT.stop.abort(); LT.key = ''; LT.maps = null; LT.job = null; LT.jobKey = ''; LT.stop = null; LT.geoKey = ''; LT.geo = null; LT.an = null; }
+  function lightName() { var l = ST.light && LE.lighting && LE.lighting.look(ST.light.look); return l ? l.name : 'My lighting'; }
+  /* An opened recipe that carries lighting entries of its own. */
+  function needsLight() { return !!(R2 && ST.fx.some(function (e) { return e.on !== false && R2.needsMap(e, 'areas'); })); }
+  /* A look someone saved or shared: read at once when the models are on this device; otherwise the note under the photo points to
+     the Lighting tab, which names the download first. */
+  function autoLight() {
+    if (!ST.photo || lightNow()) return;
+    var key = ST.photoKey;
+    (ST.light ? Promise.resolve(true) : !needsLight() ? Promise.resolve(false) : lightLib().then(function () { return Promise.all([LE.maps.downloadSize('scene-areas'), LE.maps.downloadSize('depth-small')]); }).then(function (r) {
+      return !r[0].model && !r[1].model;
+    })).then(function (go) { return go && key === ST.photoKey ? readLight().then(function () { if (ST.photo) renderAfter(); if (LT.ui) LT.ui.paint(); }) : null; }).catch(function () {});
+  }
+  /* The analysis reads a small copy, turned and cropped like the maps. */
+  function readAn(photo, maps, steps) {
+    var small = Math.max(photo.width, photo.height) > 512 ? LE.fit(photo, 512) : photo;
+    return LE.lighting.analyse(LE.lighting.turn(small, steps), LE.lighting.geo(maps, steps));
+  }
+  function readLight(onProgress) {
+    if (!ST.photo) return Promise.reject(new Error('Open a photo first.'));
+    var key = ST.photoKey, photo = ST.photo;
+    if (LT.maps && LT.key === key) return Promise.resolve(LT.maps);
+    if (onProgress) LT.tell = onProgress;
+    if (LT.job && LT.jobKey === key) return LT.job;
+    LT.stop = window.AbortController ? new AbortController() : null;
+    LT.jobKey = key;
+    var sig = LT.stop && LT.stop.signal;
+    var job = LT.job = lightLib().then(function () {
+      return LE.lighting.maps(photo, { confirmed: true, quiet: true, signal: sig, onProgress: function (p) { if (LT.tell && LT.jobKey === key) LT.tell(p); } });
+    }).then(function (m) {
+      if (ST.photoKey !== key) throw new Error('Another photo was opened.');
+      LT.maps = m; LT.key = key; LT.geoKey = ''; LT.job = null;
+      return m;
+    });
+    job.catch(function () { if (LT.job === job) LT.job = null; });
+    return job;
+  }
+  function lightNow() {
+    if (!LT.maps || LT.key !== ST.photoKey || !ST.photo) return null;
+    var steps = geoSteps(ST.photo), key = JSON.stringify(steps) + ST.photoKey;
+    if (key !== LT.geoKey) { LT.geo = LE.lighting.geo(LT.maps, steps); LT.an = readAn(ST.photo, LT.maps, steps); LT.geoKey = key; }
+    return LT;
+  }
+  function lightMaps() { var l = lightNow(); return l && l.geo; }
+  function lightFx(an) {
+    if (!ST.light || ST.light.on === false || !LE.lighting) return [];
+    var l = an ? null : lightNow();
+    an = an || (l && l.an);
+    var own = ST.light.opts && l && ST.light.opts.peopleOf === ST.photoKey, opts = own ? ST.light.opts : Object.assign({}, ST.light.opts, { people: {} });   /* one person's light is for this photo only */
+    return an ? LE.lighting.plan(ST.light.look, an, opts).map(function (e) { return { type: e.type, on: true, amount: e.amount, blend: 'normal', mask: null, p: e.p }; }) : [];
+  }
+  var lightUi = null;
+  function paintLighting() {
+    if (LT.ui) { LT.ui.paint(); return; }
+    if (lightUi) return;
+    lightUi = lightLib().then(function () { return LE.lazy(JS_DIR + 'le-lighting-ui.js'); }).then(function () {
+      LT.ui = LE.lightingUI.mount({
+        host: $('rx-lighting'), box: box, panel: $('rx-panel'), state: ST, root: ROOT, esc: esc, say: say, now: lightNow, read: readLight, samples: SAMPLES, sampleUrl: sampleUrl, openSample: openSample, still: still, stop: function () { if (LT.stop) LT.stop.abort(); LT.job = null; LT.jobKey = ''; },
+        before: function () { return beforeCanvas; }, fitCard: fitCard, fxReady: fxReady, render: render, working: working,
+        draw: renderSoon, commit: function () { commit(); paintSteps(); if (!ST.look && !ST.name) $('rx-title').textContent = ST.light ? lightName() : 'Recipe studio'; }
+      });
+      LT.ui.paint();
+    });
+    lightUi.catch(function () { lightUi = null; $('rx-lighting').innerHTML = '<p class="rx-hint">Lighting could not load. Check your connection and open this tab again.</p>'; });
+  }
+
   /* ---------- Undo ---------- */
-  function snap() { return JSON.stringify({ look: ST.look, mode: ST.mode, rows: ST.rows, fx: ST.fx, strength: ST.strength, adj: ST.adj, adjOn: ST.adjOn, geo: ST.geo, name: ST.name }); }
+  function snap() { return JSON.stringify({ look: ST.look, mode: ST.mode, rows: ST.rows, fx: ST.fx, light: ST.light, strength: ST.strength, adj: ST.adj, adjOn: ST.adjOn, geo: ST.geo, name: ST.name }); }
   var lastSnap = null;
   function commit() {
     var s = snap();
@@ -313,7 +406,7 @@
   function restore(s) {
     var o = JSON.parse(s);
     var geoChanged = JSON.stringify(o.geo) !== JSON.stringify(ST.geo);
-    ST.look = o.look; ST.mode = o.mode; ST.rows = o.rows; ST.fx = o.fx; ST.strength = o.strength; ST.adj = o.adj; ST.adjOn = o.adjOn; ST.geo = o.geo; ST.name = o.name;
+    ST.look = o.look; ST.mode = o.mode; ST.rows = o.rows; ST.fx = o.fx; ST.light = o.light || null; ST.strength = o.strength; ST.adj = o.adj; ST.adjOn = o.adjOn; ST.geo = o.geo; ST.name = o.name;
     lastSnap = s;
     paintAll();
     if (geoChanged) renderBefore(); else renderAfter();
@@ -412,11 +505,12 @@
       old.forEach(function (c) { if (c && c !== ST.photo && c !== ST.photoFull) { c.width = 0; c.height = 0; } });
       ST.photoName = file.name || 'photo.jpg';
       ST.photoFile = file;
-      ST.photoKey = 'p' + Date.now();
+      ST.photoKey = 'p' + Date.now(); ST.fx = anyPhoto(ST.fx);   /* one person's light stays with their photo */
       ST.sample = !!opts.sample;
       ST.zoom = 0;
       dropPhotoThumbs();
       dropKept();
+      dropLight();
       var first = !document.body.classList.contains('rx-has-photo');
       document.body.classList.add('rx-has-photo');
       studioMeta();
@@ -425,6 +519,8 @@
       renderBefore({ fresh: true });
       if (first && LE.motion) LE.motion.reveal(box);
       paintLooks();
+      autoLight();
+      if (ST.tab === 'lighting') paintLighting();
       if (!opts.quiet) say(ST.sample ? 'Sample photo opened.' : 'Photo opened. It stays on this device.');
       /* Phone: the looks are why the photo was opened, so the Looks sheet comes up with it (it was closed, with the
          Looks tab still marked, and nothing said where the looks went). */
@@ -505,7 +601,7 @@
     });
   }
   /* Anything that changes the picture: a look, an adjustment, a step. */
-  function hasEdits() { return !!(ST.look || ST.rows.length || ST.fx.length || adjStep()); }
+  function hasEdits() { return !!(ST.look || ST.light || ST.rows.length || ST.fx.length || adjStep()); }
   /* Sliders (Adjust, strength, a step's strength) draw while they move, once per frame at most, on a small copy of the
      photo the size of the screen; letting go draws it again at full preview size (`renderSoon(false)` from `change`).
      Before, each move restarted a 50 ms timer, so a steady drag drew nothing until the finger paused, and then drew the
@@ -550,7 +646,7 @@
     var wf = compose(ST.photo);
     var noGeo = { metadata: wf.metadata, steps: wf.steps.filter(function (s) { return !/^my-(rotate|flip-h|flip-v|crop)$/.test(s.id); }), fx: wf.fx, compatibility: wf.compatibility };
     var base = quick ? draftBase() : beforeCanvas;
-    return render(base, noGeo, { keep: base === beforeCanvas ? 'full' : 'draft' }).then(function (res) {
+    return render(base, noGeo, { keep: base === beforeCanvas ? 'full' : 'draft', maps: lightMaps() }).then(function (res) {
       if (t !== tokens.after) { release(res.canvas); return; }
       if (quick && (cvAfter.width !== beforeCanvas.width || cvAfter.height !== beforeCanvas.height)) { cvAfter.width = beforeCanvas.width; cvAfter.height = beforeCanvas.height; }
       /* A draft is drawn stretched over the full-size canvas, so the compare and zoom stay lined up. */
@@ -725,7 +821,7 @@
       if (thumbs[key] != null) { showThumb(tile, thumbs[key]); return Promise.resolve(); }
       return baseFor(sample).then(function (b) {
         return fullLook(wf).then(function (full) {
-          return render(b.canvas, lookAt(full, defaultStrength(full)));
+          return render(b.canvas, lookAt(full, defaultStrength(full)), { maps: ST.photo && LT.key === ST.photoKey ? LT.maps : null });
         }).then(function (res) {
           return blobUrl(res.canvas).then(function (u) { release(res.canvas); thumbs[key] = u; });
         }).then(function () { if (bk === baseKey(sample)) showThumb(tile, thumbs[key]); });
@@ -939,7 +1035,7 @@
       ST.look = clone(full);
       ST.mode = mode || 'builtin';
       ST.rows = (full.steps || []).map(function (s) { return { step: clone(s), k: 1 }; });
-      ST.fx = clone(full.fx || []);
+      ST.fx = anyPhoto(full.fx);
       ST.strength = opts.strength != null ? opts.strength : defaultStrength(full);
       ST.savedId = ST.mode === 'mine' ? full.metadata.id : null;
       if (!opts.keepName) ST.name = full.metadata.name;
@@ -1096,6 +1192,15 @@
       sw.addEventListener('change', function () { e.on = sw.checked; li.classList.toggle('is-off', !sw.checked); renderSoon(); commit(); });
       ol.appendChild(li);
     });
+    if (ST.light) {
+      var ll = document.createElement('li'), lon = ST.light.on !== false;
+      ll.className = 'rx-step is-adj' + (lon ? '' : ' is-off');
+      ll.innerHTML = '<span class="rx-step-t"><b>Lighting</b><span class="rx-step-v">' + esc(lightName()) + '</span></span>' +
+        '<span class="rx-step-ctl"><button type="button" class="btn btn-sm" data-edit>Edit</button><label class="rx-switch"><input type="checkbox" role="switch" class="native"' + (lon ? ' checked' : '') + ' aria-label="Lighting on"><i aria-hidden="true"></i></label></span>';
+      ll.querySelector('[data-edit]').addEventListener('click', function () { setTab('lighting'); });
+      ll.querySelector('input').addEventListener('change', function (ev) { ST.light.on = ev.target.checked; paintSteps(); renderSoon(); commit(); });
+      ol.appendChild(ll);
+    }
     var a = adjStep();
     if (a || ST.adjOn === false) {
       var li = document.createElement('li');
@@ -1192,7 +1297,8 @@
       var saved = LE.userRecipes.save(copy);
       /* The saved recipe becomes the look; its values already carry every strength. */
       ST.look = clone(saved); ST.mode = 'mine'; ST.savedId = saved.metadata.id; ST.name = saved.metadata.name;
-      ST.rows = []; ST.fx = clone(saved.fx || []); ST.strength = 100; ST.adj = {}; ST.adjOn = true; ST.geo = { rot: 0, flipH: false, flipV: false, aspect: 'original' };
+      ST.rows = []; ST.light = null; ST.fx = clone(saved.fx || []); ST.strength = 100;   /* the light is in fx now: once is enough */
+      ST.adj = {}; ST.adjOn = true; ST.geo = { rot: 0, flipH: false, flipV: false, aspect: 'original' };
       ST.rows = (saved.steps || []).map(function (s) { return { step: clone(s), k: 1 }; });
       lastSnap = null; ST.undo.length = 0; ST.redo.length = 0; commit(); ST.dirty = false;
       paintAll(); renderBefore();
@@ -1394,7 +1500,7 @@
         source: function () {
           stage.classList.add('is-saving');
           var w = working('Preparing your download', 200);
-          return render(ST.photoFull, compose(ST.photoFull)).then(function (res) {
+          return render(ST.photoFull, compose(ST.photoFull), { maps: LT.key === ST.photoKey ? LT.maps : null }).then(function (res) {
             w.stop(); stage.classList.remove('is-saving');
             return res.canvas;
           }, function (e) { w.stop(); stage.classList.remove('is-saving'); throw e; });
@@ -1441,7 +1547,17 @@
       return loadPhoto(f).then(function (cv) {
         var src = Math.max(cv.width, cv.height) > 4096 ? LE.fit(cv, 4096) : cv;
         if (src !== cv) { cv.width = 0; cv.height = 0; }
-        return render(src, compose(src)).then(function (res) {
+        /* Lighting is planned again for each photo: its own areas, its own light. */
+        var own = !ST.light && !needsLight() ? Promise.resolve(null) : (function () {
+          shim.setText('Finding the light in photo ' + i + ' of ' + files.length);
+          var small = Math.max(src.width, src.height) > PREVIEW_MAX ? LE.fit(src, PREVIEW_MAX) : src;
+          return lightLib().then(function () { return LE.lighting.maps(small, { confirmed: true, quiet: true }); }).then(function (m) {
+            var r = { maps: m, an: readAn(small, m, geoSteps(src)) };
+            if (small !== src) release(small);
+            return r;
+          });
+        })();
+        return own.then(function (l) { return render(src, compose(src, l && l.an), { maps: l && l.maps }); }).then(function (res) {
           src.width = 0; src.height = 0;
           return X.encode(res.canvas, o, f).then(function (r) {
             res.canvas.width = 0; res.canvas.height = 0;
@@ -1484,6 +1600,8 @@
     panel.dataset.tab = id;
     document.querySelectorAll('.rx-tab').forEach(function (b) { var on = b.dataset.tab === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     document.querySelectorAll('.rx-pane').forEach(function (p) { p.hidden = p.dataset.pane !== id; });
+    if (id === 'lighting') paintLighting();
+    if (LT.ui) LT.ui.sun();
     if (id === 'adjust') paintAdjust();
     if (id === 'crop') paintCrop();
     if (id === 'steps') paintSteps();
@@ -1562,9 +1680,10 @@
     if ($('rx-adjust')._built) syncAdjust();
     paintCrop();
     paintSteps();
+    if (LT.ui) LT.ui.paint();
     if (ST.tab === 'save') paintSave();
     if (ST.tab === 'batch') paintBatch();
-    var nm = ST.name || (ST.look ? ST.look.metadata.name : '');
+    var nm = ST.name || (ST.look ? ST.look.metadata.name : ST.light ? lightName() : '');
     $('rx-title').textContent = nm || 'Recipe studio';
   }
 
@@ -1730,6 +1849,21 @@
       });
     },
     lookSource: function (id) { var f = findLook(id); return f ? JSON.stringify([f.wf.steps || null, f.wf.fx || null, f.wf.parameters || null]) : ''; },
-    moreLooks: function () { loadMoreLooks(); return !!LE.looks; }
+    moreLooks: function () { loadMoreLooks(); return !!LE.looks; },
+    light: {
+      /* scripts/lighting-samples.js: a look on a sample photo at card size (360 x 270). */
+      card: function (id, sampleId) {
+        /* The last sample stays read: scripts/lighting-samples.js asks for one photo's looks in a row. */
+        if (!LT.card || LT.card.id !== sampleId) LT.card = { id: sampleId, job: lightLib().then(function () { return fetchCover(sampleId); }).then(function (f) { return LE.load(f); }).then(function (cv) {
+          var src = LE.fit(cv, 1200);
+          return LE.lighting.maps(src, { confirmed: true, quiet: true }).then(function (m) { return { src: src, maps: m, an: LE.lighting.analyse(src, m) }; });
+        }) };
+        return LT.card.job.then(function (c) {
+          var fx = LE.lighting.plan(id, c.an).map(function (e) { return { type: e.type, on: true, amount: e.amount, blend: 'normal', mask: null, p: e.p }; });
+          return render(c.src, { metadata: {}, steps: [], fx: fx }, { maps: c.maps });
+        }).then(function (r) { return { canvas: coverCrop(r.canvas, CARD_W, CARD_H), notes: r.notes }; });
+      },
+      read: readLight, now: lightNow, lib: lightLib, sampleUrl: sampleUrl,
+      set: function (look, opts) { ST.light = look || opts ? { look: look || null, on: true, opts: Object.assign(LE.lighting.defaults(), opts || {}) } : null; if (LT.ui) LT.ui.paint(); renderSoon(); commit(); } }
   };
 })();

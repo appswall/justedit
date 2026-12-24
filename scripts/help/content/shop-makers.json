@@ -173,7 +173,7 @@
           "title": "Open the menu maker",
           "text": [
             "Choose **Open the menu maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Menu and price list** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "menu-form",
@@ -285,7 +285,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -355,7 +355,7 @@
           "title": "Open the catalogue maker",
           "text": [
             "Choose **Open the catalogue maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Catalogue, price list or menu** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "catalogue-form",
@@ -420,7 +420,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -489,7 +489,7 @@
           "title": "Open the voucher maker",
           "text": [
             "Choose **Open the voucher maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Gift voucher** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "voucher-form",
@@ -549,7 +549,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -632,7 +632,7 @@
           "title": "Open the ticket maker",
           "text": [
             "Choose **Open the ticket maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Event ticket** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "ticket-form",
@@ -681,7 +681,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -747,7 +747,7 @@
           "title": "Open the loyalty card maker",
           "text": [
             "Choose **Open the loyalty card maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Loyalty card** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "loyalty-form",
@@ -800,7 +800,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ]
         },
@@ -857,7 +857,7 @@
           "title": "Open the greeting card maker",
           "text": [
             "Choose **Open the greeting card maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Greeting card** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "greeting-form",
@@ -908,7 +908,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ]
         },
@@ -964,7 +964,7 @@
           "title": "Open the Wi-Fi sign maker",
           "text": [
             "Choose **Open the Wi-Fi sign maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Wi-Fi sign** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "wifi-form",
@@ -1016,7 +1016,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -1082,7 +1082,7 @@
           "title": "Open the scan to pay maker",
           "text": [
             "Choose **Open the scan to pay maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Scan to pay** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "payposter-form",
@@ -1138,7 +1138,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -1209,7 +1209,7 @@
           "title": "Open the payment display maker",
           "text": [
             "Choose **Open the payment display maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Shop payment display** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "paycounter-form",
@@ -1263,7 +1263,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -1340,7 +1340,7 @@
           "title": "Open the invitation maker",
           "text": [
             "Choose **Open the invitation maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Invitation with QR** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "qrinvite-form",
@@ -1392,7 +1392,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -1461,7 +1461,7 @@
           "title": "Open the event kit maker",
           "text": [
             "Choose **Open the event kit maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Event kit** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "eventkit-form",
@@ -1510,7 +1510,7 @@
         {
           "title": "Choose a look",
           "text": [
-            "Every card under **Style** is your own words drawn in that look. A **Luxury** group is always open at the top. Other looks sit in folds named after their group, and **Show less** closes a fold.",
+            "Every card under **Style** shows the whole design in that look. The best picks come first, and **Show all looks** opens the rest.",
             "**Use your brand colours** puts your brand kit colours and fonts on any look. See [Brand kit](help:brand-kit)."
           ],
           "shot": {
@@ -1575,7 +1575,7 @@
           "title": "Open the wedding suite maker",
           "text": [
             "Choose **Open the wedding suite maker** above. Or, in the Design Studio, choose **Apps** on the left, then **Quick makers**, and pick **Wedding suite** (type its name in the search box to find it fast).",
-            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** asks one question at a time. [How the quick makers work](help:quick-makers) explains both."
+            "A form opens with a finished design already showing on the left. The words in it are samples, marked **Sample**, so you can see what the result will look like. **All fields** at the top shows everything on one page; **Guided** goes in three steps, look, words and finish. [How the quick makers work](help:quick-makers) explains both."
           ],
           "shot": {
             "name": "wedding-form",

@@ -1,6 +1,7 @@
 /* The studio's menus as the owner meets them: words being typed, a small phone, a phone on its side (December 2026). */
 'use strict';
 const mc = require('./lib/studio-menu-crawl');
+const { putDown } = require('./lib/panel-walk');
 const cases = {};
 const SIZES = { side: { width: 844, height: 340 }, safari: { width: 390, height: 664 }, se: { width: 375, height: 667 } };
 
@@ -54,7 +55,9 @@ cases['phone: Crop from the search opens the crop alone; "Restored your last des
   await page.waitForTimeout(600);
   const s = await page.evaluate(() => ({ tool: window.LEStudio.scene.tool(), panel: window.LEStudio.S.panel }));
   h.assert(s.tool === 'crop' && !s.panel, 'crop, with no sheet over the picture: ' + JSON.stringify(s));
-  await page.evaluate(() => { const C = window.LEStudio; C.scene.setTool('select'); C.toast('Restored your last design', { action: { label: 'Start new', fn: function () {} }, passing: true }); });
+  await page.evaluate(() => window.LEStudio.scene.setTool('select'));
+  await putDown(page);   /* before the message: the tap that goes with it is the one on the tab */
+  await page.evaluate(() => { const C = window.LEStudio; C.toast('Restored your last design', { action: { label: 'Start new', fn: function () {} }, passing: true }); });
   await page.waitForTimeout(300);
   await page.locator('#sx-tabs [data-panel-btn="text"]').tap();
   await page.waitForTimeout(500);
@@ -64,11 +67,13 @@ cases['phone: Crop from the search opens the crop alone; "Restored your last des
 
 cases['390x664 (an iPhone in Safari): a half sheet shows its list, and the canvas keeps 40 %'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base, h, 'safari');
-  for (const id of ['elements', 'text', 'edit']) {
+  /* Edit first, with the photo still selected (the tabs have stepped aside); the other two with it put down */
+  for (const id of ['edit', 'elements', 'text']) {
+    if (id !== 'edit') await putDown(page);
     await h.openPanel(page, id);
     await page.waitForTimeout(700);
-    const r = await page.evaluate(() => { const b = document.getElementById('sx-panel-body').getBoundingClientRect(), t = document.getElementById('sx-tabs').getBoundingClientRect(), s = document.getElementById('sx-stage').getBoundingClientRect(); return { list: Math.min(b.bottom, t.top) - b.top, stage: s.height }; });
-    h.assert(r.list >= 130 && r.stage >= 664 * 0.4 - 1, id + ': ' + JSON.stringify(r));
+    const r = await page.evaluate(() => { const b = document.getElementById('sx-panel-body').getBoundingClientRect(), t = document.getElementById('sx-tabs').getBoundingClientRect(), s = document.getElementById('sx-stage').getBoundingClientRect(); return { list: Math.min(b.bottom, t.height ? t.top : innerHeight) - b.top, stage: s.height, tabs: t.height }; });
+    h.assert(r.list >= 130 && r.stage >= 664 * 0.4 - 1 && (r.tabs > 0) === (id !== 'edit'), id + ': ' + JSON.stringify(r));
   }
   await page.context().close();
 };
@@ -96,10 +101,11 @@ cases['844x340 (a phone on its side): no field under 16 px, dialogs start at the
 cases['667x331 (an iPhone SE on its side): a half sheet shows a few rows'] = async ({ browser, base, h }) => {
   SIZES.seSide = { width: 667, height: 331 };
   const page = await studio(browser, base, h, 'seSide');
+  await putDown(page);
   await h.openPanel(page, 'elements');
   await page.waitForTimeout(800);
   const r = await page.evaluate(() => { const b = document.getElementById('sx-panel-body').getBoundingClientRect(), t = document.getElementById('sx-tabs').getBoundingClientRect(); return { list: Math.min(b.bottom, t.top) - b.top, tabs: t.height }; });
-  h.assert(r.list >= 80 && r.tabs <= 50, JSON.stringify(r));
+  h.assert(r.list >= 80 && r.tabs > 0 && r.tabs <= 50, JSON.stringify(r));
   await page.context().close();
 };
 

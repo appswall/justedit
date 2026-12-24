@@ -527,6 +527,17 @@
       });
     }
 
+    /* The tool page while a needed field is still empty: what to type, in neutral words ('' once there is a code or a wrong entry). */
+    function waitingFor() {
+      if (!page || !error || Object.keys(fieldErr).length) return '';
+      var v = values[type] || {}, t = Q.TYPES.filter(function (x) { return x.id === type; })[0];
+      if (!t) return '';
+      var has = function (fd) { return !!String(v[fd.k] == null ? '' : v[fd.k]).trim(); };
+      var typed = t.fields.some(function (fd) { return fd.type !== 'check' && fd.type !== 'select' && has(fd); }), need = t.fields.filter(function (fd) { return fd.req && !has(fd); })[0];
+      if (typed && !need) return '';
+      return type === 'link' ? 'Type a link to make your code' : 'Fill in ' + (need ? '“' + need.label + '”' : 'a field') + ' to make your code';
+    }
+
     /* ---- looks ---- */
     var thumbKey = '';
     function drawPresets() {
@@ -574,7 +585,8 @@
     var run = 0;
     function draw() {
       var spec = current(), mine = ++run, sk = stickerNow(), art;
-      if (error && !spec.text) { paintStatus(); return; }
+      if (waitingFor()) spec = Q.clean(Object.assign({}, st, { text: 'https://example.com' })); /* the sample, in the looks chosen so far */
+      else if (error && !spec.text) { paintStatus(); return; }
       try { art = OUT.art(spec, sk); } catch (e) { return; }
       var px = page ? 720 : 480;
       Q.canvas(spec, px, { markup: art.markup, aspect: art.aspect }).then(function (c) {
@@ -597,9 +609,18 @@
       badge.querySelector('b').textContent = title;
       badge.querySelector('span').textContent = detail || '';
     }
+    function paintWaiting() {
+      var line = waitingFor();
+      root.toggleAttribute('data-sample', !!line);
+      if (!line) return false;
+      status.setAttribute('data-state', 'idle'); status.textContent = line;
+      paintBadge('idle', 'Sample', 'Your code will appear here');
+      return true;
+    }
     function paintStatus() {
       var r = report, notes = r ? r.notes : [], top = notes.filter(function (n) { return n.level === 'fail'; })[0] || notes.filter(function (n) { return n.level === 'warn'; })[0];
       status.innerHTML = '';
+      if (paintWaiting()) return;
       if (error) { status.setAttribute('data-state', 'fail'); status.textContent = error; paintBadge('fail', 'Not ready', 'Check the fields above'); return; }
       if (!r) { status.setAttribute('data-state', 'wait'); status.textContent = 'Checking…'; paintBadge('wait', 'Checking', ''); return; }
       status.setAttribute('data-state', top ? top.level : 'ok');
@@ -627,17 +648,20 @@
       summaries();
       report = null;
       run++;
-      status.setAttribute('data-state', error ? 'fail' : 'wait');
-      status.textContent = error || 'Checking…';
-      if (error) paintBadge('fail', 'Not ready', 'Check the fields above'); else paintBadge('wait', 'Checking', '');
-      if (!error) { draw(); checkLater(); }
+      if (paintWaiting()) draw();
+      else {
+        status.setAttribute('data-state', error ? 'fail' : 'wait');
+        status.textContent = error || 'Checking…';
+        if (error) paintBadge('fail', 'Not ready', 'Check the fields above'); else paintBadge('wait', 'Checking', '');
+        if (!error) { draw(); checkLater(); }
+      }
       thumbsLater();
       galsLater();
     }
     function settle() { return pending ? pending : report ? Promise.resolve(report) : new Promise(function (ok) { setTimeout(function () { ok(settle()); }, 60); }); }
     /* guard(fn): run fn(spec, report, sticker) only for a code that passed, or after an explicit "Download anyway". */
     function guard(fn) {
-      if (error) { say(error); return Promise.resolve(false); }
+      if (error) { say(waitingFor() || error); return Promise.resolve(false); }
       return settle().then(function (r) {
         if (r.ok) return fn(current(), r, stickerNow());
         anyway.hidden = false;

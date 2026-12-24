@@ -246,7 +246,7 @@ cases['a clicked-in element lands beside the selected text, never on it'] = asyn
   h.assert(!over(ls.find((l) => l.id === t), ls[ls.length - 1]), 'centre taken by text: placed elsewhere');
 };
 
-cases['phone: five tabs, More has the rest; Expert is not offered under 768 px'] = async ({ browser, base, h }) => {
+cases['phone: five tabs, More has the rest; Expert is offered in the header and the menu'] = async ({ browser, base, h }) => {
   const page = await h.newDesign(browser, base, 'phone', 'Instagram post');
   await quiet(page);
   const tabs = await page.locator('#sx-tabs [data-panel-btn]').evaluateAll((els) => els.map((e) => e.dataset.panelBtn));
@@ -259,18 +259,17 @@ cases['phone: five tabs, More has the rest; Expert is not offered under 768 px']
   await page.waitForTimeout(400);
   h.assert.equal(await page.evaluate(() => window.LEStudio.S.panel), 'photo', 'Edit photo from More');
   h.assert.equal(await page.getAttribute('#sx-tabs [data-panel-btn=more]', 'aria-pressed'), 'true', 'More stays pressed for Edit photo');
-  /* header: menu, title, Undo, Download (icon) */
+  /* header: the name is in the Menu below 430 px (tests/studio-shapes.test.js) */
   const head = await page.evaluate(() => [...document.querySelectorAll('#sx-head button, #sx-head input')].filter((b) => b.offsetParent).map((b) => b.dataset.cmd || b.id || (b.hasAttribute('data-search') ? 'search' : '')));
-  h.assert.equal(head.join(' '), 'fileMenu sx-name yourDesigns search undo export', 'phone header');
-  /* Expert: the menu says why; the switch does nothing */
+  h.assert.equal(head.join(' '), 'fileMenu yourDesigns search undo redo mode:toggle export', 'phone header');
+  /* Expert: the menu offers it and it opens (its phone layout: tests/expert-phone.test.js) */
   await page.evaluate(() => window.LEStudio.closePanel());
   await page.locator('#sx-head [data-cmd=fileMenu]').tap();
   await page.waitForTimeout(300);
   const xp = await page.evaluate(() => { const b = document.querySelector('#sx-pop [data-cmd="mode:expert"]'); return b && { dis: b.disabled, txt: b.textContent }; });
-  h.assert(xp && xp.dis && /larger screen/.test(xp.txt), 'Expert is disabled with a reason ' + JSON.stringify(xp));
-  await page.evaluate(() => window.LEStudio.mode('expert'));
-  await page.waitForTimeout(300);
-  h.assert(!(await page.evaluate(() => document.getElementById('sx').classList.contains('is-expert'))), 'Expert did not open on a phone');
+  h.assert(xp && !xp.dis && /Expert mode/.test(xp.txt) && !/larger screen/.test(xp.txt), 'Expert is offered ' + JSON.stringify(xp));
+  await page.evaluate(() => { window.LEStudio.closePop && window.LEStudio.closePop(); window.LEStudio.mode('expert'); });
+  await page.waitForFunction(() => document.getElementById('sx').classList.contains('is-expert') && document.querySelector('.xp-dock'));
   h.assert(await h.noOverflow(page), 'no sideways scroll');
   h.assert.noErrors(page);
 };

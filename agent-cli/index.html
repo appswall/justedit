@@ -638,6 +638,20 @@ Brief: not given yet. Before doing anything, ask me what I want to make or edit 
 <script src="../assets/js/le-agent-cli.js" defer></script>
 <script src="../assets/js/le-footer.js" defer></script>
 <script>(function(){var a=document.querySelector('[data-ph-art]');if(!a||!('IntersectionObserver' in window))return;new IntersectionObserver(function(x){a.classList.toggle('is-off',!x[0].isIntersecting)},{threshold:0.05}).observe(a)})();</script>
+<script>(function(){var d=document,ph=window.matchMedia&&matchMedia('(max-width: 719px)');
+var a=d.getElementById('pg-answer'),m=d.querySelector('[data-pg-more]');
+var rm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||d.documentElement.classList.contains('lh-still'),open=false,an;
+if(a&&m&&ph&&ph.matches){a.classList.add('is-clamp');if(a.scrollHeight>a.clientHeight+8){m.hidden=false;m.addEventListener('click',function(){var h0=a.offsetHeight;if(an)an.cancel();open=!open;a.classList.toggle('is-clamp',!open);var h1=a.offsetHeight;m.setAttribute('aria-expanded',open?'true':'false');m.textContent=open?'Show less':'Read more';
+if(rm||!a.animate||h0===h1)return;a.classList.remove('is-clamp');a.style.overflow='hidden';var me=an=a.animate([{height:h0+'px'},{height:h1+'px'}],{duration:260,easing:'cubic-bezier(0.23,1,0.32,1)'});
+me.onfinish=me.oncancel=function(){if(an!==me)return;an=null;a.style.overflow='';a.classList.toggle('is-clamp',!open)}})}else a.classList.remove('is-clamp')}
+if(!('IntersectionObserver' in window))return;
+if(!rm){var io=new IntersectionObserver(function(xs){xs.forEach(function(x){if(!x.isIntersecting)return;var t=x.target;io.unobserve(t);t.classList.add('is-in');setTimeout(function(){t.classList.remove('pg-rv','is-in')},600)})},{rootMargin:'0px 0px -8% 0px'});
+[].forEach.call(d.querySelectorAll('main .pg-sec, main .pg-endwrap'),function(t){if(t.getBoundingClientRect().top>innerHeight+80){t.classList.add('pg-rv');io.observe(t)}})}
+var s=d.querySelector('[data-pg-stick]');if(!s)return;
+var seen={},els=[['.pg-hero .k-actions','cta'],['#tool','tool'],['.pg-endwrap','end'],['footer','foot']],past=false;
+function up(){var on=past&&!seen.cta&&!seen.tool&&!seen.end&&!seen.foot;s.classList.toggle('is-on',on);if(on)s.removeAttribute('inert');else s.setAttribute('inert','')}
+s.hidden=false;s.setAttribute('inert','');
+els.forEach(function(p){var el=d.querySelector(p[0]);if(!el)return;new IntersectionObserver(function(x){seen[p[1]]=x[0].isIntersecting;if(p[1]==='cta'&&!x[0].isIntersecting&&x[0].boundingClientRect.top<0)past=true;if(p[1]==='cta'&&x[0].isIntersecting)past=false;up()},{threshold:0}).observe(el)})})();</script>
 <script>(function(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var S='.pg-sec .k-section-head,.pg-sec .k-card,.pg-sec .k-frame,.pg-sec .k-faq,.pg-sec .pg-sample-parts,.pg-group .k-card',vh=innerHeight,els=[].filter.call(document.querySelectorAll(S),function(el){return !el.closest('.pg-hx,.pg-hero,.hp-dir-list')&&!(el.parentElement&&el.parentElement.closest(S))&&el.getBoundingClientRect().top>vh*0.92});if(!els.length)return;var io=new IntersectionObserver(function(x){var k=0;x.forEach(function(i){if(!i.isIntersecting)return;var el=i.target;io.unobserve(el);el.style.transitionDelay=Math.min(k++,6)*50+'ms';el.classList.add('is-in');setTimeout(function(){el.classList.remove('pg-rv','is-in');el.style.transitionDelay=''},1500)})},{threshold:0.1,rootMargin:'0px 0px -6% 0px'});els.forEach(function(el){el.classList.add('pg-rv');io.observe(el)})})();</script>
 </body>
 </html>

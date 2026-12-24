@@ -604,7 +604,7 @@ body.cv-dragging .cv-veil { display: grid; }
   .cv-bar { padding: 0 10px env(safe-area-inset-bottom, 0px); gap: 8px; }
   .cv-bar-meta { display: none; }
   .cv-bar .btn { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0 10px; }
-  .cv-bar .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-bar .btn span { line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cv-pop { left: 8px !important; right: 8px; width: auto; }
 }
 @media (max-width: 380px) {
@@ -937,6 +937,7 @@ body:not(.cv-has-files) .cv-start { grid-row: 1 / -1; grid-column: 1 / -1; place
 .cv-bar-dl span { font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
   .cv-set-phone { display: inline-block; }
+  .cv-reset, .cv-card-head .btn { min-height: 44px; }
   .cv-bar .cv-bar-set { display: none; }
   .cv-bar .cv-bar-dl { flex: 1.4 1 0; }
   .cv-bar .btn { min-height: 44px; }

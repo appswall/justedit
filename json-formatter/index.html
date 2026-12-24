@@ -76,6 +76,8 @@
   .jf-panes { grid-template-columns: minmax(0, 1fr); }
   .jf-pane textarea, .jf-tree { min-height: 220px; }
 }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .jf-pane textarea { font-size: 16px; } }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="dev">

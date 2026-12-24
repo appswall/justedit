@@ -41,7 +41,7 @@
 
   /*EN:BEGIN*/
   var EN = {
-    "brand.home": "JustEdit home",
+    "brand.home": "JustEdit by Evergrow, home",
     "nav.photo": "Design",
     "nav.pdf": "PDF",
     "nav.convert": "Convert",
@@ -149,7 +149,7 @@
     "err.notFoundLead": "That address does not exist here. Go home, open a studio, or try one of these tools.",
     "offline.eyebrow": "Offline",
     "offline.title": "This page is not on this device yet",
-    "offline.lead": "You are offline, and this page was never opened here before. Everything below is saved on this device and works without a connection.",
+    "offline.lead": "You are offline, and this page is not saved on this device. Everything below is saved and works without a connection.",
     "lang.label": "Language",
     "lang.suggest": "Use JustEdit in {lang}?",
     "lang.yes": "Yes, switch",

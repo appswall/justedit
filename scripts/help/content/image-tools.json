@@ -28,7 +28,7 @@
         },
         {
           "title": "Check the saving",
-          "text": "Each photo shows its old and new size, for example a drop from 111.7 KB to 109.5 KB. Above the photos, one line adds it all up, and the card on the right shows how much you saved so far.",
+          "text": "Each photo shows its old and new size, for example a drop from 111.7 KB to 109.5 KB. Above the photos, one line adds it all up, and the **You save** card shows how much you saved so far.",
           "shot": { "name": "compress-result", "alt": "Two compressed photos side by side. Each has an Original and Compressed slider, and the old and new file sizes underneath. The Download all button is ringed.", "caption": "The numbers on screen are for the sample photos used here. Yours will differ." }
         },
         {
@@ -38,20 +38,20 @@
         },
         {
           "title": "Compare, then download",
-          "text": "Drag the round handle on a photo left and right to see the **Original** next to the **Compressed** version. When you are happy, choose **Download** (for one photo) or **Download all** (for several). To save just one, use the small download arrow on that photo.",
+          "text": "Drag the round handle on a photo left and right to see the **Original** next to the **Compressed** version. When you are happy, choose **Download** (for one photo) or **Download all** (for several). To save just one, choose **Save** under that photo. On a phone several photos are listed as small rows: tap a picture to see it large, with the slider.",
           "shot": { "name": "compress-result", "alt": "The Download all button is ringed above two compressed photos." }
         }
       ],
       "sections": [
         {
           "title": "Quality, format and width",
-          "text": "The panel on the right has three finer controls. **Quality** is a slider, and the three size buttons simply set it for you. **Format** is **WebP** or **JPEG**: the page says WebP is about 30% smaller and keeps see-through areas, while JPEG opens everywhere. **Max width** scales wider photos down to that many pixels. Leave it empty to keep the original size.",
+          "text": "The **Settings** panel has three finer controls. On a phone, **Format** and **Max width** are under **More options**. **Quality** is a slider, and the three size buttons simply set it for you. **Format** is **WebP** or **JPEG**: the page says WebP is about 30% smaller and keeps see-through areas, while JPEG opens everywhere. **Max width** scales wider photos down to that many pixels. Leave it empty to keep the original size.",
           "shot": { "name": "compress-settings", "alt": "The settings panel with the Size buttons, the Format buttons for WebP and JPEG, and the Max width box all ringed.", "caption": "Size, Format and Max width." },
           "note": "The page remembers these settings on this device for next time."
         },
         {
           "title": "Remove or clear photos",
-          "text": "Choose the small cross on a photo to remove just that one, or **Clear** above the photos to start again. Choosing **Choose photos** again adds more to the list."
+          "text": "Choose **Remove** under a photo to remove just that one, or **Clear** above the photos to start again. Choosing **Choose photos** again adds more to the list."
         },
         {
           "title": "Pages that aim for an exact size: 10, 20, 50, 100 and 200 KB",
@@ -63,12 +63,12 @@
         },
         {
           "title": "Choose a limit or type your own",
-          "text": "Under **Size limit** tap **10 KB**, **20 KB**, **50 KB**, **100 KB** or **200 KB**, or type any number in **Or type a limit**. The page counts 1 KB as 1,000 bytes, so the file also passes forms that count 1,024. The card above shows the largest file and whether every file fits.",
-          "shot": { "name": "exact-limits", "alt": "The Settings panel of the 50 KB page with the limit buttons, the Or type a limit box ringed, and the Pixel size buttons below.", "caption": "Size limit and pixel size." }
+          "text": "Under **Size limit** tap **10 KB**, **20 KB**, **50 KB**, **100 KB** or **200 KB**, or type any number in **At most (KB)**. If the form also asks for a smallest size, tap a range such as **20 to 50 KB** or fill in **At least (KB)**. The page raises the quality first, then uses more of the photo's own pixels, and only if that is not enough adds harmless filler, and says so. The sizes suit forms that count 1 KB as 1,000 or as 1,024 bytes. The card above shows the largest file and whether every file fits.",
+          "shot": { "name": "exact-limits", "alt": "The Settings panel of the 50 KB page with the limit buttons, the At most box ringed, and the Pixel size buttons below.", "caption": "Size limit and pixel size." }
         },
         {
           "title": "Set the pixel size",
-          "text": "Under **Pixel size**, **Keep shape** only makes the picture smaller in pixels when it has to. If a form asks for exact pixels, choose **200 × 230** or **140 × 60**, or **Custom** and type a width and a height."
+          "text": "Under **Pixel size** (on a phone, first open **More options**), **Keep shape** only makes the picture smaller in pixels when it has to. If a form asks for exact pixels, choose **200 × 230** or **140 × 60**, or **Custom** and type a width and a height."
         },
         {
           "title": "A smaller limit means a smaller picture",
@@ -181,7 +181,7 @@
         },
         {
           "title": "Download",
-          "text": "Choose **Download** for one file or **Download all** for several. You can also save one picture with the arrow on its card.",
+          "text": "Choose **Download** for one file or **Download all** for several. You can also save one picture with **Save** on its card.",
           "shot": { "name": "convert-added", "alt": "Two photos added, with the Download all button ringed.", "caption": "Download all saves every converted file." }
         }
       ],
@@ -477,7 +477,7 @@
         },
         {
           "title": "Download everything",
-          "text": "Choose **Download all 8 files**, which saves favicon.ico, six PNG icons and site.webmanifest together. To save one, use the **favicon.ico** button or the arrow under any size."
+          "text": "Choose **Download all 8 files**, which saves favicon.ico, six PNG icons and site.webmanifest together. To save one, use the **favicon.ico** button or **Save** under any size."
         }
       ],
       "sections": [
@@ -531,7 +531,7 @@
         },
         {
           "title": "Copy the code",
-          "text": "Choose **Copy HEX** at the top, or the small copy button next to **HEX**, **RGB** or **HSL**. A 'Copied' message appears."
+          "text": "Choose **Copy HEX** at the top, or **Copy** next to **HEX**, **RGB** or **HSL**. The button says **Copied** for a moment."
         }
       ],
       "sections": [
@@ -663,7 +663,7 @@
         },
         {
           "title": "Keep the file under an upload limit",
-          "text": "Many online forms ask for a small file. Under **Size limit for upload**, choose **None**, **50 KB**, **100 KB** or **200 KB**, and the page keeps the file within it."
+          "text": "Many online forms ask for a small file. Under **Size limit for upload**, choose **None**, one limit, or a range such as **20 to 50 KB** for forms that also ask for a smallest size. You can type your own in **At least (KB)** and **At most (KB)**."
         },
         {
           "title": "Print several on one sheet",
@@ -700,7 +700,7 @@
         },
         {
           "title": "Pick the pixel size and the limit",
-          "text": "Under **Pixel size**, choose **140 × 60**, **280 × 120**, **Trimmed** or **Custom**. The page notes that many online forms ask for 140 × 60 pixels, so check yours. Under **Size limit**, choose **10 KB**, **20 KB**, **30 KB** or **50 KB**, or type your own in **Or type a limit**.",
+          "text": "Under **Pixel size**, choose **140 × 60**, **280 × 120**, **Trimmed** or **Custom**. The page notes that many online forms ask for 140 × 60 pixels, so check yours. Under **Size limit**, choose **10 KB**, **20 KB**, **30 KB**, **50 KB** or a range such as **10 to 20 KB**, or type your own in **At least (KB)** and **At most (KB)**.",
           "shot": { "name": "signature-result", "alt": "A signature on a clean white background. A card says 2.7 KB and Under 20 KB. The pixel size buttons show 140 by 60 selected, and the Download JPG button is ringed.", "caption": "The result and its file size. The Download JPG button is ringed." }
         },
         {

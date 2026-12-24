@@ -1,0 +1,74 @@
+{
+ "family": "Swanloop",
+ "slug": "swanloop",
+ "source": "justedit",
+ "version": "1.000",
+ "intent": "calligraphy",
+ "collection": "JustEdit originals",
+ "genre": "Copperplate script",
+ "feel": [
+  "elegant",
+  "calm"
+ ],
+ "tags": [
+  "calligraphy",
+  "copperplate",
+  "script",
+  "pointed pen",
+  "wedding",
+  "cursive",
+  "flourish",
+  "invitation"
+ ],
+ "categories": [
+  "Script",
+  "Calligraphy"
+ ],
+ "description": "Pointed-pen copperplate with hairline joins and looping capitals.",
+ "sample": "Happily Ever After",
+ "uses": [
+  "Wedding invitations",
+  "Certificates",
+  "Names and monograms"
+ ],
+ "category": "handwriting",
+ "weights": [
+  400
+ ],
+ "italic": false,
+ "styles": [
+  {
+   "key": "400",
+   "style": "Regular",
+   "weight": 400,
+   "italic": false
+  }
+ ],
+ "license": "JustEdit-Proprietary (pending owner decision)",
+ "files": {
+  "400": {
+   "woff2": "assets/fonts/originals/swanloop/swanloop-400.woff2",
+   "woff": "assets/fonts/originals/swanloop/swanloop-400.woff"
+  }
+ },
+ "bytes": {
+  "400": {
+   "woff2": 59148,
+   "woff": 84216
+  }
+ },
+ "metrics": {
+  "unitsPerEm": 2000,
+  "ascender": 2000,
+  "descender": -880,
+  "lineGap": 0,
+  "capHeight": 1520,
+  "xHeight": 800
+ },
+ "glyphs": 981,
+ "kerningPairs": {
+  "400": 3306
+ },
+ "built": "tools/calligraphy/build.py",
+ "set": "calligraphy"
+}

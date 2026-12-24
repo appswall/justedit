@@ -77,7 +77,7 @@ cases['earlier sizes and what is remembered about deleted layers stay out'] = as
   await page.evaluate(async () => {
     const c = LEStudio, t = c.scene.add({ type: 'text', text: 'DELETED-SECRET-TEXT', x: 10, y: 10, w: 300, h: 60 });
     c.scene.add({ type: 'text', text: 'Shown', x: 10, y: 200, w: 300, h: 60 });
-    c.size.apply(600, 600, 'Square');
+    await c.size.apply(600, 600, 'Square');
     c.scene.remove(t.id || t);
     c.studio().qr = { gone1: { text: 'WIFI-SECRET', fg: '#000000', bg: '#ffffff', ec: 'M' } };
     await new Promise((r) => setTimeout(r, 300));
@@ -108,7 +108,7 @@ cases['photo details leave the pack and the design file; ids follow everywhere, 
     const mask = await c.ingest(new File([await LE.toBlob(m, 'image/png')], 'mask.png', { type: 'image/png' }));
     c.patch(id, { cutout: { asset: mask.id, enabled: true, model: '', feather: 0, refine: 'none', version: 1 } });
     c.studio().fx = { [id]: { src: old, kind: 'duotone', a: '#000000', b: '#ffffff' } };
-    c.size.apply(700, 600, 'x');
+    await c.size.apply(700, 600, 'x');
     await new Promise((r) => setTimeout(r, 600));
     c.syncProject();
     await LE.modules.need('filesout');
@@ -221,12 +221,34 @@ cases['notes go along unless unticked; hidden pages, layers and covers are named
   await page.click('#sx-modal [data-covers]');
   await page.waitForSelector('#sx-modal .sxp-danger');
   await page.click('#sx-modal .sxp-danger');
-  await page.waitForFunction(() => Object.values(LEStudio.S.project.assets).some((a) => /-redacted/.test(a.name)), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('sx-modal').hidden && Object.values(LEStudio.S.project.assets).some((a) => /-redacted/.test(a.name)), null, { timeout: 60000 });
   const a = await page.evaluate(() => { LEStudio.syncProject(); return LE.filesOut.audit(LEStudio.S.project); });
   h.assert(a.covers === 0 && a.hiddenLayers === 1 && a.unused.length === 0, 'applied covers hide nothing any more: ' + JSON.stringify(a));
   await start(page);
   await page.click('#sx-modal [data-picture]');
   await page.waitForFunction(() => LEStudio.S.panel === 'export');
+};
+
+cases['the template link names hidden and covered parts, with the same way out; photos alone are no reason'] = async ({ browser, base, h }) => {
+  const page = await studio(browser, base, h, 'phone');
+  await h.need(page, ['design', 'privacy']);
+  const openShare = async () => { await page.evaluate(() => LE.design.openShare(LEStudio)); await page.waitForSelector('#sx-modal .sxd-share'); await page.waitForFunction(() => !document.querySelector('#sx-modal [data-embed]').disabled); await page.waitForTimeout(300); };
+  await add(page, 'a.jpg', fixture('clean.jpg'));
+  await page.evaluate(() => { const c = LEStudio, l = c.scene.layers()[0]; LEStudioPrivacy.add({ x: l.x + 5, y: l.y + 5, w: 40, h: 40 }, 'solid'); });
+  await openShare();
+  h.assert.equal(await page.locator('#sx-modal [data-hidden]').count(), 0, 'a link carries no photos');
+  await page.evaluate(() => { LEStudio.closeModal(); const c = LEStudio; c.scene.add({ type: 'text', text: 'LINKSECRET', x: 20, y: 500, w: 300, h: 50, size: 40 }); LEStudioPrivacy.add({ x: 10, y: 490, w: 400, h: 80 }, 'solid'); });
+  await openShare();
+  h.assert(/Covered parts stay in this link, and anyone who opens it can show them again\./.test(await page.textContent('#sx-modal [data-hidden]')), await page.textContent('#sx-modal'));
+  h.assert(await h.noOverflow(page) !== false, 'fits a phone');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/link-notice.png' });
+  await page.click('#sx-modal [data-covers]');
+  await page.click('#sx-modal .sxp-danger');
+  await page.waitForFunction(() => document.getElementById('sx-modal').hidden, null, { timeout: 60000 });
+  await openShare();
+  h.assert.equal(await page.locator('#sx-modal [data-hidden]').count(), 0, 'nothing is under a cover any more');
+  h.assert(!/LINKSECRET/.test(await page.evaluate(async () => { LEStudio.syncProject(); return JSON.stringify(LEStudio.S.project); })), 'the words are gone');
+  h.assert.noErrors(page);
 };
 
 cases['a design with nothing private downloads at once, the same file as before'] = async ({ browser, base, h }) => {

@@ -61,7 +61,7 @@
   var libsReady = null;
   function libs() {
     if (!libsReady) {
-      libsReady = ['le-engine.js', 'le-objects.js', 'le-project.js', 'le-fx-boot.js', 'le-fonts.js', 'le-fonts-originals.js', 'le-assets.js', 'le-collage.js', 'le-design.js']
+      libsReady = ['le-engine.js', 'le-recipes-builtin.js', 'le-objects.js', 'le-project.js', 'le-fx-boot.js', 'le-fonts.js', 'le-fonts-originals.js', 'le-assets.js', 'le-collage.js', 'le-design.js']
         .reduce(function (chain, f) { return chain.then(function () { return script(JS + f); }); }, Promise.resolve());
       libsReady.catch(function () { libsReady = null; });
     }

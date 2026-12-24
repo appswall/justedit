@@ -3,9 +3,9 @@
 import os, re
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 
-SYS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Inter", "LE Inter", "Helvetica Neue", Arial, system-ui, sans-serif'
-SYS_D = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Roboto, "Inter", "LE Inter", "Helvetica Neue", Arial, system-ui, sans-serif'
-JAK = '"Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif'
+SYS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "LE Segoe", "LE Segoe UI", "Segoe UI", Roboto, "Inter", "LE Inter", "Helvetica Neue", Arial, system-ui, sans-serif'
+SYS_D = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "LE Segoe Display", "LE Segoe UI", "Segoe UI", Roboto, "Inter", "LE Inter", "Helvetica Neue", Arial, system-ui, sans-serif'
+JAK = '"Plus Jakarta Sans", "LE Segoe", "LE Segoe UI", "Segoe UI", system-ui, -apple-system, sans-serif'
 
 def status(dark):
     if dark:
@@ -304,7 +304,7 @@ for _t in (CLEAR, PAPER, GRAPHITE, CONTRAST):
 # Icon stroke (pass 5): Lumen and Folio draw every line icon at --icon-stroke (a rule in app.css). Icon motion timing per theme\n# (--icon-dur, --icon-ease, --icon-spring) lives in tools/icon-motion/build.js, so it costs nothing on the first paint.\n\n# ---------------------------------------------------------------- Lumen: calm, spatial, glass and depth; a pro tool that floats
 # Inter everywhere (one face, optical tracking), a minor-third scale, soft 12/16/20 px squircles, layered shadows that read as
 # depth rather than decoration, deep frosted glass for anything that floats, one quiet indigo. Dark is its natural habitat.
-INTER = '"LE Inter", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui, sans-serif'
+INTER = '"LE Inter", "Inter", -apple-system, BlinkMacSystemFont, "LE Segoe", "LE Segoe UI", "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui, sans-serif'
 LUMEN = derive(CLEAR,
  shared={
   '--font': INTER, '--font-display': INTER,

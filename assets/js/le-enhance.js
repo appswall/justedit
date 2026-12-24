@@ -5,9 +5,13 @@
  *   1. Light and colour   le-enhance-core.js: no AI, no download, instant.
  *   2. Clean and sharpen  an AI model (le-upscale-worker.js runs it):
  *                           quick  Real-ESRGAN general x4v3 (BSD-3), 5 MB: the upscaler's model. Any device.
- *                           best   Real-ESRGAN x4plus (BSD-3), 67 MB: more detail. Needs the graphics card (WebGPU).
+ *                           best   Real-ESRGAN x4plus (BSD-3), 67 MB: more detail. On the graphics card (WebGPU), or on the
+ *                                  processor where there is none (slower).
  *   3. Faces              GFPGAN 1.4, about 170 MB, best only, and only when the photo has faces. Its licence is an owner
  *                         exception (assets/vendor/LICENSES.md, "Optional model: clearer faces in the photo enhancer").
+ *   Memory (docs/AI-MEMORY.md): Best tries its usual tiles first and, when that fails for memory or the engine, once more
+ *   with small tiles (slower). Faces try the graphics card first, then once the processor. A model leaves memory
+ *   LE.modelFetch.keepMs() after its last use (at once on a phone).
  *   4. Size               the same, 2x or 4x: the models draw at 4x, so a bigger photo keeps more of what they found.
  *
  *   LE.enhance.status()                  -> Promise<{ quick: S, best: S, faces: S }>
@@ -65,13 +69,13 @@
   var ENGINE = 'assets/vendor/ort-webgpu/ort-wasm-simd-threaded.asyncify.wasm', ENGINE_BYTES = 4182412;
   /* How long cleaning a photo may take, and the most pixels that go through the model. */
   var BUDGET = { quick: { ms: 40000, px: 6e6, floor: 2e5 }, best: { ms: 45000, px: 3e6, floor: 2e5 } };
-  var TILE = { quick: { tile: 244, pad: 10 }, wasm: { tile: 156, pad: 10 }, best: { tile: 208, pad: 24, feather: 14 } };
+  var TILE = { quick: { tile: 244, pad: 10 }, wasm: { tile: 156, pad: 10 }, best: { tile: 208, pad: 24, feather: 14 }, bestSmall: { tile: 80, pad: 24, feather: 14 } };   /* bestSmall: a 128 px model input, 1 GB instead of 2.4 GB, about 1.7x the time */
   var MAX_PX = { desktop: 36e6, modern: 20e6, older: 12e6 };
   var FACE = 512, MAX_FACES = 10;
 
   (global.LE_SUPPORT_DEFS = global.LE_SUPPORT_DEFS || []).push(
     { id: 'studio.enhance', name: 'Photo enhancer', group: 'On-device AI', needs: ['wasm', 'wasm-simd', 'worker'], wants: ['webgpu', 'device-memory-4gb'], memoryMB: 700, downloadMB: 5, engineMB: 2, note: 'Uses the graphics card when the browser offers one (WebGPU), the processor otherwise.' },
-    { id: 'studio.enhance-best', name: 'Photo enhancer, Best', group: 'On-device AI', needs: ['wasm', 'wasm-simd', 'worker', 'webgpu'], wants: ['device-memory-8gb'], memoryMB: 2000, downloadMB: 67, engineMB: 4, note: 'Needs a graphics card the browser can use. Faces are one more download (170 MB), and it asks first.' });
+    { id: 'studio.enhance-best', name: 'Photo enhancer, Best', group: 'On-device AI', needs: ['wasm', 'wasm-simd', 'worker'], wants: ['webgpu', 'device-memory-8gb'], memoryMB: 1400, downloadMB: 67, engineMB: 4, note: 'Fastest with a graphics card. Without one it takes longer. Faces are one more download (170 MB), and it asks first.' });
   function describe() {
     if (!global.LEPwa || typeof global.LEPwa.describeModel !== 'function') return;
     global.LEPwa.describeModel(SHARP.id, { name: 'Photo enhancer (Best)', about: 'Real-ESRGAN x4plus (BSD-3-Clause)' });
@@ -96,7 +100,7 @@
   }
 
   /* ---------- what can run here ---------- */
-  var gpuP = null;
+  var gpuP = null, SAVER = 'Battery saver is on in Settings. Switch it off to use Best.';
   function gpu() {
     if (gpuP) return gpuP;
     gpuP = Promise.resolve().then(function () {
@@ -112,7 +116,7 @@
         try { localStorage.setItem('le-gpu-ok', '1'); } catch (e) { /* private window */ }
         var room = a.limits ? Math.min(a.limits.maxStorageBufferBindingSize || 0, a.limits.maxBufferSize || 0) / 1048576 : 0;
         if (room && room < 120) return 'The graphics card in this device does not have the room it needs.';
-        if (LE.perf && LE.perf.mode && LE.perf.mode() === 'saver') return 'Battery saver is on in Settings. Switch it off to use Best.';
+        if (LE.perf && LE.perf.mode && LE.perf.mode() === 'saver') return SAVER;
         return '';
       });
     }).catch(function () { gpuP = null; return ''; });   /* no answer now: a try says what happens */
@@ -131,11 +135,12 @@
   }
   function status() {
     return Promise.all([gpu(), LE.upscale.status(), cached(SHARP.url), cached(FACES.url), cached(new URL(ENGINE, ROOT).href)]).then(function (r) {
-      var no = r[0] || '', up = r[1], eng = r[4] ? 0 : ENGINE_BYTES;
+      /* no graphics card: Best and faces run on the processor (slower); only Battery saver turns them off */
+      var no = r[0] === SAVER ? SAVER : '', slow = !!r[0] && !no, up = r[1], eng = r[4] ? 0 : ENGINE_BYTES;
       var off = function (why) { return { state: 'unsupported', why: why, downloadBytes: 0 }; };
       return {
         quick: up.ai === 'unsupported' || up.ai === 'missing' ? off(up.reasons[0] || 'It cannot run here.') : { state: up.ai, why: '', downloadBytes: up.downloadBytes || 0 },
-        best: no ? off(no) : { state: r[2] ? 'ready' : 'download', why: '', failed: past('studio.enhance-best').failed, crashed: past('studio.enhance-best').crashed, experimental: experimental(), downloadBytes: (r[2] ? 0 : SHARP.bytes) + eng },
+        best: no ? off(no) : { state: r[2] ? 'ready' : 'download', why: '', failed: past('studio.enhance-best').failed, crashed: past('studio.enhance-best').crashed, experimental: experimental() || slow, processor: slow, downloadBytes: (r[2] ? 0 : SHARP.bytes) + eng },
         faces: no ? off(no) : { state: r[3] ? 'ready' : 'download', why: '', downloadBytes: (r[3] ? 0 : FACES.bytes) }
       };
     });
@@ -172,6 +177,23 @@
     h.worker.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); kill(name, coded((e && e.message) || 'The enhancer stopped.', 'engine')); };
     return h;
   }
+  /* After the last use the models leave memory (LE.modelFetch.keepMs(): at once on a phone, after a minute elsewhere). */
+  var idleT = null, busy = 0;
+  function idle() {
+    if (idleT) clearTimeout(idleT);
+    var ms = LE.modelFetch && LE.modelFetch.keepMs ? LE.modelFetch.keepMs() : 60000;
+    idleT = setTimeout(function () {
+      idleT = null;
+      if (busy) return;
+      ['ai', 'light'].forEach(function (n) { var h = hosts[n]; if (h && !Object.keys(h.pending).length) kill(n); });
+    }, ms);
+  }
+  function using(job) {
+    busy++;
+    if (idleT) { clearTimeout(idleT); idleT = null; }
+    var done = function () { busy--; idle(); };
+    return job().then(function (r) { done(); return r; }, function (e) { done(); throw e; });
+  }
   function kill(name, err) {
     var h = hosts[name];
     if (!h) return;
@@ -206,7 +228,9 @@
     if (o.onProgress) o.onProgress({ stage: 'start', fraction: null, what: model.id });
     h = host('ai', AI_WORKER);
     h.onEngine = o.onProgress ? function (d) { o.onProgress(d.fraction >= 1 ? { stage: 'start', fraction: null, what: 'ai-engine' } : { stage: 'download', loaded: d.loaded, total: d.total, fraction: d.fraction, what: 'ai-engine' }); } : null;
-    var info = await call(h, 'init', { bytes: bytes, ep: ep, ortBase: new URL('assets/vendor/ort/', ROOT).href, webgpuBase: ep === 'wasm' ? null : new URL('assets/vendor/ort-webgpu/', ROOT).href }, [bytes]);
+    /* graphOpt 'disabled' for the face model: its 16-bit weights stay 16-bit on the graphics card instead of being widened in
+       the worker's memory first (863 MB less, the same faces) */
+    var info = await call(h, 'init', { bytes: bytes, ep: ep, graphOpt: model === FACES ? 'disabled' : undefined, ortBase: new URL('assets/vendor/ort/', ROOT).href, webgpuBase: ep === 'wasm' ? null : new URL('assets/vendor/ort-webgpu/', ROOT).href }, [bytes]);
     h.model = model.id; h.ep = info.ep;
     return h;
   }
@@ -242,10 +266,24 @@
     return best;
   }
   /* Best is watched (LE.support.guard): a tab it takes down is remembered, so it is asked about before it starts again. */
+  /* Best: the usual tiles first; when they fail for memory or the engine, once more with small tiles (slower, same model). */
+  function bestClean(photo, o) {
+    return fetcher().then(function (F) {
+      if (!F.tryBest) return cleanNow(photo, o);   /* an older le-model-fetch.js */
+      return F.tryBest('enhance-best', function () { return cleanNow(photo, o); }, function () {
+        if (o.signal && o.signal.aborted) return Promise.reject(cancelled());
+        kill('ai');
+        return cleanNow(photo, Object.assign({}, o, { small: true }));
+      });
+    });
+  }
   function clean(photo, o) {
     var S = LE.support;
-    if (!o || o.tier !== 'best' || !S || !S.guard) return cleanNow(photo, o);
-    return S.guard('studio.enhance-best', function () { return cleanNow(photo, o); }).then(function (r) { S.reportSuccess('studio.enhance-best'); return r; });
+    return using(function () {
+      if (!o || o.tier !== 'best') return cleanNow(photo, o);
+      if (!S || !S.guard) return bestClean(photo, o);
+      return S.guard('studio.enhance-best', function () { return bestClean(photo, o); }).then(function (r) { S.reportSuccess('studio.enhance-best'); return r; });
+    });
   }
   async function cleanNow(photo, o) {
     o = o || {};
@@ -261,10 +299,11 @@
       if (tier === 'best' && Math.sqrt(limit) < want * 0.6) tier = 'quick';   /* the same rule as below, known before anything downloads */
       for (;;) {
         model = tier === 'best' ? SHARP : LE.upscale.model;
-        h = await ready(model, tier === 'best' ? 'webgpu' : onGpu ? 'auto' : 'wasm', o);   /* a failure is said where the person is, with Try again and Use Quick: never another quality by itself */
-        tile = tier === 'best' ? TILE.best : h.ep === 'webgpu' ? TILE.quick : TILE.wasm;
+        h = await ready(model, tier === 'best' ? (onGpu ? 'webgpu' : 'wasm') : onGpu ? 'auto' : 'wasm', o);   /* a failure is said where the person is, with Try again and Use Quick: never another quality by itself */
+        tile = tier === 'best' ? (o.small ? TILE.bestSmall : TILE.best) : h.ep === 'webgpu' ? TILE.quick : TILE.wasm;
         if (!h.perPixel) { say({ stage: 'start', fraction: null, what: model.id }); h.perPixel = (await call(h, 'speed', { tile: tile.tile, pad: tile.pad })).perPixel || 0.0001; }
-        var b = BUDGET[tier], max = Math.max(b.floor, Math.min(b.px, b.ms / h.perPixel));
+        var b = BUDGET[tier], ms = tier === 'best' && (h.ep !== 'webgpu' || o.small) ? b.ms * 3 : b.ms;   /* the processor or small tiles: allowed to take longer */
+        var max = Math.max(b.floor, Math.min(b.px, ms / h.perPixel));
         at = Math.min(want, Math.sqrt(max / (W * H)));
         /* A photo so large that the Best model would have to shrink it a lot loses more than it gains: the quick model reads
            it at nearly its own size instead. (Best still redraws its faces.) */
@@ -287,7 +326,7 @@
       if (res.bitmap) { out.getContext('2d').drawImage(res.bitmap, 0, 0); if (res.bitmap.close) res.bitmap.close(); }
       else out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(res.data), res.width, res.height), 0, 0);
       if (out.width !== W * size || out.height !== H * size) out = resized(out, W * size, H * size);
-      return { canvas: out, tier: p.tier, model: model.id, at: at, note: p.note, ms: Math.round(performance.now() - t0) };
+      return { canvas: out, tier: p.tier, model: model.id, at: at, note: p.note, ms: Math.round(performance.now() - t0), ep: h.ep };
     } catch (e) { throw wrap(e, o.signal); } finally { off(); }
   }
 
@@ -321,14 +360,25 @@
     x.putImageData(im, 0, 0);
     return maskCv;
   }
-  async function faces(photo, list, o) {
+  /* Faces: the graphics card first, then once on the processor (slower) when that fails for memory or the engine. Without
+     a graphics card they start on the processor. */
+  function faces(photo, list, o) {
     o = o || {};
+    if (!list || !list.length) return Promise.resolve([]);
+    return using(function () {
+      return Promise.all([gpu(), fetcher()]).then(function (r) {
+        if (r[0] === SAVER) throw coded(SAVER, 'unsupported');
+        var onProc = function () { if (o.signal && o.signal.aborted) return Promise.reject(cancelled()); kill('ai'); return facesNow(photo, list, o, 'wasm'); };
+        if (r[0]) return onProc();
+        if (!r[1].tryBest) return facesNow(photo, list, o, 'webgpu');
+        return r[1].tryBest('enhance-faces', function () { return facesNow(photo, list, o, 'webgpu'); }, onProc);
+      });
+    });
+  }
+  async function facesNow(photo, list, o, ep) {
     var say = o.onProgress || function () {}, rep = o.report || { scale: 1, noise: 0 }, out = [], off = watch(o.signal);
-    if (!list.length) { off(); return out; }
     try {
-      var why = await gpu();
-      if (why) throw coded(why, 'unsupported');
-      var h = await ready(FACES, 'webgpu', o);
+      var h = await ready(FACES, ep, o);
       for (var n = 0; n < list.length; n++) {
         say({ stage: 'faces', face: n + 1, count: list.length, fraction: n / list.length });
         var f = list[n], m = f.m, c = canvasOf(FACE, FACE), x = c.getContext('2d', { willReadFrequently: true });

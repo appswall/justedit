@@ -71,6 +71,8 @@ const ICONS = {
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/>',
   print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>',
+  down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   book: '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v16H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M4 20.5A1.5 1.5 0 0 0 5.5 22H20"/>',
 };
 
@@ -216,6 +218,7 @@ const CLIPS = {
   invoice: { where: 'the invoice maker', label: 'Screen recording: on a GST tax invoice the quantity and unit price of a line are typed in, the amounts and total due update on the preview, and the invoice is downloaded as a PDF.' },
   certificates: { where: 'bulk certificates', label: 'Screen recording: a list of five names is pasted into the certificate maker and five certificates, one for each name, are made.' },
   edit: { where: 'the photo editor', label: 'Screen recording: brightness and warmth are raised on a photo with two sliders, then the photo is cropped square.' },
+  pattern: { where: 'the pattern studio', label: 'Screen recording: in the pattern studio a Bauhaus tile pattern changes colours, a pebble pattern and a gingham are tried, then an icon pattern of rockets and stars is shuffled into new colours.' },
   shadow: { where: 'product shadows', label: 'Screen recording: a product cut-out of a mug gets a soft shadow on a warm colour backdrop, and the shadow is softened.' },
   /* The comparison pages' clips (node scripts/record-alt-clips.js). Inside a cut-out, the model's run is shown faster. */
   'alt-design': { where: 'the Design Studio', label: 'Screen recording: a template opens from the gallery in the Design Studio, its headline is retyped to Friends Club, a photo of two friends is added and its background is removed, and the design is downloaded as a PNG.' },
@@ -381,7 +384,7 @@ function tail(site, e, clip) {
 </div>
 <button class="le-scrim" type="button" data-scrim hidden tabindex="-1" aria-label="Close menu"></button>
 <script src="../assets/js/app.js"></script>${widgetScripts(e)}${toolScripts(e)}
-<script src="../assets/js/le-footer.js" defer></script>${e.competitor ? (clip ? '\n' + ALT_CLIP_JS : '') + (e.showcase || e.expert ? '\n' + ALT_LZ_JS : '') : (clip ? '\n' + CLIP_JS : '') + (e.kind !== 'feature' ? '\n' + HX_JS : '\n' + PH_JS)}
+<script src="../assets/js/le-footer.js" defer></script>${e.competitor ? (clip ? '\n' + ALT_CLIP_JS : '') + (e.showcase || e.expert ? '\n' + ALT_LZ_JS : '') : (clip ? '\n' + CLIP_JS : '') + (e.kind !== 'feature' ? '\n' + HX_JS : '\n' + PH_JS + '\n' + FEAT_JS)}
 ${REVEAL_JS}
 </body>
 </html>
@@ -508,7 +511,7 @@ function faqHTML(e) {
         </section>`;
 }
 
-/* The privacy promise: the answer, and three stat cards that say it in numbers. */
+/* The privacy promise: the answer in one card, and three short facts in a strip under it (one row from 600 px, three short rows on a phone). */
 /* The site's one-line privacy promise (docs/UI-CRAFT.md, "Audience overrides"). The vault card uses it unless the page has its own title. */
 const PRIVACY_LINE = 'Works offline. Your bills, IDs, and photos never leave your device.';
 function privacyHTML(site, e, title) {
@@ -522,19 +525,21 @@ function privacyHTML(site, e, title) {
               <p>${title ? `<b>No. ${esc(title)}.</b>` : `<b>No.</b> ${PRIVACY_LINE}`} ${esc(e.privacy)}</p>
               ${link}
             </div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">0</span><span class="k-stat__label">bytes of your files uploaded</span><div class="k-meter" style="--v:0.02" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Free</span><span class="k-stat__label">No account, nothing to sign up for</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Here</span><span class="k-stat__label">The work happens in this browser</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
+            <ul class="pg-facts" aria-label="In three facts">
+              <li><b>0 bytes</b><span>of your files uploaded</span></li>
+              <li><b>Free</b><span>No account, nothing to sign up for</span></li>
+              <li><b>On this device</b><span>The work happens in this browser</span></li>
+            </ul>
           </div>
         </section>`;
 }
 
-/* How it works: three numbered steps, one card each, in the theme's own icon hues. */
+/* How it works: three numbered steps on one line that joins them (down the side on a phone, across the top from 760 px). */
 function flowHTML(steps, ids) {
   return `<section class="pg-sec pg-flow" aria-labelledby="pg-flow-title">
           ${sectionHead('pg-flow-title', 'How it works', 'How does it work?', '')}
-          <ol class="pg-flow-list">
-            ${steps.map((s, i) => `<li class="k-card k-card--hue"${ids ? ` id="pg-step-${i + 1}"` : ''}><span class="${icn(i)}" aria-hidden="true">${i + 1}</span><p>${esc(s)}</p></li>`).join('\n            ')}
+          <ol class="pg-flow-list pg-line">
+            ${steps.map((s, i) => `<li${ids ? ` id="pg-step-${i + 1}"` : ''}><span class="pg-step-n" aria-hidden="true">${i + 1}</span><p>${esc(s)}</p></li>`).join('\n            ')}
           </ol>
         </section>`;
 }
@@ -921,6 +926,7 @@ const HERO_ART_ALT = {
   'design-templates': 'Four ready-made designs: a sale post, a brunch poster, a snack advert and a magazine cover',
   'invitation-maker': 'Wedding, birthday and baby shower invitations with pink roses and blossom',
   'gradient-maker': 'Four soft colour gradients as rounded tiles, with a paint roller',
+  'pattern-maker': 'Four seamless patterns as rounded tiles, and a paper bag printed with blue Bauhaus shapes',
 };
 /* Which header section a page belongs to (assets/js/app.js SECTION_OF; it used to read this from the breadcrumb). */
 const NAV_SECTION = { photo: 'photo', photographers: 'photo', social: 'photo', sellers: 'photo', expert: 'photo', pdf: 'pdf', office: 'pdf', 'convert-to-pdf': 'convert', 'convert-pdf': 'convert', tools: 'tools', recipes: 'recipes' };
@@ -973,12 +979,42 @@ function featureHero(site, e, cta) {
         </section>`;
 }
 /* The answer-first paragraph, right under the hero (and under the tool, where the page has one). */
-function answerHTML(e) {
+function answerHTML(e, jump) {
   return `<section class="pg-sec pg-short" aria-label="In short">
           <p class="k-label pg-short-k">In short</p>
-          <p class="pg-answer">${esc(answer(e))}</p>
+          <p class="pg-answer" id="pg-answer">${esc(answer(e))}</p>
+          <button type="button" class="pg-readmore" data-pg-more aria-controls="pg-answer" aria-expanded="false" hidden>Read more</button>${jump && jump.length > 2 ? `
+          <nav class="pg-jump" aria-label="On this page">
+            <ul>
+              ${jump.map(([id, label]) => `<li><a href="#${id}">${esc(label)}</a></li>`).join('\n              ')}
+            </ul>
+          </nav>` : ''}
         </section>`;
 }
+/* Feature pages (December 2026, the phone pass and the polish pass). Small behaviours, none needed for the page to work:
+   - "Read more": on a phone the answer paragraph shows its first lines; the button opens the rest (the text is always in the page).
+     It opens and closes over 260 ms (the height, once, on a press); a second press mid-way turns it round.
+   - Sections below the first screen reveal once as they scroll in (.pg-rv in pages.css). Whatever is on screen when the
+     script runs is never hidden, and nothing is hidden under reduced motion or "Pause motion".
+   - The bottom action: on a phone, once the hero's button has scrolled away, one labelled button stays at the foot of the screen.
+     It steps aside while the hero's button, the working tool, the closing call or the footer is on screen, so there is never a
+     second filled button in view and it never covers the footer's links.
+   - Swipe rows say how many cards they hold to assistive tech through their own list semantics; nothing to script. */
+const FEAT_JS = `<script>(function(){var d=document,ph=window.matchMedia&&matchMedia('(max-width: 719px)');
+var a=d.getElementById('pg-answer'),m=d.querySelector('[data-pg-more]');
+var rm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||d.documentElement.classList.contains('lh-still'),open=false,an;
+if(a&&m&&ph&&ph.matches){a.classList.add('is-clamp');if(a.scrollHeight>a.clientHeight+8){m.hidden=false;m.addEventListener('click',function(){var h0=a.offsetHeight;if(an)an.cancel();open=!open;a.classList.toggle('is-clamp',!open);var h1=a.offsetHeight;m.setAttribute('aria-expanded',open?'true':'false');m.textContent=open?'Show less':'Read more';
+if(rm||!a.animate||h0===h1)return;a.classList.remove('is-clamp');a.style.overflow='hidden';var me=an=a.animate([{height:h0+'px'},{height:h1+'px'}],{duration:260,easing:'cubic-bezier(0.23,1,0.32,1)'});
+me.onfinish=me.oncancel=function(){if(an!==me)return;an=null;a.style.overflow='';a.classList.toggle('is-clamp',!open)}})}else a.classList.remove('is-clamp')}
+if(!('IntersectionObserver' in window))return;
+if(!rm){var io=new IntersectionObserver(function(xs){xs.forEach(function(x){if(!x.isIntersecting)return;var t=x.target;io.unobserve(t);t.classList.add('is-in');setTimeout(function(){t.classList.remove('pg-rv','is-in')},600)})},{rootMargin:'0px 0px -8% 0px'});
+[].forEach.call(d.querySelectorAll('main .pg-sec, main .pg-endwrap'),function(t){if(t.getBoundingClientRect().top>innerHeight+80){t.classList.add('pg-rv');io.observe(t)}})}
+var s=d.querySelector('[data-pg-stick]');if(!s)return;
+var seen={},els=[['.pg-hero .k-actions','cta'],['#tool','tool'],['.pg-endwrap','end'],['footer','foot']],past=false;
+function up(){var on=past&&!seen.cta&&!seen.tool&&!seen.end&&!seen.foot;s.classList.toggle('is-on',on);if(on)s.removeAttribute('inert');else s.setAttribute('inert','')}
+s.hidden=false;s.setAttribute('inert','');
+els.forEach(function(p){var el=d.querySelector(p[0]);if(!el)return;new IntersectionObserver(function(x){seen[p[1]]=x[0].isIntersecting;if(p[1]==='cta'&&!x[0].isIntersecting&&x[0].boundingClientRect.top<0)past=true;if(p[1]==='cta'&&x[0].isIntersecting)past=false;up()},{threshold:0}).observe(el)})})();</script>`;
+function stickHTML(inner) { return `<div class="pg-stick" data-pg-stick hidden>${inner}</div>`; }
 /* The hero picture's slow drift runs only while it is on screen (pages.css pauses it otherwise). */
 const PH_JS = `<script>(function(){var a=document.querySelector('[data-ph-art]');if(!a||!('IntersectionObserver' in window))return;new IntersectionObserver(function(x){a.classList.toggle('is-off',!x[0].isIntersecting)},{threshold:0.05}).observe(a)})();</script>`;
 
@@ -1118,7 +1154,7 @@ const TL_FAMILIES = [
     { id: 'forms', title: 'Exact sizes for forms', icon: 'compress', line: 'Meet the file size or photo size an online form asks for.', items: ['compress-image-to-10kb', 'compress-image-to-20kb', 'compress-image-to-50kb', 'compress-image-to-100kb', 'compress-image-to-200kb', 'resize-signature', 'passport-size-photo-maker'] },
     { id: 'formats', title: 'Change the format', icon: 'convert', convert: true, line: 'Turn one kind of picture file into another.', items: ['tool:image-converter', 'heic-to-jpg', 'png-to-jpg', 'jpg-to-png', 'webp-to-png', 'webp-to-jpg', 'png-to-webp', 'jpg-to-webp', 'avif-to-jpg', 'tool:image-to-base64', 'tool:favicon-generator'] },
     { id: 'edit', title: 'Edit and decorate', icon: 'sliders', line: 'Enhance, clean up, caption, frame and compare.', items: ['photo-enhancer', 'object-remover', 'tool:image-filters', 'tool:watermark-image', 'meme', 'frames', 'compare', 'tool:color-picker', 'tool:mockup-generator'] },
-    { id: 'make-shapes', title: 'Make shapes', icon: 'shapes', line: 'Vector shapes and patterns drawn from mathematics, physics and nature.', items: ['tool:svg-shape-generator'] },
+    { id: 'make-shapes', title: 'Make shapes', icon: 'shapes', line: 'Vector shapes and patterns drawn from mathematics, physics and nature.', items: ['tool:svg-shape-generator', 'pattern-maker'] },
     { id: 'photo-safety', title: 'Photo privacy', icon: 'shield', line: 'See and remove what a photo gives away before you share it.', items: ['tool:photo-privacy', 'metadata', 'redact-photo'] },
   ] },
   { id: 'pdf', title: 'PDFs', icon: 'pdf', sections: [
@@ -1184,11 +1220,12 @@ function directoryHTML(site, e, fams, scenes) {
             <p class="sr-only" aria-live="polite" data-dir-status></p>
           </div>
           ${toolsPills(fams)}
+          <p class="hp-dir-empty tl-empty" data-dir-empty hidden>Nothing matches “<span data-dir-query></span>”. Try a simpler word, or browse the groups below.</p>
           ${fams.map((f) => `<div class="tl-fam" id="${f.id}" data-tl-fam="${f.id}">
             <h2 class="tl-fam-h"><span class="tl-fam-ic" aria-hidden="true">${svg(f.icon)}</span>${esc(f.title)} <small>${f.count} tools</small></h2>
             ${f.sections.map((s) => sec(f, s)).join('\n            ')}
           </div>`).join('\n          ')}
-          <p class="hp-dir-empty tl-empty" data-dir-empty hidden>No tool matches “<span data-dir-query></span>”. The <a href="../studio/">Design Studio</a> and <a href="../pdf-studio/">PDF Studio</a> cover most jobs.</p>
+          <section class="tl-more" data-dir-more aria-label="More from JustEdit" hidden></section>
         </section>`;
 }
 /* The sticky bar of kinds (app.js reads data-dir-cat), the same look as the photo and PDF hubs. */
@@ -1307,7 +1344,7 @@ function toolsPage(site, e) {
    entry's own launch URL. Without JavaScript the section says
    so and links to the studio. Each tool has "Open in Design Studio", which hands the work to the studio (docs/SITE.md,
    "Inline tools"). Hero buttons: the gold one goes to the tool, the ghost one is the studio launch (tested as before).
-   "studioLayout: true" is a tool that is a small studio of its own (the Gradient maker): the hero shrinks to a heading with the
+   "studioLayout: true" is a tool that is a small studio of its own (the Gradient maker, the Pattern maker): the hero shrinks to a heading with the
    tool straight under it (pg-hero-studio) and the tool's card lays itself out as a workspace (tw--studio).
    "own" is the tool's full-screen studio page (the Gradient studio, gradient-maker/studio/): the gold hero button opens it,
    as the Shape generator's hero opens the Shape studio, and the tool on the page is the quick version. */
@@ -1317,12 +1354,18 @@ const INLINE_TOOLS = {
   gradient: { title: 'Quick gradient maker', cta: 'Make a gradient now', studio: 'Open the Design Studio', studioLayout: true, css: ['le-grad-editor.css', 'le-tool-pages.css'],
     own: { href: 'gradient-maker/studio/', label: 'Open the gradient studio' },
     js: ['le-gradients.js', 'le-grad-editor.js', 'le-tool-gradient.js'], loading: 'Getting the gradient maker ready…' },
+  pattern: { title: 'Quick pattern maker', cta: 'Make a pattern now', studio: 'Open the Design Studio', studioLayout: true, css: ['le-tool-pages.css'],
+    own: { href: 'pattern-maker/studio/', label: 'Open the pattern studio' },
+    js: ['le-shapes-cool.js', 'le-shapes.js', 'le-assets.js', 'le-pattern-tiles.js', 'le-tool-pattern.js'], loading: 'Getting the pattern maker ready…' },
   pdfsize: { title: 'Compress a PDF here', cta: 'Compress a PDF now', studio: 'Open the PDF Studio', css: ['le-tool-pages.css'],
     js: ['le-tool-kit.js', 'le-tool-pdfsize.js'], loading: 'Getting the compressor ready…' },
   upscale: { title: 'Upscale a photo here', cta: 'Upscale a photo now', studio: 'Open the Design Studio', css: ['le-tool-pages.css'],
     js: ['le-tool-kit.js', 'le-tool-upscale.js'], loading: 'Getting the upscaler ready…' },
   pdflock: { title: 'Password-protect a PDF here', cta: 'Protect a PDF now', studio: 'Open the PDF Studio', css: ['le-tool-pages.css'],
     js: ['le-tool-kit.js', 'le-tool-pdflock.js'], loading: 'Getting the PDF lock ready…' },
+  /* The pages' titles name their own file type: PDF to Word, Excel, PowerPoint (toolOpts.to). */
+  pdfto: { title: 'Convert a PDF here', titles: { word: 'Turn a PDF into Word here', excel: 'Turn a PDF into Excel here', ppt: 'Turn a PDF into PowerPoint here' }, cta: 'Convert a PDF now', studio: 'Open the PDF Studio', css: ['le-tool-pages.css'],
+    js: ['le-tool-kit.js', 'le-tool-pdfto.js'], loading: 'Getting the converter ready…' },
   /* Photo to art (docs/ART.md): three pages, one tool; each opens on its own group of styles (toolOpts.group). */
   art: { title: 'Turn a photo into art here', cta: 'Choose a photo now', studio: 'Open the Design Studio', css: ['le-tool-pages.css', 'le-art.css'],
     js: ['le-tool-kit.js', 'le-tool-art.js'], loading: 'Getting the studio corner ready…' },
@@ -1338,7 +1381,7 @@ function toolHTML(e) {
   return `<section class="tw${t.studioLayout ? ' tw--studio' : ''}" id="tool" data-tw="${e.tool}" data-root="../" data-studio="../${e.launch.split('?')[0]}" data-launch="../${esc(e.launch)}"${opts} aria-labelledby="tw-title">
           ${t.css.map((f) => `<link rel="stylesheet" href="../assets/css/${f}">`).join('')}
           <div class="tw-app">
-            <div class="tw-head"><h2 class="tw-title" id="tw-title">${esc(t.title)}</h2><p class="tw-priv">${svg('lock')}Nothing is uploaded. It all happens on this device.</p></div>
+            <div class="tw-head"><h2 class="tw-title" id="tw-title">${esc((t.titles && e.toolOpts && t.titles[e.toolOpts.to]) || t.title)}</h2><p class="tw-priv">${svg('lock')}Nothing is uploaded. It all happens on this device.</p></div>
             <div data-tw-app><p class="tw-loading">${esc(t.loading)}</p><noscript><p class="tw-loading">This tool needs JavaScript. You can still ${launchEl(e, '', '../', 'open it in the studio')}.</p></noscript></div>
           </div>
         </section>
@@ -1562,6 +1605,9 @@ function featurePage(site, e) {
   if (e.page === 'resume') return require('./build-resume-page.js')({ esc, svg, headline, plain, crumbsLD, faqLD, faqHTML, privacyHTML, sectionHead, pcard, head, tail, hsScene, imgSize, SITE, stepName }, site, e);
   /* "page": "agent-cli" is scripts/build-agent-cli-page.js: the home page's look, with sessions and pictures made by the real command. */
   if (e.page === 'agent-cli') return require('./build-agent-cli-page.js')({ esc, svg, headline, plain, crumbsLD, faqLD, head, tail, SITE, stepName }, site, e);
+  /* The makers and the business documents: scripts/build-maker-pages.js lays out the page around their own designs. */
+  const MP = require('./build-maker-pages.js'), maker = MP.has(e.id);
+  if (maker) e = MP.withCounts(e);
   const parent = site.items(e.parents).find((p) => site.hasPage(p));
   const trail = [['Home', '../', SITE], [parent.title, '../' + parent.url, SITE + parent.url], [e.title, './', SITE + e.url]];
   const app = {
@@ -1585,38 +1631,55 @@ function featurePage(site, e) {
   const hubs = site.items([].concat(e.parents || [], e.audiences || [])).filter((h) => site.hasPage(h));
   const clip = clipFor(e);
   const alt = (el) => el ? `<p class="pg-ph-alt">${el}</p>` : '';
+  const relHTML = related.length || near ? `<section class="pg-sec pg-rel" aria-labelledby="pg-rel-title">
+          ${sectionHead('pg-rel-title', 'Related', 'What goes well with it?', '')}
+          ${related.length ? `<ul class="k-related pg-bal pg-related pg-swipe" data-n="${related.length}">
+            ${related.map((r, i) => relatedCard(r, '../', i, hrefOf(site, r, '../'))).join('\n            ')}
+          </ul>` : ''}
+          ${near ? `<h3 class="pg-sub">More in ${esc(near.title.charAt(0).toLowerCase() + near.title.slice(1))}</h3>
+          <ul class="pg-pgrid pg-pgrid--sm pg-bal pg-swipe" data-n="${near.items.length}">
+            ${near.items.map((r, i) => pcard(site, r, '../', i)).join('\n            ')}
+          </ul>` : ''}
+          ${hubs.length ? `<p class="pg-also">Part of ${hubs.map((h) => `<a href="../${h.url}">${esc(h.title)}</a>`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.</p>` : ''}
+        </section>` : '';
+  if (maker) {
+    const proof = site.byId.get('privacy-proof');
+    return withSection(head(site, e, [page, app, howto, crumbsLD(trail), faqLD(e)]).replace('<link rel="stylesheet" href="../assets/css/le-footer.css">', '<link rel="stylesheet" href="../assets/css/maker-pages.css">\n$&'), parent) +
+      MP.body({ esc, svg, headline, plain, heroLead, launchEl, PROMISE, PRIVACY_LINE, sectionHead, answerHTML, faqHTML, closeHTML }, e, {
+        proof: proof && site.hasPage(proof) ? proof.url : '', related: relHTML,
+        extra: (e.sample ? sampleHTML(e) : '') + (e.sizesTable ? sizesTableHTML(e) : '') + listHTML(site, e) + agentSetupHTML(e),
+      }) + tail(site, e, null).replace('<script src="../assets/js/le-footer.js" defer></script>', '<script src="../assets/js/le-maker-page.js" defer></script>\n$&');
+  }
+  const it = e.tool && INLINE_TOOLS[e.tool];
+  /* The page's overview: one chip per section that is on this page, in page order. */
+  const jump = [].concat(e.sample ? [['pg-sample-title', 'The format']] : [], e.showcase ? [['pg-sc-0', 'Templates']] : [], e.sizesTable ? [['pg-sizes-title', 'Sizes']] : [],
+    (e.items || []).length ? [['pg-list-title', 'Choose one']] : [], [['pg-does-title', 'What it does'], ['pg-flow-title', 'How it works']], clip ? [['pg-clip-title', 'See it work']] : [], [['pg-vault-title', 'Privacy'], ['pg-faq-title', 'Questions']],
+    related.length || near ? [['pg-rel-title', 'Related']] : []);
+  /* One labelled action at the foot of a phone screen (FEAT_JS). A studio-layout tool keeps its own bottom bar instead. */
+  const stick = it && it.studioLayout ? '' : stickHTML(it ? `<a class="btn btn-gold btn-lg" href="#tool" data-tw-pick>${esc(it.cta)}${svg('arrow')}</a>` : launchEl(e, 'btn btn-gold btn-lg', '../', esc(e.launchLabel) + svg('arrow')));
   return withSection(head(site, e, [page, app, howto, crumbsLD(trail), faqLD(e)].concat(e.showcase ? [showcaseLD(e)] : [])), parent) + `        ${featureHero(site, e, e.tool ? `<div class="k-actions hp-cta">
-              ${INLINE_TOOLS[e.tool].own ? `<a class="btn btn-gold btn-lg" href="../${INLINE_TOOLS[e.tool].own.href}">${esc(INLINE_TOOLS[e.tool].own.label)}${svg('arrow')}</a>` : `<a class="btn btn-gold btn-lg" href="#tool">${esc(INLINE_TOOLS[e.tool].cta)}${svg('arrow')}</a>`}
+              ${INLINE_TOOLS[e.tool].own ? `<a class="btn btn-gold btn-lg" href="../${INLINE_TOOLS[e.tool].own.href}">${esc(INLINE_TOOLS[e.tool].own.label)}${svg('arrow')}</a>` : `<a class="btn btn-gold btn-lg" href="#tool" data-tw-pick>${esc(INLINE_TOOLS[e.tool].cta)}${svg('arrow')}</a>`}
             </div>
               ${alt(launchEl(e, 'pg-ph-link', '../', esc(INLINE_TOOLS[e.tool].studio) + svg('arrow')))}` : `<div class="k-actions hp-cta">
               ${launchEl(e, 'btn btn-gold btn-lg', '../', esc(e.launchLabel) + svg('arrow'))}
             </div>
               ${alt(e.secondary ? `<a class="pg-ph-link" href="../${e.secondary.href}">${esc(e.secondary.label)}${svg('arrow')}</a>` : '')}`)}
         ${toolHTML(e)}${widgetHTML(e)}
-        ${answerHTML(e)}${e.sample ? '\n        ' + sampleHTML(e) : ''}${e.showcase ? '\n        ' + showcaseHTML(e) : ''}${e.sizesTable ? '\n        ' + sizesTableHTML(e) : ''}
+        ${answerHTML(e, jump)}${e.sample ? '\n        ' + sampleHTML(e) : ''}${e.showcase ? '\n        ' + showcaseHTML(e) : ''}${e.sizesTable ? '\n        ' + sizesTableHTML(e) : ''}
         ${listHTML(site, e)}
         <section class="pg-sec pg-does" aria-labelledby="pg-does-title">
           ${sectionHead('pg-does-title', 'What it does', 'What can ' + plain(e.title).replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase()) + ' do?', '')}
-          <ul class="k-grid pg-bal pg-does-list" data-n="${e.does.length}" style="--k-min:250px">
-            ${e.does.map((d, i) => `<li class="k-card"><span class="${icn(i)}" aria-hidden="true">${svg('check')}</span><p>${esc(d)}</p></li>`).join('\n            ')}
+          <ul class="pg-does-list pg-ticks" data-n="${e.does.length}">
+            ${e.does.map((d) => `<li><span class="pg-tk" aria-hidden="true">${svg('check')}</span><p>${esc(d)}</p></li>`).join('\n            ')}
           </ul>
         </section>
         ${flowHTML(e.steps, true)}${agentSetupHTML(e)}
         ${clipHTML(e, clip)}
         ${privacyHTML(site, e, '')}
         ${faqHTML(e)}
-        ${related.length || near ? `<section class="pg-sec pg-rel" aria-labelledby="pg-rel-title">
-          ${sectionHead('pg-rel-title', 'Related', 'What goes well with it?', '')}
-          ${related.length ? `<ul class="k-related pg-bal pg-related" data-n="${related.length}">
-            ${related.map((r, i) => relatedCard(r, '../', i, hrefOf(site, r, '../'))).join('\n            ')}
-          </ul>` : ''}
-          ${near ? `<h3 class="pg-sub">More in ${esc(near.title.charAt(0).toLowerCase() + near.title.slice(1))}</h3>
-          <ul class="pg-pgrid pg-pgrid--sm pg-bal" data-n="${near.items.length}">
-            ${near.items.map((r, i) => pcard(site, r, '../', i)).join('\n            ')}
-          </ul>` : ''}
-          ${hubs.length ? `<p class="pg-also">Part of ${hubs.map((h) => `<a href="../${h.url}">${esc(h.title)}</a>`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.</p>` : ''}
-        </section>` : ''}
-        ${closeHTML(e, cutFor(e), e.tagline + '. It opens in this browser and keeps your files on this device.')}` + tail(site, e, clip);
+        ${relHTML}
+        ${closeHTML(e, cutFor(e), e.tagline + '. It opens in this browser and keeps your files on this device.')}
+        ${stick}` + tail(site, e, clip);
 }
 
 /* ---------- Comparison pages ("<competitor>-alternative/", site.json "comparisons") ----------

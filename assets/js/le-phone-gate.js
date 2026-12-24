@@ -12,7 +12,14 @@
    While it shows, the page under it is inert. A file that is not part of the basic set never holds editing back; one that
    is shows Try again and Start editing anyway. Nothing waits on purpose: the race ends the moment the last file is in.
    What does not fit under the 4 MB rule is asked for right after, in the background (`after` below).
-   API (tests): LE.phoneGate.state() -> { phase, done, total, shown, failed, essentials }, LE.phoneGate.done (a promise). */
+
+   The race is for the first load only ("What this device already has" below). Once a studio's basic set has been in on
+   this device, a later load of that studio (a link into it, a reload, the reload a new version makes, a tab the phone
+   brought back) never shows it and never holds editing: the set comes in the background, with a thin bar at the top of
+   the screen if it has to ask the network. A studio opened after another one shows the race only when its own files are
+   a long first download.
+   API (tests): LE.phoneGate.state() -> { phase, done, total, shown, seen, known, failed, essentials }, LE.phoneGate.done
+   (a promise). window.LE_GATE_LONG_MS: the wait before a second studio's race (1500). */
 (function () {
   'use strict';
   var w = window, d = document, LE = w.LE = w.LE || {};
@@ -24,22 +31,70 @@
   var controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   function abs(u) { try { return new URL(u, location.href).href; } catch (e) { return u; } }
 
+  /* ---------- What this device already has (docs/LOADING.md, "The race is for the first load") ----------
+     Each studio whose basic set has been in once is written down (localStorage, or sessionStorage when that is refused;
+     with neither, every load is a first load). again: this studio has been ready here before. known: some studio has,
+     so the files the studios share are on the device. */
+  var KEY = 'le-gate-ready';
+  function stores() { var a = []; try { if (w.localStorage) a.push(w.localStorage); } catch (e) { /* refused */ } try { if (w.sessionStorage) a.push(w.sessionStorage); } catch (e) { /* refused */ } return a; }
+  function readSeen() {
+    var out = {};
+    stores().forEach(function (st) {
+      try { var j = JSON.parse(st.getItem(KEY) || 'null'); if (j && typeof j === 'object') Object.keys(j).forEach(function (k) { if (j[k]) out[k] = j[k]; }); } catch (e) { /* refused or not ours */ }
+    });
+    return out;
+  }
+  function remember() {
+    var all = readSeen();
+    if (all[KIND]) return;
+    all[KIND] = Date.now();
+    stores().some(function (st) { try { st.setItem(KEY, JSON.stringify(all)); return true; } catch (e) { return false; } });
+  }
+  var SEEN = readSeen(), again = !!SEEN[KIND], known = again || Object.keys(SEEN).length > 0;
+  var LONG = typeof w.LE_GATE_LONG_MS === 'number' ? w.LE_GATE_LONG_MS : 1500;
+
   /* ---------- What each studio needs for its basic edits ----------
      now: the blocking set, asked for once the page's own scripts have run. after: asked for the moment editing starts.
      Sizes (raw, with each page's own files) are held under 4 MB by tests/phone-preload.test.js. */
+  /* Runs fn once nothing is downloading for the editor, nobody has touched it for 5 s and the browser is idle, so it never
+     competes with the first photo or the first edits. */
+  function quietly(fn) {
+    return new Promise(function (ok, no) {
+      var last = performance.now(), evs = ['pointerdown', 'pointermove', 'keydown', 'input', 'change', 'wheel'];
+      function busy() { last = performance.now(); }
+      evs.forEach(function (n) { w.addEventListener(n, busy, { capture: true, passive: true }); });
+      function look() {
+        var M = LE.modules;
+        if (M && M.list().some(function (m) { return m.state === 'loading'; })) busy();
+        if (performance.now() - last < 5000) { setTimeout(look, 500); return; }
+        var go = function (dl) {
+          if (performance.now() - last < 5000 || (dl && dl.timeRemaining() < 8)) { setTimeout(look, 500); return; }
+          evs.forEach(function (n) { w.removeEventListener(n, busy, true); });
+          Promise.resolve().then(fn).then(ok, no);
+        };
+        if (w.requestIdleCallback) w.requestIdleCallback(go); else go();
+      }
+      look();
+    });
+  }
   function mods(ids, essential) { return ids.map(function (id) { return { mod: id, essential: essential }; }); }
   var STUDIOS = {
     /* Open or drop a photo, adjust, filters, crop, text, shapes, undo, download. Crop and undo are in the page itself. */
     design: {
       title: 'Getting the Design Studio ready',
-      expect: 40,
+      expect: 28,
       now: function () {
-        return mods(['color', 'tools', 'ctxmenu', 'pages', 'photo', 'lookslib', 'looks', 'fontlib', 'fontorig', 'textlayouts', 'assets', 'elements', 'export', 'share'])
-          .concat([{ label: 'effects', files: 12, tags: true, url: JS + 'fx/le-fx-gl.js', run: function () { return LE.fxBoot && LE.fxBoot.load(); }, essential: false },
-            { label: 'text font', files: 2, run: function () { return LE.fonts && LE.fonts.load && LE.fonts.load('Plus Jakarta Sans', { weight: 700 }); }, essential: false }]);
+        return mods(['color', 'ctxmenu', 'pages', 'photo', 'lookslib', 'looks', 'fontlib', 'fontorig', 'textlayouts', 'assets', 'elements', 'export'])
+          .concat([{ label: 'text font', files: 2, run: function () { return LE.fonts && LE.fonts.load && LE.fonts.load('Plus Jakarta Sans', { weight: 700 }); }, essential: false }]);
       },
-      /* The rest of what the first selection asks for (collages, backgrounds, template fields, privacy, cut-out). */
-      after: function () { return mods(['collage', 'background', 'shapefill', 'variables', 'privacy', 'cutout'], false); }
+      /* The rest of what the first selection asks for (the studio tools with the Effects panel, collages, backgrounds, template
+         fields, privacy, cut-out) and the share sheet, long before the first download. Then, once nobody has touched it for 5 s, the effect
+         renderer (0.9 MB: the looks in Filters, Expert effects). Whatever needs it sooner asks for it at once itself: a look
+         card keeps its loading shape until then, and a photo with a look is drawn when it is in (le-fx-boot.js). */
+      after: function () {
+        return mods(['tools', 'share', 'collage', 'background', 'shapefill', 'variables', 'privacy', 'cutout'], false)
+          .concat([{ label: 'effects', essential: false, cap: 864e5, run: function () { return quietly(function () { return LE.fxBoot && LE.fxBoot.load(); }); } }]);
+      }
     },
     /* Open, view, edit text, sign, pages, download. Sign and Pages are in the page itself. */
     pdf: {
@@ -182,6 +237,12 @@
     '[data-theme=dark] .le-gate-lane{border-color:rgba(255,255,255,.12)}[data-theme=dark] .le-gate-finish{background:repeating-conic-gradient(#F2F2F3 0 25%,#1C1C1E 0 50%) 0 0/8px 8px}[data-theme=dark] .le-gate-bar{background:rgba(255,255,255,.12)}[data-theme=dark] .le-gate-bar i{background:#60A5FA}' +
     '[data-theme=dark] .le-gate-pet .pt-shadow{fill:#000;opacity:.4}[data-theme=dark] .le-gate button{background:#1C1C1E;color:#F2F2F3;border-color:rgba(255,255,255,.16)}[data-theme=dark] .le-gate button.is-primary{background:#3B82F6;border-color:#3B82F6;color:#0B1020}' +
     '@media (prefers-reduced-motion:reduce){.le-gate,.le-gate-pet,.le-gate-trail,.le-gate-bar i{transition:none}.le-gate-pet>i,.le-gate-pet svg{animation:none}}';
+  /* The cue of a later load that has to ask the network: a thin bar at the top that takes no taps. */
+  var CUE_CSS = '.le-gate-cue{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:3px;z-index:2147483000;pointer-events:none;overflow:hidden;background:rgba(37,99,235,.16);opacity:1;transition:opacity .3s ease}' +
+    '.le-gate-cue.is-out{opacity:0}.le-gate-cue i{display:block;height:100%;width:100%;background:#2563EB;transform-origin:0 50%;transform:scaleX(0);transition:transform .3s ease}' +
+    '.le-gate-cue span{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
+    '[data-theme=dark] .le-gate-cue{background:rgba(96,165,250,.2)}[data-theme=dark] .le-gate-cue i{background:#60A5FA}' +
+    '@media (prefers-reduced-motion:reduce){.le-gate-cue,.le-gate-cue i{transition:none}}';
   /* Our pets, the studio dock's body plan (le-studio-pets.js), drawn small. */
   var PETS = [
     { n: 'Miso the cat', fur: '#F6B66E', dark: '#D9893F', inner: '#FFD9DE', ears: 'cat', tail: 'long' },
@@ -237,9 +298,33 @@
     if (d.body) d.body.inert = true;
     paint();
   }
+  var cue = null;
+  function cueOn() {
+    if (cue || shown || finished || !d.body) return;
+    var st = d.createElement('style');
+    st.textContent = CUE_CSS;
+    var el = d.createElement('div');
+    el.className = 'le-gate-cue';
+    el.id = 'le-gate-cue';
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<span>Getting the rest of the editor ready. You can start editing.</span><i></i>';
+    d.head.appendChild(st);
+    d.documentElement.appendChild(el);
+    cue = { el: el, style: st, fill: el.querySelector('i') };
+    paint();
+  }
+  function cueOff() {
+    if (!cue) return;
+    var c = cue;
+    cue = null;
+    c.fill.style.transform = 'scaleX(1)';
+    c.el.classList.add('is-out');
+    setTimeout(function () { c.el.remove(); c.style.remove(); }, still ? 0 : 320);
+  }
   /* Each pet keeps its own small lead or lag (lane n), all meet at the line at 100 %. */
   var LEAD = [0.06, -0.03, 0.02, -0.06];
   function paint() {
+    if (cue) { var q = counts(); cue.fill.style.transform = 'scaleX(' + (q.total ? Math.min(0.99, q.done / q.total) : 0).toFixed(3) + ')'; }
     if (!ui) return;
     var c = counts(), f = c.total ? c.done / c.total : 0;
     if (phase === 'done') f = 1; else f = Math.min(0.99, f);
@@ -286,6 +371,9 @@
     counting = false;
     if (mo) mo.disconnect();
     if (d.body) d.body.inert = false;
+    /* The whole basic set is in: from now on this studio is not a first load on this device. */
+    if (!skipped && !failedJobs().length) remember();
+    cueOff();
     if (ui) {
       paint();
       ui.root.classList.add('is-done');
@@ -304,7 +392,9 @@
   function go() {
     runAll(jobs).then(function () {
       if (finished) return;
-      if (failedJobs().length) showError(); else finish(false);
+      /* No race on screen and none coming: the editor is in use, so a failed file never puts a screen over it. The tool
+         that needs the file asks again when it is opened, with its own Try again (le-load.js). */
+      if (failedJobs().length && !(quiet && !shown)) showError(); else finish(false);
     });
   }
   function start() {
@@ -312,6 +402,9 @@
     try { after = (S.after() || []).filter(Boolean); } catch (e) { after = []; }
     jobs.forEach(function (j) { j.essential = j.essential !== false; });
     started = true;
+    /* A studio opened after another one: the shared files are here, so only a long download of its own shows the race.
+       The wait starts now, when the page's own scripts have run and the set is asked for. */
+    if (known && !again) setTimeout(later, LONG);
     if (controlled) {
       var M = LE.modules, urls = [];
       jobs.forEach(function (j) {
@@ -333,7 +426,8 @@
     Promise.all(urls.map(function (u) { return caches.match(u, { ignoreSearch: true }).then(function (r) { return !!r; }, function () { return false; }); }))
       .then(function (a) { local = a.every(Boolean); if (local && !shown) quiet = true; }, function () { local = false; });
   }
-  var quiet = false;
+  /* quiet: no race on this load. A studio that has been ready on this device before starts that way. */
+  var quiet = again;
   function later() {
     if (finished || quiet) return;
     if (local === null) { setTimeout(later, 150); return; }
@@ -341,7 +435,16 @@
     if (d.body) show();
     else d.addEventListener('DOMContentLoaded', show);
   }
-  setTimeout(later, controlled ? 700 : 120);
+  /* A later load that is still asking the network after 700 ms says so with the thin bar; files the worker keeps need none. */
+  function cueLater() {
+    if (finished || shown) return;
+    if (local === null) { setTimeout(cueLater, 150); return; }
+    if (local) return;
+    if (d.body) cueOn();
+    else d.addEventListener('DOMContentLoaded', cueOn);
+  }
+  if (again) setTimeout(cueLater, 700);
+  else if (!known) setTimeout(later, controlled ? 700 : 120);
   /* The studio's list needs the page's own scripts, deferred ones included. readyState is already "interactive" before
      deferred scripts run, so it does not say they have: the navigation entry's DOMContentLoaded end does. */
   function dclDone() {
@@ -357,6 +460,6 @@
 
   LE.phoneGate = {
     done: donePromise,
-    state: function () { var c = counts(); return { phase: phase, done: c.done, total: c.total, shown: shown, at: doneAt, controlled: controlled, local: local, kind: KIND, failed: jobs.concat(after).filter(function (j) { return j.err; }).map(function (j) { return j.label || j.mod; }), essentials: jobs.map(function (j) { return j.mod || j.label; }), after: after.map(function (j) { return j.mod || j.label; }) }; }
+    state: function () { var c = counts(); return { phase: phase, done: c.done, total: c.total, shown: shown, seen: again, known: known, at: doneAt, controlled: controlled, local: local, kind: KIND, failed: jobs.concat(after).filter(function (j) { return j.err; }).map(function (j) { return j.label || j.mod; }), essentials: jobs.map(function (j) { return j.mod || j.label; }), after: after.map(function (j) { return j.mod || j.label; }) }; }
   };
 })();

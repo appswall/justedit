@@ -46,7 +46,7 @@
   }
   /* app.js filters on the same events; read its result once it has run, whichever listener came first. */
   var later = function () { setTimeout(sync, 0); };
-  if (input) input.addEventListener('input', later);
+  if (input) { input.addEventListener('input', later); input.addEventListener('le-dir', later); }   /* le-dir: the site's index arrived and filtered again */
   chips.forEach(function (c) { c.addEventListener('click', later); });
   doc.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href="#find"]');

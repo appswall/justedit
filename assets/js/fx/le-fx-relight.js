@@ -54,7 +54,10 @@
       var here = (document.currentScript && document.currentScript.src) || '';
       var base = here ? new URL('../le-maps.js', here).href : null;
       if (!base) return;
-      var s = document.createElement('script'); s.src = base; s.async = true; document.head.appendChild(s);
+      var gate = LE.phoneGate, late = !!(gate && gate.done && gate.state && gate.state().phase === 'loading');
+      var add = function () { if (LE.maps) return; var s = document.createElement('script'); s.src = base; s.async = true; if (late) s.onload = function () { if (FX.touch) FX.touch(); }; document.head.appendChild(s); };
+      /* On a phone's first load it waits until editing has started: only a photo that already has a map needs it (docs/LOADING.md, "Phones"). */
+      if (late) gate.done.then(add, add); else add();
     } catch (e) { /* the pack works without it */ }
   })();
 

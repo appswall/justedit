@@ -146,6 +146,9 @@ cases['PDF Studio and site icons get names (renderers and the tagger)'] = async 
 cases['phone: a tap plays the gesture; no sideways scroll'] = async ({ browser, base, h }) => {
   const page = await h.studioWithSample(browser, base, 'phone');
   await motionReady(page);
+  /* nothing selected: on a phone a selection swaps the tabs for the object's toolbar */
+  await page.evaluate(() => window.LEStudio.scene.select([]));
+  await page.waitForTimeout(400);
   const b = page.locator('.sx-tabs .sx-rail-btn').first();
   const name = await b.evaluate((x) => x.querySelector('svg').getAttribute('data-icon'));
   h.assert(!!name, 'tab icons named');

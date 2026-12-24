@@ -126,11 +126,12 @@
   var customSize = null;   /* Design → Resize custom form: { key: project id, w, h, lock } */
   function renderSizes(c, body) {
     if (needProject(c, body)) return;
+    c.size.ready(true).catch(function () {});   /* a size pressed before it is here waits for it */
     var d = c.doc();
     var st = c.studio();
     var opts = c.size.opts();
     var base = c.baseLayer();
-    var orig = st.originalSize;
+    var orig = c.size.original ? c.size.original() : st.originalSize;
     var head = c.h('<div class="sx-cur-size"><div><span class="sx-eyebrow">Current page</span><strong>' + d.width + ' × ' + d.height + ' px</strong>' + (orig ? '<small>Original ' + orig.w + ' × ' + orig.h + '</small>' : '') + '</div></div>');
     head.appendChild(btn(c, 'Reset to original', 'reset', 'btn btn-ghost btn-sm', function () { c.size.reset(); }));
     var how = hp(c.ui.section('How content adapts'), 'resize.adapt');
@@ -169,7 +170,7 @@
           if (e.pointerType === 'touch' || !window.matchMedia('(hover: hover)').matches) return;
           if (pinned) return;
           clearTimeout(hoverT);
-          hoverT = setTimeout(function () { c.size.preview(s.w, s.h, s.name); }, 220);
+          hoverT = setTimeout(function () { if (LE.resize) c.size.preview(s.w, s.h, s.name); }, 220);   /* a hover never takes the place of a press that waits */
         });
         b.addEventListener('mouseleave', function () {
           clearTimeout(hoverT);
@@ -935,7 +936,7 @@
     { id: 'mockup', name: 'Mockup studio', desc: 'Your design on a laptop, phone or poster', icon: ['image'], run: function (c) { c.cmd('mockupLab'); }, words: 'mockup mock-up device laptop phone tablet monitor poster business card scene frame screenshot present showcase' },
     { id: 'wordart', name: 'Word art studio', desc: 'Brush, neon, 3D, foil and six more styles', icon: ['text', 'sparkle'], run: function (c) { c.cmd('wordArt'); }, words: 'word art wordart text effect lettering typography fancy title headline generator' },
     { id: 'rebus-designer', name: 'Rebus designer', desc: 'Make posters and picture puzzles with suggested icons', icon: ['text', 'sparkle'], run: function (c) { c.cmd('wordArt:rebus'); }, words: 'rebus maker poster designer collage editorial type mixed fonts image letters shape riddle icons withicons position puzzles' },
-    { id: 'pattern', name: 'Pattern maker', desc: 'A seamless pattern from icons', icon: ['sparkle'], run: function (c) { c.cmd('patternMaker'); }, words: 'pattern maker repeat seamless tile wallpaper motif background generator' },
+    { id: 'pattern', name: 'Pattern maker', desc: 'A seamless pattern from icons', icon: ['sparkle'], run: function (c) { c.cmd('patternMaker'); }, words: 'pattern maker studio repeat seamless tile wallpaper motif background generator stripes polka dots gingham' },
     { id: 'gradient', name: 'Gradient backgrounds', desc: 'Linear, radial and mesh gradients', icon: ['palette'], run: function (c) { c.openPanel('background', { tab: 'gradients' }); }, words: 'gradient mesh background generator colour blend ombre' },
     { id: 'waves', name: 'Waves and shapes', desc: 'Waves, layered peaks and blobs', icon: ['waves', 'sparkle'], run: function (c) { c.openPanel('generate'); }, words: 'waves wave layered peaks blob generator background divider svg' },
     { id: 'blobs', name: 'Blurry blobs', desc: 'Soft glows, grain and fluid shapes', icon: ['sparkle'], run: function (c) { c.openPanel('blobs'); }, words: 'blurry blob glow grain grainy fluid aura orb generator background' },

@@ -12,6 +12,60 @@ const openFolds = (page) => page.evaluate(() => { let s = {}; try { s = JSON.par
 const img = async (page, h) => (await h.layers(page)).find((l) => l.type === 'image');
 const state = (page) => page.evaluate(() => ({ project: window.LEStudio.S.project && { active: window.LEStudio.S.project.activePage, n: window.LEStudio.S.project.pages.length }, tool: window.LEStudio.scene.tool(), crop: !!window.LEStudio.scene._crop }));
 
+/* ---------- Auto ---------- */
+cases['Auto fixes what is wrong and nothing else: white stays white, dark opens up, yellow light is halved, a good photo is left alone; a second tap puts it back'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/', 'phone');
+  await page.waitForFunction(() => window.LEStudio && window.LEStudio.scene);
+  /* a picture drawn from a rule, opened as a photo; then Auto by its button, and the photo as it is drawn */
+  const auto = async (kind) => {
+    await page.evaluate(async (k) => {
+      const c = document.createElement('canvas'); c.width = 600; c.height = 450;
+      const x = c.getContext('2d'), id = x.createImageData(600, 450), d = id.data;
+      for (let i = 0; i < 270000; i++) {
+        const X = i % 600, Y = (i / 600) | 0, t = X / 599, n = ((i * 7919) % 23) - 11, s = ((X >> 5) + (Y >> 5)) % 3;
+        let v = 18 + t * 222 + n, r = v + (s === 0 ? 34 : -12), g = v + (s === 1 ? 26 : -8), b = v + (s === 2 ? 34 : -12);
+        if (k === 'white' && !(X > 200 && X < 400 && Y > 120 && Y < 330)) r = g = b = 255;
+        if (k === 'dark') { r *= 0.45; g *= 0.45; b *= 0.45; }
+        if (k === 'yellow') { r *= 1; g *= 0.92; b *= 0.55; }
+        d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
+      }
+      x.putImageData(id, 0, 0);
+      const f = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+      await window.LEStudio.newFromPhoto(new File([f], k + '.png', { type: 'image/png' }));
+      window.LEStudio.openPanel('photo');
+    }, kind);
+    const btn = page.locator('#sx-panel [data-id="auto"]');
+    await btn.waitFor();
+    const look = () => page.evaluate(async () => {
+      const S = window.LEStudio, l = S.targetImage(), c = await S.scene.render(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let sum = 0, clip = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) { sum += d[i] + d[i + 1] + d[i + 2]; if (Math.max(d[i], d[i + 1], d[i + 2]) > 254) clip++; n++; }
+      return { a: l.adjust || {}, undo: S.S.canUndo, corner: Math.min(d[40 * 4], d[41 * 4 + 1], d[42 * 4 + 2]), mean: sum / n / 3, clip: clip / n };
+    });
+    const before = await look();
+    await btn.tap();
+    await page.waitForTimeout(250);
+    return { before, after: await look(), said: await page.textContent('#sx-toast'), on: await btn.getAttribute('aria-pressed'), btn, look };
+  };
+  const w = await auto('white');
+  h.assert(w.after.corner >= 250, 'the white backdrop stays white: ' + JSON.stringify(w.after));
+  const good = await auto('good');
+  h.assert(/already looks good/.test(good.said) && !good.after.undo && good.on === 'false', 'nothing to fix, nothing done: ' + JSON.stringify(good.after) + good.said);
+  const y = await auto('yellow');
+  h.assert(y.after.a.warmth < 0 && /less yellow/.test(y.said), 'less yellow: ' + JSON.stringify(y.after.a) + y.said);
+  const dark = await auto('dark');
+  h.assert(dark.before.mean < 70 && dark.after.mean > dark.before.mean + 8 && dark.after.clip - dark.before.clip <= 0.01, 'brighter, not burnt: ' + JSON.stringify([dark.before, dark.after]));
+  h.assert(dark.on === 'true' && /brighter/.test(dark.said) && !('sharpness' in dark.after.a), dark.said);
+  await dark.btn.tap();
+  await page.waitForTimeout(250);
+  const back = await dark.look();
+  h.assert(Math.abs(back.mean - dark.before.mean) < 0.5 && Object.values(back.a).every((v) => v == null || v === 0) && (await dark.btn.getAttribute('aria-pressed')) === 'false', 'off again: ' + JSON.stringify(back));
+  await page.evaluate(() => window.LEStudio.scene.undo());
+  await page.waitForTimeout(200);
+  h.assert((await dark.look()).a.exposure > 0, 'each tap is one undo step');
+  h.assert.noErrors(page);
+};
+
 /* ---------- crop, flip ---------- */
 cases['crop: toolbar button enters crop mode, a corner drag shrinks the crop, Enter applies it'] = async ({ browser, base, h }) => {
   const page = await photoPage(browser, base, h);
@@ -66,10 +120,10 @@ cases['flip horizontal / vertical and rotate 90 from the Flip menu'] = async ({ 
   h.assert.equal((await img(page, h)).flipY, true, 'flipY');
   await page.click('#sx-tool [data-cmd=flipMenu]');
   await page.click('#sx-pop [data-cmd=rot90]');
-  h.assert.equal((await img(page, h)).rotation, 90, 'rotate 90');
+  await page.waitForFunction(() => window.LEStudio.scene.layers()[0].rotation === 90);
   await page.click('#sx-tool [data-cmd=flipMenu]');
-  await page.click('#sx-pop [data-cmd=flipH]');
-  h.assert.equal((await img(page, h)).flipX, false, 'flip toggles back');
+  await page.click('#sx-pop [data-cmd=flipV]');
+  h.assert.equal((await img(page, h)).flipX, false, 'on its side, Flip vertical mirrors what is seen up and down: it takes the first flip back');
 };
 
 /* ---------- adjust, filters, effects ---------- */

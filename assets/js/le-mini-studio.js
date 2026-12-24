@@ -68,6 +68,7 @@
     pdf: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 13h5M10 17h5"/>',
     pics: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-4 3 2 3-3 3 3"/>',
     file: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',
+    share: '<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.500 21h9a2.500 2.500 0 0 0 2.500-2.500V12"/>',
     open: '<path d="M4 7h6l2 2h8v10H4z"/>',
     studio: '<path d="M5 4h9l5 5v11H5z"/><path d="M9 14h6M12 11v6"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
@@ -674,8 +675,13 @@
     }
     var picsItem = item('pictures', 'pics', 'Download pictures', 'A PNG picture of each page');
     var fileIn = h('input', { type: 'file', accept: '.json,application/json', hidden: true, tabindex: '-1', 'aria-hidden': 'true', class: 'ms-file' });
+    /* Share comes first on a touch device that can hand files to another app; elsewhere there is no Share item */
+    var canShare = (function () {
+      try { return !!(navigator.share && navigator.canShare && global.matchMedia('(any-pointer: coarse)').matches && navigator.canShare({ files: [new File(['x'], 'pages.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; }
+    })();
     var dlMenu = h('div', { class: 'ms-menu ms-menu-dl', role: 'menu', 'aria-label': 'Download and print', hidden: true }, [
-      item('print', 'print', 'Print', 'Print, or save as a PDF with sharp text', true),
+      canShare ? item('share', 'share', 'Share', 'Send to WhatsApp, Mail or another app', true) : null,
+      item('print', 'print', 'Print', 'Print, or save as a PDF with sharp text', !canShare),
       item('pdf', 'pdf', 'Download PDF', 'Every page as a picture, in one PDF file'),
       picsItem,
       opts.embed ? null : item('pdfstudio', 'studio', 'Open in the PDF Studio', 'Add page numbers, merge with other files or sign'),
@@ -951,6 +957,18 @@
       var room = stage.clientWidth - (narrow() ? 24 : 56);
       return clamp(room / (pp.w * PX), 0.1, 1.6);
     }
+    /* A phone on its side: the page on the left, the panel or the wizard on the right (mini-studio.css has the same rule).
+       The width keeps an upright phone whose keyboard is up out of it. */
+    var SIDEWAYS = '(min-width: 560px) and (max-width: 979px) and (max-height: 500px) and (orientation: landscape)';
+    var sideMq = global.matchMedia ? global.matchMedia(SIDEWAYS) : null;
+    function sideways() { return !!(sideMq && sideMq.matches); }
+    /* the first-visit offer sits above the pages; on a phone on its side it is the first thing of the right column */
+    function placeOffer() {
+      if (sideways()) { if (offer.parentNode !== root) root.insertBefore(offer, tabs.nextSibling); }
+      else if (offer.parentNode !== stage) stage.insertBefore(offer, stage.firstChild);
+    }
+    if (sideMq && sideMq.addEventListener) sideMq.addEventListener('change', placeOffer);
+    placeOffer();
     function narrow() { return !!(global.matchMedia && global.matchMedia('(max-width: 979px)').matches); }
     function layout(keep) {
       var pp = paper0(), w = pp.w * PX, hgt = pp.h * PX, ratio = stage.scrollHeight > stage.clientHeight ? stage.scrollTop / stage.scrollHeight : 0;
@@ -1062,7 +1080,7 @@
         }
       }
       emit();
-      if (!tipped && !opts.embed && pagesBox.querySelector('[data-ed]')) {
+      if (!tipped && !opts.embed && !sideways() && pagesBox.querySelector('[data-ed]')) {
         tipped = true;
         if (!store('le-mini-tip-ed')) { store('le-mini-tip-ed', 1); say(narrow() ? 'Tip: tap any text on the page to change it.' : 'Tip: click any text on the page to change it.', { keep: true }); statusTimer = setTimeout(function () { say(''); }, 7000); }
       }
@@ -1698,30 +1716,32 @@
         return false;
       });
     }
-    function eachPage(fn) {
-      var pages = last.pages, job = rasterJob(pages), p = Promise.resolve();
+    /* One page at a time: drawn, used, and its picture's memory given back before the next. o: { step(text), stopped() } */
+    function eachPage(fn, o) {
+      var pages = last.pages, job = rasterJob(pages), p = Promise.resolve(), step = (o && o.step) || function (t) { say(t, { keep: true }); };
       pages.forEach(function (pg, i) {
-        p = p.then(function () { say('Preparing page ' + (i + 1) + ' of ' + pages.length, { keep: true }); return delay(0); })
+        p = p.then(function () { if (o && o.stopped()) throw STOP; step('Preparing page ' + (i + 1) + ' of ' + pages.length); return delay(0); })
           .then(function () { return raster(pg, last.paper, DPI / 96, job, M.root); })
-          .then(function (cv) { return fn(cv, i, pg); });
+          .then(function (cv) { return Promise.resolve(o && o.stopped() ? null : fn(cv, i, pg)).then(function () { cv.width = cv.height = 0; }); });
       });
       return p;
     }
-    function makePdf() {
+    var STOP = new Error('Stopped');
+    function makePdf(o) {
       return need(M.root + 'assets/vendor/pdf-lib.min.js', function () { return !!global.PDFLib; }).then(function () { return global.PDFLib.PDFDocument.create(); }).then(function (pdf) {
         var pp = last.paper, w = pp.w * 72 / 25.4, hgt = pp.h * 72 / 25.4;
         pdf.setTitle(title()); pdf.setCreator('JustEdit'); pdf.setProducer('JustEdit');
         return eachPage(function (cv) {
           return canvasBlob(cv, 'image/jpeg', 0.94).then(function (b) { return b.arrayBuffer(); }).then(function (buf) { return pdf.embedJpg(buf); })
             .then(function (im) { pdf.addPage([w, hgt]).drawImage(im, { x: 0, y: 0, width: w, height: hgt }); });
-        }).then(function () { say('Putting the PDF together', { keep: true }); return pdf.save(); });
+        }, o).then(function () { if (o) o.step('Putting the PDF together'); else say('Putting the PDF together', { keep: true }); return pdf.save(); });
       }).then(function (bytes) { return new Blob([bytes], { type: 'application/pdf' }); });
     }
-    function makePictures() {
+    function makePictures(o) {
       var out = [], n = last.pages.length, base = title();
       return eachPage(function (cv, i) {
         return canvasBlob(cv, 'image/png').then(function (b) { out.push({ name: n > 1 ? base + ' page ' + (i < 9 && n > 9 ? '0' : '') + (i + 1) + '.png' : base + '.png', blob: b }); });
-      }).then(function () { return out; });
+      }, o).then(function () { return out; });
     }
     function printBox(on) {
       var old = doc.getElementById('ms-printbox');
@@ -1758,6 +1778,40 @@
           }).then(function (blob) { download(blob, title() + '.zip'); return list; });
         });
       }, 'Saved to Downloads');
+    }
+    /* Share: PDF or Pictures (up to ten pages), a small sheet with the progress and Cancel while the pages are drawn, then
+       LE.share (le-share.js, fetched on this tap): the system's share sheet, or "Your file is ready" when the browser asks
+       for a fresh tap. */
+    function doShare() {
+      if (working || !def) return Promise.resolve(false);
+      return flush().then(function () {
+        var n = last.pages.length;
+        if (n > 10) return shareAs('pdf');
+        return new Promise(function (res) {
+          pickMenu(dlB, { host: root, title: 'Share as', onPick: function (v) { res(shareAs(v)); }, options: [
+            { value: 'pdf', label: 'PDF', note: n > 1 ? 'All ' + n + ' pages in one file' : 'One file, ready to print', node: visualNode({ icon: 'pdf' }) },
+            { value: 'pictures', label: n > 1 ? 'Pictures' : 'Picture', note: n > 1 ? 'One picture for each page' : 'Opens in the chat itself', node: visualNode({ icon: 'pics' }) }] });
+        });
+      });
+    }
+    function shareAs(kind) {
+      var stop = false, box = null, line = h('p', { class: 'ms-prep-t', role: 'status', text: 'One moment' });
+      var o = { stopped: function () { return stop || dead; }, step: function (t) { line.textContent = t; } };
+      var mod = Promise.all([M.ensureCss('assets/css/le-share.css'), need(M.root + 'assets/js/le-share.js', function () { return !!(LE.share && LE.share.send); })]);
+      mod.catch(noop); /* reported below, when it is needed */
+      return Promise.resolve(M.ensureCss('assets/css/mini-shell.css')).then(function () {
+        box = dialog({ host: root, title: 'Getting it ready to share', cls: 'ms-prep', closeLabel: 'Cancel', onClose: function (v) { if (v !== 'done') stop = true; } });
+        box.body.appendChild(line);
+        return run(function () {
+          return (kind === 'pictures' ? makePictures(o) : makePdf(o).then(function (b) { return [{ blob: b, name: title() + '.pdf' }]; }))
+            .then(function (list) { return mod.then(function () { return o.stopped() ? null : list; }); })
+            .catch(function (e) { if (e === STOP) return null; throw e; });
+        });
+      }).then(function (list) {
+        box.close('done');
+        if (!list) { if (stop) say('Stopped. Nothing was shared.'); return 'cancelled'; }
+        return LE.share.send(list, { title: title(), zipName: title(), say: function (m) { say(m, { done: true }); }, download: download });
+      });
     }
     function fileData() { var d = { kind: 'lemini', app: id, v: 1, spec: clone(spec) }; if (extras.length) d.extras = clone(extras); return d; }
     function doSaveFile() {
@@ -1818,7 +1872,8 @@
       var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
       var act = b.getAttribute('data-act');
       openMenu(dlB, dlMenu, false); dlB.focus();
-      if (act === 'print') doPrint();
+      if (act === 'share') doShare();
+      else if (act === 'print') doPrint();
       else if (act === 'pdf') doPdf();
       else if (act === 'pictures') doPictures();
       else if (act === 'pdfstudio') toPdfStudio();
@@ -2148,6 +2203,23 @@
       if (kb) root.style.setProperty('--ms-vh', Math.round(vv.height) + 'px'); else root.style.removeProperty('--ms-vh');
     }
     if (vv) vv.addEventListener('resize', onViewport);
+    /* The phone's Back key (le-back.js) closes the top thing here instead of leaving; the wizard keeps its answers. */
+    var offBack = null;
+    if (!opts.embed && global.matchMedia && (narrow() || global.matchMedia('(pointer: coarse)').matches)) {
+      need(M.root + 'assets/js/le-back.js', function () { return !!LE.back; }).then(function () {
+        if (dead) return;
+        offBack = LE.back.add({ top: function () {
+          var esc = function () { doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+          var m = menus.filter(function (p) { return !p[1].hidden; })[0];
+          if (layers.length) return ['layer ' + layers.length, esc];
+          if (m) return ['menu', function () { openMenu(m[0], m[1], false); }];
+          if (editing) return ['typing', function () { endEdit(true); }];
+          if (narrow() && root.classList.contains('is-full')) return ['full page', function () { fullB.click(); }];
+          if (wizard) return ['wizard', closeWizard];
+          return null;
+        } });
+      }).catch(noop);   /* Back leaves, as it always did */
+    }
     fullB.addEventListener('click', function () {
       var on = !root.classList.contains('is-full');
       root.classList.toggle('is-full', on);
@@ -2170,7 +2242,7 @@
       addView: function (v) { views.push(v); buildSettings(); return v; },
       dropView: function (v) { var i = views.indexOf(v); if (i >= 0) { views.splice(i, 1); } },
       useTemplate: useTemplate, title: function () { return title(); },
-      out: { print: function () { return doPrint(); }, pdf: function () { return doPdf(); }, pictures: function () { return doPictures(); }, save: function () { saveB.click(); } },
+      out: { share: canShare ? function () { return doShare(); } : null, print: function () { return doPrint(); }, pdf: function () { return doPdf(); }, pictures: function () { return doPictures(); }, save: function () { saveB.click(); } },
       part: part, working: function () { return working; },
       on: function (fn) { subs.push(fn); return function () { var i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); }; }
     };
@@ -2207,7 +2279,7 @@
       else if (want && def.templates.some(function (t) { return t.id === want; })) {
         spec = M.templateSpec(def, want); tpl = want;
         if (kept && kept.spec) undo.push({ spec: M.clean(def, kept.spec), tpl: kept.tpl || first });
-        try { q.delete('template'); var qs = q.toString(); global.history.replaceState(null, '', global.location.pathname + (qs ? '?' + qs : '') + global.location.hash); } catch (e) { /* the link stays as it is */ }
+        try { q.delete('template'); var qs = q.toString(); global.history.replaceState(global.history.state, '', global.location.pathname + (qs ? '?' + qs : '') + global.location.hash); } catch (e) { /* the link stays as it is */ }
       } else if (kept && kept.spec && typeof kept.spec === 'object') { spec = M.clean(def, kept.spec); tpl = def.templates.some(function (t) { return t.id === kept.tpl; }) ? kept.tpl : first; setTab('settings'); }
       else {
         /* a first visit: the first template, filled from the school profile when there is one, and the offer of the wizard */
@@ -2247,15 +2319,17 @@
       part: part,
       setTemplate: function (tid) { if (!def) return ready.then(function () { return api.setTemplate(tid); }); useTemplate(tid, true); return flush().then(function () { return clone(spec); }); },
       undo: doUndo, redo: doRedo, zoom: setZoom, flush: flush,
-      pdf: function () { return flush().then(makePdf).then(function (b) { say(''); return b; }); },
+      pdf: function () { return flush().then(function () { return makePdf(); }).then(function (b) { say(''); return b; }); },
       picture: picture,
       file: fileData, openFile: openData,
       destroy: function () {
         endEdit(true);
         if (wizard) closeWizard();
         dead = true;
+        if (offBack) offBack();
         persistNow();
         if (vv) vv.removeEventListener('resize', onViewport);
+        if (sideMq && sideMq.removeEventListener) sideMq.removeEventListener('change', placeOffer);
         if (Els) Els.destroy();
         clearTimeout(drawTimer); clearTimeout(statusTimer); clearTimeout(thumbWait);
         doc.removeEventListener('keydown', onKey); doc.removeEventListener('pointerdown', onDocDown, true);

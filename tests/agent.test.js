@@ -33,13 +33,37 @@ const tinyPng = (page, color) => page.evaluate((c) => { const cv = document.crea
 
 cases['help() describes every method, operation and error code; version and protocol'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base, h);
-  const r = await api(page, () => ({ help: LEAgent.help(), version: LEAgent.version, protocol: LEAgent.protocol, codes: LEAgent.codes }));
+  const r = await api(page, () => ({ help: LEAgent.help({ all: true }), version: LEAgent.version, protocol: LEAgent.protocol, codes: LEAgent.codes }));
   h.assert.equal(r.protocol, 1);
   h.assert(/^\d+\.\d+\.\d+$/.test(r.version), 'version');
   ['add', 'update', 'remove', 'reorder', 'group', 'ungroup', 'align', 'distribute', 'page.add', 'page.remove', 'page.resize', 'page.background', 'page.select', 'select', 'replace', 'make', 'recipe', 'collage', 'text.replace', 'image.fill'].forEach((op) => h.assert(r.help.operations[op], 'help is missing operation ' + op));
   ['invalid', 'conflict', 'interrupted', 'paused', 'no-session', 'consent', 'unsupported', 'too-large'].forEach((c) => { h.assert(r.help.errors[c], 'help is missing code ' + c); h.assert(r.codes.indexOf(c) >= 0, 'codes ' + c); });
   h.assert(r.help.happyPath.length >= 5 && r.help.channels.console && r.help.channels.headless && r.help.docs.guide, 'help sections');
   h.assert(JSON.stringify(r.help).length < 40000, 'help stays compact');
+  h.assert.noErrors(page);
+};
+
+/* An agent pays for every character it reads: the default answers are names, one subject at a time gives the rest. */
+cases['help() is short; help("make") and help("cutout") give one subject; makers list as one line each'] = async ({ browser, base, h }) => {
+  const page = await studio(browser, base, h);
+  const r = await api(page, async () => {
+    const short = LEAgent.help(), all = LEAgent.help({ all: true }), cut = LEAgent.help('cutout'), makers = await LEAgent.catalog('makers');
+    return { short, size: JSON.stringify(short).length, allSize: JSON.stringify(all).length, ops: LEAgent.ops, methods: Object.keys(all.methods).map((m) => m.split('(')[0]),
+      make: LEAgent.help('make'), cut: Object.keys(cut.operations || {}), begin: LEAgent.help('begin'), layers: LEAgent.help('layers'), nope: LEAgent.help('mkae'), cmd: await LEAgent.command({ op: 'help', topic: 'make' }),
+      makers, makersSize: JSON.stringify(makers).length, menu: await LEAgent.catalog('makers', 'menu'), gen: JSON.stringify(await LEAgent.catalog('shapegen')).length, genOne: await LEAgent.catalog('shapegen', 'tiles') };
+  });
+  h.assert(r.size < 6000 && r.allSize > r.size * 3, 'help() is ' + r.size + ' characters, all of it ' + r.allSize);
+  const names = Object.values(r.short.operations).join(' ').split(' ');
+  h.assert.equal(r.ops.filter((o) => !names.includes(o)).join(), '', 'every operation is named');
+  h.assert.equal(r.methods.filter((m) => r.short.methods.indexOf(m) < 0).join(), '', 'every method is named');
+  h.assert(r.short.firstSteps.length === 5 && /help\("make"\)/.test(r.short.more), 'first steps, and where the rest is');
+  h.assert(r.make.ok && r.make.operations.make.example.maker && r.cmd.operations.make, 'help("make"), also as a command');
+  h.assert.equal(r.ops.filter((o) => /^cutout\.|^image\.cutout$|^text\.behind$/.test(o) && !r.cut.includes(o)).join(), '', 'every cut-out operation: ' + r.cut);
+  h.assert(Object.keys(r.begin.methods).length === 1 && r.layers.layers.text, 'a method, a section');
+  h.assert(r.nope.ok === false && /Did you mean “make”/.test(r.nope.message), 'a typo: ' + JSON.stringify(r.nope));
+  h.assert(r.makersSize < 9000 && r.makers.total === r.makers.items.length && r.makers.items.every((m) => m.id && m.summary && Array.isArray(m.required) && !m.inputs), 'makers in short: ' + r.makersSize);
+  h.assert(r.menu.items[0].id === 'menu' && r.menu.items[0].inputs.some((i) => i.key === 'business' && i.required) && r.menu.also.includes('receipt'), 'an exact id answers the whole form, and names the other matches: ' + JSON.stringify(r.menu.also));
+  h.assert(r.gen < 9000 && r.genOne.families[0].params.length > 0, 'shape generator: ' + r.gen);
   h.assert.noErrors(page);
 };
 
@@ -212,7 +236,7 @@ cases['find, catalog and check behave; check fixes clear the problems'] = async 
   h.assert.equal(f3.layers.map((l) => l.id).join(), 'small');
   const cat = await api(page, async () => ({
     fonts: await LEAgent.catalog('fonts'), serif: await LEAgent.catalog('fonts', 'serif'), icons: await LEAgent.catalog('icons', 'star', { limit: 5 }),
-    shapes: await LEAgent.catalog('shapes'), recipes: await LEAgent.catalog('recipes', 'golden'), makers: await LEAgent.catalog('makers'),
+    shapes: await LEAgent.catalog('shapes'), recipes: await LEAgent.catalog('recipes', 'golden'), makers: await LEAgent.catalog('makers', '', { detail: true }),
     layouts: await LEAgent.catalog('collages', '4'), sizes: await LEAgent.catalog('sizes', 'story'), bad: await LEAgent.catalog('rockets')
   }));
   h.assert(cat.fonts.total >= 40 && cat.serif.items.length >= 5, 'fonts');
@@ -327,7 +351,7 @@ cases['Stop cancels the queue; the next call is interrupted with a fresh state']
   await page.click('.sxa-bar [data-act="pause"]');
   const q = page.evaluate(() => LEAgent.apply([{ op: 'update', id: 'title', set: { text: 'Never' } }]));
   await q;
-  await page.click('.sxa-bar .sxa-wide-only[data-act="stop"]');
+  await page.click('.sxa-bar [data-act="stop"]');
   const res = await api(page, (id) => LEAgent.result(id), (await q).batch);
   h.assert(!res.ok && res.code === 'interrupted', 'queued batch interrupted: ' + JSON.stringify(res).slice(0, 200));
   const next = await api(page, () => LEAgent.apply([BG]));
@@ -451,7 +475,7 @@ cases['console channel: click, type and read give the same results as the API'] 
   };
   h.assert.equal(await page.getByRole('log').count(), 1, 'one role=log region');
   const help = await run('{"op":"help"}');
-  h.assert(help.operations && help.operations.add, 'help over the console');
+  h.assert(help.operations && /\badd\b/.test(help.operations.layers), 'help over the console');
   const b = await run('{"op":"begin","name":"Console agent","task":"Type only"}');
   h.assert(b.ok && b.session.name === 'Console agent', 'begin over the console');
   await page.evaluate(() => LEAgent._person.setSpeed('instant'));
@@ -639,6 +663,62 @@ cases['phone: banner fits 360 px with 44 px targets, no sideways scroll, panel t
   h.assert.noErrors(page);
 };
 
+cases['the banner says its buttons in words at every width, and ends with Keep and Undo all'] = async ({ browser, base, h }) => {
+  const page = await session(browser, base, h, 'small');
+  h.assert(!/is editing/.test(await page.evaluate(() => [...document.querySelectorAll('[role="status"], .toast, .le-toast')].filter((e) => !e.closest('.sxa-bar')).map((e) => e.textContent).join(' '))), 'no toast repeats the banner on a phone');
+  await api(page, () => LEAgent.apply([BG]));
+  const first = JSON.stringify(await layersOf(page));
+  const look = () => page.evaluate(() => {
+    const bar = document.querySelector('.sxa-bar'), box = bar.getBoundingClientRect(), stage = document.querySelector('.sx-stage').getBoundingClientRect();
+    return { in: box.left >= stage.left && box.right <= stage.right + 0.5, wide: document.documentElement.scrollWidth <= innerWidth, buttons: [...bar.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => {
+      const s = b.querySelector('span') || b, r = b.getBoundingClientRect(), t = s.getBoundingClientRect();
+      return { act: b.dataset.act || b.dataset.speed || 'send', words: s.textContent.trim(), w: r.width, h: r.height, row: Math.round(r.top), seen: t.width > 8 && t.height > 8 && getComputedStyle(s).clip === 'auto' && t.left >= r.left - 0.5 && t.right <= r.right + 0.5 && r.left >= box.left && r.right <= box.right };
+    }) };
+  });
+  const fine = (g, what) => {
+    h.assert(g.in && g.wide, what + ': inside the screen');
+    const bad = g.buttons.filter((b) => !b.words || !b.seen || (b.h < 44 && !/slow|normal|instant/.test(b.act)));
+    h.assert(!bad.length, what + ': ' + JSON.stringify(bad));
+  };
+  for (const w of [280, 320, 360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width: w, height: 740 });
+    await page.waitForTimeout(150);
+    const g = await look();
+    fine(g, w + ' px');
+    const words = g.buttons.map((b) => b.words).join();
+    h.assert(w < 768 ? words === 'Pause,Stop,Changes (1),More' : words === 'Pause,Stop,Take over and end,Changes (1),More', w + ' px: ' + words);
+    if (w === 360 || w === 390) h.assert(Math.max(...g.buttons.slice(0, 3).map((b) => b.w)) - Math.min(...g.buttons.slice(0, 3).map((b) => b.w)) < 1, 'equal buttons: ' + JSON.stringify(g.buttons));
+  }
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.click('.sxa-bar [data-act="more"]');
+  fine(await look(), 'more, 320 px');
+  h.assert(await page.isVisible('.sxa-row2 [data-act="takeover"]'), 'Take over is under More on a phone');
+  await page.click('.sxa-bar [data-act="more"]');
+  await api(page, (t) => LEAgent.apply([{ op: 'add', layer: t }]), T());
+  await api(page, () => LEAgent.end({ summary: 'Made a launch post with a headline, set the background to white and lined everything up' }));
+  await page.waitForSelector('.sxa-bar [data-act="keep"]');
+  fine(await look(), 'done, 320 px');
+  const end = await page.evaluate(() => ({ title: document.querySelector('.sxa-who strong').textContent, small: document.querySelector('.sxa-who small').getBoundingClientRect().height }));
+  h.assert(/ is done$/.test(end.title) && end.small > 20 && end.small < 44, 'who is done, summary on two lines: ' + JSON.stringify(end));
+  /* asked once; Not now leaves everything */
+  await page.click('.sxa-bar [data-act="undoall"]');
+  await page.click('.sxa-ask [data-no]');
+  h.assert.equal((await layersOf(page)).length, 1, 'nothing undone yet');
+  await page.click('.sxa-bar [data-act="undoall"]');
+  await page.click('.sxa-ask [data-yes]');
+  await page.waitForFunction(() => document.querySelector('.sxa-bar').hidden);
+  h.assert.equal(JSON.stringify(await layersOf(page)), first, 'the design is as it was');
+  /* Keep closes the banner, and the next session asks again */
+  const again = page.evaluate(() => LEAgent.begin({ name: 'Test agent', task: 'again' }));
+  await page.click('.sxa-ask [data-yes]');
+  h.assert((await again).ok, 'allowed again');
+  await api(page, (t) => LEAgent.apply([{ op: 'add', layer: t }]), T());
+  await api(page, () => LEAgent.end({ summary: 'Added the headline' }));
+  await page.click('.sxa-bar [data-act="keep"]');
+  h.assert(!(await page.isVisible('.sxa-bar')) && (await layersOf(page)).length === 1, 'kept, banner closed');
+  h.assert.noErrors(page);
+};
+
 cases['dark theme: banner and panel use tokens (readable text)'] = async ({ browser, base, h }) => {
   const page = await h.openTheme(browser, base, '/studio/', 'desktop', 'dark');
   await h.need(page, ['agentui']);
@@ -741,7 +821,7 @@ cases['apply answers once committed and shows the change after; pace instant; th
   h.assert(fast.ok, 'pace instant');
   const y = (await page.evaluate(() => LEAgent.state())).design.pages[0].layers.find((l) => l.id === 'title').y;
   h.assert.equal(y, 520, 'state() always reads the committed values');
-  const help = await page.evaluate(() => LEAgent.help());
+  const help = await page.evaluate(() => LEAgent.help({ all: true }));
   h.assert(help.firstSteps.length === 5 && /begin/.test(help.firstSteps[0]) && /needed first/.test(help.firstSteps[0]) && help.needsSession, 'help starts with the first five steps');
   h.assert(/pace: "instant"/.test(help.pacing) && /configure/.test(help.pacing), 'pacing explains pace and configure');
   h.assert.noErrors(page);
@@ -776,6 +856,27 @@ cases['the operation tables in the docs match the code (LEAgent.ops and LE.link.
   const cliMissing = fileOps.filter((o) => !cli.has(o));
   h.assert(!cliMissing.length, 'file operations AGENT-CLI.md does not list: ' + cliMissing.join(', '));
   h.assert(FILE_ONLY.every((o) => fileOps.indexOf(o) >= 0 && ops.indexOf(o) < 0), 'the file-only operations are file-only');
+  h.assert.noErrors(page);
+};
+
+cases['template.use: a ready-made template with the person\'s words, one undo step; check names the sample details left'] = async ({ browser, base, h }) => {
+  const page = await session(browser, base, h);
+  const before = await layersOf(page), depth = await undoDepth(page);
+  const r = await api(page, async () => {
+    const list = await LEAgent.catalog('templates', 'diwali'), many = await LEAgent.catalog('templates', 'sale', { size: 'ig-post' });
+    const bad = await LEAgent.apply([{ op: 'template.use', template: 'party-diwali', texts: { nope: 'x' } }]);
+    const ok = await LEAgent.apply([{ op: 'template.use', template: 'party-diwali', texts: { title: 'Lights' }, photos: { photo: 'stock:food' } }]);
+    return { list, many, bad, ok, check: await LEAgent.check(), size: JSON.stringify(many).length };
+  });
+  h.assert(r.list.items.length >= 2 && r.list.items[0].texts.length && r.many.items.length <= 20 && r.many.items.every((t) => t.size === 'ig-post') && r.size < 6000, 'catalog: ' + r.size);
+  h.assert(r.bad.ok === false && /line-1/.test(JSON.stringify(r.bad)), 'an unknown text id names the ones there are');
+  h.assert(r.ok.ok && r.ok.results[0].filled.join() === 'title,photo' && r.ok.results[0].notFilled.some((t) => t.id === 'line-2'), 'applied: ' + JSON.stringify(r.ok).slice(0, 500));
+  h.assert(r.check.problems.some((p) => p.kind === 'placeholder-text' && p.layer === 'line-2'), 'check: ' + JSON.stringify(r.check.problems));
+  const now = await layersOf(page);
+  h.assert(now.find((l) => l.id === 'title').text === 'Lights' && now.find((l) => l.id === 'photo').src, 'the words and the photo are on the page');
+  h.assert.equal(await undoDepth(page), depth + 1, 'one undo step');
+  await page.evaluate(() => LEStudio.scene.undo());
+  h.assert.equal((await layersOf(page)).length, before.length, 'undo brings the page back');
   h.assert.noErrors(page);
 };
 

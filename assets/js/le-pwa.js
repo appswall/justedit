@@ -332,6 +332,7 @@
     install: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
     offline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>',
     open: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+    restore: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/><path d="M12 8.5V12l2.5 1.8"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     disk: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',
     spark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>',
@@ -392,10 +393,8 @@
   }
 
   /* ---------- Notices (one at a time, never over a dialog) ----------
-     A small card at the bottom right (bottom, full width, on a phone): the theme's own surface and ink, a tinted icon tile
-     whose colour says what kind of news it is (tone), a title, one line, compact actions and a close button. Only an action
-     that matters (Update now, Install, Free up space) is filled; the rest are quiet. A notice with ms closes by itself,
-     but waits while the pointer rests on it, while it has focus, and while the tab is hidden. Escape closes it. */
+     A small card (full width on a phone); tone colours the icon. Only an action that matters is filled. A notice with ms
+     closes by itself, but waits under the pointer, with focus, and while the tab is hidden. Escape closes it. */
   var notice = null;
   var PRIORITY = { unsaved: 5, quota: 4, update: 3, updated: 3, offline: 2, install: 1 };
   var TONE = { unsaved: 'warn', quota: 'err', update: 'info', updated: 'info', offline: 'ok', install: 'info' };
@@ -514,6 +513,7 @@
 
   /* ---------- Theme colour for the browser bar, light and dark ---------- */
   function syncThemeColor() {
+    if (window.LE && window.LE.appearance) return;   /* app.js sets it, to the colour of the bar on the page */
     var meta = document.querySelector('meta[name="theme-color"]:not([media])');
     if (!meta || meta.hasAttribute('data-le-fixed')) return;
     var dark = root.getAttribute('data-theme') === 'dark';
@@ -572,10 +572,8 @@
   var reloadOnShow = false;
   var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   /* ---------- What this page loaded before the worker was in charge ----------
-     On a first visit the worker takes a minute or two to download the app; until then nothing the page loads passes
-     through it (template pictures and designs, catalog data, the page itself), so none of it would work offline. Once the
-     worker is active the page hands it that list ('le-keep'), and it keeps those files where it would have put them.
-     Pages opened in this tab before that are remembered for the session (sessionStorage le-pwa-seen, paths only). */
+     On a first visit nothing passes through the worker for a minute or two. Once it is active the page hands it the list
+     ('le-keep') and it keeps those files. Earlier pages of this tab: sessionStorage le-pwa-seen, paths only. */
   var navEntry = null;
   try { navEntry = performance.getEntriesByType('navigation')[0] || null; } catch (e) {}
   var startedAlone = !hadController || !!(navEntry && navEntry.workerStart === 0);
@@ -718,7 +716,7 @@
     if (d.type === 'le-busy?') {
       if (e.ports && e.ports[0]) e.ports[0].postMessage({ busy: busy() });
     } else if (d.type === 'le-installed' && d.first) {
-      offlineReady(d.count, d.failed && d.failed.length);
+      offlineReady(d.count, d.failed && d.failed.length, d.short);
     } else if (d.type === 'le-activated') {
       keepWhatWasSeen();
     }
@@ -727,7 +725,7 @@
      is active and has kept what this page already showed, so the words are true when they appear. Quiet: no button that
      asks for anything, closes by itself, never over an open dialog. */
   var readyShown = false;
-  function offlineReady(count, failed) {
+  function offlineReady(count, failed, short) {
     if (readyShown || state().offlineAt) return;
     readyShown = true;
     keepWhatWasSeen().then(function () { return appFilesSize(); }).then(function (bytes) {
@@ -739,8 +737,10 @@
         /* Counted as told only once it is on screen: someone who moves on to another page first is told there. */
         var told = showNotice('offline', {
           icon: ICON.ready,
-          title: 'Ready to use offline.',
-          text: (bytes ? 'JustEdit is saved on this device (' + fmt(bytes) + '), so it keeps working without a connection.' : 'JustEdit is saved on this device, so it keeps working without a connection.') + (failed ? ' A few extras download when you first use them.' : ''),
+          title: failed ? 'Partly saved for offline use.' : 'Ready to use offline.',
+          /* No size here: the space taken is in Manage storage, and the size to download is what the sheets show. */
+          text: short ? 'This device is low on space, so only the main parts are kept. The rest opens while you are online.' :
+            failed ? 'Some parts did not download. They are saved when you open them online.' : 'JustEdit is saved on this device, so it keeps working without a connection.',
           actions: [{ label: 'Manage storage', run: function () { openStorage(); } }],
           ms: 7000
         });
@@ -757,7 +757,7 @@
     c.ready.then(function (r) {
       watch(r);
       keepWhatWasSeen();
-      if (!state().offlineAt) offlineReady(0, 0);
+      if (!state().offlineAt) ask(r.active, { type: 'le-version' }).then(function (v) { offlineReady(0, v && v.missing, v && v.short); });
     }).catch(function () {});
   }
   document.addEventListener('visibilitychange', function () {
@@ -829,7 +829,8 @@
   function entrySize(res) {
     if (!res) return Promise.resolve(0);
     var n = Number(res.headers.get('x-le-bytes')) || Number(res.headers.get('content-length'));
-    if (n) return Promise.resolve(n);
+    /* Unread, it would keep the entry's space taken after the entry is deleted. */
+    if (n) { if (res.body) res.body.cancel().catch(function () {}); return Promise.resolve(n); }
     return res.blob().then(function (b) { return b.size; }, function () { return 0; });
   }
   function entryTime(res) {
@@ -923,7 +924,7 @@
   function opener(name) { var f = later(name); return function () { return f.apply(null, arguments).catch(function (err) { console.warn(err); toast('That did not open. Check your connection and try again.'); return null; }); }; }
   var openInstallHelp = opener('openInstallHelp'), openChooser = opener('openChooser'), openStorage = opener('openStorage');
   var report = later('report'), plan = later('plan'), freeUpSpace = later('freeUpSpace'), clearCategory = later('clearCategory'), trimVersions = later('trimVersions'),
-    enforceLimits = later('enforceLimits'), backup = later('backup'), eraseEverything = later('eraseEverything'), askShared = later('askShared'), repairAppFiles = later('repairAppFiles');
+    enforceLimits = later('enforceLimits'), backup = later('backup'), saveBackup = later('saveBackup'), restore = later('restore'), eraseEverything = later('eraseEverything'), askShared = later('askShared'), repairAppFiles = later('repairAppFiles');
 
   /* ---------- Low space ---------- */
   function isQuota(err) {
@@ -1138,7 +1139,7 @@
   window.LEPwa = {
     _core: {
       BASE: BASE, MB: MB, DAY: DAY, CACHES: CACHES, DOWNLOADS: DOWNLOADS, KEY: KEY, DATABASES: DATABASES, lsGet: lsGet, lsSet: lsSet, state: state,
-      fmt: fmt, esc: esc, h: h, ago: ago, pretty: pretty, plural: plural, sum: sum, on: on, emit: emit, toast: toast, showNotice: showNotice, hideNotice: hideNotice, needProject: needProject,
+      fmt: fmt, esc: esc, h: h, ago: ago, pretty: pretty, plural: plural, sum: sum, on: on, emit: emit, toast: toast, showNotice: showNotice, hideNotice: hideNotice, need: need, needProject: needProject,
       needZip: needZip, download: download, platform: platform, standalone: standalone, APPS: APPS, APP_IDS: APP_IDS, inScope: inScope,
       pageApp: pageApp, linkManifest: linkManifest, restoreManifest: restoreManifest, installedApps: installedApps, installKind: installKind,
       canInstall: canInstall, promptFor: promptFor, whenDownloads: whenDownloads, install: install, firePrompt: firePrompt, ICON: ICON,
@@ -1157,7 +1158,7 @@
     /* storage */
     openStorage: openStorage, closeStorage: function () { if (window.LEPwa._more) window.LEPwa._more.closeStorage(); }, report: report, plan: plan, freeUpSpace: freeUpSpace,
     clearCategory: clearCategory, trimVersions: trimVersions, limits: limits, setLimits: setLimits, enforceLimits: enforceLimits,
-    persist: persist, persisted: persisted, backup: backup, eraseEverything: eraseEverything, reportQuotaError: reportQuotaError, isQuotaError: isQuota,
+    persist: persist, persisted: persisted, backup: backup, saveBackup: saveBackup, restore: restore, eraseEverything: eraseEverything, reportQuotaError: reportQuotaError, isQuotaError: isQuota,
     describeModel: describeModel, repairAppFiles: repairAppFiles,
     /* editors and files */
     registerEditor: registerEditor, onLaunchFiles: onLaunchFiles, memory: memory, releaseMemory: releaseMemory, restoreMemory: restoreMemory, busy: busy,

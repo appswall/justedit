@@ -447,7 +447,7 @@ Healing brush, clone stamp, spot removal and patch as one ordered list of record
 
 ### liquify — Liquify (Geometry)
 
-Strokes replayed into a 128-node displacement mesh, rendered with a B-spline mesh and bicubic sampling. Tools: forward, twirl-cw, twirl-ccw, pucker, bloat, push-left, reconstruct, smooth, freeze, thaw. |D| ≤ 15 % of the long side. Familiar equivalent: the liquify filter's brush tools.
+Strokes replayed into a 128-node displacement mesh, rendered with a B-spline mesh and Lanczos-3 sampling held between the four nearest pixels (sharp, no halo on edges). Tools: forward, twirl-cw, twirl-ccw, pucker, bloat, push-left, reconstruct, smooth, freeze, thaw. |D| ≤ 15 % of the long side. Familiar equivalent: the liquify filter's brush tools.
 
 `LE.fx.ops.apply(doc, R.ops.liquify(doc, id, { tool: 'forward', points: [[0.40, 0.62], [0.42, 0.62]], size: 0.04, pressure: 0.6 }))`
 
@@ -470,7 +470,7 @@ Numeric face sliders from 28 landmark anchors (`rig`). Units: % of the feature (
 
 ### shape-warp — Shape warp (Geometry)
 
-An elliptical region warp (no detection): scale (bloat / pinch), squeeze (narrow / widen along the ellipse's axis) or shift. Familiar equivalent: pinch / spherize distortions limited to a selection.
+An elliptical region warp (no detection): scale (bloat / pinch), squeeze (narrow / widen along the ellipse's axis) or shift. Familiar equivalent: pinch / spherize distortions limited to a selection. Sampled with Lanczos-3 held between the four nearest pixels; consecutive Shape warp entries at full amount, normal blend and no mask are drawn as one pass, so a stack of them resamples the picture once and is as sharp as a single warp (tests/warp-sharp.test.js).
 
 | Param | Range (default) |
 |---|---|
@@ -1579,6 +1579,89 @@ CPU path, so a device without WebGL2 still draws its tone and colour. Lengths sc
 
 One section per effect pack. Each effect: purpose, parameters, the familiar-editor equivalent in generic words, and an `fx`
 entry an agent can paste. The registrations themselves (`LE.fx.describe()`) are the source of truth for ranges and defaults.
+
+## Scene lighting: `assets/js/fx/le-fx-lighting.js`
+
+Light and colour for the parts of a photo, from a scene map. Every effect here reads `layer.maps.areas` (nine soft areas made
+on this device by `LE.maps`, `{ op: "map.generate", layer, kind: "areas" }`); without it nothing is drawn. `sun-light` also
+reads `layer.maps.depth` (without it: a flat scene and no cast shadows). `person-light` needs the figure planes of the scene
+map. All five work in linear light and are neutral at their defaults. The Lighting tab of the photo looks
+page plans them for a photo (`LE.lighting.plan`); the maths and the limits are in `docs/LIGHTING.md`.
+
+### area-light: Light each area
+
+Areas: `person`, `sky`, `plants`, `ground`, `water`, `building`, `mountain`, `lamp`, `object` (everything else).
+
+| Param | Type, range, default | Meaning |
+|---|---|---|
+| `<area>Light` | −4…4 EV, 0 | exposure of the area; lifts roll off before white |
+| `<area>Warmth` | −100…100, 0 | cooler to warmer, at the same brightness |
+| `<area>Colour` | −100…100, 0 | less to more colour |
+| `plantsHue` | −100…100, 0 | below 0 turns greens to autumn gold, above 0 to deep emerald |
+
+```json
+{ "type": "area-light", "p": { "personLight": 0.7, "personWarmth": 10, "skyLight": -0.5, "plantsColour": 15 } }
+```
+
+### person-light: Light each person
+
+Up to six people, animals, vehicles or other figures, each by itself, in the order `layer.maps.areas.figures` names them.
+
+| Param | Type, range, default | Meaning |
+|---|---|---|
+| `p1Light` … `p6Light` | −4…4 EV, 0 | exposure of that figure; lifts roll off before white |
+| `p1Warmth` … `p6Warmth` | −100…100, 0 | cooler to warmer, at the same brightness |
+| `p1Colour` … `p6Colour` | −100…100, 0 | less to more colour |
+
+```json
+{ "type": "person-light", "p": { "p1Light": 0.4, "p2Light": -0.2, "p2Warmth": 15 } }
+```
+
+### sky-light: Sky light
+
+| Param | Type, range, default | Meaning |
+|---|---|---|
+| `amount` | 0…1, 0 | how much of the new sky colour is used |
+| `zenith`, `horizon` | colours, #3b6ea8, #f2c9a0 | upper sky, and at the horizon |
+| `top`, `level` | −1…1 (0), 0.02…2 (0.5) | where the upper colour ends and where the horizon is, from the top of the photo |
+| `clouds` | 0…2.5, 1 | how strongly the photo's own clouds stay |
+| `reflect` | 0…1, 0 | mirrors the sky in water and wet ground |
+| `spill` | 0…1, 0 | tints the scene with the sky |
+
+```json
+{ "type": "sky-light", "p": { "amount": 0.85, "zenith": "#3a3f7d", "horizon": "#ff9a5c", "level": 0.5, "reflect": 0.7, "spill": 0.3 } }
+```
+
+### sun-light: Sun light
+
+| Param | Type, range, default | Meaning |
+|---|---|---|
+| `sun` | point, (0.8, 0.1) | where the sun is; it can be outside the photo |
+| `place` | `ahead` (Behind the scene) · `behind` (Behind you) · `near` (A lamp close by), `ahead` | where the light is; a near lamp falls off with distance |
+| `shadows`, `softness` | 0…1 (0), 0…1 (0.25) | cast shadows of people and things, and how soft their edges are |
+| `intensity` | 0…3, 0 | sunlight on what faces the sun |
+| `temperature` | 1900…12000 K, 3800 | colour of the sunlight (black body) |
+| `shade`, `ambient` | 0…1 (0), colour #8fa3c4 | darkens and tints what the sun does not reach |
+| `rim` | 0…4, 0 | light round people, on the side of the sun |
+| `haze`, `rays` | 0…1 (0), 0…2 (0) | glowing air by depth, and shafts through gaps |
+| `spread`, `relief` | 0.1…2 (0.6), 0…3 (1) | how far the glow reaches, and how much depth shapes the light |
+
+```json
+{ "type": "sun-light", "p": { "sun": { "x": 0.9, "y": 0.05 }, "intensity": 0.8, "temperature": 3400, "shadows": 0.8, "rim": 1.4, "haze": 0.35, "shade": 0.4 } }
+```
+
+### lamp-light: Lamp light
+
+| Param | Type, range, default | Meaning |
+|---|---|---|
+| `cast`, `neutral` | colour #ffffff, 0…1 (0) | what white looks like now, and how much of that cast is taken out |
+| `color`, `tint` | colour #fff1dc, 0…1 (0) | new colour of the lamps, and how much of it |
+| `glow`, `size` | 0…3 (0), 0.2…3 (1) | light spreading from the lamps |
+| `wide` | 0…1, 0.6 | also counts bright signs, windows and reflections as lamps |
+
+```json
+{ "type": "lamp-light", "p": { "cast": "#ffb066", "neutral": 0.85, "color": "#dff6ff", "tint": 0.8, "glow": 0.5 } }
+```
 
 ## Relight (X6): `assets/js/fx/le-fx-relight.js`
 

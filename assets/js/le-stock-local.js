@@ -31,7 +31,7 @@
     'garden-05': [640, 428], 'garden-06': [640, 427], 'nature-01': [640, 360], 'nature-02': [640, 360],
     'paper-01': [454, 640], 'paper-02': [476, 640], 'people-01': [640, 415], 'people-02': [639, 414],
     'people-03': [423, 640], 'people-04': [409, 639], 'people-05': [640, 640], 'people-06': [640, 590],
-    'people-07': [960, 640], 'people-08': [960, 640], 'screen-01': [1280, 800], 'sky-01': [640, 427], 'sky-02': [640, 427],
+    'people-07': [960, 640], 'people-08': [960, 640], 'portrait-01': [512, 640], 'portrait-02': [512, 640], 'portrait-03': [512, 640], 'pet-01': [640, 512], 'screen-01': [1280, 800], 'sky-01': [640, 427], 'sky-02': [640, 427],
     'sky-03': [640, 430], 'sky-04': [427, 639], 'soft-01': [640, 398], 'soft-02': [639, 457], 'still-01': [640, 427],
     'still-02': [640, 427], 'still-03': [640, 606], 'still-04': [531, 639], 'street-01': [444, 640],
     'street-02': [639, 422], 'street-03': [640, 427], 'street-04': [640, 427], 'travel-01': [524, 408],
@@ -39,7 +39,8 @@
     'travel-06': [640, 356], 'travel-07': [640, 425], 'travel-08': [640, 427]
   };
   function seq(p, a, b) { var o = []; for (var i = a; i <= b; i++) o.push(p + '-0' + i); return o; }
-  var PEOPLE = seq('people', 1, 8), STILL = seq('still', 1, 4), TRAVEL = seq('travel', 1, 8), ARCH = seq('arch', 1, 4);
+  /* people-02, 03 and 04 are art photos of gas masks: kept for saved designs, never offered as a person */
+  var PEOPLE = ['portrait-02', 'portrait-01', 'portrait-03', 'people-01'].concat(seq('people', 5, 8)), STILL = seq('still', 1, 4), TRAVEL = seq('travel', 1, 8), ARCH = seq('arch', 1, 4);
   var GARDEN = seq('garden', 1, 6), SKY = seq('sky', 1, 4), SOFT = seq('soft', 1, 2), PAPER = seq('paper', 1, 2);
   var BOOKS = seq('books', 1, 4), STREET = seq('street', 1, 4), NATURE = seq('nature', 1, 2);
   var POOL = {
@@ -51,9 +52,9 @@
     'events-celebration': PEOPLE.slice(4).concat(SOFT), wedding: SOFT.concat(GARDEN), 'kids-family': PEOPLE.slice(4),
     education: BOOKS, 'business-office': ['screen-01'].concat(BOOKS, PEOPLE.slice(0, 4)), 'abstract-gradient': SKY.concat(SOFT),
     'texture-paper-marble': PAPER, 'luxury-backdrop': SOFT.concat(PAPER, STILL), 'seasonal-holiday': GARDEN.concat(SOFT),
-    automotive: STREET, pets: NATURE.concat(GARDEN)
+    automotive: STREET, pets: ['pet-01'].concat(NATURE, GARDEN)
   };
-  var ALL_POOL = Object.keys(POOL_SIZE);
+  var ALL_POOL = Object.keys(POOL_SIZE).filter(function (id) { return !/^people-0[234]$/.test(id); });
 
   var manifest = null;
   var flight = null;

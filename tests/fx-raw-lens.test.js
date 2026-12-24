@@ -173,6 +173,7 @@ cases['studio, as a photographer: a camera RAW is checked against a known featur
   await pg.addScriptTag({ url: base + '/tools/dng-synth/dng-synth.js' });
   await pg.evaluate(PREP);
   await fx.attach(pg);
+  await pg.waitForFunction(() => window.LE.support && window.LE.support.gate);   /* loaded a moment after the page (app.js, __leLate) */
   const r = await pg.evaluate(async () => {
     const c = window.LEStudio, X = window.LE.expert, said = [], gates = [];
     window.LE.downloads = Object.assign(window.LE.downloads || {}, { request: () => Promise.resolve({ ok: true }) });

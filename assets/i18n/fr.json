@@ -107,7 +107,7 @@
   "err.notFoundLead": "Cette adresse n’existe pas ici. Retournez à l’accueil, ouvrez un studio ou essayez l’un de ces outils.",
   "offline.eyebrow": "Hors ligne",
   "offline.title": "Cette page n’est pas encore sur cet appareil",
-  "offline.lead": "Vous êtes hors ligne et cette page n’a jamais été ouverte ici. Tout ce qui suit est enregistré sur cet appareil et fonctionne sans connexion.",
+  "offline.lead": "Vous êtes hors ligne et cette page n’est pas enregistrée sur cet appareil. Tout ce qui suit est enregistré sur cet appareil et fonctionne sans connexion.",
   "lang.label": "Langue",
   "lang.suggest": "Utiliser JustEdit en {lang} ?",
   "lang.yes": "Oui, changer",

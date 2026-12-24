@@ -28,7 +28,7 @@ body.psn-open { overflow: hidden; }
 .psn-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .psn-acts:empty { display: none; }
 .psn-work .btn { gap: 8px; min-height: 44px; }
-.psn-work .btn svg { width: 17px; height: 17px; stroke: currentColor; flex: none; }
+.psn-work .btn svg { width: 16px; height: 16px; stroke: currentColor; flex: none; }
 .psn-go { min-width: 150px; justify-content: center; }
 .psn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -135,7 +135,7 @@ body.psn-open { overflow: hidden; }
 .psn-discard { margin-top: 12px; color: var(--muted); }
 
 /* ---------- PDF Studio entry points ---------- */
-.psn-card .btn svg { width: 17px; height: 17px; stroke: currentColor; }
+.psn-card .btn svg { width: 16px; height: 16px; stroke: currentColor; }
 .psn-open { gap: 8px; min-height: 44px; }
 
 /* ---------- phones ---------- */

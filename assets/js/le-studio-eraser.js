@@ -470,7 +470,7 @@
       var st = s && s[d[0]], off = !!(st && st.state === 'unsupported'), b = document.createElement('button');
       b.type = 'button'; b.className = 'bench-opt'; b.setAttribute('role', 'radio'); b.setAttribute('data-tier', d[0]);
       b.setAttribute('aria-checked', String(E.tier === d[0])); if (off) b.setAttribute('aria-disabled', 'true');
-      b.innerHTML = '<i aria-hidden="true"></i><span><b>' + d[1] + '</b><small>' + d[2] + '</small><small class="' + (off ? 'is-off' : '') + '">' + esc(!st ? 'Checking this device…' : off ? st.why : (st.failed ? (st.crashed ? 'It stopped last time. You can try again. ' : 'Didn\u2019t finish last time. You can try again. ') : '') + (st.experimental ? 'Experimental. It may be slower on this device. ' : '') + (st.state === 'ready' ? 'Ready. Works offline.' : 'Downloads ' + mb(st.downloadBytes) + ' once, then works offline.')) + '</small></span>';
+      b.innerHTML = '<i aria-hidden="true"></i><span><b>' + d[1] + '</b><small>' + d[2] + '</small><small class="' + (off ? 'is-off' : '') + '">' + esc(!st ? 'Checking this device…' : off ? st.why : (st.failed ? (st.crashed ? 'It stopped last time. You can try again. ' : 'Didn\u2019t finish last time. You can try again. ') : '') + (st.experimental ? 'Experimental. It may be slower on this device. ' : '') + (st.state === 'ready' ? 'Ready. Works offline.' : 'Downloads ' + mb(st.downloadBytes) + ' once, then works offline.' + (window.LE && LE.safe && LE.safe.forgetNote ? LE.safe.forgetNote(st.downloadBytes) : ''))) + '</small></span>';
       b.onclick = function () { if (off) { say(st.why, true); return; } E.tier = d[0]; E.tierSet = true; tiers(); buttons(); };
       host.appendChild(b);
     });

@@ -923,4 +923,186 @@ cases['shell+: phones 320 to 430: page in view, sheets, 44 px targets, 16 px inp
   }
 };
 
+/* ---------- Share ---------- */
+
+/* a phone whose browser can hand files to other apps: what is shared is kept in window.__sent, window.__say is its answer */
+async function canShare(page) {
+  await page.addInitScript(() => {
+    window.__sent = [];
+    navigator.canShare = (d) => !!(d && d.files && d.files.length);
+    navigator.share = (d) => { window.__sent.push({ title: d.title, files: d.files.map((f) => ({ name: f.name, type: f.type, size: f.size })), head: null }); d.files[0].slice(0, 5).text().then((t) => { window.__sent[window.__sent.length - 1].head = t; }); const n = window.__say; window.__say = ''; return n ? Promise.reject(Object.assign(new Error(n), { name: n })) : Promise.resolve(); };
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.LEMiniLab);
+  await page.evaluate(() => window.LEMiniLab.ready.then(() => window.LEMiniLab.flush()));
+  await page.waitForSelector('.ms[data-state="ready"] .ms-sheet .mp-page');
+}
+
+cases['share: a browser that cannot hand on files shows no Share, and Print stays first'] = async ({ browser, base, h }) => {
+  const page = await shell(browser, base, h, 'phone');
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
+  await page.reload();
+  await page.waitForSelector('.ms[data-state="ready"] .ms-sheet .mp-page');
+  h.assert.equal(await page.locator('[data-act="share"]').count(), 0, 'no Share item');
+  await page.click('.ms-dl');
+  h.assert.equal(await page.getAttribute('.ms-menu-dl .ms-item.is-primary', 'data-act'), 'print', 'Print is the first choice');
+  h.assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /le-share\.(js|css)/.test(r.name)).length), 0, 'the share files are not loaded');
+  h.assert.noErrors(page);
+};
+
+cases['share: PDF or pictures from the Download menu, prepared with progress, one tap when the browser asks for it, and Cancel shares nothing'] = async ({ browser, base, h }) => {
+  const page = await shell(browser, base, h, 'phone');
+  await canShare(page);
+  await page.evaluate(() => LEMiniLab.set({ title: 'Homework 7B' }));
+  await page.click('.ms-dl');
+  const first = await page.evaluate(() => { const b = document.querySelector('.ms-menu-dl .ms-item'), r = b.getBoundingClientRect(); return { act: b.getAttribute('data-act'), on: b.classList.contains('is-primary'), t: b.innerText.replace(/\s+/g, ' ').trim(), h: r.height, w: r.width / innerWidth, loaded: performance.getEntriesByType('resource').filter((x) => /le-share\.js/.test(x.name)).length }; });
+  h.assert(first.act === 'share' && first.on && first.t === 'Share Send to WhatsApp, Mail or another app' && first.h >= 48 && first.w > 0.9 && !first.loaded, 'Share is first: ' + JSON.stringify(first));
+  await page.click('[data-act="share"]');
+  await page.waitForSelector('.ms-pm.is-sheet .ms-pm-opt');
+  h.assert.equal(await page.evaluate(() => [...document.querySelectorAll('.ms-pm-opt b')].map((n) => n.textContent).join()), 'PDF,Picture', 'two choices');
+  await page.click('.ms-pm-opt:nth-child(1)');
+  await page.waitForFunction(() => window.__sent.length === 1 && window.__sent[0].head, null, { timeout: 60000 });
+  let r = await page.evaluate(() => window.__sent[0]);
+  h.assert(r.files.length === 1 && r.files[0].name === 'Homework 7B.pdf' && r.files[0].type === 'application/pdf' && r.head === '%PDF-' && r.title === 'Homework 7B', 'one PDF named after the page: ' + JSON.stringify(r));
+  await page.waitForFunction(() => document.querySelector('.ms-status').textContent === 'Shared');
+  /* pictures of several pages, with a browser that wants a fresh tap */
+  await page.evaluate(() => { LEMiniLab.setTemplate('long-list'); return LEMiniLab.flush(); });
+  await settled(page);
+  const n = (await state(page)).pages;
+  await page.evaluate(() => { window.__say = 'NotAllowedError'; });
+  await page.click('.ms-dl'); await page.click('[data-act="share"]');
+  await page.click('.ms-pm-opt:nth-child(2)');
+  await page.waitForSelector('dialog.lsh-sheet[open][data-lsh-mode="ready"]', { timeout: 60000 });
+  h.assert(await page.evaluate(() => !document.querySelector('.ms-prep')), 'the progress box is gone');
+  await page.click('dialog.lsh-sheet [data-lsh-act="share"]');
+  await page.waitForFunction(() => window.__sent.length === 3);
+  r = await page.evaluate(() => window.__sent[2]);
+  h.assert(n >= 3 && r.files.length === n && r.files.every((f) => f.type === 'image/png' && f.size > 2000) && / page 1\.png$/.test(r.files[0].name), n + ' pictures in order: ' + r.files.map((f) => f.name).join());
+  /* Cancel while the pages are drawn */
+  await page.click('.ms-dl'); await page.click('[data-act="share"]');
+  await page.click('.ms-pm-opt:nth-child(1)');
+  await page.waitForFunction((n) => { const p = document.querySelector('.ms-prep-t'); return p && p.textContent.indexOf('of ' + n) > 0; }, n);
+  h.assert.equal((await page.textContent('.ms-prep .msd-close')).trim(), 'Cancel', 'Cancel is a word');
+  const gone = await page.evaluate(() => { const t = performance.now(); document.querySelector('.ms-prep .msd-close').click(); return document.querySelector('.ms-prep') ? -1 : performance.now() - t; });
+  h.assert(gone >= 0 && gone < 300, 'closed at once: ' + gone);
+  await page.waitForFunction(() => /Stopped/.test(document.querySelector('.ms-status').textContent), null, { timeout: 30000 });
+  h.assert.equal(await page.evaluate(() => window.__sent.length), 3, 'nothing was shared');
+  h.assert(await page.isEnabled('.ms-dl') && !(await page.evaluate(() => document.querySelector('.ms').classList.contains('is-working'))), 'and the maker is ready again');
+  h.assert.noErrors(page);
+};
+
+cases['share: more than ten pages go as one PDF without a question'] = async ({ browser, base, h }) => {
+  const page = await shell(browser, base, h, 'phone');
+  await canShare(page);
+  await page.evaluate(() => { LEMiniLab.set({ size: 16, gap: 8, items: Array.from({ length: 200 }, (x, i) => ({ text: 'Task ' + i, marks: 1, star: false })) }); return LEMiniLab.flush(); });
+  await settled(page);
+  h.assert((await state(page)).pages > 10, 'more than ten pages');
+  await page.click('.ms-dl'); await page.click('[data-act="share"]');
+  await page.waitForSelector('.ms-prep');
+  h.assert(!(await page.$('.ms-pm')), 'no question first');
+  await page.setViewportSize({ width: 667, height: 375 });
+  const box = await page.evaluate(() => { const e = document.querySelector('.ms-prep'); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)].join(); });
+  h.assert.equal(box, '0,667', 'on a phone on its side the box takes the width, as the other sheets do');
+  await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 90000 });
+  h.assert(/\.pdf$/.test(await page.evaluate(() => window.__sent[0].files[0].name)), 'one PDF');
+  h.assert.noErrors(page);
+};
+
+cases['share: the wizard ends with Share'] = async ({ browser, base, h }) => {
+  const page = await shell(browser, base, h, 'phone', '/scripts/mini/studio-dev.html?app=demo');
+  await canShare(page);
+  await page.evaluate(() => LEMiniLab.wizard('review'));
+  await page.waitForSelector('.mw-outs .mw-out');
+  const outs = await page.evaluate(() => [...document.querySelectorAll('.mw-outs .mw-out b')].map((n) => n.textContent).join());
+  h.assert.equal(outs, 'Share,Print,Download PDF,Download pictures,Save a copy on this device', 'the last step');
+  await page.click('.mw-outs .mw-out:nth-child(1)');
+  await page.click('.ms-pm-opt:nth-child(1)');
+  await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 60000 });
+  h.assert(/\.pdf$/.test(await page.evaluate(() => window.__sent[0].files[0].name)), 'the PDF was shared');
+  h.assert.noErrors(page);
+};
+
+/* ---------- a phone on its side, and the narrowest phone ---------- */
+
+const boxOf = (page, sel) => page.evaluate((q) => { const n = [...document.querySelectorAll(q)].find((x) => x.getBoundingClientRect().height); if (!n) return null; const r = n.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
+
+cases['sideways phone: the page stands beside the panel and the wizard, for worksheet, bingo, calendar and report card'] = async ({ browser, base, h }) => {
+  for (const app of ['worksheet-maker', 'bingo-card-maker', 'calendar-maker', 'report-card-maker']) {
+    const page = await shell(browser, base, h, 'phoneland', '/' + app + '/');
+    for (const [w, ht] of [[667, 375], [740, 360], [844, 390], [932, 430]]) {
+      const at = app + ' ' + w + 'x' + ht + ': ';
+      await page.setViewportSize({ width: w, height: ht });
+      await page.waitForFunction((x) => { const s = document.querySelector('.ms-stage'); return s.clientWidth < x * 0.6 && document.querySelector('.ms-sheet').getBoundingClientRect().width <= s.clientWidth; }, w);
+      await page.evaluate(() => { if (LEMiniLab.state().wizard) LEMiniLab.closeWizard(); });
+      const top = await boxOf(page, '.ms-top'), stage = await boxOf(page, '.ms-stage'), sheet = await boxOf(page, '.ms-sheet'), panel = await boxOf(page, '.ms-left, .ms-right'), tabs = await boxOf(page, '.ms-tabs');
+      h.assert(top.h <= 49 && stage.b === ht && stage.h >= Math.min(250, ht - 49), at + 'one line at the top, the rest for the page: ' + JSON.stringify([top, stage]));
+      h.assert(Math.min(sheet.b, stage.b) - sheet.t >= Math.min(sheet.h, 250), at + 'the page is in view: ' + JSON.stringify(sheet));
+      h.assert(panel.l >= stage.r - 1 && panel.r <= w && panel.b === ht && panel.h > 150 && tabs.l === panel.l && tabs.b <= panel.t, at + 'the panel is on the right, under its tabs: ' + JSON.stringify([tabs, panel]));
+      await page.evaluate(() => LEMiniLab.wizard(0));
+      await page.waitForSelector('.ms-wizard .mw-step button, .ms-wizard .mw-step input');
+      const first = await boxOf(page, '.mw-step input, .mw-step button, .mw-step select, .mw-step textarea'), next = await boxOf(page, '.mw-next'), st2 = await boxOf(page, '.ms-stage');
+      h.assert(first.t > 48 && first.b <= next.t && next.b <= ht && next.h >= 44 && first.l >= st2.r - 1, at + 'the first question and Next together: ' + JSON.stringify([first, next, st2]));
+    }
+    h.assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, app + ': nothing sticks out');
+    h.assert.noErrors(page);
+    await page.close();
+  }
+};
+
+cases['sideways phone: the offer leads the right column, Full page takes the width, the keyboard leaves the field in view, and upright is as before'] = async ({ browser, base, h }) => {
+  const page = await shell(browser, base, h, 'phoneland', '/worksheet-maker/');
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.waitForFunction(() => document.querySelector('.ms-offer').parentNode === document.querySelector('.ms'));
+  const offer = await boxOf(page, '.ms-offer'), panel = await boxOf(page, '.ms-left');
+  h.assert(offer.l === panel.l && offer.b === panel.t, 'the offer is the first thing on the right: ' + JSON.stringify([offer, panel]));
+  await page.click('.ms-fullb');
+  h.assert.equal((await boxOf(page, '.ms-stage')).w, 667, 'Full page');
+  h.assert(!(await boxOf(page, '.ms-tabs')) && !(await boxOf(page, '.ms-offer')), 'and nothing beside it');
+  await page.click('.ms-fullb');
+  /* the Download menu: a sheet with everything in reach */
+  await page.click('.ms-dl');
+  await page.waitForTimeout(240);
+  const menu = await page.evaluate(() => { const m = document.querySelector('.ms-menu-dl'), r = m.getBoundingClientRect(); return { cut: m.scrollHeight - m.clientHeight, t: r.top, b: r.bottom, over: m.scrollWidth - m.clientWidth }; });
+  h.assert(menu.cut <= 0 && menu.t >= 0 && menu.over <= 0 && Math.round(menu.b) === 375, 'the whole menu fits: ' + JSON.stringify(menu));
+  await page.click('.ms-menu-dl .ms-menu-close');
+  /* the keyboard (visualViewport shrinks, the window does not) */
+  await page.click('.ms-tabs [data-tab="settings"]');
+  await page.evaluate(() => { const m = document.querySelector('.ms'); m.classList.add('is-kb'); m.style.setProperty('--ms-vh', '170px'); const f = document.querySelector('.ms-right input[type="text"], .ms-right textarea'); f.focus(); f.scrollIntoView({ block: 'nearest' }); });
+  const f = await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), p = document.querySelector('.ms-right').getBoundingClientRect(); return { t: r.top, b: r.bottom, p: p.height, pb: p.bottom, tag: document.activeElement.tagName }; });
+  h.assert(/INPUT|TEXTAREA/.test(f.tag) && f.t >= 0 && f.b <= 171 && f.pb <= 171 && f.p >= 150, 'the field and its panel fit above the keyboard: ' + JSON.stringify(f));
+  await page.evaluate(() => { const m = document.querySelector('.ms'); m.classList.remove('is-kb'); m.style.removeProperty('--ms-vh'); });
+  /* upright again */
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.waitForFunction(() => document.querySelector('.ms-offer').parentNode === document.querySelector('.ms-stage'));
+  const st = await boxOf(page, '.ms-stage'), p2 = await boxOf(page, '.ms-right');
+  h.assert(st.w === 375 && p2.w === 375 && p2.t > st.b, 'one column');
+  /* an upright phone with its keyboard up is wider than it is high, and stays one column */
+  await page.setViewportSize({ width: 390, height: 340 });
+  h.assert.equal((await boxOf(page, '.ms-stage')).w, 390, 'still one column');
+  h.assert.noErrors(page);
+};
+
+cases['phones: zoom, Full page and the home link are 44 px; at 280 px the header is one row and no button is cut'] = async ({ browser, base, h }) => {
+  const page = await shell(browser, base, h, 'small', '/worksheet-maker/');
+  for (const w of [280, 320, 360, 390]) {
+    await page.setViewportSize({ width: w, height: 653 });
+    await page.waitForTimeout(150);
+    const bad = await page.evaluate(() => {
+      const out = [], R = (n) => n.getBoundingClientRect();
+      document.querySelectorAll('.ms-brand, .ms-zb, .ms-top .ms-btn, .ms-offer .btn, .ms-tabs button').forEach((n) => { const r = R(n); if (!r.height) return; if (r.height < 43.5) out.push(n.className + ' ' + r.height + ' high'); if (r.left < 0 || r.right > innerWidth + 0.5 || n.scrollWidth > n.clientWidth + 1) out.push((n.textContent.trim() || n.className) + ' is cut'); });
+      const bar = [...document.querySelectorAll('.ms-bar > *')].map(R).filter((r) => r.height);
+      bar.forEach((a, i) => bar.slice(i + 1).forEach((b) => { if (a.right > b.left + 0.5 && b.right > a.left + 0.5) out.push('the page bar overlaps itself'); }));
+      return out;
+    });
+    h.assert.equal(bad.join('; '), '', w + ' px');
+  }
+  await page.setViewportSize({ width: 280, height: 653 });
+  h.assert((await boxOf(page, '.ms-top')).h <= 58, 'one row');
+  h.assert(!(await boxOf(page, '.ms-undo')), 'Undo waits until there is something to undo');
+  await page.evaluate(() => { LEMiniLab.set({ title: 'Changed' }); return LEMiniLab.flush(); });
+  const u = await boxOf(page, '.ms-undo'), d = await boxOf(page, '.ms-dl');
+  h.assert(u && u.r <= d.l && d.r <= 280 && (await boxOf(page, '.ms-top')).h <= 58, 'then it is there, beside Download');
+  h.assert.noErrors(page);
+};
+
 module.exports = cases;

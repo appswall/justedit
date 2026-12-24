@@ -4,7 +4,7 @@
    The open design and the stored photos are never changed. Studio module 'filesout'; needs le-privacy.js for photos.
 
    LE.filesOut.audit(project) → { unused: [id], history, notes, brandNotes: bool, hiddenPages, hiddenLayers, covers, photos,
-       coverPage }   counts; no pixels are read. coverPage: the first page where a cover lies over a photo, or -1.
+       coverPage }   counts; no pixels are read. coverPage: the first page where a cover lies over something, or -1.
    LE.filesOut.photoDetails(project, { blobs }) → Promise<{ located, detailed, left, raw }>   photos with a place, photos
        with any private detail (both can be removed), and photos that keep theirs because the type cannot be rewritten
        (raw: how many of those are camera RAW originals).
@@ -66,7 +66,8 @@
     return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
   }
   function meet(a, b) { a = boxOf(a); b = boxOf(b); return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1; }
-  function audit(project) {
+  /* link: a template link, which never carries photos, so a cover over photos only hides nothing in it. */
+  function audit(project, link) {
     var p = project || {}, st = studioOf(p), brand = (st.brand && st.brand.data) || {};
     var out = {
       unused: unusedIds(p, false), history: earlier(p).length, notes: (st.notes || []).length,
@@ -79,11 +80,11 @@
       (d.layers || []).forEach(function (l, i) {
         if (l.visible === false) { out.hiddenLayers++; return; }
         if (!l.redact) return;
-        /* A cover counts while the thing under it is still whole. Photos with applied covers have nothing left to show. */
-        var under = d.layers.slice(0, i).filter(function (u) { return /^(?:image|text|svg|path)$/.test(u.type) && !u.redact && meet(u, l) && !(u.type === 'image' && isRedacted(p, u.src)); });
-        var bg = d.background && d.background.type === 'image' && d.background.src;
-        if (under.length || (bg && !isRedacted(p, bg))) out.covers++;
-        if (out.coverPage < 0 && under.some(function (u) { return u.type === 'image'; })) out.coverPage = n;
+        /* A cover counts while there is anything under it. Hide for good (le-studio-privacy.js) leaves no covers behind. */
+        var bg = d.background, under = d.layers.slice(0, i).some(function (u) { return !/^(?:group|adjust)$/.test(u.type) && !u.redact && !(link && u.type === 'image') && meet(u, l); });
+        if (!under && !(!link && bg && bg.type === 'image' && bg.src && !bg.spec)) return;
+        out.covers++;
+        if (out.coverPage < 0) out.coverPage = n;
       });
     });
     return out;
@@ -275,26 +276,26 @@
     opts = opts || {};
     var project = opts.project || c.S.project, isOpen = project === c.S.project;
     if (isOpen && c.syncProject) c.syncProject();
-    var a = audit(project), keep = Object.assign({}, kind === 'link' ? PROFILES.link : PROFILES.share);
-    var el = c.h('<section class="sxo" aria-label="What goes in this file" hidden></section>');
+    var link = kind === 'link', where = link ? 'link' : 'file', a = audit(project, link), keep = Object.assign({}, link ? PROFILES.link : PROFILES.share);
+    var el = c.h('<section class="sxo" aria-label="What goes in this ' + where + '" hidden></section>');
     var out = {
       el: el, found: false, audit: a,
       keep: function () { return Object.assign({}, keep); },
       clean: function () { return clean(project, keep, { blobs: opts.blobs }); }
     };
-    if (kind === 'link') return Promise.resolve(out);
-    return photoDetails(project, { blobs: opts.blobs }).then(function (d) {
+    /* A link carries no photos, notes or earlier sizes: only what is hidden on its pages is worth a word. */
+    return (link ? Promise.resolve({ detailed: 0, located: 0, left: 0, raw: 0 }) : photoDetails(project, { blobs: opts.blobs })).then(function (d) {
       out.photos = d;
       var pack = kind === 'pack', rows = [];
       if (pack && a.unused.length) rows.push({ k: 'unused', t: 'Photos you added but did not use (' + a.unused.length + ')', s: many(a.unused.length, 'photo', 'photos') + ' you did not use' });
       if (pack && a.history) rows.push({ k: 'history', t: 'Earlier sizes of this design, kept so you can go back', s: 'earlier sizes' });
       if (d.detailed) rows.push({ k: 'details', t: 'Where and when photos were taken, and the camera (' + many(d.detailed, 'photo', 'photos') + ')', s: d.located ? 'where and when photos were taken' : 'when photos were taken and the camera' });
-      if (a.notes) rows.push({ k: 'notes', t: 'Notes to your assistant (' + a.notes + ')', s: many(a.notes, 'note', 'notes') + ' to your assistant' });
+      if (a.notes && !link) rows.push({ k: 'notes', t: 'Notes to your assistant (' + a.notes + ')', s: many(a.notes, 'note', 'notes') + ' to your assistant' });
       var hidden = [a.hiddenPages && 'hidden pages', a.hiddenLayers && 'hidden layers', a.covers && 'covered parts'].filter(Boolean);
       out.found = !!(rows.length || d.left || hidden.length);
       if (!out.found) return out;
       if (rows.length && a.photos) rows.push({ k: 'names', t: 'The file names of your photos', s: '' });
-      el.innerHTML = '<h3>What goes in this file</h3>';
+      el.innerHTML = '<h3>What goes in this ' + where + '</h3>';
       if (rows.length) {
         var id = 'sxo-' + Math.random().toString(36).slice(2, 8);
         var sum = c.h('<p class="sxo-sum" role="status"></p>');
@@ -328,10 +329,10 @@
       var stuck = d.left - d.raw;
       if (stuck) el.appendChild(c.h('<p class="sxo-note" data-left>' + (stuck === 1 ? '1 photo is in a format that keeps its details. Use Photo privacy on it first.' : stuck + ' photos are in a format that keeps their details. Use Photo privacy on them first.') + '</p>'));
       if (hidden.length) {
-        el.appendChild(c.h('<p class="sxo-note" data-hidden>' + upper(list(hidden)) + ' stay in this file, and the person you send it to can show them again.</p>'));
+        el.appendChild(c.h('<p class="sxo-note" data-hidden>' + upper(list(hidden)) + (link ? ' stay in this link, and anyone who opens it can show them again.</p>' : ' stay in this file, and the person you send it to can show them again.</p>')));
         var acts = c.h('<div class="sxo-acts"></div>'), b;
         if (isOpen && a.coverPage >= 0) {
-          b = c.h('<button type="button" class="btn btn-ghost btn-sm" data-covers>Apply covers first</button>');
+          b = c.h('<button type="button" class="btn btn-ghost btn-sm" data-covers>Hide for good first</button>');
           b.onclick = function () {
             c.closeModal();
             Promise.resolve(c.S.project.activePage !== a.coverPage ? c.switchPage(a.coverPage) : null).then(function () { c.cmd('redactBake'); });

@@ -143,7 +143,7 @@ cases['analyze and catalog("fx"): numbers to grade by, a compact index, one effe
   const r = await page.evaluate(async () => ({
     layer: await LEAgent.analyze('Beach photo'), pageStats: await LEAgent.analyze(), viaCommand: await LEAgent.command({ op: 'analyze', target: 'hero' }), missing: await LEAgent.analyze('nobody'),
     index: await LEAgent.catalog('fx'), search: await LEAgent.catalog('fx', 'blur'), one: await LEAgent.catalog('fx', 'exposure'), schema: await LEAgent.catalog('fx', 'schema'), actions: await LEAgent.catalog('fx', 'actions'),
-    fonts: await LEAgent.catalog('fonts', 'anton'), help: LEAgent.help()
+    fonts: await LEAgent.catalog('fonts', 'anton'), help: LEAgent.help({ all: true })
   }));
   h.assert(r.layer.ok && r.layer.target === 'hero' && r.layer.stats && r.layer.stats.histogram && r.layer.stats.percentiles, 'analyze(layer name): ' + JSON.stringify(r.layer).slice(0, 300));
   h.assert(r.pageStats.ok && r.pageStats.target === 'page' && r.viaCommand.ok && r.viaCommand.target === 'hero', 'analyze() of the page and through command()');
@@ -265,7 +265,7 @@ cases['helpers, maps, RAW and template fields through the agent: fx.call is allo
     out.vals = await one({ op: 'values.set', values: { name: 'Ana' } });
     const st = await step('state', LEAgent.state());
     out.appearance = 'appearance' in st; out.stateOk = st.ok !== false;
-    const help = LEAgent.help();
+    const help = LEAgent.help({ all: true });
     out.help = ['fx.call', 'map.generate', 'raw.open', 'hdr.merge', 'raw.settings', 'raw.autoTone', 'variables.set', 'values.set', 'bulk.create'].filter((k) => !help.operations[k]);
     out.helpSize = JSON.stringify(help).length;
     return out;

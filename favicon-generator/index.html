@@ -61,6 +61,10 @@
 #srcImage .tl-drop { padding: var(--s-3); }
 .fv-img-name { margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .fv-size { animation: none; } }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .fv-ta { font-size: 16px; } }
+@media (max-width: 559px) { .fv-cap { flex-wrap: wrap; padding: 6px 8px 8px; } .fv-cap div { flex: 1 1 100%; } .fv-save { flex: 1; } }
+.fv-save { min-height: var(--target); }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="image">
@@ -316,7 +320,6 @@
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
-var ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 var SIZES = [16, 32, 48, 180, 192, 512];
 var NAMES = { 16: 'favicon-16x16.png', 32: 'favicon-32x32.png', 48: 'favicon-48x48.png', 180: 'apple-touch-icon.png', 192: 'android-chrome-192x192.png', 512: 'android-chrome-512x512.png' };
 var USE = { 16: 'Browser tab', 32: 'Taskbar', 48: 'Windows', 180: 'iPhone, iPad', 192: 'Android', 512: 'Splash, stores' };
@@ -337,7 +340,7 @@ SIZES.forEach(function (s, i) {
   var cap = document.createElement('div'); cap.className = 'fv-cap';
   var t = document.createElement('div'); var b = document.createElement('b'); b.textContent = s + ' × ' + s; var sm = document.createElement('small'); sm.textContent = USE[s]; sm.title = NAMES[s];
   t.append(b, sm);
-  var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tl-ibtn'; btn.innerHTML = ICON_DL; btn.setAttribute('aria-label', 'Download ' + NAMES[s]);
+  var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm fv-save'; btn.textContent = 'Save'; btn.setAttribute('aria-label', 'Save ' + NAMES[s]);
   btn.addEventListener('click', function () { IT.canvasToBlob(c, 'image/png').then(function (bl) { IT.download(bl, NAMES[s], { quiet: true }); IT.say('Saved ' + NAMES[s]); }); });
   cap.append(t, btn); li.append(view, cap); $('sizes').appendChild(li);
 });
@@ -382,7 +385,7 @@ function render() {
 function stats() {
   var ok = ready();
   $('dlAll').disabled = !ok || busy; $('dlIco').disabled = !ok || busy; $('dlMani').disabled = busy;
-  Array.prototype.forEach.call(document.querySelectorAll('#sizes .tl-ibtn'), function (b) { b.disabled = !ok; });
+  Array.prototype.forEach.call(document.querySelectorAll('#sizes .fv-save'), function (b) { b.disabled = !ok; });
   $('sum').innerHTML = ok ? '<b>8 files</b> · favicon.ico, 6 PNG icons and site.webmanifest' : 'Add a logo to make the icons, or switch to Text or emoji.';
 }
 function snippets() {
@@ -455,10 +458,10 @@ var input = LETool.drop($('drop'), { accept: 'image/*', paste: true, onFiles: fu
     $('imgName').textContent = f.name + ' · ' + w + ' × ' + h + (w !== h ? ' · centred to fit the square' : '') + (Math.max(w, h) < 180 ? ' · small, so the big icons will look soft' : '');
     if (src !== 'image') srcChips.set('image');
     else { ui.step(2); render(); }
-  }).catch(function () {
+  }).catch(function (e) {
     var heic = /\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type);
     ui.state('error');
-    LETool.notice($('note'), { kind: 'error', title: 'Could not open ' + f.name, text: heic ? 'HEIC photos do not open in this browser. Try Safari, or export the logo as PNG first.' : 'It may be damaged or in a format this browser cannot read. Try a PNG or SVG.', actions: [{ label: 'Choose another logo', onClick: function () { input.click(); } }] });
+    LETool.notice($('note'), { kind: 'error', title: 'Could not open ' + f.name, text: LETool.why(f, e) + (heic ? '' : ' Try a PNG or SVG.'), actions: [{ label: 'Choose another logo', onClick: function () { input.click(); } }] });
   });
 } });
 

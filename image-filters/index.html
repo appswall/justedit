@@ -35,7 +35,7 @@
 <style>
 .fx-main { display: grid; gap: var(--s-4); min-width: 0; }
 .fx-stage .tl-card-media { aspect-ratio: auto; height: min(60vh, 560px); }
-@media (max-width: 899px) { .fx-stage .tl-card-media { height: min(48vh, 400px); } }
+@media (max-width: 899px) { .fx-stage .tl-card-media { height: clamp(180px, 34vh, 400px); } .fx-stage .tl-card-meta { display: none; } }
 /* app.css gives non-Lapis range inputs height: 28px with a stronger selector than .tl-compare; keep the whole preview draggable. */
 .fx-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
 /* Looks: a grid of live thumbnails of the user's own photo. */
@@ -373,10 +373,7 @@ function stale() {
   summary();
 }
 
-function why(f) {
-  if (/\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type)) return 'HEIC photos do not open in this browser. Try Safari, or export the photo as JPEG first.';
-  return 'This file could not be opened. It may be damaged or in a format this browser cannot read.';
-}
+var why = LETool.why;
 var input = LETool.drop(drop, { accept: 'image/*', paste: true, onFiles: function (files) {
   var f = files.filter(function (x) { return /^image\//.test(x.type) || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(x.name); })[0];
   if (!f) { IT.say(files.length === 1 ? 'That file is not an image' : 'None of those files are images'); return; }
@@ -392,10 +389,10 @@ var input = LETool.drop(drop, { accept: 'image/*', paste: true, onFiles: functio
     $('dl').disabled = false;
     var r = $('cmp').querySelector('input'); r.value = 50; r.dispatchEvent(new Event('input'));
     drawOrig(); buildLooks(); sync(); render(); summary();
-  }).catch(function () {
+  }).catch(function (e) {
     ui.progress(false).state(img ? 'ready' : 'error');
     if (!img) { drop.classList.add('is-compact'); work.hidden = false; $('dl').disabled = true; $('sum').textContent = 'No photo open'; }
-    LETool.notice($('note'), { kind: 'error', title: 'Could not open ' + f.name, text: why(f) + ' Choose another photo to carry on.', actions: [{ label: 'Choose another photo', onClick: function () { input.click(); } }] });
+    LETool.notice($('note'), { kind: 'error', title: 'Could not open ' + f.name, text: why(f, e) + ' Choose another photo to carry on.', actions: [{ label: 'Choose another photo', onClick: function () { input.click(); } }] });
   });
 } });
 

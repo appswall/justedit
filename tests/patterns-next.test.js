@@ -261,6 +261,40 @@ cases['seed: the same seed gives the same pattern; New arrangement re-rolls only
   h.assert.noErrors(page);
 };
 
+cases['New arrangement: visibly moves the icons in all ten layouts with nothing random switched on, keeps the icons, and Undo goes back'] = async ({ browser, base, h }) => {
+  const page = await blank(h, browser, base);
+  await openMaker(h, page);
+  /* No random turns, sizes, colours or styles: the plain look, where only the places of the icons can change. */
+  await page.evaluate(() => { const s = LEStudioPatterns.maker().spec; s.jitter = { rotate: 0, scale: 0 }; s.cycle = 'sequence'; s.maker.colorMode = 'palette'; s.maker.style = 'line'; });
+  const tile = () => page.evaluate(() => { const s = LEStudioPatterns.maker().spec; return { svg: LE.motif.tileSvg(LE.Scene.motifOf(s), {}), items: s.maker.items.slice(), rest: JSON.stringify([s.layout, s.size, s.spacing, s.rotation, s.colors, s.bg, s.maker.style]) }; });
+  const click = async (sel) => { await page.evaluate((q) => document.querySelector('#sx-modal ' + q).click(), sel); await page.waitForTimeout(120); };
+  for (const l of ['grid', 'brick', 'halfdrop', 'scatter', 'diamond', 'poisson', 'slant', 'wave', 'concentric', 'honeycomb']) {
+    await click('.sxp-layout[data-layout="' + l + '"]');
+    let a = await tile();
+    for (let i = 0; i < 3; i++) {
+      await click('.sxpm-arrange');
+      const b = await tile();
+      h.assert(a.svg !== b.svg, l + ': press ' + (i + 1) + ' changes the pattern');
+      h.assert.equal(canon(a.items.slice().sort()), canon(b.items.slice().sort()), l + ': the same icons');
+      h.assert.equal(a.rest, b.rest, l + ': layout, size, spacing and colours stay');
+      if (i === 2) { await click('.sxpm-undo'); h.assert.equal((await tile()).svg, a.svg, l + ': Undo brings the last arrangement back'); }
+      a = b;
+    }
+  }
+  /* One icon in a regular layout has nothing to move: the button says so instead of doing nothing. */
+  await click('.sxp-layout[data-layout="diamond"]');
+  for (let n = (await tile()).items.length; n > 1; n--) await click('.sxp-chip-motif');
+  const btn = () => page.evaluate(() => { const b = document.querySelector('#sx-modal .sxpm-arrange'); return { off: b.disabled, hint: b.nextElementSibling.textContent }; });
+  let s = await btn();
+  h.assert(s.off && /one icon/i.test(s.hint), 'one icon in Diamond: off, with the reason: ' + JSON.stringify(s));
+  await click('.sxp-layout[data-layout="poisson"]');
+  s = await btn();
+  h.assert(!s.off, 'one icon in Random can move');
+  const a = await tile(); await click('.sxpm-arrange');
+  h.assert(a.svg !== (await tile()).svg, 'and it does');
+  h.assert.noErrors(page);
+};
+
 cases['maker: set, style, layout and colours build a pattern; settings round-trip through a project save and reopen'] = async ({ browser, base, h }) => {
   const page = await blank(h, browser, base);
   await openMaker(h, page);

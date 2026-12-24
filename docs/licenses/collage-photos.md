@@ -1,6 +1,6 @@
 # Collage photos: credits
 
-The 48 photos in `assets/photos/collage/` (Elements, collages, the background remover examples and the quick maker samples) were found through Openverse. 38 are licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/), which asks for the credit below whenever the photo is shown or shared; 10 are CC0 1.0 and need no credit. The record for each photo, with its search words and size, is `assets/data/collages/photos.json`. JustEdit resized the photos; nothing else was changed.
+48 of the photos in `assets/photos/collage/` (Elements, collages, the background remover examples and the quick maker samples) were found through Openverse. 38 are licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/), which asks for the credit below whenever the photo is shown or shared; 10 are CC0 1.0 and need no credit. The record for each photo, with its search words and size, is `assets/data/collages/photos.json`. JustEdit resized the photos; nothing else was changed.
 
 ## CC BY 2.0
 
@@ -59,3 +59,16 @@ The 48 photos in `assets/photos/collage/` (Elements, collages, the background re
 | `people-08.jpg` | Matt Moloney | https://stocksnap.io/photo/friends-fun-TK55STNQN8 |
 | `sky-04.jpg` | iezalel7williams | https://www.flickr.com/photos/181765699@N08/49166689601 |
 | `still-01.jpg` | freestocks.org | https://www.flickr.com/photos/135396164@N05/29183443693 |
+
+## Our own
+
+Generated for JustEdit (the stock library in `assets/photos/stock/`, model in `assets/data/stock-local.json`), cropped and saved under 40 KB so the makers have a sample person and animal offline. No credit is needed.
+
+| Photo | From |
+|---|---|
+| `portrait-01.jpg` | `stock/portrait-business/portrait-business-014` |
+| `portrait-02.jpg` | `stock/portrait-business/portrait-business-018` |
+| `portrait-03.jpg` | `stock/portrait-business/portrait-business-037` |
+| `pet-01.jpg` | `stock/pets/pets-007` |
+
+`people-02`, `people-03` and `people-04` are art photos of gas masks. They are not offered as samples or fallbacks; the files stay because saved designs, collage layouts and tests name them.

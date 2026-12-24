@@ -166,6 +166,7 @@ cases['a page in this design becomes a /Dest to that page; groups, members and t
   const pid = await page.evaluate(() => window.LEStudio.S.project.pages[1].id);
   h.assert(pid && url === '#page-' + pid, 'the link names page 2 by its id: ' + url + ' / ' + pid);
   /* Every size and resize adapt a copy of the page: the link stays on the adapted layer */
+  await h.need(page, 'resize');
   const kept = await page.evaluate((t) => { const c = window.LEStudio; const d = c.size.compute(c.doc(), 540, 960, c.size.opts({})); return (d.layers.find((l) => l.id === t) || {}).link || null; }, text);
   h.assert(kept && kept.url === url, 'a resized copy keeps the link: ' + JSON.stringify(kept));
   /* several layers at once: one undo step for all of them */

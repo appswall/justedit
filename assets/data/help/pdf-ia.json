@@ -181,7 +181,7 @@
  "pdf.convert.compress": {
   "title": "Compress",
   "short": "Make the file smaller to email or upload.",
-  "long": "Balanced and Smallest turn heavy pages into pictures to save space. Pages that are already small stay sharp text. Estimate size shows the result before you save.",
+  "long": "Balanced and Smallest make the photos inside lighter. Text stays sharp and can still be selected. Estimate size shows the result before you save.",
   "where": [
    "Getting a PDF under an email limit"
   ]

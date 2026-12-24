@@ -167,6 +167,8 @@ cases['engine: gradients, transparent backgrounds, a centre picture, a picture b
 
 cases['engine: SVG output is well-formed, has no script, and hostile input stays text'] = async ({ browser, base, h }) => {
   const page = await engine(browser, base, h);
+  /* The SVG cleaner. Without it LE.project.sanitizeSvg answers '' (nothing unchecked gets through), and this page loads it on its own only sometimes. */
+  if (!(await page.evaluate(() => !!(window.LE && LE.files)))) await page.addScriptTag({ url: base + '/assets/js/le-files.js' });
   await page.addScriptTag({ url: base + '/assets/js/le-engine.js' });
   await page.addScriptTag({ url: base + '/assets/js/le-project.js' });
   const out = await page.evaluate(async (pic) => {
@@ -382,6 +384,48 @@ cases['tool page: a centre picture and a background picture stay on the device a
   await settled(page, 'ok');
   h.assert(!(await spec(page)).image && !(await spec(page)).picture, 'both removed');
   h.assert(urls.every((u) => u.indexOf(base) === 0 || /^(data|blob):/.test(u)), 'nothing left the device: ' + urls.filter((u) => u.indexOf(base) !== 0).join(' '));
+  h.assert.noErrors(page);
+};
+
+/* What a person would see as an alarm: a red word, box or badge on the screen. */
+const alarms = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#tool [data-state="fail"], #tool [aria-invalid="true"], #tool .qr-err')).filter((e) => e.checkVisibility()).map((e) => e.className + ': ' + e.textContent.trim()));
+cases['tool page before anything is typed: a neutral line and a sample, red only after a wrong entry'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/qr-code-generator/', 'small');
+  const line = () => page.textContent('.qr-status');
+  await settled(page, 'idle');
+  h.assert.equal(await line(), 'Type a link to make your code');
+  h.assert.equal(await page.textContent('.qr-badge b'), 'Sample');
+  h.assert.equal((await alarms(page)).join(), '');
+  h.assert(await page.isDisabled('#png'), 'the sample cannot be downloaded as the person\'s code');
+  const drawn = () => page.waitForFunction(() => { const c = document.querySelector('.qr-prev canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 400) if (d[i]) n++; return n > 500; });
+  await drawn();
+  /* leaving the empty field, and another kind of content, are no mistakes */
+  await page.focus('#f-url'); await page.keyboard.press('Tab');
+  h.assert.equal((await alarms(page)).join(), '', 'after leaving the empty field');
+  await page.click('.qr-type[data-t="wifi"]');
+  h.assert.equal(await line(), 'Fill in “Network name” to make your code');
+  await page.fill('#f-password', 'secret-pass');
+  h.assert.equal(await line(), 'Fill in “Network name” to make your code');
+  h.assert.equal((await alarms(page)).join(), '', 'half filled in is not a mistake');
+  await page.fill('#f-ssid', 'Guest');
+  await settled(page, 'ok');
+  await page.click('.qr-type[data-t="contact"]');
+  h.assert.equal(await line(), 'Fill in a field to make your code');
+  h.assert(await page.evaluate(() => LEQrPage.editor.el.hasAttribute('data-sample')), 'the sample is back, not the Wi-Fi code');
+  /* a wrong entry: red; put right: green; emptied: neutral again */
+  await page.click('.qr-type[data-t="link"]');
+  await page.fill('#f-url', 'my shop .com');
+  await settled(page, 'fail');
+  h.assert(/no spaces/.test(await line()) && (await alarms(page)).length >= 3, 'the line, the badge and the field');
+  await page.fill('#f-url', 'https://example.org/menu');
+  await settled(page, 'ok');
+  h.assert(!(await page.isDisabled('#png')));
+  await page.fill('#f-url', '');
+  await settled(page, 'idle');
+  await page.waitForTimeout(700);
+  h.assert.equal((await alarms(page)).join(), '', 'emptied');
+  h.assert(await page.isDisabled('#png'));
+  h.assert(await h.noOverflow(page), 'the page scrolls sideways');
   h.assert.noErrors(page);
 };
 

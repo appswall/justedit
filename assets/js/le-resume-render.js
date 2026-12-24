@@ -257,20 +257,42 @@
     });
   }
   function pickStd(std, x) { return x[2] ? std[2] : std[x[1] >= 600 ? 1 : 0]; }
+  /* the letters a standard PDF font can write beyond Latin-1 */
+  var WINANSI = '\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178';
+  /* Letters that join or stack, and letters none of the faces has: drawn by the browser (le-pdf-text.js), loaded only for
+     a page that holds some. out.lost: letters that are in no font on this device. */
+  var ODD = /[\u0300-\u036f\u0590-\u109f\u1100-\u11ff\u1700-\u1cff\ua800-\uabff\ufb1d-\ufdff\ufe00-\ufe0f\ufe70-\ufefe\ud800-\udbff]/;
+  function withSides(out, roles, text) {
+    if (!global.document) return Promise.resolve(out);
+    var seen = Array.from(new Set(text)).filter(function (ch) { return ch > '~'; });
+    var need = seen.some(function (ch) { return ODD.test(ch) || Object.keys(out.roles).some(function (r) { return !out.roles[r].some(function (f) { return covers(f, ch.codePointAt(0)); }); }); });
+    if (!need) return Promise.resolve(out);
+    return (LE.pdfText ? Promise.resolve() : lazy('assets/js/le-pdf-text.js')).then(function () {
+      return LE.pdfText.sides(out.roles, function (r) { return roles[r] || roles.body; }, covers, text);
+    }).then(function (lost) { out.lost = lost; return out; }, function () { out.lost = true; return out; });
+  }
   function covers(face, cp) {
-    if (face.std) return cp >= 0x20 && cp < 0x17F;
+    if (face.std) return (cp >= 0x20 && cp < 0x7F) || (cp >= 0xA0 && cp <= 0xFF) || WINANSI.indexOf(String.fromCodePoint(cp)) >= 0;
     try { return face.fk.hasGlyphForCodePoint(cp); } catch (e) { return false; }
   }
   function rawWidth(face, s) {
     var w = face.widths.get(s);
     if (w != null) return w;
-    if (face.std) { try { w = face.font.widthOfTextAtSize(s, 1000) / 1000; } catch (e) { w = s.length * 0.55; } }
+    if (face.side) w = face.stand.widthOfTextAtSize(s, 100) / 100;
+    else if (face.std) { try { w = face.font.widthOfTextAtSize(s, 1000) / 1000; } catch (e) { w = s.length * 0.55; } }
     else { try { var run = face.fk.layout(s); w = 0; for (var i = 0; i < run.glyphs.length; i++) w += run.glyphs[i].advanceWidth; w /= face.upm; } catch (e) { w = s.length * 0.55; } }
     if (face.widths.size > 20000) face.widths.clear();
     face.widths.set(s, w);
     return w;
   }
   function runs(chain, s) {
+    var parts = chain.side ? LE.pdfText.cut(chain, String(s), covers) : null;
+    if (parts) return parts.reduce(function (a, p) { return a.concat(p.side ? [{ s: p.s, f: chain.side }] : plainRuns(chain, p.s)); }, []);
+    return plainRuns(chain, s);
+  }
+  /* what letter spacing adds after a run; letters that join are never pulled apart */
+  function spread(r, ls) { return r.f.side ? 0 : ls * Array.from(r.s).length; }
+  function plainRuns(chain, s) {
     var out = [], cur = null, buf = '';
     Array.from(String(s)).forEach(function (ch) {
       var cp = ch.codePointAt(0), f = null;
@@ -474,9 +496,9 @@
     st = st || {};
     var size = st.size || this.bs, ls = st.ls || 0;
     s = st.caps ? String(s).toUpperCase() : String(s);
-    var w = 0, n = 0;
-    runs(this.chain(st.f || 'body'), s).forEach(function (r) { w += rawWidth(r.f, r.s) * size; n += Array.from(r.s).length; });
-    return w + ls * Math.max(0, n - 1);
+    var w = 0, end = 0;
+    runs(this.chain(st.f || 'body'), s).forEach(function (r) { w += rawWidth(r.f, r.s) * size + spread(r, ls); end = r.f.side ? 0 : ls; });
+    return w - end;
   };
   P.text = function (p, x, y, s, st) {
     st = st || {};
@@ -484,13 +506,13 @@
     if (st.caps) s = s.toUpperCase();
     if (!s) return 0;
     var size = st.size || this.bs, ls = st.ls || 0, self = this;
-    var rs = runs(this.chain(st.f || 'body'), s), w = 0, n = 0;
-    rs.forEach(function (r) { r.w = rawWidth(r.f, r.s) * size; w += r.w; n += Array.from(r.s).length; });
-    var total = w + ls * Math.max(0, n - 1);
+    var rs = runs(this.chain(st.f || 'body'), s), w = 0, end = 0;
+    rs.forEach(function (r) { r.w = rawWidth(r.f, r.s) * size + spread(r, ls); w += r.w; end = r.f.side ? 0 : ls; });
+    var total = w - end;
     var sx = st.align === 'right' ? x - total : st.align === 'center' ? x - total / 2 : x;
     rs.forEach(function (r) {
-      self.op(p, { t: 'text', x: n2(sx), y: n2(y), s: r.s, face: r.f, size: size, color: st.color || self.col.ink, ls: ls });
-      sx += r.w + ls * Array.from(r.s).length;
+      self.op(p, { t: 'text', x: n2(sx), y: n2(y), s: r.s, face: r.f, size: size, color: st.color || self.col.ink, ls: r.f.side ? 0 : ls });
+      sx += r.w;
     });
     if (st.url) this.op(p, { t: 'link', x: n2(st.align === 'right' ? x - total : st.align === 'center' ? x - total / 2 : x), y: n2(y - size * 0.82), w: n2(total), h: n2(size * 1.1), url: st.url });
     return total;
@@ -521,7 +543,7 @@
         if (!line.length && /^\s+$/.test(tk.t)) return;
         /* a single word wider than the line: break it by characters */
         if (!line.length && tw > w) {
-          var chars = Array.from(tk.t), part = '';
+          var chars = self.fonts.lost != null ? LE.pdfText.clusters(tk.t) : Array.from(tk.t), part = '';
           chars.forEach(function (ch) { if (self.width(part + ch, { f: tk.f, size: size }) > w && part) { line.push({ t: part, f: tk.f }); lw = self.width(part, { f: tk.f, size: size }); flush(); part = ''; } part += ch; });
           tk = { t: part, f: tk.f }; full = self.width(part, { f: tk.f, size: size });
         }
@@ -541,7 +563,9 @@
       else if (st.bullet === 'square') this.op(p, { t: 'rect', x: n2(bx), y: n2(by - size * 0.13), w: n2(size * 0.26), h: n2(size * 0.26), fill: st.bulletColor || this.col.accentText });
       else this.text(p, x + size * 0.12, y, '•', { f: 'body', size: size, color: st.bulletColor || this.col.accentText });
     }
-    ln.segs.forEach(function (sg) {
+    var segs = ln.segs;
+    if (this.fonts.lost != null && LE.pdfText.startsRtl(segs.map(function (g) { return g.t; }).join(''))) segs = segs.slice().reverse(); /* right to left: the first words stand last */
+    segs.forEach(function (sg) {
       cx += self.text(p, cx, y, sg.t, { f: sg.f, size: size, color: st.color });
       cx += 0;
     });
@@ -1215,7 +1239,7 @@
       wantPhoto ? photoFor(doc.photo.src, shape) : Promise.resolve(null)
     ]).then(function (r) {
       var photo = r[1];
-      return prepareFonts(des, docText(doc), wait).then(async function (fonts) {
+      return prepareFonts(des, docText(doc), wait).then(function (fonts) { return withSides(fonts, des.fonts, docText(doc)); }).then(async function (fonts) {
         /* a layout that asks for pictures (zones and sizes are known only once laid out) is laid out again with them */
         /* A picture gets a third of the wait (so 10 s for a download; the preview gives less). One that is later is
            left out, its zone drawn in the plain colour, and mediaLate resolves when it is ready. */
@@ -1244,6 +1268,8 @@
           for (var j = 0; j < ks2.length; j++) { var r2 = await withMedia(Object.assign({}, opts, { fitK: ks2[j] })); if (r2.pages.length < n) { res = r2; break; } }
         }
         res.warnings = fonts.std ? [{ id: 'fonts', text: fonts.late ? 'The design’s fonts are still loading, so a standard font is shown for now.' : 'The design’s fonts did not load, so a standard font is used.' }] : [];
+        if (fonts.lost) res.warnings.unshift({ id: 'letters', text: 'Some letters are in no font on this device, so they show as boxes. Connect to the internet once and open this again to get the font.' });
+        res.pictures = res.pages.some(function (p) { return p.ops.some(function (op) { return op.t === 'text' && op.face && op.face.side; }); });
         res.fontsLate = fonts.late || null;
         res.mediaLate = slowMedia.length ? Promise.all(slowMedia).then(function (m) { return m.some(Boolean); }) : null;
         res.ats = des.ats || (des.layout === 'single' ? 'best' : 'good');
@@ -1292,7 +1318,7 @@
       } else if (op.t === 'text') {
         var f = op.face || {};
         var fam = f.css || ("'" + f.family + "'");
-        out.push('<text x="' + n2(op.x) + '" y="' + n2(op.y) + '" font-family="' + esc(fam) + '" font-weight="' + (f.weight || 400) + '"' + (f.italic ? ' font-style="italic"' : '') + ' font-size="' + n2(op.size) + '" fill="' + op.color + '"' + (op.ls ? ' letter-spacing="' + n2(op.ls) + '"' : '') + (op.rot ? ' transform="rotate(' + n2(op.rot) + ' ' + n2(op.x) + ' ' + n2(op.y) + ')"' : '') + al + ' xml:space="preserve">' + esc(op.s) + '</text>');
+        out.push('<text x="' + n2(op.x) + '" y="' + n2(op.y) + '" font-family="' + esc(fam) + '" font-weight="' + (f.weight || 400) + '"' + (f.italic ? ' font-style="italic"' : '') + ' font-size="' + n2(op.size) + '" fill="' + op.color + '"' + (op.ls ? ' letter-spacing="' + n2(op.ls) + '"' : '') + (f.side ? ' style="font-kerning:auto;font-synthesis:weight style"' + (LE.pdfText.startsRtl(op.s) ? ' direction="rtl" text-anchor="end"' : '') : '') + (op.rot ? ' transform="rotate(' + n2(op.rot) + ' ' + n2(op.x) + ' ' + n2(op.y) + ')"' : '') + al + ' xml:space="preserve">' + esc(op.s) + '</text>');
       } else if (op.t === 'img') {
         out.push('<image href="' + esc(op.src) + '" x="' + n2(op.x) + '" y="' + n2(op.y) + '" width="' + n2(op.w) + '" height="' + n2(op.h) + '" preserveAspectRatio="' + (op.fit === 'fill' ? 'none' : 'xMidYMid meet') + '"' + al + '/>');
       }
@@ -1304,7 +1330,7 @@
   function webFonts(res) {
     if (!LE.fonts || !LE.fonts.load) return Promise.resolve();
     var want = {};
-    res.pages.forEach(function (p) { p.ops.forEach(function (op) { if (op.t === 'text' && op.face && !op.face.std) { var k = op.face.family + '|' + (op.face.italic ? 1 : 0); (want[k] = want[k] || { fam: op.face.family, it: op.face.italic, w: {}, t: '' }); want[k].w[op.face.weight] = 1; if (want[k].t.length < 6000) want[k].t += op.s; } }); });
+    res.pages.forEach(function (p) { p.ops.forEach(function (op) { if (op.t === 'text' && op.face && !op.face.std && !op.face.side) { var k = op.face.family + '|' + (op.face.italic ? 1 : 0); (want[k] = want[k] || { fam: op.face.family, it: op.face.italic, w: {}, t: '' }); want[k].w[op.face.weight] = 1; if (want[k].t.length < 6000) want[k].t += op.s; } }); });
     return Promise.all(Object.keys(want).map(function (k) {
       var x = want[k];
       /* the browser's own copy of a face: late ones swap in by themselves once they arrive */
@@ -1329,7 +1355,7 @@
         var fonts = new Map(), images = new Map(), jobs = [];
         res.pages.forEach(function (p) {
           p.ops.forEach(function (op) {
-            if (op.t === 'text' && op.face && !fonts.has(op.face)) {
+            if (op.t === 'text' && op.face && !op.face.side && !fonts.has(op.face)) {
               var f = op.face; fonts.set(f, null);
               jobs.push((f.std ? pdf.embedFont(L.StandardFonts[f.std]) : pdf.embedFont(f.bytes, { subset: true })).then(function (ef) { fonts.set(f, ef); }));
             }
@@ -1372,6 +1398,8 @@
                 if (op.fill) po.color = hexRgb(L, op.fill);
                 if (op.stroke) { po.borderColor = hexRgb(L, op.stroke); if (L.LineCapStyle) po.borderLineCap = L.LineCapStyle.Round; }
                 page.drawSvgPath(op.d, po);
+              } else if (op.t === 'text' && op.face && op.face.side) {
+                page.pushOperators.apply(page, LE.pdfText.pictureOps(page, op.face.stand, op.s, { x: op.x, y: H - op.y, size: op.size, color: rgb(op.color), angle: -(op.rot || 0), opacity: al == null ? 1 : al }));
               } else if (op.t === 'text') {
                 var ef = fonts.get(op.face);
                 if (!ef) return;

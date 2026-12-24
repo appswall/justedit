@@ -96,14 +96,19 @@ class RemoteService {
     file = require('./kinds').newName(file);
     /* --from names an example or a file; a file is resolved here, where the caller's working folder is. */
     if (o.from && /[\\/.]/.test(String(o.from)) && require('fs').existsSync(path.resolve(String(o.from)))) o.from = path.resolve(String(o.from));
-    return this.withFile(file, await this.call('POST', 'new', null, Object.assign(o, { file: path.resolve(file) })));
+    if (o.photos) o.photos = require('./templates').wholePaths({ op: 'template.use', photos: o.photos }, (p) => path.resolve(p)).photos;
+    const r = await this.call('POST', 'new', null, Object.assign(o, { file: path.resolve(file) }));
+    /* A server from an older version does not know templates and made an empty page: take that away and do it here. */
+    if (o.template && !r.template) { require('fs').rmSync(path.resolve(file), { force: true }); throw gone('The server is an older version without templates.'); }
+    return this.withFile(file, r);
   }
   async link(file, o) { return this.call('POST', 'link', null, { file: path.resolve(file), kind: (o && o.kind) || this.kind }); }
   async sessions() { return this.call('GET', 'sessions'); }
   async render(file, o) {
     o = o || {};
     const t0 = Date.now();
-    const r = await this.call('GET', 'render', { file: path.resolve(file), json: 1, page: o.page, scale: o.scale, format: o.format, maxEdge: o.maxEdge, transparent: o.transparent ? 1 : '', quality: o.quality });
+    const r = await this.call('GET', 'render', { file: path.resolve(file), json: 1, page: o.page, scale: o.scale, format: o.format, maxEdge: o.maxEdge, transparent: o.transparent ? 1 : '', quality: o.quality, pdf: o.pdf,
+      sizes: o.sizes ? JSON.stringify(o.sizes) : undefined, maxBytes: o.maxBytes, size: o.size, loop: o.loop, animate: o.animate });
     r.ms = Date.now() - t0;
     return r;
   }

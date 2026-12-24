@@ -52,6 +52,7 @@
 .b64-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--target); padding: 0 8px 0 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: var(--r-sm); }
 .b64-pick:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-ring); outline-offset: 2px; }
 .b64-pick img, .b64-pick .b64-ph { width: 40px; height: 40px; flex: none; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
+@media (max-width: 479px) { .b64-list li { flex-wrap: wrap; justify-content: flex-end; } .b64-pick { flex-basis: 100%; } }
 .b64-pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 600; }
 .b64-pick small { flex: none; margin-left: auto; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .b64-dec { display: grid; gap: var(--s-4); }
@@ -59,6 +60,8 @@
 .b64-dec-view img { max-width: 100%; max-height: 420px; }
 @media (max-width: 479px) { .b64-file { grid-template-columns: 80px minmax(0, 1fr); gap: var(--s-3); } .b64-thumb { width: 80px; } }
 @media (prefers-reduced-motion: reduce) { .b64-list li { animation: none; } }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .b64-ta { font-size: 16px; } }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="image">
@@ -119,8 +122,8 @@
         <input type="file" aria-label="Choose image files">
       </div>
 
-      <div class="tl-work tl-split" id="encOut" hidden>
-        <div class="b64-main">
+      <div class="tl-work tl-split tl-first" id="encOut" hidden>
+        <div class="tl-main">
           <div class="tl-bar">
             <p class="tl-bar-sum" id="sum" role="status"></p>
             <button type="button" class="btn btn-quiet" id="encClear">Clear</button>
@@ -128,16 +131,6 @@
             <button type="button" class="btn btn-primary" id="copy" disabled><span class="tl-morph">Copy</span></button>
           </div>
           <div id="note" hidden></div>
-          <div class="b64-file">
-            <div class="b64-thumb" id="thumb"><img id="encImg" alt=""></div>
-            <ul class="tl-facts" id="encStats" aria-label="Sizes"></ul>
-          </div>
-          <p class="b64-warn" id="warn" hidden></p>
-          <div class="b64-code">
-            <label for="out" id="out-l">Data URI</label>
-            <textarea class="b64-ta" id="out" readonly spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-          </div>
-          <ul class="b64-list" id="list" aria-label="Images" hidden></ul>
         </div>
         <div class="tl-side">
           <fieldset class="tl-set">
@@ -154,6 +147,18 @@
             </div>
           </fieldset>
           <p class="tl-private">Encoded on this device. The format you pick is remembered here.</p>
+        </div>
+        <div class="tl-list">
+          <div class="b64-file">
+            <div class="b64-thumb" id="thumb"><img id="encImg" alt=""></div>
+            <ul class="tl-facts" id="encStats" aria-label="Sizes"></ul>
+          </div>
+          <p class="b64-warn" id="warn" hidden></p>
+          <div class="b64-code">
+            <label for="out" id="out-l">Data URI</label>
+            <textarea class="b64-ta" id="out" readonly spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+          </div>
+          <ul class="b64-list" id="list" aria-label="Images" hidden></ul>
         </div>
       </div>
     </div>
@@ -292,8 +297,6 @@
 (function () {
 'use strict';
 var $ = function (s, r) { return (r || document).querySelector(s); };
-var ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
-var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 var MIME = { svg: 'image/svg+xml', ico: 'image/x-icon', avif: 'image/avif', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp' };
 var LABEL = { uri: 'Data URI', raw: 'Raw Base64', css: 'CSS background', html: 'HTML <img> tag', md: 'Markdown' };
 var HELP = { uri: 'Paste into a src attribute, CSS url() or JSON.', raw: 'Just the Base64 text, without the data: prefix.', css: 'A background-image rule for your stylesheet.', html: 'An img tag with width, height and alt filled in.', md: 'An image for README files and notes.' };
@@ -372,7 +375,7 @@ async function add(files) {
 function row(it) {
   var li = document.createElement('li'); li.style.setProperty('--i', String(items.length % 12));
   li.innerHTML = '<button type="button" class="b64-pick" aria-pressed="false">' + (it.view ? '<img alt="">' : '<span class="b64-ph" aria-hidden="true"></span>') + '<span></span><small></small></button>' +
-    '<button type="button" class="tl-ibtn" data-a="copy">' + ICON_COPY + '</button><button type="button" class="tl-ibtn tl-danger" data-a="rm">' + ICON_X + '</button>';
+    '<button type="button" class="btn btn-sm" data-a="copy">Copy</button><button type="button" class="btn btn-sm tl-danger" data-a="rm">Remove</button>';
   var pick = $('.b64-pick', li);
   if (it.view) $('img', pick).src = it.url;
   $('span:not(.b64-ph)', pick).textContent = it.file.name; pick.title = it.file.name;

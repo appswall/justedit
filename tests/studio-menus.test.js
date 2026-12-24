@@ -3,6 +3,7 @@
 'use strict';
 const mc = require('./lib/studio-menu-crawl');
 const touch = require('./lib/touch');
+const { putDown } = require('./lib/panel-walk');
 const cases = {};
 
 async function phone(browser, base, h, size) {
@@ -127,6 +128,7 @@ cases['phone: Back closes what is open, one thing at a time, and then leaves as 
   await page.waitForTimeout(800);
   const st = () => page.evaluate(() => Object.assign(window.LEStudio.backLayer.state(), { panel: window.LEStudio.S.panel, pop: !document.getElementById('sx-pop').hidden, url: location.pathname }));
   const back = async () => { await page.evaluate(() => history.back()); await page.waitForTimeout(900); };
+  await putDown(page);
   await page.locator('#sx-tabs [data-panel-btn=more]').tap();
   await page.waitForTimeout(900);
   await page.locator('#sx-head [data-cmd=fileMenu]').tap();
@@ -154,14 +156,17 @@ cases['phone: Back closes what is open, one thing at a time, and then leaves as 
 
 /* The crawl itself, on the first ways in: every surface is seen whole and on top, scrolls under a finger from nine points
    to its end, and closes each way with nothing left. */
-cases['phone: the menus behind the tab bar pass the finger crawl (seen, scroll, type, close, reopen, turn)'] = async ({ browser, base, h }) => {
-  const c = new mc.Crawler({ engine: 'chromium', size: '390x844', theme: 'light', base, depth: 1, level: 'full', max: 2, only: /data-panel-btn=(text|more)/ });
-  await c.open(browser);
-  await c.crawl(['photo']);
-  const bad = c.results.filter((s) => s.faults.length).map((s) => s.key + ': ' + s.faults.join('; '));
-  h.assert(c.results.length >= 2, 'the crawl found the panels: ' + c.results.length);
-  h.assert(!bad.length, bad.join(' || '));
-  await c.ctx.close();
-};
+/* One case a panel: together they took longer than the 90 s a case may take. */
+['text', 'more'].forEach((panel) => {
+  cases['phone: ' + panel + ' behind the tab bar passes the finger crawl (seen, scroll, type, close, reopen, turn)'] = async ({ browser, base, h }) => {
+    const c = new mc.Crawler({ engine: 'chromium', size: '390x844', theme: 'light', base, depth: 1, level: 'full', max: 1, only: new RegExp('data-panel-btn=' + panel) });
+    await c.open(browser);
+    await c.crawl(['none']);   /* nothing selected: with a selection the tab bar steps aside */
+    const bad = c.results.filter((s) => s.faults.length).map((s) => s.key + ': ' + s.faults.join('; '));
+    h.assert(c.results.length >= 1 && c.results.some((s) => s.key.indexOf(panel) >= 0), 'the crawl found the panel: ' + c.results.map((s) => s.key).join(', '));
+    h.assert(!bad.length, bad.join(' || '));
+    await c.ctx.close();
+  };
+});
 
 module.exports = cases;

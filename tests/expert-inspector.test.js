@@ -215,14 +215,14 @@ cases['history: steps described in words; choosing one goes back to it and forwa
 };
 
 /* WP1 (spec §5.5, §10): Expert is not offered under 768 px; the switch says why. A tablet keeps the chips. */
-cases['phone and tablet: phones are told Expert needs a larger screen; a tablet has the categories as a horizontal scroller and never scrolls sideways'] = async ({ browser, base, h }) => {
+cases['phone and tablet: a phone opens Expert in its own layout (tests/expert-phone.test.js); a tablet has the categories as a horizontal scroller and never scrolls sideways'] = async ({ browser, base, h }) => {
   for (const w of [390, 360]) {
     const page = await studio(browser, base, { w, h: 844, simple: true });
-    await page.evaluate(() => window.LEStudio.mode('expert'));
-    await page.waitForTimeout(300);
-    const r = await page.evaluate(() => ({ on: document.documentElement.classList.contains('is-expert'), active: !!(window.LE.expert && window.LE.expert.active && window.LE.expert.active()), toast: [...document.querySelectorAll('.sx-toast, [role=status]')].map((t) => t.textContent).join(' ') }));
-    h.assert(!r.on && !r.active, w + ': Expert stays off on a phone: ' + JSON.stringify(r));
-    h.assert(/larger screen/i.test(r.toast), w + ': the person is told why: ' + r.toast);
+    await page.evaluate(() => { window.LEStudio.mode('expert'); });
+    await page.waitForFunction(() => window.LE.expert && window.LE.expert.active && window.LE.expert.active() && document.querySelector('.xp-dock'));
+    const r = await page.evaluate(() => ({ tabs: document.querySelectorAll('.xp-dock button').length, toast: [...document.querySelectorAll('.sx-toast, [role=status]')].map((t) => t.textContent).join(' ') }));
+    h.assert.equal(r.tabs, 7, w + ': Expert opens with its phone tab bar: ' + JSON.stringify(r));
+    h.assert(!/larger screen/i.test(r.toast), w + ': no note about a larger screen: ' + r.toast);
     h.assert(await h.noOverflow(page), w + ': no sideways scroll of the page');
     h.assert.noErrors(page);
     await page.context().close();

@@ -110,6 +110,7 @@ function openInside(root, rel) {
   return { fd, size: Number(f.size) };
 }
 
+const HELP = 'https://justedit.io/';
 /* Serves a file from root for a URL path (already without the prefix). Returns true when handled. */
 function serveFile(root, urlPath, req, res, opts) {
   const bad = (code) => { res.writeHead(code, securityHeaders({ 'Content-Type': 'text/plain' })); res.end(code === 404 ? 'Not found' : ''); return true; };
@@ -136,6 +137,8 @@ function serveFile(root, urlPath, req, res, opts) {
     /* A heavy file the npm package leaves out: checkout copy → store → download (lib/assets.js). */
     const A = opts && opts.assets && opts.assets();
     if (A && A.isKnown(rel) && A.serve(rel, req, res, securityHeaders, TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream')) return true;
+    /* The help centre, which the npm package leaves out: the same page on the site. */
+    if (/^help\/([a-z0-9-]+\/)?index\.html$/.test(rel)) { res.writeHead(302, securityHeaders({ Location: HELP + rel.replace(/index\.html$/, '') })); res.end(); return true; }
     return bad(404);
   }
   /* The engine's compressed copy goes out as what it is (Content-Encoding: br) to a client that accepts it, so the

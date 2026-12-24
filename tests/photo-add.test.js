@@ -289,6 +289,19 @@ cases['the menu: kept and opened again, scrolled down, searching, See all, delet
   await menuCase(p2, h, 'photos');
 };
 
+cases['phone: with the Photos menu scrolled by a few pixels, the photo just added is still in view'] = async ({ browser, base, h }) => {
+  const page = await studio(browser, base, h, 'phone');
+  await page.evaluate(() => LEStudio.openPanel('photos'));
+  await page.waitForSelector('#sx-panel-body [data-group="free"] .ph-item[data-key]', { timeout: 20000 });
+  await h.settle(page);
+  await page.evaluate(() => { document.getElementById('sx-panel-body').scrollTop = 4; });
+  await page.evaluate(async () => { await LEStudio.addFiles([await __pic('nudged.png', '#a51')]); });
+  await page.waitForFunction((s) => document.querySelector(s + ' .ph-item'), PHOTOS, { timeout: 4000 });
+  await page.waitForTimeout(900);
+  h.assert.equal(await firstShown(page), 'shown', 'the new photo is in view');
+  h.assert.noErrors(page);
+};
+
 cases['See all: a photo added shows there too, the page stays open and where it was'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base, h, 'phone');
   await page.evaluate(async () => { const a = []; for (let i = 0; i < 8; i++) a.push(await __pic('p' + i + '.png', 'rgb(' + i * 20 + ',90,40)')); await LEStudio.addFiles(a); LEStudio.openPanel('photos'); });

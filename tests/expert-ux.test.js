@@ -127,13 +127,13 @@ cases['links: &cat opens that category; the "Open a photo" line leaves when the 
   h.assert.noErrors(p2);
 };
 
-cases['phone: a link to Expert says why the simple editor opened'] = async ({ browser, base, h }) => {
+cases['phone: a link to Expert opens Expert, with no word about a larger screen'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base, { w: 390, h: 844, touch: true, query: '?mode=expert&tool=liquify', photo: false });
+  await page.waitForFunction(() => window.LE.expert && window.LE.expert.active && window.LE.expert.active() && document.querySelector('.xp-dock'));
   await page.waitForTimeout(600);
   const t = await page.evaluate(() => (document.querySelector('.sx-toast') || {}).textContent || '');
-  h.assert(/tablet or computer/.test(t), 'the toast explains: ' + t);
+  h.assert(!/tablet or computer|larger screen/.test(t), 'no apology: ' + t);
   h.assert(!/—/.test(t), 'no em dash');
-  h.assert(!(await page.evaluate(() => !!(window.LE.expert && window.LE.expert.active && window.LE.expert.active()))), 'Expert stays off on a phone');
   h.assert.noErrors(page);
 };
 

@@ -13,7 +13,7 @@ The real editor runs in a headless Chrome, Edge or Chromium; nothing leaves this
 Usage: justedit <command> [arguments] [options]      (short names: je, le)
 
 Write and change
-  new <file>                 Create a design  [--size 1080x1350 | --preset instagram-portrait] [--from <example|file>] [--name]
+  new <file>                 Create a design  [--size 1080x1350 | --size a4 | --preset instagram-portrait] [--from <example|file>] [--name]
   apply <file> <ops|->       Apply operations (JSON list, file, or - for stdin)  [--dry-run] [--partial] [--if-rev] [--render out.png]
   make <maker> -o <file>     Build a design from a quick maker  --values '{"…":…}' [--style] [--size] [--render out.png]
   convert <in> [out]         Design file (.jedesign.json) <-> design pack (.jepack)  [--clean] [--images embed|assets]
@@ -32,7 +32,7 @@ Read and check
   brand check <file>         Only the brand problems, each with a fix  [--brand brand.jebrand.json] [--fix]
   brand show <brand file>    Check a brand file and print what it asks for
   render <file>              Draw a page  [--page n|id|all] [-o out.png] [--scale 1] [--format png|jpg|webp|pdf]
-  catalog <kind> [query]     fonts | icons | shapes | recipes | makers | layouts | sizes | fx | photos | posters | art | shapegen
+  catalog <kind> [query]     fonts | icons | shapes | recipes | makers | layouts | sizes | animations | fx | photos | posters | art | shapegen
                              (fx: expert effects; the query is a word, an effect id, "schema" or "actions")
                              (photos: stock photos, fetched once on first use from agents.justedit.io; use one as "src": "stock:<id>")
 
@@ -76,6 +76,12 @@ Docs: https://justedit.io/docs/AGENT-CLI.md`,
 The PDF Studio's own tools, on this computer (nothing is uploaded). Pages count from 1.
   info <a.pdf…>                       pages, whether it is locked, form fields (names to use with fill)
   merge <a.pdf> <b.pdf…> -o all.pdf   in the order given
+  text <a.pdf> [--pages 1-3] [--layout lines]    the words, page by page (20,000 characters at a time; a scan says so)
+  number <a.pdf> [--format "Page n of N"] [--position bottom-center] [--start 1] [--skip-first] -o x.pdf
+  from-images <a.jpg b.png…> [--paper a4|letter|fit] [--margin 24] -o photos.pdf     one page a picture (merge takes pictures too)
+  to-images <a.pdf> [--format jpg|png] [--dpi 150] [--pages 1-3] -o folder
+  flatten <form.pdf> -o x.pdf                     the answers become part of the page
+  run <a.pdf…> --workflow steps.jeflow -o x.pdf   the saved steps of the PDF Studio
   split <a.pdf> --pages 1-3,4-6|each -o parts.pdf    → parts-1.pdf, parts-2.pdf … (or -o a folder)
   extract <a.pdf> --pages 2,5-7 -o x.pdf          delete <a.pdf> --pages 1,3 -o x.pdf
   rotate <a.pdf> [--angle 90] [--pages 2-end] -o x.pdf
@@ -86,14 +92,16 @@ The PDF Studio's own tools, on this computer (nothing is uploaded). Pages count 
   protect | unlock <a.pdf> --password-file pw.txt -o x.pdf     (or set LE_PDF_PASSWORD; never on the command line)
   ocr <scan.pdf> [--lang eng] [--pages 1-3] [--download] [--full-report] -o searchable.pdf   (language file once: justedit models pull ocr-eng, or --download)
 An output that would overwrite an input is refused unless --overwrite.`,
-  batch: `justedit batch <photo…> -o <folder> [--recipe <id>] [--strength 0-100] [--fx '<json list>'] [--ops '<json list>'] [--format jpg|png|webp] [--max-edge 2048] [--quality 0.9]
+  batch: `justedit batch <photo…> -o <folder> [--recipe <id>] [--strength 0-100] [--auto] [--fx '<json list>'] [--ops '<json list>'] [--format jpg|png|webp] [--max-edge 2048] [--quality 0.9]
 The Batch wizard without a window: every photo gets the same look and is written to the folder under its own name.
 --recipe: a photo look (justedit catalog recipes). --fx: expert effect entries, e.g. '[{"type":"exposure","p":{"ev":0.3}}]'
 (justedit catalog fx). --ops: any design operations on the layer "photo" (a text watermark, a crop, a cut-out). --max-edge caps the
 longest side. Photos that fail are listed and the rest still written (exit 1).
 With {"op":"image.cutout","id":"photo"} in --ops the background is removed on this computer (no mask needed; see justedit help
-cutout): the output is a PNG with a see-through background, or --background #ffffff puts it on a colour.`,
+cutout): the output is a PNG with a see-through background, or --background #ffffff puts it on a colour.
+--auto: light and colour fixed on each photo by its own light (after a --recipe, if any); --json says what changed.`,
   cutout: `justedit cutout <photo…> -o <folder> [--model u2netp|u2net|u2net-human|…] [--matte=false] [--box x,y,w,h] [--background #ffffff]
+                  [--frame white-square|white-shadow|tall-3x4|soft-colour|WxH] [--fill 85] [--shadow none|soft|under] [--auto]
                   [--format png|webp|jpg] [--max-edge 2048] [--ops '<json list>'] [--overwrite]
 Removes the background of each photo on this computer with the studio's own remover (nothing is uploaded) and writes
 <name>.png with a see-through background (--background puts the subject on a colour instead). With one photo,
@@ -103,16 +111,28 @@ without --smallest every cut-out model). The engine never downloads: a missing m
 --model: u2netp (default, fast), u2net (finer edges), u2net-human (people); justedit models list shows them all.
 --matte=false: a hard edge (logos, packshots); soft, hair-friendly edges are the default.  --box x,y,w,h: only look for the subject inside this part of the photo (pixels).
 --ops: more operations on the layer "photo" after the cut-out, e.g. '[{"op":"cutout.clean","id":"photo"}]'.
+--frame: a finished shop picture: the product centred on a page of that size (white-square is 2000 x 2000 on white), written as
+a JPG unless --format says otherwise. --fill: how much of the page the product takes, in percent (85). --background: a colour,
+auto (a pale one picked from the product) or transparent.  --auto: fixes light and colour on each photo.
+  justedit cutout "shots/*.jpg" -o shop/ --frame white-square
 Each written file reports the model, how much of the photo was kept (coverage), a verdict (good, check or fix), the issues
 found (edge, holes, lost-subject …) and what to try next. --json prints it all.`,
-  bulk: `justedit bulk <design.jedesign.json> --csv rows.csv [--output pdf|png|jpg|designs] -o <out.pdf|out.zip> [--name "{{name}}"] [--dry-run]
+  bulk: `justedit bulk <design.jedesign.json> --csv rows.csv [--output pdf|png|jpg|designs] -o <out.pdf|out.zip> [--name "{{name}}"] [--map field=column] [--allow-blank] [--dry-run]
 Create many: one design per row. The fields are the {{key}} texts in the design (and bound layers, https://justedit.io/docs/VARIABLES.md);
 CSV headers are matched to them by name. pdf writes one PDF with a page per row; png, jpg and designs write a zip.
---rows '[{"name":"Ana"}]' (or a JSON file) instead of --csv. --dry-run prints the field mapping and row problems only.`,
-  new: `justedit new <file> [--size WxH | --preset <name>] [--from <example|file>] [--name <text>] [--background <colour>] [--force]
+A field that no column fills stops the job: name its column with --map reason=course (repeat it for more fields), or leave
+it empty with --allow-blank. A field that already has words in the design keeps them on every copy.
+--rows '[{"name":"Ana"}]' (or a JSON file) instead of --csv. --dry-run prints the field mapping, the first design filled
+in, and row problems only.`,
+  new: `justedit new <file> [--size WxH|<name>|a3|a4|a5|letter|legal | --preset <name>] [--from <example|file>] [--name <text>] [--background <colour>] [--force]
+justedit new <file> --template <id> [--set <text id>="your words"]… [--photo <photo id>=photo.jpg | stock:<id>]…
 Creates a design with one empty page (default 1080x1080), or a copy of an example (hello-world, quote-card, …).
 "justedit new poster" writes poster.jedesign.json. Files with the older .ledesign.json name keep working everywhere, and
 keep their name and format when they are changed.
+--template starts from a ready-made design and puts your words and photos in it. Find one, then its text and photo ids:
+  justedit catalog templates "diwali sale" --size story
+  justedit catalog templates party-diwali-story
+The answer lists the sample words that are still on the page; ! marks names, prices, dates and numbers to replace.
 Presets: justedit catalog sizes`,
   apply: `justedit apply <file> <ops.json | - | '[ … ]'> [--dry-run] [--partial] [--if-rev <rev>] [--render out.png] [--label <text>]
 Applies a batch of operations (the same vocabulary as LEAgent.apply in the browser) atomically: either all of them
@@ -121,18 +141,25 @@ Examples:
   justedit apply post.jedesign.json '[{"op":"add","layer":{"id":"title","type":"text","text":"Hello","x":"center","y":120,"w":"80%","h":200,"fit":"shrink"}}]'
   justedit apply post.jedesign.json '[{"op":"update","id":"title","set":{"color":"#E0B354"}}]'
   justedit apply post.jedesign.json '[{"op":"remove","id":"title"}]'
-Operations: add update remove reorder group ungroup align distribute page.add page.remove page.resize page.sizes page.background
+Operations: add update remove reorder group ungroup align distribute page.add page.remove page.resize page.turn page.sizes page.background
   page.update page.move replace rename text.replace image.fill recipe collage make note.add note.resolve doc.update
   fx.add fx.update fx.remove fx.reorder mask.set adjust.add transform.set   (expert effects: justedit catalog fx)
   chart.add chart.update chart.data   (charts as data: https://justedit.io/docs/CHARTS.md; a group layer with "chart": { type, data } is drawn on build and render)
   qr.add shape.generate   (QR codes; the Shape studio generator: justedit catalog shapegen)
-  cutout.shape cutout.brush cutout.clean cutout.refine image.crop   (cut-outs in a file)
-  text.fx layer.echo text.behind art.add badge.add features.add layout.stack layout.safe poster.make   (posters: justedit catalog posters / art; text.behind needs "mask" in a file)
+  cutout.shape cutout.brush cutout.clean cutout.refine cutout.frame image.crop   (cut-outs in a file)
+  text.fx layer.echo text.behind art.add badge.add features.add layout.stack layout.safe poster.make   (posters: justedit catalog posters / art; text.behind and image.cutout make the mask here)
   fx.call   (a helper that answers with effect operations, e.g. composite.stage, grade.preset, creative.look: justedit catalog fx actions)
   justedit apply photo.jedesign.json '[{"op":"fx.add","layer":"hero","entry":{"type":"exposure","p":{"ev":0.4}}}]'`,
-  render: `justedit render <file> [--page 0|<page id>|all] [-o out.png] [--scale 1] [--format png|jpg|webp|pdf] [--transparent]
+  render: `justedit render <file> [--page 0|<page id>|all] [-o out.png] [--scale 1] [--format png|jpg|webp|pdf|gif|mp4] [--transparent] [--pdf text|picture]
+       [--sizes ig-post,ig-story,1200x628] [--max-bytes 300KB]   GIF and MP4: [--size small|medium|full] [--animate rise] [--once | --loop 3]
 Pages are counted from 0. Without --page a picture is page 0 and a PDF has every page, with clickable areas for
-element links (web addresses and #page links). Several pages with -o out.png write out-0.png, out-1.png, … (PDF: one file).
+element links (web addresses and #page links). A PDF page has the paper size of the design page (A4 is 210 x 297 mm;
+without a print size, 96 pixels to the inch) and its words are text you can select and search. Words that cannot be set as
+text (Hindi and related scripts, emoji, effects) are pictures, and "warnings" names each layer. --pdf picture makes every
+page one picture; --scale is then how sharp it is. Several pages with -o out.png write out-0.png, out-1.png, … (PDF: one file).
+--sizes writes one file per size (out-1080x1920.png) and leaves the design as it is; an MP4 is made at that size, a GIF smaller (640 at most). --max-bytes makes a JPG or WebP under
+that file size. GIF and MP4 need something that moves: a layer with "anim": { "in": "rise" }, or --animate <page style>
+(justedit catalog animations); --page all puts every page in one film.
 Without -o the image goes to stdout when it is not a terminal, else to <design>.png.`,
   check: `justedit check <file…> [--brand <brand.jebrand.json>] [--max-warnings n]      (also: justedit lint)
 Lists problems (overflow, clipped, off-page, missing-image, unknown-font, low-contrast, unknown-icon, remote-image …)
@@ -161,16 +188,22 @@ show checks a brand file and prints its colours, fonts, logos, tone and do / don
   validate: 'justedit validate <file…>   (- reads stdin)\nRefuses unsafe or malformed files with { path, message } errors.',
   show: 'justedit show <file> [--full]\nAn outline of pages and layers; --full prints the normalised file.',
   find: 'justedit find <file> <query>\nLayers whose id, name, type, text, font or image path contains the query.',
-  catalog: `justedit catalog fonts|icons|shapes|recipes|makers|layouts|sizes|fx|photos|posters|art [query] [--limit n]
+  catalog: `justedit catalog templates|fonts|icons|shapes|recipes|makers|layouts|sizes|animations|fx|photos|posters|art [query] [--limit n]
+templates searches the ready-made designs by words, with --size (ig-post, story, a4, invite, 1080x1920 …) and --cat (sale,
+event, food …); an id lists its texts and photos. Use one: justedit new <file> --template <id> --set <text id>="…"
+fonts also takes a script: "catalog fonts devanagari".
 fx lists the expert effects; "catalog fx <effect id>" prints one in full (parameters, ranges, an example entry),
 "catalog fx schema" the blends, mask kinds and limits.
 photos searches the stock photos that ship with JustEdit (offline, no browser): words ("coffee cup"), a category,
 "portrait" / "landscape" / "square", or an id. Use one in an operation as "src": "stock:<id>" (also "stock:<category>"
 or "stock:<category>#2"): it is copied to <design folder>/assets/stock/<id>.webp and the file keeps that relative path.
 "catalog photos <id> --use <design>" copies it without an operation and prints the src.`,
-  make: `justedit make <maker-id> -o <file> --values '<json>' [--style <id>] [--size <id>] [--force] [--render out.png] [--scale 1]
+  make: `justedit make <maker-id> -o <file> --values '<json>' [--style <id>] [--size <id>] [--force] [--render out.png] [--scale 1] [--placeholders]
+Every required value must be there; the answer names all that are missing. --placeholders makes a draft with example words
+instead and lists them. Ask the person for details you do not know.
 --render draws every page of the new design (out.png, or out-0.png, out-1.png … for several pages).
-See the makers and their inputs: justedit catalog makers`,
+See the makers: justedit catalog makers; one with its fields: justedit catalog makers menu
+Rows (a menu, a price list) are a list of objects: '{"items":[{"name":"Flat white","price":"3.60","section":"Coffee"}]}'.`,
   convert: `justedit convert <in> [out] [--clean | --keep-all] [--images embed|assets] [--force]
 A design file (.jedesign.json) to a design pack (.jepack: the design and its photos in one file) and back, or embedded
 images to an assets/ folder and back. Without <out> the other kind is written next to <in>. The older .ledesign.json and
@@ -250,8 +283,10 @@ and its page pool (pages, busy, queue) and recent session ids. --prune removes r
 Tokens are never printed. LE_SESSION names this command's session (default: a random id).`
 };
 
-const BOOL = new Set(['yes', 'prune', 'verify', 'warm', 'quick', 'parts', 'json', 'dry-run', 'partial', 'full', 'force', 'verbose', 'help', 'transparent', 'no-open', 'quiet', 'h', 'all', 'no-previews', 'exit-on-stdin-end', 'fix', 'no-server', 'no-share', 'show-token', 'smallest', 'offline', 'photos', 'fonts', 'missing', 'flatten', 'tiled', 'download', 'allow-raster', 'overwrite', 'full-report', 'matte', 'clean', 'keep-all']);
+const BOOL = new Set(['once', 'auto', 'skip-first', 'yes', 'prune', 'verify', 'warm', 'quick', 'parts', 'json', 'dry-run', 'partial', 'full', 'force', 'verbose', 'help', 'transparent', 'no-open', 'quiet', 'h', 'all', 'no-previews', 'exit-on-stdin-end', 'fix', 'no-server', 'no-share', 'show-token', 'smallest', 'offline', 'photos', 'fonts', 'missing', 'flatten', 'tiled', 'download', 'allow-raster', 'overwrite', 'full-report', 'matte', 'clean', 'keep-all', 'placeholders', 'allow-blank']);
 const MULTI = new Set(['allow-path', 'allow-host']);
+/* field=value flags that may be given several times (--map reason=course --map who=name) or once as JSON: → { field: value } */
+const PAIRS = new Set(['map', 'set', 'photo']);
 const SHORT = { o: 'out', h: 'help' };
 
 function parseArgs(argv) {
@@ -270,6 +305,7 @@ function parseArgs(argv) {
       if (i + 1 >= argv.length) throw usage('--' + key + ' needs a value.');
       val = argv[++i];
     }
+    if (PAIRS.has(key)) { args[key] = Object.assign(args[key] || {}, pairs(key, val)); continue; }
     if (MULTI.has(key)) args[key].push(val); else args[key] = val;
   }
   /* Windows: Git Bash, Cygwin and WSL spellings of paths (/c/Users/…) mean C:\Users\…. */
@@ -278,15 +314,21 @@ function parseArgs(argv) {
   for (const k of ['out', 'root', 'brand', 'open', 'from', 'render', 'values', 'browser', 'csv', 'password-file', 'fx', 'ops']) if (typeof args[k] === 'string') args[k] = normPath(args[k]);
   return args;
 }
+function pairs(key, val) {
+  if (/^\s*\{/.test(val)) { try { return JSON.parse(val); } catch (e) { throw usage('--' + key + ' is name=value or a JSON object: ' + e.message); } }
+  const i = val.indexOf('=');
+  if (i < 1) throw usage('--' + key + ' is name=value, e.g. --' + key + ' reason=course.');
+  return { [val.slice(0, i).trim()]: val.slice(i + 1).trim() };
+}
 function usage(msg) { const e = new Error(msg); e.code = 'usage'; return e; }
 
 /* The options each command reads. Anything else is refused, so a flag a command would ignore (make --render before it
    drew anything) never reads as done. */
 const GLOBAL_FLAGS = ['json', 'no-server', 'browser', 'allow-path', 'allow-host', 'transport', 'verbose', 'help', 'h', 'quiet', 'adapter', 'version', 'offline'];
 const FLAGS = {
-  new: ['size', 'preset', 'from', 'name', 'background', 'force'],
+  new: ['template', 'set', 'photo', 'size', 'preset', 'from', 'name', 'background', 'force'],
   apply: ['dry-run', 'partial', 'if-rev', 'render', 'label', 'page'],
-  make: ['out', 'values', 'style', 'size', 'force', 'render', 'scale'],
+  make: ['out', 'values', 'style', 'size', 'force', 'render', 'scale', 'placeholders'],
   convert: ['images', 'force', 'clean', 'keep-all'],
   inspect: [],
   build: ['out', 'format', 'scale', 'brand', 'quality'],
@@ -297,16 +339,16 @@ const FLAGS = {
   sessions: ['prune'], ps: ['prune'],
   check: ['brand', 'max-warnings'], lint: ['brand', 'max-warnings'],
   brand: ['brand', 'fix'],
-  render: ['page', 'out', 'scale', 'format', 'transparent', 'quality'],
-  catalog: ['limit', 'use'],
+  render: ['page', 'out', 'scale', 'format', 'transparent', 'quality', 'pdf', 'sizes', 'max-bytes', 'size', 'loop', 'once', 'animate'],
+  catalog: ['limit', 'use', 'size', 'cat', 'offset'],
   link: ['port', 'no-open', 'attach', 'tool', 'timeout', 'no-previews', 'exit-on-stdin-end', 'token', 'no-share', 'show-token', 'studio', 'warm'],
   serve: ['port', 'open', 'token', 'no-share', 'no-open', 'no-previews', 'exit-on-stdin-end', 'show-token', 'studio', 'warm', 'idle-exit'],
   mcp: ['root', 'exit-on-stdin-end'],
   stop: ['all', 'api'],
-  pdf: ['out', 'pages', 'angle', 'preset', 'target', 'values', 'flatten', 'text', 'opacity', 'size', 'color', 'tiled', 'page', 'x', 'y', 'w', 'font', 'password-file', 'lang', 'download', 'allow-raster', 'overwrite', 'full-report'],
-  bulk: ['csv', 'rows', 'output', 'out', 'name', 'dry-run', 'scale', 'page'],
-  batch: ['out', 'recipe', 'strength', 'fx', 'ops', 'format', 'max-edge', 'quality', 'overwrite', 'background'],
-  cutout: ['out', 'model', 'matte', 'box', 'ops', 'format', 'max-edge', 'quality', 'overwrite', 'background']
+  pdf: ['out', 'pages', 'angle', 'preset', 'target', 'values', 'flatten', 'text', 'layout', 'offset', 'position', 'format', 'start', 'skip-first', 'dpi', 'quality', 'paper', 'margin', 'workflow', 'opacity', 'size', 'color', 'tiled', 'page', 'x', 'y', 'w', 'font', 'password-file', 'lang', 'download', 'allow-raster', 'overwrite', 'full-report'],
+  bulk: ['map', 'allow-blank', 'csv', 'rows', 'output', 'out', 'name', 'dry-run', 'scale', 'page'],
+  batch: ['out', 'recipe', 'strength', 'fx', 'ops', 'format', 'max-edge', 'quality', 'overwrite', 'background', 'auto'],
+  cutout: ['out', 'model', 'matte', 'box', 'ops', 'format', 'max-edge', 'quality', 'overwrite', 'background', 'frame', 'fill', 'shadow', 'auto']
 };
 function checkFlags(cmd, args) {
   const ok = new Set(GLOBAL_FLAGS.concat(FLAGS[cmd] || []));
@@ -369,9 +411,10 @@ async function withService(args, fn) {
     adapter: args.adapter || process.env.LE_CLI_ADAPTER
   });
   try { return await fn(svc); } finally {
+    const browser = !!svc.engine.cdp;   /* catalog templates and photos start none: no advice about it then */
     await svc.close();
     const ms = Date.now() - t0;
-    if (args._tip && ms > 2500 && !args.json && !process.env.LE_NO_TIP) process.stderr.write('Tip: this took ' + (ms / 1000).toFixed(1) + ' s because it started a browser. Run `justedit serve` once in this folder (or keep `justedit link` open): apply, check, render, show and find then reuse it and answer in well under a second.\n');
+    if (args._tip && browser && ms > 2500 && !args.json && !process.env.LE_NO_TIP) process.stderr.write('Tip: this took ' + (ms / 1000).toFixed(1) + ' s because it started a browser. Run `justedit serve` once in this folder (or keep `justedit link` open): apply, check, render, show and find then reuse it and answer in well under a second.\n');
   }
 }
 
@@ -394,6 +437,8 @@ function filesOf(args) {
 async function reusable(args) {
   if (!REUSE.has(args._cmd) || args['no-server'] || process.env.LE_NO_SERVER) return null;
   if (args.brand) return null;
+  /* Templates and photos are found without a browser, here as fast as there. */
+  if (args._cmd === 'catalog' && /^(templates?|photos?|stock)$/.test(args._[0])) return null;
   const files = filesOf(args);
   if (!files.length || files.some((f) => !f || f === '-')) return null;
   const abs = files.map((f) => path.resolve(f));
@@ -429,14 +474,25 @@ function studioArgs(args) {
   args.studio = studio;
   return studio;
 }
+/* What a render says besides the file: words drawn as pictures, a size or scale that was lowered. */
+const TOLD = new Set(['pdf-picture', 'clamped', 'film-size']);
+/* One maker as "make" needs it: each field with what it takes, then a command to start from. */
+function makerText(m) {
+  const w = Math.max(...m.inputs.map((i) => i.key.length));
+  return m.id + '  ' + m.name + ': ' + m.summary + '\n' + m.inputs.map((i) => '  ' + i.key.padEnd(w) + (i.required ? ' *' : '  ') + ' ' + i.type + ', ' + i.label +
+    (i.options ? ': ' + i.options.join(' | ') : '') + (i.columns ? ': rows with ' + i.columns.join(', ') + ', e.g. ' + JSON.stringify(i.example) : '') + (i.max && !i.columns ? ' (up to ' + i.max + ')' : '')).join('\n') +
+    '\n  (* needed)\nstyles: ' + m.styles.join(', ') + '\nsizes: ' + m.sizes.join(', ') +
+    (m.sample ? '\nexample values: ' + JSON.stringify(m.sample).slice(0, 700) : '');
+}
 /* catalog <kind> <words> that match nothing: say so, with the nearest names the kind does have. */
 function noMatch(x) {
   const near = (x.near || []).map((n) => n.preset || n.family || n.id || n.name);
+  if (x.ask) return 'No maker matches "' + x.query + '". ' + x.ask;
   return 'No ' + x.kind + ' match "' + x.query + '".' + (near.length ? ' Near ones: ' + near.join(', ') + '.' : '') +
     (x.kind === 'icons' ? ' Try another word, such as arrow or heart.' : ' See them all: justedit catalog ' + x.kind);
 }
 /* "Wrote a.png (1080×1350)", "Wrote a.pdf (3 pages)". */
-const sizeOf = (f) => (f.pages ? ' (' + f.pages + ' page' + (f.pages === 1 ? '' : 's') + ')' : f.width ? ' (' + f.width + '×' + f.height + ')' : '');
+const sizeOf = (f) => (f.length ? ' (' + f.width + ' x ' + f.height + ', ' + f.length + ' s, ' + fmtBytes(f.bytes) + ')' : f.quality ? ' (' + f.width + ' x ' + f.height + ', ' + fmtBytes(f.bytes) + ')' : f.pages ? ' (' + f.pages + ' page' + (f.pages === 1 ? '' : 's') + (f.papers ? ', several sizes' : f.paper ? ', ' + f.paper : '') + (f.text === 'selectable' ? ', text can be selected' : f.text === 'picture' ? ', text is a picture' : '') + ')' : f.width ? ' (' + f.width + '×' + f.height + ')' : '');
 const fmtBytes = (n) => (n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n >= 1e3 ? (n / 1e3).toFixed(0) + ' kB' : n + ' B');
 
 const COMMANDS = {
@@ -444,9 +500,9 @@ const COMMANDS = {
     const file = args._[0];
     if (!file) throw usage('justedit new <file>');
     return withService(args, async (svc) => {
-      const r = await svc.newDesign(file, { size: args.size, preset: args.preset, from: args.from, name: args.name, background: args.background, force: args.force });
+      const r = await svc.newDesign(file, { size: args.size, preset: args.preset, from: args.from, name: args.name, background: args.background, force: args.force, template: args.template, texts: args.set, photos: args.photo });
       const named = require('./kinds').files.kindOfName(path.basename(r.file));
-      out(args, r, (x) => 'Created ' + path.relative(process.cwd(), x.file) + ' (rev ' + x.rev + ')' + (named && named.legacy ? '\nNew designs are usually named .jedesign.json.' : ''));
+      out(args, r, (x) => 'Created ' + path.relative(process.cwd(), x.file) + ' (rev ' + x.rev + ')' + (x.template ? ' from the template ' + x.template + (x.notFilled.length ? '\nStill the template\'s sample words (change them with --set <id>="…"):\n' + x.notFilled.map((t) => '  ' + (t.detail ? '! ' : '  ') + t.id.padEnd(16) + ' ' + t.text).join('\n') : '') + (x.photosLeft.length ? '\nSample photos: ' + x.photosLeft.join(', ') + ' (--photo <id>=photo.jpg)' : '') + (x.problems.length ? '\n' + fmtProblems(x.problems) : '') : '') + (named && named.legacy ? '\nNew designs are usually named .jedesign.json.' : ''));
       return 0;
     });
   },
@@ -527,13 +583,12 @@ const COMMANDS = {
   async render(args) {
     const file = args._[0];
     if (!file) throw usage('justedit render <file> [-o out.png]');
-    let format = args.format;
-    if (!format && args.out) { const m = /\.(png|jpe?g|webp|pdf)$/i.exec(args.out); if (m) format = m[1].toLowerCase().replace('jpeg', 'jpg'); }
-    format = (format || 'png').toLowerCase().replace('jpeg', 'jpg');
+    const format = require('./service').drawFormat(args.out, args.format || (!args.out && args['max-bytes'] ? 'jpg' : undefined));
     return withService(args, async (svc) => {
-      const r = await svc.render(file, { page: args.page, scale: args.scale, format, transparent: args.transparent, quality: args.quality ? Number(args.quality) : undefined });
+      const r = await svc.render(file, { page: args.page, scale: args.scale, format, transparent: args.transparent, quality: args.quality ? Number(args.quality) : undefined, pdf: args.pdf,
+        sizes: args.sizes ? String(args.sizes).split(',').map((s) => s.trim()).filter(Boolean) : undefined, maxBytes: args['max-bytes'], size: args.size, loop: args.once ? false : args.loop, animate: args.animate });
       let target = args.out;
-      const warnings = (r.warnings || []).filter((w) => w && w.code === 'asset-missing');
+      const warnings = (r.warnings || []).filter((w) => w && (w.code === 'asset-missing' || TOLD.has(w.kind)));
       if (warnings.length && !args.json) process.stderr.write(plain(warnings.map((w) => 'warning: ' + w.message).join('\n')) + '\n');
       if (!target && !process.stdout.isTTY && !args.json && r.pages.length === 1) { process.stdout.write(Buffer.from(r.pages[0].data, 'base64')); return 0; }
       if (!target) target = require('./kinds').stem(file) + '.' + (format === 'jpg' ? 'jpg' : format);
@@ -545,12 +600,12 @@ const COMMANDS = {
   async apply(args) {
     const file = args._[0];
     if (!file) throw usage('justedit apply <file> <ops.json | ->');
-    const ops = readOps(args._[1]);
+    const ops = readOps(args._[1]), drawAs = args.render ? require('./service').drawFormat(args.render) : null;
     return withService(args, async (svc) => {
-      const r = await svc.apply(file, ops, { dryRun: args['dry-run'], partial: args.partial, ifRev: args['if-rev'], label: args.label });
+      const r = await svc.apply(file, require('./templates').wholePaths(ops, (p) => path.resolve(p)), { dryRun: args['dry-run'], partial: args.partial, ifRev: args['if-rev'], label: args.label });
       if (args.render) {
-        const rr = await svc.render(file, { page: args.page, format: /\.(jpe?g)$/i.test(args.render) ? 'jpg' : /\.webp$/i.test(args.render) ? 'webp' : 'png' });
-        r.rendered = svc.writeRender(rr, args.render, 'png');
+        const rr = await svc.render(file, { page: args.page, format: drawAs });
+        r.rendered = svc.writeRender(rr, args.render, drawAs);
       }
       out(args, r, (x) => {
         const head = (x.dryRun ? 'Dry run: ' : '') + x.applied + ' operation' + (x.applied === 1 ? '' : 's') + ' applied' + (x.written ? ', written' : (x.dryRun ? '' : ', file unchanged')) + ' (rev ' + x.rev + ', ' + x.ms + ' ms)';
@@ -584,27 +639,31 @@ const COMMANDS = {
   },
   async catalog(args) {
     const [kind, ...q] = args._;
-    if (!kind) throw usage('justedit catalog fonts|icons|shapes|recipes|makers|layouts|sizes|fx|photos|posters|art [query]');
+    if (!kind) throw usage('justedit catalog templates|fonts|icons|shapes|recipes|makers|layouts|sizes|animations|fx|photos|posters|art [query]');
     const photos = kind === 'photos' || kind === 'photo' || kind === 'stock';
+    for (const k of ['size', 'cat', 'offset']) if (args[k] != null && !/^templates?$/.test(kind)) throw usage('--' + k + ' belongs to "catalog templates".');
     if (args.use && !photos) throw usage('--use belongs to "catalog photos <id> --use <design>".');
     if (args.use && !q.length) throw usage('Name the photo: justedit catalog photos <id> --use <design>');
     return withService(args, async (svc) => {
-      const r = await svc.catalog(kind, q.join(' '), { limit: args.limit ? Number(args.limit) : photos ? 40 : 60, use: args.use });
+      const r = await svc.catalog(kind, q.join(' '), { limit: args.limit ? Number(args.limit) : photos ? 40 : kind === 'templates' ? 20 : 60, use: args.use, size: args.size, cat: args.cat, offset: args.offset });
       out(args, r, (x) => {
         if (photos && x.src && !x.items) return (x.copied ? 'Copied ' : 'Already there: ') + path.relative(process.cwd(), x.file) + '\nUse "src": "' + x.src + '" (' + x.width + '×' + x.height + '), e.g.\n  ' + JSON.stringify(x.op);
         if (photos) return (x.items.length ? x.items.map((i) => i.id.padEnd(28) + ' ' + (i.width + '×' + i.height).padEnd(10) + ' ' + i.orientation.padEnd(9) + ' ' + i.alt.slice(0, 90)).join('\n') + (x.total > x.items.length ? '\n… ' + (x.total - x.items.length) + ' more (--limit)' : '') : '') +
           (x.categories ? (x.items.length ? '\n' : '') + 'categories: ' + x.categories.map((c) => c.id + ' (' + c.count + ')').join(', ') : '') + '\n' + x.hint;
         if (x.items && !x.items.length && x.query && !(x.templates && x.templates.length)) return noMatch(x);
         if (x.effect || x.schema || x.actions) return JSON.stringify(x.effect || x.schema || x.actions, null, 1);
-        const items = x.items || [];
-        const line = (i) => kind === 'fonts' ? i.family + '  (' + i.category + '; ' + i.weights.join(', ') + ')'
-          : kind === 'sizes' ? i.preset.padEnd(28) + ' ' + i.width + '×' + i.height + '  ' + i.group
+        const items = x.items || [], one = x.kind === 'makers' && items.find((i) => i.id === x.query.trim().toLowerCase());
+        if (one) return makerText(one) + (items.length > 1 ? '\nOthers for this word: ' + items.filter((i) => i !== one).map((i) => i.id).join(', ') : '');
+        const line = (i) => x.kind === 'templates' ? i.id.padEnd(32) + ' ' + (i.size + ' ' + i.px).padEnd(24) + ' ' + i.name + (i.texts ? '\n' + i.texts.map((t) => '    ' + t.id.padEnd(16) + ' ' + (t.role || '').padEnd(9) + ' up to ' + String(t.room).padEnd(4) + ' ' + JSON.stringify(t.text)).join('\n') + (i.photos.length ? '\n    photos: ' + i.photos.map((p) => p.id + ' (' + p.w + '×' + p.h + ')').join(', ') : '') : '')
+          : kind === 'fonts' ? i.family + '  (' + i.category + '; ' + i.weights.join(', ') + (i.scripts && i.scripts.length ? '; ' + i.scripts.join(', ') : '') + ')'
+          : kind === 'animations' ? i.id.padEnd(14) + ' ' + i.name.padEnd(24) + ' ' + i.kind
+          : kind === 'sizes' ? i.preset.padEnd(28) + ' ' + (i.width + '×' + i.height).padEnd(10) + ' ' + i.group + (i.id !== i.preset ? ' (also ' + i.id + ')' : '')
           : kind === 'makers' ? i.id.padEnd(20) + ' ' + i.name + ': ' + i.summary + '\n      inputs: ' + i.inputs.map((n) => n.key + ':' + n.type + (n.required ? '*' : '')).join(', ') + '\n      styles: ' + i.styles.join(', ') + '; sizes: ' + i.sizes.join(', ')
           : kind === 'recipes' ? i.id.padEnd(22) + ' ' + i.name
           : kind === 'fx' || kind === 'effects' ? i.id.padEnd(24) + ' ' + i.section.padEnd(16) + ' ' + i.summary
           : kind === 'layouts' ? i.id.padEnd(10) + ' ' + i.cells + ' photos'
           : (i.id || i.name) + (i.name && i.id ? '  ' + i.name : '') + (i.count ? '  (' + i.count + ')' : '');
-        return items.map(line).join('\n') + (x.hint ? '\n' + x.hint : '') + (x.templates && x.templates.length ? '\ncollage styles: ' + x.templates.slice(0, 30).map((t) => t.template).join(', ') + (x.templates.length > 30 ? ' …' : '') : '');
+        return (x.ask ? x.ask + '\n' : '') + items.map(line).join('\n') + (kind === 'makers' ? '\nOne maker in full, with its fields and an example: justedit catalog makers <id>' : '') + (x.hint ? '\n' + x.hint : '') + (x.templates && x.templates.length ? '\ncollage styles: ' + x.templates.slice(0, 30).map((t) => t.template).join(', ') + (x.templates.length > 30 ? ' …' : '') : '');
       });
       return 0;
     });
@@ -614,14 +673,15 @@ const COMMANDS = {
     if (!id || !args.out) throw usage('justedit make <maker-id> -o <file> --values <json>');
     let values = {};
     if (args.values) { try { values = JSON.parse(/^\s*\{/.test(args.values) ? args.values : fs.readFileSync(args.values, 'utf8')); } catch (e) { throw usage('--values is a JSON object (or a file with one): ' + e.message); } }
+    const fmt = args.render ? require('./service').drawFormat(args.render) : null;
     return withService(args, async (svc) => {
-      const r = await svc.make(id, values, args.out, { style: args.style, size: args.size, force: args.force });
+      const r = await svc.make(id, values, args.out, { style: args.style, size: args.size, force: args.force, placeholders: args.placeholders });
       if (args.render) {
-        const fmt = /\.(jpe?g)$/i.test(args.render) ? 'jpg' : /\.webp$/i.test(args.render) ? 'webp' : /\.pdf$/i.test(args.render) ? 'pdf' : 'png';
         const rr = await svc.render(r.file, { page: 'all', scale: args.scale, format: fmt });
         r.rendered = svc.writeRender(rr, args.render, fmt);
       }
-      out(args, r, (x) => 'Made ' + path.relative(process.cwd(), x.file) + ' with ' + x.maker + (x.problems.length ? '\n' + fmtProblems(x.problems) : '') +
+      out(args, r, (x) => 'Made ' + path.relative(process.cwd(), x.file) + ' with ' + x.maker + (x.outline ? '\n' + x.outline : '') + (x.problems.length ? '\n' + fmtProblems(x.problems) : '') +
+        (x.warnings && x.warnings.length ? '\n' + fmtProblems(x.warnings) : '') + (x.unfilled ? '\nLeft empty: ' + x.unfilled.join(', ') : '') +
         (x.rendered ? '\n' + x.rendered.map((f) => 'Wrote ' + path.relative(process.cwd(), f.file) + sizeOf(f)).join('\n') : ''));
       return 0;
     });
@@ -773,12 +833,19 @@ const COMMANDS = {
   async pdf(args) {
     const action = args._[0], inputs = args._.slice(1);
     if (!action) throw usage('justedit pdf <action> <file.pdf…> -o <out.pdf>   (actions: justedit help pdf)');
-    const n = (v) => (v != null ? Number(v) : undefined);
+    const n = (v) => {
+      if (v == null) return undefined;
+      const x = v === true || String(v).trim() === '' ? NaN : Number(v);
+      if (!Number.isFinite(x)) throw usage('--' + Object.keys(args).find((k) => args[k] === v) + ' takes a number' + (v === true ? '.' : ', not "' + plain(String(v)).slice(0, 30) + '".'));
+      return x;
+    };
     const o = { out: args.out, pages: args.pages, angle: n(args.angle), preset: args.preset, flatten: args.flatten, text: args.text, opacity: n(args.opacity),
       size: n(args.size), color: args.color, tiled: args.tiled, page: args.page, x: n(args.x), y: n(args.y), w: n(args.w),
-      font: args.font, lang: args.lang, download: args.download, allowRaster: args['allow-raster'], overwrite: args.overwrite, fullReport: args['full-report'] };
+      font: args.font, lang: args.lang, download: args.download, allowRaster: args['allow-raster'], overwrite: args.overwrite, fullReport: args['full-report'],
+      layout: args.layout, offset: n(args.offset), position: args.position, format: args.format, start: n(args.start), skipFirst: args['skip-first'], dpi: n(args.dpi), quality: n(args.quality), paper: args.paper, margin: n(args.margin), workflow: args.workflow };
     if (args.target) { const m = /^(\d+(?:\.\d+)?)\s*(kb|mb)?$/i.exec(String(args.target)); if (!m) throw usage('--target is a size like 500kb or 2mb.'); o.targetBytes = Math.round(Number(m[1]) * (/mb/i.test(m[2] || 'kb') ? 1e6 : 1e3)); }
     if (args.values) { try { o.values = JSON.parse(fs.existsSync(args.values) ? fs.readFileSync(args.values, 'utf8') : args.values); } catch (e) { throw usage('--values is JSON ({"Name":"Ana"}) or a JSON file.'); } }
+    if (action === 'run' && (args['password-file'] || process.env.LE_PDF_PASSWORD)) o.password = args['password-file'] ? fs.readFileSync(args['password-file'], 'utf8').replace(/\r?\n$/, '') : process.env.LE_PDF_PASSWORD;
     if (action === 'protect' || action === 'unlock') {
       /* Never on the command line (process lists, shell history): a file, or LE_PDF_PASSWORD. */
       if (args['password-file']) o.password = fs.readFileSync(args['password-file'], 'utf8').replace(/\r?\n$/, '');
@@ -789,7 +856,9 @@ const COMMANDS = {
     return withService(args, async (svc) => {
       const r = await svc.pdf(action, inputs, o);
       out(args, r, (x) => {
-        const lines = x.files.map((f) => 'Wrote ' + path.relative(process.cwd(), f.file) + ' (' + (f.pages != null ? f.pages + ' page' + (f.pages === 1 ? '' : 's') + ', ' : '') + fmtBytes(f.bytes) + ')');
+        const lines = x.files.map((f) => 'Wrote ' + path.relative(process.cwd(), f.file) + ' (' + (f.pages != null ? f.pages + ' page' + (f.pages === 1 ? '' : 's') + ', ' : f.width ? f.width + '×' + f.height + ', ' : '') + fmtBytes(f.bytes) + ')');
+        if (x.action === 'text') { x.report.pages.forEach((p) => lines.push('--- page ' + p.page + ' ---', p.text ? p.text.text : p.scanned ? '(a picture: no words to read)' : '(empty)')); if (x.report.ocr_hint) lines.push('', x.report.ocr_hint); if (x.report.next_page) lines.push('', 'More to read: --pages ' + x.report.next_page + '-end' + (x.report.next_offset ? ' --offset ' + x.report.next_offset : '')); }
+        if (x.action === 'run') x.report.steps.forEach((s) => lines.push((s.ok ? 'ok  ' : 'no  ') + s.label + (s.detail ? ': ' + s.detail : '')));
         if (x.action === 'info') (x.report.files || []).forEach((f) => lines.push(f.name + ': ' + (f.encrypted ? 'locked with a password, ' : '') + (f.pages + ' page' + (f.pages === 1 ? '' : 's')) + ', ' + fmtBytes(f.bytes) + (f.fields.length ? ', ' + f.fields.length + ' form field(s): ' + f.fields.slice(0, 12).map((q) => q.name).join(', ') + (f.fields.length > 12 ? ' …' : '') : '')));
         if (x.action === 'compress' && x.report && x.report.originalBytes) lines.push('From ' + fmtBytes(x.report.originalBytes) + (x.report.reached === false && x.report.targetBytes ? ' (the target was not reached; --allow-raster turns pages into pictures to go smaller)' : ''));
         return lines.join('\n');
@@ -801,7 +870,7 @@ const COMMANDS = {
     const inputs = args._.slice();
     if (!inputs.length) throw usage('justedit batch <photo…> --recipe <id> [--fx <json>] [--format jpg] [--max-edge 2048] -o <folder>');
     const json = (v, what) => { if (v == null) return undefined; try { return JSON.parse(fs.existsSync(v) ? fs.readFileSync(v, 'utf8') : v); } catch (e) { throw usage('--' + what + ' is JSON (a list) or a JSON file.'); } };
-    const o = { out: args.out, recipe: args.recipe, strength: args.strength != null ? Number(args.strength) : undefined, fx: json(args.fx, 'fx'), ops: json(args.ops, 'ops'),
+    const o = { out: args.out, auto: args.auto, recipe: args.recipe, strength: args.strength != null ? Number(args.strength) : undefined, fx: json(args.fx, 'fx'), ops: json(args.ops, 'ops'),
       format: args.format, maxEdge: args['max-edge'] != null ? Number(args['max-edge']) : undefined, quality: args.quality != null ? Number(args.quality) : undefined, overwrite: args.overwrite, background: args.background };
     Object.keys(o).forEach((k) => o[k] === undefined && delete o[k]);
     return withService(args, async (svc) => {
@@ -821,7 +890,7 @@ const COMMANDS = {
       if (box.length !== 4 || box.some((n) => !isFinite(n))) throw usage('--box is x,y,w,h in pixels of the photo, e.g. --box 100,50,600,800');
       box = { x: box[0], y: box[1], w: box[2], h: box[3] };
     }
-    const o = { out: args.out, model: args.model, matte: args.matte, box, ops, format: args.format, background: args.background,
+    const o = { out: args.out, frame: args.frame, fill: args.fill != null ? Number(args.fill) : undefined, shadow: args.shadow, auto: args.auto, model: args.model, matte: args.matte, box, ops, format: args.format, background: args.background,
       maxEdge: args['max-edge'] != null ? Number(args['max-edge']) : undefined, quality: args.quality != null ? Number(args.quality) : undefined, overwrite: args.overwrite };
     Object.keys(o).forEach((k) => o[k] === undefined && delete o[k]);
     return withService(args, async (svc) => {
@@ -833,20 +902,28 @@ const COMMANDS = {
   async bulk(args) {
     const file = args._[0];
     if (!file) throw usage('justedit bulk <design> --csv rows.csv --output pdf|png|jpg|designs -o <out>');
-    const o = { out: args.out, output: args.output, name: args.name, dryRun: args['dry-run'], scale: args.scale != null ? Number(args.scale) : undefined, page: args.page != null ? Number(args.page) : undefined };
+    const o = { map: args.map, allowBlank: args['allow-blank'], out: args.out, output: args.output, name: args.name, dryRun: args['dry-run'], scale: args.scale != null ? Number(args.scale) : undefined, page: args.page != null ? Number(args.page) : undefined };
     if (args.csv) o.csvFile = args.csv;
     else if (args.rows) { try { o.rows = JSON.parse(fs.existsSync(args.rows) ? fs.readFileSync(args.rows, 'utf8') : args.rows); } catch (e) { throw usage('--rows is a JSON list ([{"name":"Ana"}]) or a JSON file.'); } }
     else if (args._[1]) o.csvFile = args._[1];
     Object.keys(o).forEach((k) => o[k] === undefined && delete o[k]);
     return withService(args, async (svc) => {
       const r = await svc.bulk(file, o);
-      out(args, r, (x) => (x.dryRun ? 'Dry run: ' + x.rows + ' row(s), fields ' + JSON.stringify(x.mapping) : 'Made ' + x.count + ' design(s) from ' + x.rows + ' row(s)' + (x.file ? '; wrote ' + path.relative(process.cwd(), x.file.file) + ' (' + fmtBytes(x.file.bytes) + ')' : '')) +
+      out(args, r, (x) => (x.dryRun ? 'Dry run: ' + many(x.rows, 'row') + ', nothing written' : 'Made ' + x.count + ' design(s) from ' + x.rows + ' row(s)' + (x.file ? '; wrote ' + path.relative(process.cwd(), x.file.file) + ' (' + fmtBytes(x.file.bytes) + ')' : '')) +
+        '\n' + bulkTable(x) + (x.warnings && x.warnings.length ? '\n' + x.warnings.join('\n') : '') +
         (x.skipped && x.skipped.length ? '\nSkipped rows with problems: ' + x.skipped.join(', ') : '') + (x.problems && x.problems.length ? '\nproblems:\n' + x.problems.slice(0, 20).map((q) => '  row ' + q.row + ': ' + (q.message || q.kind)).join('\n') : ''));
       return r.problems && r.problems.length && !r.count ? 1 : 0;
     });
   }
 };
 
+/* field ← column, then the first design as it reads. */
+function bulkTable(x) {
+  const keys = Object.keys(x.mapping || {}), w = Math.max(5, ...keys.map((k) => k.length));
+  const first = Object.keys(x.first || {});
+  return keys.map((k) => '  ' + k.padEnd(w) + '  <-  ' + (x.mapping[k] != null ? x.mapping[k] : (x.blank || []).includes(k) ? '(nothing: empty)' : '(no column: the same on every design)')).join('\n') +
+    (first.length ? '\nFirst design: ' + first.map((k) => k + ' = ' + JSON.stringify(x.first[k])).join(', ') : '');
+}
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
 /* What convert left out (--clean), or what the new file still holds that the page does not show. */
 function leavesText(x) {
@@ -882,6 +959,8 @@ function batchText(x) {
     const c = f.cutout;
     if (c) lines.push('  ' + path.basename(f.file) + ': ' + (c.verdict || 'cut out') + ', kept ' + Math.round((c.coverage || 0) * 100) + '% (' + c.model + ')' +
       (c.issues && c.issues.length ? '; ' + c.issues.map((i) => i.issue).join(', ') : '') + (c.next && c.verdict !== 'good' ? '. ' + c.next : ''));
+    if (f.frame) lines.push('  ' + path.basename(f.file) + ': ' + f.frame.width + ' x ' + f.frame.height + ', product ' + f.frame.subject.w + ' x ' + f.frame.subject.h + ' at ' + f.frame.subject.x + ',' + f.frame.subject.y);
+    if (f.auto) lines.push('  ' + path.basename(f.file) + ': ' + (f.auto.words.length ? 'auto: ' + f.auto.words.join(', ') : 'auto: nothing needed changing'));
     if (f.warning) lines.push('  ' + path.basename(f.file) + ': ' + f.warning);
   }
   if (x.failed.length) lines.push(x.failed.length + ' failed:', ...x.failed.map((f) => '  ' + f.file + ': ' + f.message));
@@ -906,7 +985,7 @@ async function main(argv) {
   try {
     return await COMMANDS[cmd](args);
   } catch (e) {
-    const code = e.code === 'usage' ? 2 : (e.code === 'no-browser' || e.code === 'no-site' || /browser|engine|editor did not/i.test(e.message || '') && !e.errors ? 3 : 1);
+    const code = e.code === 'usage' || e.exit === 2 ? 2 : (e.code === 'no-browser' || e.code === 'no-site' || /browser|engine|editor did not/i.test(e.message || '') && !e.errors ? 3 : 1);
     if (args.json) process.stdout.write(JSON.stringify({ ok: false, code: e.code || 'error', message: e.message, errors: e.errors || [{ path: '', message: e.message }], warnings: e.warnings, results: e.results, rev: e.rev, changes: e.changes, steps: e.steps }, null, 2) + '\n');
     else {
       process.stderr.write((e.code === 'usage' ? 'Usage: ' : 'Error' + (e.code && e.code !== 'invalid' ? ' (' + e.code + ')' : '') + ': ') + plain(e.message) + '\n');

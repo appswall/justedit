@@ -1,10 +1,11 @@
 # Hero art for the page heroes (scripts/build-pages.js HERO_ART): one transparent picture per page, composed from pictures
-# the site already has (cut-outs, document samples, template previews, mesh gradients). Nothing is fetched or generated.
+# the site already has (cut-outs, document samples, template previews, mesh gradients). Nothing is fetched or generated
+# (the pattern maker's patterns are drawn by the pattern studio itself, scripts/gen-media/pattern-swatches.js).
 #   python scripts/gen-media/hero-art.py [slug ...]   -> assets/photos/pages/hero/<slug>-640.webp and <slug>-1040.webp
 # Each picture: a soft mesh panel, two or three cards (the thing the page makes), and a large cut-out that breaks the panel's
 # edge. The sources of every picture are listed in assets/photos/pages/hero/credits.json (written here).
-import json, os, sys
-from PIL import Image, ImageDraw, ImageFilter, ImageEnhance, ImageOps
+import json, os, subprocess, sys, tempfile
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageEnhance, ImageOps
 
 W, H = 1040, 940
 OUT = 'assets/photos/pages/hero'
@@ -210,13 +211,42 @@ def a_gradient_maker(cv):
     for (n, w, x, y, d, ra) in tiles: put(cv, card(n, w, 44, d, ratio=ra, frame=12), x, y)
     put(cv, cut(P + 'fam/peek-background.webp', h=470, deg=6), 810, 690)
 
+def warp(im, quad, size):
+    """im, a flat picture, laid on the four corners quad (top left, top right, bottom right, bottom left) of a picture of that size."""
+    import numpy as np
+    src = [(0, 0), (im.width, 0), (im.width, im.height), (0, im.height)]; A = []; B = []
+    for (x, y), (u, v) in zip(quad, src):
+        A += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]; B += [u, v]
+    return im.transform(size, Image.PERSPECTIVE, np.linalg.solve(np.array(A, float), np.array(B, float)).tolist(), Image.BICUBIC)
+
+def printed_bag(front, side):
+    """The paper bag of the sellers' page as white paper, its front printed with a pattern and its side with one colour."""
+    bag = load(P + 'hub/hub-sellers.webp'); K = 2; big = bag.resize((bag.width * K, bag.height * K), Image.LANCZOS)
+    paper = ImageOps.autocontrast(big.convert('L'), cutoff=(1, 12)).point(lambda v: 150 + v * 105 // 255); lit = Image.merge('RGB', [paper] * 3)
+    ink = Image.new('RGB', big.size, (250, 250, 252)); d = lambda pts: [(x * K, y * K) for (x, y) in pts]
+    def lay(im, poly):
+        m = Image.new('L', big.size, 0); ImageDraw.Draw(m).polygon(d(poly), fill=255); ink.paste(im, (0, 0), m.filter(ImageFilter.GaussianBlur(1)))
+    lay(Image.new('RGB', big.size, side), [(172, 119), (290, 180), (280, 210), (87, 760), (0, 606)])
+    lay(warp(front.convert('RGB'), d([(283, 206), (708, 290), (492, 760), (86, 760)]), big.size), [(282, 209), (386, 229), (437, 241), (584, 263), (632, 277), (709, 291), (492, 760), (86, 760)])
+    out = ImageChops.multiply(ink, lit).convert('RGBA'); out.putalpha(big.getchannel('A')); return out
+
+def a_pattern_maker(cv):
+    ids = ['bauhaus-blue@1.5', 'gingham', 'g-moonlight@1.3', 'coral', 'leaf-weave@1.2']; tmp = tempfile.mkdtemp()
+    subprocess.run(['node', 'scripts/gen-media/pattern-swatches.js', tmp] + ids, check=True)
+    sw = {i.split('@')[0]: Image.open(os.path.join(tmp, i.split('@')[0] + '.png')).convert('RGBA') for i in ids}
+    used.extend(['assets/js/le-pattern-tiles.js', 'assets/data/pattern-sets.json'])
+    for (n, w, x, y, d) in [('gingham', 330, 800, 250, 9), ('coral', 340, 250, 330, -10), ('g-moonlight', 400, 520, 330, -2), ('leaf-weave', 330, 290, 690, 6)]: put(cv, card(sw[n], w, 44, d, ratio=1, frame=12), x, y)
+    put(cv, cut(printed_bag(sw['bauhaus-blue'], (26, 61, 184)), h=640), 720, 640)
+
 ART = {
     'background-remover': a_background_remover, 'photo-editor': a_photo_editor, 'collage-maker': a_collage_maker, 'upscale-image': a_upscale_image,
     'photo-enhancer': a_photo_enhancer, 'object-remover': a_object_remover, 'compress-pdf': a_compress_pdf, 'compress-pdf-to-100kb': a_compress_pdf_100,
     'pdf-editor': a_pdf_editor, 'edit-pdf-text': a_edit_pdf_text, 'pdf-to-word': a_pdf_to_word, 'word-to-pdf': a_word_to_pdf, 'resume-maker': a_resume_maker,
     'invoice-maker': a_invoice_maker, 'qr-code-maker': a_qr_code_maker, 'design-templates': a_design_templates, 'invitation-maker': a_invitation_maker,
-    'gradient-maker': a_gradient_maker,
+    'gradient-maker': a_gradient_maker, 'pattern-maker': a_pattern_maker,
 }
+
+QUAL = {'pattern-maker': (63, 68)}   # flat shapes with many edges: the same look at a lower number (tests/page-heroes.test.js budgets)
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -226,7 +256,7 @@ def main():
         del used[:]; cv = Canvas(); ART[slug](cv); im = cv.fitted()
         for w in (1040, 640):
             o = im if w == W else im.resize((w, round(H * w / W)), Image.LANCZOS)
-            f = '%s/%s-%d.webp' % (OUT, slug, w); o.save(f, 'WEBP', quality=74 if w == W else 80, method=6, alpha_quality=90)
+            f = '%s/%s-%d.webp' % (OUT, slug, w); o.save(f, 'WEBP', quality=QUAL.get(slug, (74, 80))[0 if w == W else 1], method=6, alpha_quality=90)
             print(f, os.path.getsize(f) // 1024, 'KB')
         cred['images'][slug] = {'files': [slug + '-640.webp', slug + '-1040.webp'], 'made_from': sorted(set(used)), 'license': 'As the sources (see their credits files); composition is JustEdit\'s own'}
     json.dump(cred, open(cf, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)

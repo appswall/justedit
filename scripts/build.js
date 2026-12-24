@@ -344,12 +344,18 @@ function manifestJSON() {
       accept: Object.assign(ownTypes(['pack', 'recipe']), IMAGE_TYPES),
       icons: icon192,
       launch_type: 'single-client',
+    }, {
+      action: './pdf-studio/',
+      accept: Object.assign({ 'application/pdf': ['.pdf'] }, ownTypes(['flow'])),
+      icons: icon192,
+      launch_type: 'single-client',
     }],
+    /* One address for every share: the worker (receiveShare) sends PDFs and PDF workflows on to the PDF Studio. */
     share_target: {
       action: './studio/?share-target=1',
       method: 'POST',
       enctype: 'multipart/form-data',
-      params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'media', accept: ['image/*'].concat(ownExts(['pack', 'recipe'])) }] },
+      params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'media', accept: ['image/*', 'application/pdf', '.pdf'].concat(ownExts(['pack', 'recipe', 'flow'])) }] },
     },
     launch_handler: { client_mode: ['navigate-existing', 'auto'] },
   };
@@ -436,7 +442,7 @@ function buildMeta() {
     if (entry !== 'embed' && fs.existsSync(f) && !/<meta http-equiv="refresh"/.test(fs.readFileSync(f, 'utf8'))) urls.push(entry + '/');
   }
   /* Pages one level down: the recipe studio sits under the recipes landing. */
-  for (const sub of ['recipes/studio/', 'svg-shape-generator/studio/', 'mockup-generator/studio/', 'gradient-maker/studio/']) if (fs.existsSync(path.join(ROOT, sub, 'index.html'))) urls.push(sub);
+  for (const sub of ['recipes/studio/', 'svg-shape-generator/studio/', 'mockup-generator/studio/', 'gradient-maker/studio/', 'pattern-maker/studio/']) if (fs.existsSync(path.join(ROOT, sub, 'index.html'))) urls.push(sub);
   /* The help centre's guides sit one level under /help/ (scripts/build-help.js). */
   for (const u of require('./build-help.js').pages()) if (!urls.includes(u)) urls.push(u);
   /* The format and agent guides as pages, /docs/<slug>/ (scripts/build-docs.js). */
@@ -465,7 +471,7 @@ ${CATS.map((c) => `## ${c.name}\n\n${TOOLS.filter((t) => t.cat === c.id).map((t)
 A coding agent (Claude Code, Cursor, Codex, OpenCode, Antigravity and others) can make and edit designs live in the person's own browser tab: batches of operations through \`window.LEAgent\`, each one undo step, while the person watches and can pause, take over or leave notes. Nothing is uploaded.
 
 - [Agent guide](${SITE}docs/AGENT-GUIDE.md): read once before driving the studio.
-- [Studio in agent mode](${SITE}studio/): open \`${SITE}studio/?agent=1\`; the person taps "Turn on agent mode".
+- [Studio in agent mode](${SITE}studio/): open \`${SITE}studio/?agent=1\`; the person taps "Turn on agent mode". In a studio that is already open, your first begin() asks and the person taps "Allow".
 - [Agent kit](${SITE}agent-kit/README.md): drop-in instruction files for Claude Code, Codex/OpenCode, Cursor and Gemini.
 - [Design file format](${SITE}docs/FORMAT-DESIGN.md) and its [JSON Schema](${SITE}schema/design-1.json): \`.jedesign.json\`, the plain file an agent can write.
 - [Recipe workflows](${SITE}docs/FORMAT-WORKFLOW.md) and [PDF workflows](${SITE}docs/FORMAT-PDF-WORKFLOW.md).
@@ -509,6 +515,15 @@ A free, in-browser gradient maker as a full-screen app, made for phones as much 
 - Output: PNG at any size up to 8000 px, SVG (linear and radial), the CSS, or the page background of a new design in the Design Studio.
 - [Landing page with the quick maker](${SITE}gradient-maker/), [Gradient studio](${SITE}gradient-maker/studio/) (\`?preset=<id>\`, \`?shape=<id>\`), and inside the Design Studio: \`studio/?tool=gradient-maker\`.
 
+## Pattern studio
+
+A free, in-browser seamless pattern maker as a full-screen app, made for phones as much as for big screens. Nothing is uploaded.
+
+- 110 ready-made patterns: 32 geometric (stripes, polka dots, gingham, houndstooth, chevrons), 20 tile and nature patterns (Bauhaus tiles, leaf weave, coral, pebbles, contour maps) and 58 made from icons and emoji.
+- 35 icon sets, 1,000 icons, your own SVG and PNG pictures, 10 layouts, colour sets, undo and redo, and patterns saved on the device.
+- Output: one repeating tile as PNG or SVG, a whole picture as PNG, the CSS, or the page background of a new design in the Design Studio.
+- [Landing page with the quick maker](${SITE}pattern-maker/), [Pattern studio](${SITE}pattern-maker/studio/) (\`?pattern=<id>\`, \`?q=<words>\`), and inside the Design Studio: \`studio/?tool=pattern-maker\`.
+
 ## Optional
 
 - [Privacy policy](${SITE}about/): what the app does with data, how the tools work and how to install them.
@@ -535,7 +550,7 @@ function buildOffline() {
     rootRel: '/'
   }).replace('<meta name="robots" content="index,follow,max-image-preview:large">', '<meta name="robots" content="noindex">') +
     '<main id="main" class="container" style="max-width:720px"><section class="hero"><span class="eyebrow" data-i18n="offline.eyebrow">Offline</span><h1 data-i18n="offline.title">This page is not on this device yet</h1>' +
-    '<p class="lead" id="le-off-lead" data-i18n="offline.lead">You are offline, and this page was never opened here before. Everything below is saved on this device and works without a connection.</p></section>' +
+    '<p class="lead" id="le-off-lead" data-i18n="offline.lead">You are offline, and this page is not saved on this device. Everything below is saved and works without a connection.</p></section>' +
     '<div class="content"><section class="card"><p id="le-off-part" hidden></p><ul id="le-off-links" style="list-style:none;padding:0;margin:0">' +
     apps.map(([u, n, k, about, main]) => `<li style="margin:0 0 1.25em"><a class="btn${main ? ' btn-primary' : ''}" href="/${u}" data-i18n="${k}">${n}</a><p style="margin:.5em 0 0">${about}</p></li>`).join('') +
     links.map(([u, n, k]) => `<li style="margin:.35em 0"><a href="/${u}"${k ? ' data-i18n="' + k + '"' : ''}>${n}</a></li>`).join('') + '</ul>' +
@@ -551,7 +566,7 @@ if(!window.caches)return;var L=[].slice.call(document.querySelectorAll('#le-off-
 /* Never shipped to the precache: build tooling, docs, tests, infra. */
 /* agent-kit, agent-demo (a Node script) and schema are for agents and editors, not for the offline app. */
 /* secrets/ holds local API key files (git-ignored): never precached, listed or shipped (deploy.sh excludes it too). */
-const SKIP = ['secrets', 'dist', 'scripts', 'node_modules', 'tests', 'docs', 'infra', 'sw.js', 'README.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE', 'llms.txt', 'robots.txt', 'sitemap.xml', 'og.jpg', 'agent-kit', 'agent-demo', 'schema'];
+const SKIP = ['secrets', 'dist', 'scripts', 'node_modules', 'tests', 'docs', 'infra', 'sw.js', 'README.md', 'CHANGELOG.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE', 'llms.txt', 'robots.txt', 'sitemap.xml', 'og.jpg', 'agent-kit', 'agent-demo', 'schema'];
 function walk(dir, out = []) {
   for (const f of fs.readdirSync(dir)) {
     if (f.startsWith('.') || SKIP.includes(f)) continue;
@@ -562,9 +577,11 @@ function walk(dir, out = []) {
 }
 /* Downloaded on request and owned by a runtime cache (listed in the storage manager), never precached.
    assets/media/: the home page's screen-recording clips (fetched only when they scroll near, never on Save-Data).
+   le-lighting.js, le-lighting-ui.js: the Lighting tab of the photo looks, fetched when the tab first opens, then kept;
+   fx/le-fx-lighting-draw.js: its drawing code, fetched when a picture first uses one of its effects.
    help/: the help centre's guides (a few hundred pages; read online, kept by the worker once opened). Its front page,
    help/index.html with help.css and le-help.js, is precached so a Help link works offline (about 60 KB to transfer). */
-const ON_DEMAND = /^assets\/i18n\/(?!en\.json$)|^embed\/|^help\/(?!index\.html$)|^assets\/js\/le-embed\.js$|^assets\/css\/embed\.css$|^assets\/js\/expert\/mock-fx\.js$|^tools\/(?!index\.html$)|^agent-kit\/|^examples\/|^assets\/vendor\/raw-decoder\/|^assets\/vendor\/heic-decoder\/|^assets\/js\/raw\/(?!le-raw-studio\.js$)|^assets\/fonts\/originals\/|^assets\/vendor\/tesseract\/|^assets\/vendor\/pdf-lib-crypt|^assets\/vendor\/ort|^assets\/engine\/|^labs\/|^assets\/fonts\/library\/|^assets\/fonts\/(cjk|previews)\/|^assets\/data\/fonts-(cjk|details)\.json$|^assets\/data\/(lucide|phosphor|emoji)\.json$|^assets\/data\/withicons\/|^assets\/data\/templates\/gallery\/|^assets\/data\/resume\/|^assets\/data\/xmas\/|^assets\/data\/text-layouts\.json$|^assets\/photos\/|^assets\/data\/collages\/|^assets\/data\/illustrations\/|^assets\/data\/3d\/|^assets\/vendor\/three\/|^assets\/vendor\/maplibre\/|^assets\/models\/|^assets\/screenshots\/|^assets\/downloads\/|^assets\/media\/|^assets\/js\/le-pet-brain(?:-worker)?\.js$|^assets\/data\/pet-brain\.json$|^assets\/data\/models\.json$|^assets\/js\/pets\/|^assets\/css\/agents-landing\.css$|^assets\/img\/agents\/[\w-]+\.webp$|^assets\/img\/tiles\/|^assets\/img\/font-names\/|^assets\/img\/makers\/styles\//;
+const ON_DEMAND = /^assets\/i18n\/(?!en\.json$)|^embed\/|^help\/(?!index\.html$)|^assets\/js\/le-embed\.js$|^assets\/css\/embed\.css$|^assets\/js\/expert\/mock-fx\.js$|^tools\/(?!index\.html$)|^agent-kit\/|^examples\/|^assets\/vendor\/raw-decoder\/|^assets\/vendor\/heic-decoder\/|^assets\/js\/raw\/(?!le-raw-studio\.js$)|^assets\/fonts\/originals\/|^assets\/vendor\/tesseract\/|^assets\/vendor\/pdf-lib-crypt|^assets\/vendor\/ort|^assets\/engine\/|^labs\/|^assets\/fonts\/library\/|^assets\/fonts\/(cjk|previews)\/|^assets\/data\/fonts-(cjk|details)\.json$|^assets\/data\/(lucide|phosphor|emoji)\.json$|^assets\/data\/withicons\/|^assets\/data\/templates\/gallery\/|^assets\/data\/resume\/|^assets\/data\/xmas\/|^assets\/data\/text-layouts\.json$|^assets\/photos\/|^assets\/data\/collages\/|^assets\/data\/illustrations\/|^assets\/data\/3d\/|^assets\/vendor\/three\/|^assets\/vendor\/maplibre\/|^assets\/models\/|^assets\/screenshots\/|^assets\/downloads\/|^assets\/media\/|^assets\/js\/le-pet-brain(?:-worker)?\.js$|^assets\/data\/pet-brain\.json$|^assets\/data\/models\.json$|^assets\/js\/le-lighting(?:-ui)?\.js$|^assets\/js\/fx\/le-fx-lighting-draw\.js$|^assets\/js\/pets\/|^assets\/css\/agents-landing\.css$|^assets\/img\/agents\/[\w-]+\.webp$|^assets\/img\/tiles\/|^assets\/img\/font-names\/|^assets\/img\/makers\/styles\//;
 /* The agents.justedit.io landing's own files (assets/css/agents-landing.css, assets/img/agents/*.webp) are on demand: the
    landing is not part of the offline editor. They ship with assets/* to both buckets (scripts/deploy.sh). */
 /* If one of these fails to download, the new version is not installed (the old one keeps working). */
@@ -594,6 +611,9 @@ function asUrl(f) { return './' + (f.endsWith('index.html') ? f.replace(/index\.
    Transfer size: gzip for text files (CloudFront compresses those; it may serve Brotli, which is smaller), raw bytes for
    binaries (models, .wasm, images, fonts), because CloudFront only compresses the content types on its list. */
 const EXPERT = /^assets\/js\/(fx|expert)\/|^assets\/css\/expert\.css$/;
+/* Phones (docs/LOADING.md, "Phones: only what is opened"): the Expert workspace waits for its first use there. The effect
+   renderer (assets/js/fx/) is not in this list: the Design Studio's Filters and looks use it for the basic edits. */
+const LIGHT_LATER = /^assets\/js\/expert\/|^assets\/css\/expert\.css$/;
 /* assets/models/pro/ (100-480 MB each) is left out: each large background remover downloads only when the person picks it
    (le-bgremove-pro.js), never as part of a pack. The same goes for the object remover (assets/models/inpaint/, 28 and
    208 MB) and the photo enhancer (assets/models/enhance/). */
@@ -811,6 +831,9 @@ function partsJSON() {
   const t = (l) => totals(l);
   const out = {};
   Object.keys(parts).forEach((p) => { out[p] = Object.assign({ id: p, name: PART_NAMES[p] }, t(parts[p]), { files: parts[p].map((r) => r.u) }); });
+  /* What a phone leaves for its first use (LIGHT_LATER): the sizes, so every size shown on a phone is its real download. */
+  const later = parts.design.filter((r) => LIGHT_LATER.test(r.u.slice(2)));
+  out.design.later = Object.assign({ name: 'Expert mode workspace' }, t(later), { files: later.map((r) => r.u) });
   const apps = {};
   Object.keys(APP_PARTS).forEach((a) => {
     const x = APP_PARTS[a].reduce((acc, p) => ({ count: acc.count + out[p].count, raw: acc.raw + out[p].raw, gzip: acc.gzip + out[p].gzip, transfer: acc.transfer + out[p].transfer }), { count: 0, raw: 0, gzip: 0, transfer: 0 });
@@ -846,7 +869,7 @@ function buildPacks() {
    PARTS (docs/INSTALL.md): { parts: { core, design, pdf, tools: [urls] }, bytes: { part: transfer }, full, limit }.
    le-packs-v1 ./__packs/app holds { app, keep: [parts] } once a single studio is installed; without it (a browser visit or
    the whole suite) a version downloads ASSETS exactly as before. */
-function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
+function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS, SUMS) {
   'use strict';
   var CACHE = 'le-app-' + VERSION;
   var RT = { fonts: 'le-fonts-v1', assets: 'le-assets-v1', photos: 'le-photos-v1', models: 'le-models-v1', share: 'le-share-v1' };
@@ -865,20 +888,70 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
       list.forEach(function (c) { c.postMessage(msg); });
     });
   }
-  /* A redirected response cannot answer a navigation, so store a clean copy. */
-  function plain(res) {
-    if (!res.redirected) return Promise.resolve(res);
-    return res.blob().then(function (b) { return new Response(b, { status: res.status, statusText: res.statusText, headers: res.headers }); });
+  /* ---- Updates download only what changed (docs/LOADING.md, "Updates"). SUMS: { all: the first 12 hex digits of the
+     SHA-256 of every ASSETS file, one after another; more: { url: digits } for files outside ASSETS; head: the same for the
+     site's response header rules }. A file this worker fetched, whose bytes are what the build wrote, is stored with its
+     sum in x-le-file. The next version copies a stored file only when that mark is the one it wants itself, so nothing
+     else has to be kept in step: no mark (an older release, a file a visit stored, a server copy that was not the built
+     one) means it is fetched. */
+  var sums = null;
+  function sumOf(u) {
+    if (!sums) {
+      sums = {};
+      var s = SUMS || {}, add = function (x, v) { if (v && v.trim()) sums[new URL(x, self.location.href).href] = v + '.' + (s.head || ''); };
+      ASSETS.forEach(function (x, i) { add(x, (s.all || '').substr(i * 12, 12)); });
+      Object.keys(s.more || {}).forEach(function (x) { add(x, s.more[x]); });
+    }
+    var url = new URL(u, self.location.href);
+    return sums[url.origin + url.pathname.replace(/index\.html$/, '')] || '';
+  }
+  /* Store a file of this version. The body is read whole (one per lane), so a redirected answer is stored as a clean copy. */
+  function save(c, key, res) {
+    var want = sumOf(key);
+    return res.arrayBuffer().then(function (buf) {
+      var h = new Headers(res.headers);
+      h.delete('x-le-file');
+      h.set('x-le-bytes', String(buf.byteLength));
+      var sub = want && self.crypto && self.crypto.subtle;
+      return (sub ? sub.digest('SHA-256', buf) : Promise.resolve(null)).then(function (d) {
+        var hex = d ? Array.prototype.map.call(new Uint8Array(d, 0, 6), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('') : '';
+        if (hex && want.indexOf(hex + '.') === 0) h.set('x-le-file', want);
+        return c.put(key, new Response(buf, { status: res.status, statusText: res.statusText, headers: h }));
+      });
+    });
+  }
+  /* An answer from a cache that nobody reads keeps its entry's space taken even after the entry is deleted: let it go. */
+  function drop(res) { if (res && res.body) res.body.cancel().catch(function () {}); }
+  /* The other versions on this device: the one in use, and one that was waiting. */
+  function others() {
+    return caches.keys().then(function (ks) {
+      return Promise.all(ks.filter(function (k) { return k !== CACHE && k.indexOf('le-app-') === 0; }).map(function (k) { return caches.open(k); }));
+    });
   }
   /* One missing file must not break the install: six lanes, failures collected, only CRITICAL files are fatal. */
   /* The Expert files join a version's own download when they are not part of the first visit but the person downloaded them once. */
   /* What this device keeps offline: the installed app's parts plus the shared core (a cache entry, so it survives updates). */
   var OPTIONAL = ['design', 'pdf', 'tools'];
-  function kept() {
+  /* The marker as stored: { app, keep: [parts], light, at } or null. light: a phone's first visit wrote it (app.js), so this
+     device starts with the part it opened and gets each other part the first time it is used ("Phones: only what is opened"). */
+  function marker() {
     return caches.open(RT.packs).then(function (c) { return c.match('./__packs/app'); }).then(function (r) { return r ? r.json() : null; }).then(function (j) {
-      var keep = j && Array.isArray(j.keep) ? j.keep.filter(function (p) { return OPTIONAL.indexOf(p) >= 0; }) : null;
-      return keep && OPTIONAL.some(function (p) { return keep.indexOf(p) < 0; }) ? keep : null;
+      if (!j || !Array.isArray(j.keep)) return null;
+      return { app: j.app || null, keep: OPTIONAL.filter(function (p) { return j.keep.indexOf(p) >= 0; }), light: !!j.light, at: j.at || 0 };
     }).catch(function () { return null; });
+  }
+  function kept() {
+    return marker().then(function (m) { return m && OPTIONAL.some(function (p) { return m.keep.indexOf(p) < 0; }) ? m.keep : null; });
+  }
+  function hasExpert() {
+    return caches.open(RT.packs).then(function (c) { return c.match('./__packs/expert'); }).then(function (hit) { return !!hit; }, function () { return false; });
+  }
+  var LATER = (PARTS && PARTS.later) || [];
+  function without(list, drop) {
+    if (!drop.length) return list;
+    var no = {};
+    drop.forEach(function (u) { no[u] = 1; });
+    return list.filter(function (u) { return !no[u]; });
   }
   function partFiles(keep) {
     if (!keep || !PARTS || !PARTS.parts) return ASSETS;
@@ -891,16 +964,97 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
     return ASSETS.filter(function (u) { return urls.indexOf(u) >= 0; });
   }
   function appFiles() {
-    var expert = EXPERT_FILES.length ? caches.open(RT.packs).then(function (c) { return c.match('./__packs/expert'); }).then(function (hit) { return !!hit; }, function () { return false; }) : Promise.resolve(false);
-    return Promise.all([expert, kept()]).then(function (r) {
-      var list = partFiles(r[1]);
-      if (r[0] && (!r[1] || r[1].indexOf('design') >= 0)) list = list.concat(EXPERT_FILES);
+    var expert = EXPERT_FILES.length || LATER.length ? hasExpert() : Promise.resolve(false);
+    return Promise.all([expert, marker()]).then(function (r) {
+      var m = r[1];
+      var keep = m && OPTIONAL.some(function (p) { return m.keep.indexOf(p) < 0; }) ? m.keep : null;
+      var list = partFiles(keep);
+      if (r[0] && EXPERT_FILES.length && (!keep || keep.indexOf('design') >= 0)) list = list.concat(EXPERT_FILES);
+      /* A phone leaves the Expert workspace for its first use; once used (the marker) it is part of every version. */
+      if (m && m.light && !r[0]) list = without(list, LATER);
       return list;
     }, function () { return ASSETS; });
+  }
+  /* ---- Phones: only what is opened (docs/LOADING.md). The page cannot be asked while a version installs, and the worker
+     cannot see the device, so a phone's first visit leaves { light: true, keep: [] } in le-packs-v1 before it registers
+     this worker (app.js). From then on the worker itself adds a part to "keep" the first time one of its files is asked
+     for (a page opened, a file fetched, or what the page loaded before the worker was in charge), downloads the rest of
+     that part in the background, and every later version downloads the kept parts. Without the light flag nothing here
+     runs: a desktop, a tablet, and every device that had the app before this, keep everything as before. */
+  var partOf = null;
+  function partOfUrl(href) {
+    if (!PARTS || !PARTS.parts) return null;
+    if (!partOf) {
+      partOf = {};
+      OPTIONAL.forEach(function (p) { (PARTS.parts[p] || []).forEach(function (u) { partOf[new URL(u, self.location).href] = p; }); });
+      LATER.forEach(function (u) { partOf[new URL(u, self.location).href] = 'later'; });
+    }
+    var u;
+    try { u = new URL(href, self.location); } catch (e) { return null; }
+    var key = u.origin + u.pathname.replace(/index\.html$/, '');
+    return partOf[key] || (/\/$|\.[a-z0-9]+$/i.test(u.pathname) ? null : partOf[key + '/'] || null);
+  }
+  var lightState = null, lightBusy = Promise.resolve();
+  function light() {
+    if (!lightState) lightState = Promise.all([marker(), hasExpert()]).then(function (r) { return { m: r[0], on: !!(r[0] && r[0].light), expert: r[1] }; });
+    return lightState;
+  }
+  function putMarker(m) {
+    var at = Date.now();
+    return caches.open(RT.packs).then(function (c) {
+      return c.put('./__packs/app', new Response(JSON.stringify({ app: m.app || null, keep: m.keep, light: true, at: at }), { headers: { 'content-type': 'application/json', 'x-le-at': String(at) } }));
+    });
+  }
+  /* urls: files or pages that were just used. fetchNow: download the rest of a newly used part now (not while this version
+     is still installing: its own download reads the marker and brings the part). */
+  function useParts(urls, fetchNow) {
+    var want = {};
+    (urls || []).forEach(function (u) { var p = partOfUrl(u); if (p) want[p] = 1; });
+    var ids = Object.keys(want);
+    if (!ids.length) return Promise.resolve([]);
+    lightBusy = lightBusy.then(function () { lightState = null; return light(); }).then(function (s) {
+      if (!s.on) return [];
+      var add = ids.filter(function (p) { return p !== 'later' && s.m.keep.indexOf(p) < 0; });
+      var expert = want.later && !s.expert;
+      if (!add.length && !expert) return [];
+      var jobs = [];
+      if (add.length) { s.m.keep = OPTIONAL.filter(function (p) { return s.m.keep.indexOf(p) >= 0 || add.indexOf(p) >= 0; }); jobs.push(putMarker(s.m)); }
+      if (expert) jobs.push(caches.open(RT.packs).then(function (c) { return c.put('./__packs/expert', new Response(String(Date.now()))); }));
+      return Promise.all(jobs).then(function () {
+        lightState = null;
+        post({ type: 'le-light', keep: s.m.keep, added: add, expert: !!(expert || s.expert) });
+        if (!fetchNow) return add;
+        return isShort().then(function (no) {
+        if (no) return add;
+        var have = expert || s.expert;
+        var work = add.map(function (p) {
+          var files = p === 'design' && !have ? without(PARTS.parts[p] || [], LATER) : PARTS.parts[p] || [];
+          return packJob({ id: 'light:' + p, name: p, quiet: true, files: files.map(function (u) { return { u: u }; }) });
+        });
+        if (expert && s.m.keep.indexOf('design') >= 0 && add.indexOf('design') < 0) work.push(packJob({ id: 'light:later', name: 'later', quiet: true, files: LATER.map(function (u) { return { u: u }; }) }));
+        return Promise.all(work).then(function () { post({ type: 'le-light', keep: s.m.keep, added: add, done: true }); return add; });
+        });
+      });
+    }).catch(function () { lightState = null; return []; });
+    return lightBusy;
+  }
+  /* A version installing on a light device: the parts of the pages that are open now join "keep" before the list is read. */
+  function lightInstall() {
+    return light().then(function (s) {
+      if (!s.on) return null;
+      return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+        return useParts(list.map(function (c) { return c.url; }), false);
+      });
+    }).catch(function () {});
   }
   /* First use of an Expert file that was not part of the first visit: keep the whole Expert mode offline from now on. */
   var EXPERT_ABS = EXPERT_FILES.map(function (u) { return new URL(u, self.location).href; });
   function isExpert(url) { return EXPERT_ABS.length && EXPERT_ABS.indexOf(url.origin + url.pathname) >= 0; }
+  /* A cache miss on a light device: a file of a part that is not kept yet means the part is in use now. */
+  function lightMiss(e, url) {
+    if (!LATER.length && !(PARTS && PARTS.parts)) return;
+    if (partOfUrl(url.href)) e.waitUntil(light().then(function (s) { if (s.on) return useParts([url.href], true); }).catch(function () {}));
+  }
   var expertBusy = null;
   function expertFirstUse() {
     if (expertBusy) return expertBusy;
@@ -939,20 +1093,109 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
       return Object.keys(ids);
     }, function () { return []; });
   }
-  function ordered(LIST, open) {
-    if (!PARTS || !PARTS.parts) return LIST.slice();
+  function ranks(open) {
     var rank = {};
+    if (!PARTS || !PARTS.parts) return rank;
     (PARTS.parts.core || []).forEach(function (u) { rank[u] = 1; });
     open.forEach(function (id) { (PARTS.parts[id] || []).forEach(function (u) { rank[u] = 1; }); });
     CRITICAL.forEach(function (u) { rank[u] = 0; });
+    return rank;
+  }
+  function ordered(LIST, open) {
+    if (!PARTS || !PARTS.parts) return LIST.slice();
+    var rank = ranks(open);
     return LIST.map(function (u, i) { return { u: u, i: i, r: rank[u] === undefined ? 2 : rank[u] }; })
       .sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (x) { return x.u; });
   }
-  function precache(name) {
-    return Promise.all([caches.open(name), appFiles(), openParts()]).then(function (r) {
-      var c = r[0], LIST = r[1];
+  /* ---- A device that is nearly full (docs/DOWNLOADS.md, "Space"). Browsers may hide the real limit (Chrome's estimate()
+     does), so the refusal itself is the signal. The download then stops, files that are not must-haves are removed again,
+     least important first, until a test write shows there is room for the person's own work, and from then on this version
+     stores nothing more by itself: the rest opens online.
+     ./__packs/rest/<version> in le-packs-v1: { short, missing, again }. again: try once more when a page is opened (after
+     an update the previous version's files are gone, so there is room again; or some files had failed). */
+  var NOTE = './__packs/rest/' + VERSION, ROOM = './__room';
+  var noteJob = null;
+  function tooFull(err) { return !!err && err.name === 'QuotaExceededError'; }
+  function note() {
+    if (!noteJob) noteJob = caches.open(RT.packs).then(function (c) { return c.match(NOTE); }).then(function (r) { return r ? r.json() : null; }).catch(function () { return null; });
+    return noteJob;
+  }
+  function setNote(n) {
+    noteJob = Promise.resolve(n);
+    return caches.open(RT.packs).then(function (c) { return n ? c.put(NOTE, new Response(JSON.stringify(n))) : c.delete(NOTE); }).catch(function () {});
+  }
+  function isShort() { return note().then(function (n) { return !!(n && n.short); }); }
+  function roomFor(c, n) {
+    var mb = new Uint8Array(MB), parts = [];
+    for (var i = 0; i < n; i += MB) parts.push(n - i < MB ? mb.subarray(0, n - i) : mb);
+    function clear(ok) { return c.delete(ROOM).then(function () { return ok; }, function () { return ok; }); }
+    return c.put(ROOM, new Response(new Blob(parts))).then(function () { return clear(true); }, function () { return clear(false); });
+  }
+  /* list: most important first. Resolves to the files removed. */
+  function makeRoom(c, list) {
+    var gone = [];
+    return Promise.all(list.map(function (u) { return c.match(u).then(entrySize).then(function (n) { return { u: u, n: n }; }); })).then(function (rows) {
+      var total = rows.reduce(function (a, x) { return a + x.n; }, 0);
+      var need = Math.min(20 * MB, Math.max(8 * MB, total / 4));
+      rows = rows.filter(function (x) { return x.n && CRITICAL.indexOf(x.u) < 0; });
+      function remove(n) {
+        var work = [];
+        while (n > 0 && rows.length) { var x = rows.pop(); n -= x.n; gone.push(x.u); work.push(c.delete(x.u)); }
+        return Promise.all(work);
+      }
+      function check() {
+        return roomFor(c, need).then(function (ok) { return ok || !rows.length ? gone : remove(need / 2).then(check); });
+      }
+      return remove(need).then(check);
+    });
+  }
+  /* A page or file this version did not download up front is kept as it is used, unless the device is short of space. */
+  function keepUsed(c, key, res) {
+    return isShort().then(function (no) {
+      if (no) { drop(res); return null; }
+      return sumOf(key.url || key) ? save(c, key, res) : c.put(key, res);
+    }).catch(function (err) {
+      if (!tooFull(err)) return null;
+      return appFiles().then(function (l) { return makeRoom(c, ordered(l, [])); }).then(function (gone) { return setNote({ short: true, missing: gone.length + 1, again: false }); });
+    });
+  }
+  /* Must-have files of an update that do not fit beside the version in use: that version gives up about 3 MB (fetched when
+     used), so the update can still arrive. Files of parts nobody has open go first, then pictures and fonts, code last,
+     so an open page is the last to need anything from the server. */
+  function freeOther(c, olds, list, open) {
+    var rank = ranks(open), rounds = 0;
+    var order = function (u) { return rank[u] === undefined ? 2 : /\.(js|css|html)$|\/$/.test(u) ? 0 : 1; };
+    var rest = [0, 1, 2].reduce(function (a, n) { return a.concat(list.filter(function (u) { return CRITICAL.indexOf(u) < 0 && order(u) === n; })); }, []);
+    return Promise.all(olds.map(function (o) { return o.keys(); })).then(function (l) {
+      var have = {};
+      l.forEach(function (ks) { ks.forEach(function (k) { have[k.url] = 1; }); });
+      rest = rest.filter(function (u) { return have[new URL(u, self.location).href]; });
+      /* Deleted without being looked at: an entry that was just read gives its space back late. When 60 files gave no
+         room at all (a page or worker that read them still holds them) it stops: the version in use keeps the rest, and
+         the next check finds the room those files leave once they are let go. */
+      function round() {
+        var some = rest.splice(-60);
+        if (!some.length) return false;
+        rounds++;
+        return Promise.all(some.map(function (u) { return Promise.all(olds.map(function (o) { return o.delete(u); })); }))
+          .then(function () { return roomFor(c, 3 * MB); }).then(function (ok) {
+            return ok || roomFor(c, MB / 4).then(function (some) { return some && rounds < 4 ? round() : some; });
+          });
+      }
+      return round();
+    });
+  }
+  /* fresh: fetch every file again (Repair). Otherwise a file already stored with the right mark is kept (a download that was
+     cut off goes on where it stopped), one the version in use has is copied, and only the rest is fetched. */
+  function precache(name, fresh) {
+    return lightInstall().then(function () { return Promise.all([caches.open(name), appFiles(), openParts(), others()]); }).then(function (r) {
+      /* Nothing is looked up in a cache that is empty (a first visit). */
+      return Promise.all([r[0]].concat(r[3]).map(function (c) { return c.keys().then(function (k) { return k.length ? c : null; }); })).then(function (l) { return r.concat([l.filter(Boolean)]); });
+    }).then(function (r) {
+      var c = r[0], LIST = r[1], from = r[4];
       var queue = ordered(LIST, r[2]);
-      var failed = [];
+      var failed = [], fetched = 0, reused = 0, again = false, short = false, freed = 0, freeing = Promise.resolve();
+      function must(u) { return CRITICAL.indexOf(u) >= 0; }
       return new Promise(function (resolve) {
         var active = 0, timer = 0, over = false;
         function finish() {
@@ -960,21 +1203,60 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
           over = true;
           clearTimeout(timer);
           PACE.wake = PACE.wake.filter(function (fn) { return fn !== pump; });
-          resolve({ count: LIST.length - failed.length, failed: failed });
+          (short ? makeRoom(c, ordered(LIST, r[2])).catch(function () { return []; }) : Promise.resolve([])).then(function (gone) {
+            failed = failed.concat(gone);
+            resolve({ count: LIST.length - failed.length, failed: failed, fetched: fetched, reused: reused, short: short });
+          });
+        }
+        function reuse(u, i) {
+          var want = fresh ? '' : sumOf(u);
+          if (!want || i >= from.length) return Promise.resolve(false);
+          return from[i].match(u).then(function (hit) {
+            if (!hit || hit.headers.get('x-le-file') !== want) { drop(hit); return reuse(u, i + 1); }
+            if (from[i] === c) drop(hit);
+            return (from[i] !== c ? c.put(u, hit) : Promise.resolve()).then(function () { reused++; return true; });
+          });
+        }
+        function get(u) {
+          return fetch(new Request(u, { cache: 'reload', credentials: 'same-origin' })).then(function (res) {
+            if (!res.ok) throw new Error(String(res.status));
+            fetched++;
+            return save(c, u, res);
+          });
         }
         function one(u) {
           active++;
-          fetch(new Request(u, { cache: 'reload', credentials: 'same-origin' })).then(function (res) {
-            if (!res.ok) throw new Error(String(res.status));
-            return plain(res).then(function (r) { return c.put(u, r); });
-          }).catch(function () { failed.push(u); }).then(function () { active--; pump(); });
+          store(u).catch(function (err) {
+            failed.push(u);
+            if (!tooFull(err)) return;
+            /* Full: nothing more is downloaded only to be thrown away. Must-have files still try. */
+            short = true;
+            queue = queue.filter(function (x) { if (must(x)) return true; failed.push(x); return false; });
+          }).then(function () { active--; pump(); });
+        }
+        function store(u) {
+          return reuse(u, 0).catch(function (err) { if (tooFull(err)) throw err; return false; }).then(function (ok) { return ok || get(u); }).catch(function (err) {
+            if (!tooFull(err) || !must(u) || !r[3].length) throw err;
+            /* One lane makes room at a time; the others wait for it and try again first. */
+            var turn = freed;
+            freeing = freeing.then(function () {
+              if (freed < 0 || freed !== turn) return freed > 0;
+              return freeOther(c, r[3], ordered(LIST, r[2]), r[2]).then(function (ok) { freed = ok && freed < 2 ? freed + 1 : -1; return ok; });
+            });
+            return freeing.then(function (ok) { if (!ok) throw err; return store(u); });
+          });
         }
         function pump() {
           if (over) return;
           var n = laneCount();
           PACE.lanes = n;
           while (queue.length && active < n) one(queue.shift());
-          if (!queue.length && !active) { finish(); return; }
+          if (!queue.length && !active) {
+            /* What failed is asked for once more: a line that dropped for a moment costs nothing then. */
+            if (failed.length && !again && !short) { again = true; queue = failed; failed = []; pump(); return; }
+            finish();
+            return;
+          }
           /* Back to full speed by itself when the page's word runs out. */
           clearTimeout(timer);
           if (queue.length && n < PACE.full) timer = setTimeout(pump, Math.max(50, PACE.until - Date.now() + 20));
@@ -985,28 +1267,149 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
     });
   }
 
+  /* An update whose line went dead halfway does not replace a version that is whole: the old one stays in use, what
+     arrived is kept, and the next try goes on from there. Files that fail while the line works (blocked, or missing on
+     the server) never hold an update back. */
+  function cutOff() {
+    return fetch(new Request(CRITICAL[CRITICAL.length - 1], { cache: 'reload', credentials: 'same-origin' })).then(function () { return false; }, function () { return true; });
+  }
+
+  /* ---- Pages a visit kept (docs/LOADING.md, "Updates"). A tool page outside a version's own list is stored when it is
+     opened, in that version's cache, which goes when the next version takes over. Before it goes its visited pages and
+     their files are listed at ./__packs/visited, newest first, and saved again, as the new release has them, two at a
+     time once a page is open. */
+  var VISITED = './__packs/visited', mine = null;
+  function ours(href) {
+    if (!mine) {
+      mine = {};
+      var add = function (u) { mine[new URL(u, self.location).href] = 1; };
+      ASSETS.concat(EXPERT_FILES).forEach(add);
+      Object.keys((PARTS && PARTS.parts) || {}).forEach(function (p) { PARTS.parts[p].forEach(add); });
+    }
+    var u = new URL(href);
+    return mine[u.origin + u.pathname.replace(/index\.html$/, '')];
+  }
+  function visited(list) {
+    return caches.open(RT.packs).then(function (c) {
+      if (list) return list.length ? c.put(VISITED, new Response(JSON.stringify(list))) : c.delete(VISITED);
+      return c.match(VISITED).then(function (r) { return r ? r.json() : []; }).then(function (l) { return Array.isArray(l) ? l : []; });
+    });
+  }
+  function isPage(p) { return /\/$|\.html$/.test(p); }
+  function listVisited() {
+    return others().then(function (olds) {
+      return Promise.all(olds.map(function (c) {
+        return c.keys().then(function (ks) {
+          return Promise.all(ks.reverse().filter(function (k) {
+            var p = new URL(k.url).pathname;
+            return (isPage(p) || p.indexOf('/assets/') >= 0) && !ours(k.url);
+          }).map(function (k) {
+            /* A marked entry is one that version downloaded up front, not a visit. */
+            return c.match(k).then(function (r) { var visit = r && !r.headers.get('x-le-file'); drop(r); return visit ? k.url : ''; });
+          }));
+        });
+      }));
+    }).then(function (l) {
+      return visited().then(function (before) {
+        var seen = {}, pages = 0;
+        return [].concat.apply([], l).concat(before).filter(function (u) {
+          if (!u || seen[u]) return false;
+          seen[u] = 1;
+          return !isPage(new URL(u).pathname) || ++pages <= 60;
+        }).slice(0, 600);
+      });
+    }).then(function (all) { return all.length ? visited(all) : null; }).catch(function () {});
+  }
+  /* Resolves to false when the line failed (the rest waits for the next page). */
+  function saveVisited() {
+    return Promise.all([visited(), isShort(), caches.open(CACHE)]).then(function (r) {
+      var list = r[0], c = r[2], bytes = 0, done = 0, dead = false;
+      if (!list.length || r[1]) return true;
+      if (saveData()) return false;
+      function save1(u) {
+        return c.match(u, { ignoreSearch: true }).then(function (hit) {
+          if (hit) { drop(hit); return null; }
+          return fetch(new Request(u, { cache: 'no-cache', credentials: 'same-origin' })).then(function (res) {
+            /* Gone from the site, or moved: not kept any more. */
+            if (res.status !== 200 || res.type !== 'basic' || res.redirected) return null;
+            if (isPage(new URL(u).pathname) && !/^text\/html/.test(res.headers.get('content-type') || '')) return null;
+            return res.blob().then(function (b) { bytes += b.size; return keepUsed(c, u, new Response(b, { status: 200, headers: res.headers })); });
+          }, function () { dead = true; });
+        });
+      }
+      function lane() {
+        var u = list[0];
+        if (!u || dead || bytes > 40 * MB) return Promise.resolve();
+        list.shift();
+        return save1(u).then(function () {
+          if (dead) { list.unshift(u); return null; }
+          return ++done % 10 ? null : visited(list);
+        }).then(lane);
+      }
+      return Promise.all([lane(), lane()]).then(function () { return visited(dead ? list : []); }).then(function () { return !dead; });
+    });
+  }
+  /* What is still owed to this device, once a page has been opened and has had a few seconds to itself. */
+  var owed = null, clear = false;
+  function catchUp() {
+    if (owed || clear) return owed || Promise.resolve();
+    owed = new Promise(function (done) { setTimeout(done, 3000); }).then(note).then(function (n) {
+      if (!n || !n.again) return null;
+      return precache(CACHE).then(function (r) {
+        return (r.failed.length && !r.short ? cutOff() : Promise.resolve(false)).then(function (cut) {
+          return setNote(r.failed.length ? { short: !!r.short, missing: r.failed.length, again: cut } : null).then(function () { return !cut; });
+        });
+      });
+    }).then(function (ok) { return ok === false ? false : saveVisited(); }).then(function (ok) { owed = null; clear = ok !== false; }, function () { owed = null; });
+    return owed;
+  }
+
   self.addEventListener('install', function (e) {
     var first = !self.registration.active;
     e.waitUntil(precache(CACHE).then(function (r) {
+      /* A version that was waiting may have taken over meanwhile, and it clears every other version's files: once more then
+         (they are copied from it). */
+      return caches.has(CACHE).then(function (ok) { return ok ? r : precache(CACHE); });
+    }).then(function (r) {
       var bad = r.failed.filter(function (u) { return CRITICAL.indexOf(u) >= 0; });
       if (bad.length) throw new Error('Could not save ' + bad.join(', ') + ' for offline use');
+      return !first && r.failed.length && !r.short ? cutOff().then(function (cut) {
+        if (!cut) return r;
+        var err = new Error('The connection stopped before this version was here');
+        err.keep = true;
+        throw err;
+      }) : r;
+    }).then(function (r) {
+      return setNote(r.failed.length ? { short: !!r.short, missing: r.failed.length, again: !first || !r.short } : null).then(function () { return r; });
+    }).then(function (r) {
       /* The very first install has nothing open to protect, so it may take over at once. A later version takes over as
          soon as it is downloaded unless an open tab has work in progress (that tab saves first, then it applies). */
       if (first) self.skipWaiting();
       else e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
         return Promise.all(list.map(askBusy));
       }).then(function (busy) { if (!busy.some(Boolean)) self.skipWaiting(); }).catch(function () {}));
-      return post({ type: 'le-installed', version: VERSION, first: first, count: r.count, failed: r.failed });
+      return post({ type: 'le-installed', version: VERSION, first: first, count: r.count, failed: r.failed, fetched: r.fetched, reused: r.reused, short: !!r.short });
     }).catch(function (err) {
+      if (err && err.keep) throw err;
       return caches.delete(CACHE).then(function () { throw err; });
     }));
   });
 
   self.addEventListener('activate', function (e) {
-    e.waitUntil(caches.keys().then(function (keys) {
+    e.waitUntil(listVisited().then(function () { return caches.keys(); }).then(function (keys) {
       return Promise.all(keys.filter(function (k) {
         return k !== CACHE && KEEP.indexOf(k) < 0 && (k.indexOf('le-app-') === 0 || /^it-\d+$/.test(k));
-      }).map(function (k) { return caches.delete(k); }));
+      }).map(function (k) {
+        /* Short of space: entry by entry, which gives the space back now and not when the last handle to that cache goes. */
+        return isShort().then(function (no) {
+          return no ? caches.open(k).then(function (c) { return c.keys().then(function (l) { return Promise.all(l.map(function (q) { return c.delete(q); })); }); }) : null;
+        }).catch(function () {}).then(function () { return caches.delete(k); });
+      }));
+    }).then(function () {
+      /* Notes of versions that are gone. */
+      return caches.open(RT.packs).then(function (c) {
+        return c.keys().then(function (l) { return Promise.all(l.filter(function (q) { return q.url.indexOf('/__packs/rest/') >= 0 && q.url !== new URL(NOTE, self.location).href; }).map(function (q) { return c.delete(q); })); });
+      }).catch(function () {});
     }).then(function () { return self.clients.claim(); }).then(function () {
       return post({ type: 'le-activated', version: VERSION });
     }));
@@ -1017,8 +1420,11 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
   function entrySize(res) {
     if (!res) return Promise.resolve(0);
     var n = Number(res.headers.get('x-le-bytes')) || Number(res.headers.get('content-length'));
-    if (n) return Promise.resolve(n);
-    return res.blob().then(function (b) { return b.size; }, function () { return 0; });
+    if (n) { drop(res); return Promise.resolve(n); }
+    /* Counted as it is read: a blob would keep the entry's space taken for as long as the blob lives. */
+    var rd = res.body && res.body.getReader ? res.body.getReader() : null, got = 0;
+    if (!rd) return Promise.resolve(0);
+    return (function next() { return rd.read().then(function (r) { if (r.done) return got; got += r.value.length; return next(); }); })().catch(function () { return 0; });
   }
   function stamp(res) {
     return res.blob().then(function (b) {
@@ -1192,7 +1598,7 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
         if (page && !/^text\/html/.test(res.headers.get('content-type') || '')) return 0;
         return caches.open(name).then(function (c) {
           if (home === 'preview') return keepPreview(c, key, res).then(function () { return keepDesign(url); });
-          if (name === CACHE) return c.put(key, res);
+          if (name === CACHE) return keepUsed(c, key, res);
           return store(null, name, key, res);
         }).then(function () { return 1; });
       });
@@ -1217,7 +1623,10 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
       return keepOne(j.url, j.home).then(function (n) { kept += n ? 1 : 0; }).then(lane);
     }
     var asked = list.length;
-    return Promise.all([lane(), lane(), lane(), lane()]).then(function () { return { kept: kept, asked: asked }; });
+    var used = list.map(function (j) { return j.url.href; });
+    return Promise.all([lane(), lane(), lane(), lane()]).then(function () {
+      return light().then(function (s) { return s.on ? useParts(used, true) : null; }).catch(function () {});
+    }).then(function () { return { kept: kept, asked: asked }; });
   }
 
   /* App files: this version's cache first, so an open page never mixes old and new code. */
@@ -1231,6 +1640,7 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
   function app(e, url) {
     var req = e.request;
     var nav = req.mode === 'navigate';
+    if (nav) e.waitUntil(catchUp());
     return caches.open(CACHE).then(function (c) {
       var keys = nav ? navKeys(url) : [req];
       function next(i) {
@@ -1241,15 +1651,16 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
         if (hit) return hit;
         /* Pages and files this version did not download up front: ask the server, not the browser's HTTP cache, so an older
            copy from before this release is never kept for the whole version. */
+        lightMiss(e, url);
         return fetch(nav ? req : new Request(req, { cache: 'no-cache' })).then(function (res) {
           /* A page this version did not download up front (a part the installed app does not keep): keep it as used. */
           if (nav && res.status === 200 && res.type === 'basic' && !res.redirected && /^text\/html/.test(res.headers.get('content-type') || '')) {
             var page = res.clone();
-            e.waitUntil(c.put(url.origin + url.pathname.replace(/index\.html$/, ''), page).catch(function () {}));
+            e.waitUntil(keepUsed(c, url.origin + url.pathname.replace(/index\.html$/, ''), page));
           }
           if (!nav && res.status === 200 && res.type === 'basic' && url.pathname.indexOf('/assets/') >= 0) {
             var copy = res.clone();
-            e.waitUntil(c.put(req, copy).catch(function () {}));
+            e.waitUntil(keepUsed(c, req.url, copy));
             if (isExpert(url)) e.waitUntil(expertFirstUse());
           }
           return res;
@@ -1261,13 +1672,16 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
     });
   }
 
-  /* Android share sheet: POST multipart, park the files in le-share-v1, open the studio, which picks them up. */
+  /* Android share sheet: POST multipart, park the files in le-share-v1, open the studio, which picks them up. The whole
+     suite shares to one address: a PDF or a PDF workflow among the files opens the PDF Studio (it takes photos too). */
+  function forPdf(f) { return f.type === 'application/pdf' || /\.(pdf|jeflow|lepdfworkflow)$/i.test(f.name || ''); }
   function receiveShare(e, url) {
     var app = /^(design|pdf)$/.test(url.searchParams.get('app') || '') ? '&app=' + url.searchParams.get('app') : '';
     var studio = new URL(/\/pdf-studio\/$/.test(url.pathname) ? './pdf-studio/' : './studio/', self.location).href;
     return e.request.formData().then(function (form) {
       var files = form.getAll('media').filter(function (f) { return f && typeof f !== 'string'; }).slice(0, 20);
       var id = String(Date.now());
+      if (!app && files.some(forPdf)) studio = new URL('./pdf-studio/', self.location).href;
       return caches.open(RT.share).then(function (c) {
         return Promise.all(files.map(function (f, i) {
           var h = { 'content-type': f.type || 'application/octet-stream', 'x-le-name': encodeURIComponent(f.name || 'shared-' + i), 'x-le-at': id, 'x-le-bytes': String(f.size) };
@@ -1318,6 +1732,7 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
   }
   function packState(j) { return { id: j.id, state: j.state, loaded: j.loaded, total: j.total, failed: j.failed.slice(0, 20), name: j.name }; }
   function packPost(j, force) {
+    if (j.quiet) return;
     var now = Date.now();
     if (!force && now - (j.posted || 0) < 250) return;
     j.posted = now;
@@ -1355,14 +1770,14 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
         h.set('x-le-bytes', String(blob.size));
         h.set('x-le-at', String(Date.now()));
         if (f.model) h.set('x-le-model', f.model);
-        return caches.open(name).then(function (c) { return c.put(f.u, new Response(blob, { status: 200, headers: h })); });
+        return caches.open(name).then(function (c) { var full = new Response(blob, { status: 200, headers: h }); return name === CACHE ? save(c, f.u, full) : c.put(f.u, full); });
       });
     });
   }
   function packJob(d) {
     var old = jobs[d.id];
     if (old && old.state === 'running') return old.promise;
-    var j = jobs[d.id] = { id: d.id, name: d.name || d.id, state: 'running', loaded: 0, total: 0, failed: [], ctrl: new AbortController() };
+    var j = jobs[d.id] = { id: d.id, name: d.name || d.id, state: 'running', loaded: 0, total: 0, failed: [], ctrl: new AbortController(), quiet: !!d.quiet };
     var files = d.files.filter(function (f) { return f && f.u; });
     files.forEach(function (f) { j.total += f.raw || 0; });
     var queue = [];
@@ -1403,7 +1818,9 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
     var port = e.ports && e.ports[0];
     function reply(v) { if (port) port.postMessage(v); }
     if (d.type === 'le-skip-waiting') { self.skipWaiting(); reply({ ok: true }); }
-    else if (d.type === 'le-version') reply({ version: VERSION, cache: CACHE, files: ASSETS.length });
+    else if (d.type === 'le-version') e.waitUntil(note().then(function (n) { reply({ version: VERSION, cache: CACHE, files: ASSETS.length, short: !!(n && n.short), missing: n ? n.missing : 0 }); }));
+    else if (d.type === 'le-light?') e.waitUntil(light().then(function (s) { reply({ light: s.on, keep: s.m ? s.m.keep : null, expert: s.expert }); }, function () { reply(null); }));
+    else if (d.type === 'le-light-reset') { lightState = null; reply({ ok: true }); }
     else if (d.type === 'le-pace') { setPace(!!d.busy, d.ms); reply({ lanes: laneCount() }); }
     else if (d.type === 'le-apply-if-idle') {
       e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
@@ -1426,13 +1843,13 @@ function swMain(VERSION, ASSETS, CRITICAL, EXPERT_FILES, PARTS) {
       if (jobs[d.id] && jobs[d.id].state === 'running') { jobs[d.id].state = 'cancelled'; jobs[d.id].ctrl.abort(); }
       reply({ ok: true });
     } else if (d.type === 'le-pack-status') {
-      reply(Object.keys(jobs).map(function (k) { return packState(jobs[k]); }));
+      reply(Object.keys(jobs).filter(function (k) { return !jobs[k].quiet; }).map(function (k) { return packState(jobs[k]); }));
     } else if (d.type === 'le-pack-forget' && d.id) {
       e.waitUntil(caches.open(RT.packs).then(function (c) { return c.delete('./__packs/' + d.id); }).then(function () { reply({ ok: true }); }));
     } else if (d.type === 'le-keep' && Array.isArray(d.urls)) {
       e.waitUntil(keepSeen(d.urls).then(reply, function () { reply({ kept: 0, asked: 0 }); }));
     } else if (d.type === 'le-precache') {
-      e.waitUntil(precache(CACHE).then(function (r) { reply({ count: r.count, failed: r.failed }); }, function () { reply({ count: 0, failed: ASSETS }); }));
+      e.waitUntil(precache(CACHE, true).then(function (r) { return setNote(r.failed.length ? { short: !!r.short, missing: r.failed.length, again: false } : null).then(function () { reply({ count: r.count, failed: r.failed, short: !!r.short }); }); }, function () { reply({ count: 0, failed: ASSETS }); }));
     }
   });
 }
@@ -1447,14 +1864,46 @@ function workerParts() {
   const { parts } = appParts();
   const out = { parts: {}, bytes: {}, full: packDecision().basicFirstVisit, limit: WHOLE_EDITOR_LIMIT };
   Object.keys(parts).forEach((p) => { out.parts[p] = parts[p].map((r) => r.u).sort(); out.bytes[p] = totals(parts[p]).transfer; });
+  /* Phones: the files that wait for their first use (they stay in parts.design, so every other device is unchanged). */
+  out.later = parts.design.map((r) => r.u).filter((u) => LIGHT_LATER.test(u.slice(2))).sort();
   return out;
+}
+/* What the worker compares to know a file did not change (docs/LOADING.md, "Updates"): the first 12 hex digits of the
+   SHA-256 of the bytes that ship. .gitattributes keeps those the same on every machine and scripts/deploy.sh uploads them
+   untouched. */
+const sumOf = (data) => require('crypto').createHash('sha256').update(data).digest('hex').slice(0, 12);
+const sumCache = new Map();
+function fileSum(u) {
+  const f = path.join(ROOT, u.endsWith('/') ? u + 'index.html' : u);
+  let st;
+  try { st = fs.statSync(f); } catch (e) { return ''; }
+  const k = st.size + '|' + st.mtimeMs, had = sumCache.get(u);
+  if (had && had.k === k) return had.sum;
+  const sum = sumOf(fs.readFileSync(f));
+  sumCache.set(u, { k, sum });
+  return sum;
+}
+/* The header rules are part of a stored page (its security policy is kept with it), so a release that changes them counts
+   as a change to every file. */
+function headerSum() {
+  const dir = path.join(ROOT, 'infra/cloudfront');
+  return sumOf(fs.readdirSync(dir).filter((f) => /^response-headers-policy.*\.json$/.test(f)).sort().map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n')).slice(0, 6);
+}
+/* opts.sums (tests): { url: sum } for files served with other bytes than the ones on disk. */
+function workerSums(files, others, opts) {
+  const own = opts.sums || {}, get = (u) => own[u] || fileSum(u);
+  const more = {}, have = new Set(files);
+  others.forEach((u) => { if (!have.has(u)) { const v = get(u); if (v) more[u] = v; } });
+  return { all: files.map((u) => get(u).padEnd(12)).join(''), more, head: opts.head || headerSum() };
 }
 function swSource(opts = {}) {
   const version = opts.version || VERSION;
   const files = opts.files || precacheList();
+  const expert = opts.expert || expertOnDemand(), parts = opts.parts || workerParts();
+  const sums = workerSums(files, expert.concat(...Object.values(parts.parts || {})), opts);
   return `/* JustEdit service worker, version ${version}. Generated by scripts/build.js; edit the generator, not this file. */\n` +
     fs.readFileSync(path.join(ROOT, 'assets/js/le-ai-engine.js'), 'utf8').trim() + '\n' +
-    `(${swMain.toString()})(${JSON.stringify(version)}, ${JSON.stringify(files)}, ${JSON.stringify(opts.critical || CRITICAL)}, ${JSON.stringify(opts.expert || expertOnDemand())}, ${JSON.stringify(opts.parts || workerParts())});\n`;
+    `(${swMain.toString()})(${JSON.stringify(version)}, ${JSON.stringify(files)}, ${JSON.stringify(opts.critical || CRITICAL)}, ${JSON.stringify(expert)}, ${JSON.stringify(parts)}, ${JSON.stringify(sums)});\n`;
 }
 
 /* Explainers (le-panelux.js): index.json lists the help files; "present" says which are shipped, so the studios never ask for a
@@ -1519,7 +1968,7 @@ function scanModelCatalogue(rel, src) {
     const to = i < hits.length - 1 ? Math.floor((h.at + hits[i + 1].at) / 2) : Math.min(src.length, h.at + 900);
     const seg = src.slice(from, to), near = src.slice(h.at, h.at + 200).split('\n')[0];
     const sha = (seg.match(/\bsha256\s*:\s*'([^']*)'/) || [])[1];
-    const sources = [...seg.matchAll(/\{\s*host\s*:\s*'(\w+)'\s*,\s*url\s*:\s*'([^']+)'\s*\}/g)].map((x) => ({ host: x[1], url: x[2] }));
+    const sources = [...seg.matchAll(/\{\s*host\s*:\s*'(\w+)'\s*,\s*url\s*:\s*'([^']+)'\s*(?:,\s*gz\s*:\s*(\d+)\s*)?\}/g)].map((x) => (x[3] ? { host: x[1], url: x[2], gz: +x[3] } : { host: x[1], url: x[2] }));
     let bytes = Number((near.match(/\bbytes\s*:\s*(\d+)/) || seg.match(/\bbytes\s*:\s*([1-9]\d{3,})/) || [])[1] || 0);
     if (!bytes && byteMap) {   /* sizes kept apart from the definitions: var BYTES = { id: n } (le-bgremove-pro.js) */
       const ids = [...src.slice(0, h.at).matchAll(/\bid\s*:\s*'([\w-]+)'/g)], id = ids.length ? ids[ids.length - 1][1] : '';
@@ -1617,7 +2066,7 @@ function buildModels() {
   return j.models.length;
 }
 
-module.exports = { buildOffline, CRITICAL_AGENTS, AGENTS_SW, agentsPrecache, buildAgentsSW, MODELS_JSON, MODEL_CATALOGUES, modelCatalogue, validateModelEntries, scanModelCatalogue, buildModels, ROOT, VERSION, ON_DEMAND, CRITICAL, EXPERT, MODELS, WHOLE_EDITOR_LIMIT, manifestJSON, appManifestJSON, APPS, APP_MANIFEST_FILES, APP_PARTS, appParts, partsJSON, precacheListFor, precacheList, swSource, packSizes, packsJSON, packDecision, TOOLS, CATS, I };
+module.exports = { buildOffline, CRITICAL_AGENTS, AGENTS_SW, agentsPrecache, buildAgentsSW, MODELS_JSON, MODEL_CATALOGUES, modelCatalogue, validateModelEntries, scanModelCatalogue, buildModels, ROOT, VERSION, ON_DEMAND, CRITICAL, EXPERT, LIGHT_LATER, MODELS, WHOLE_EDITOR_LIMIT, manifestJSON, appManifestJSON, APPS, APP_MANIFEST_FILES, APP_PARTS, appParts, partsJSON, precacheListFor, precacheList, swSource, sumOf, packSizes, packsJSON, packDecision, TOOLS, CATS, I };
 
 if (require.main === module) {
   buildIndex(); buildAbout(); buildOffline();

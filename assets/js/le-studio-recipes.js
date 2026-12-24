@@ -162,7 +162,7 @@
      them out, and everything goes in or out in one undo step. Entries are checked by the effect registry first. */
   var R2 = LE.recipes2 || null;
   var V2 = {};   /* prepared looks by recipe id: { key, wf, entries, notes, maps, declined, mapNotes } */
-  var MAP_WORDS = { depth: 'a depth map', face: 'a face map', segments: 'a people map' };
+  var MAP_WORDS = { depth: 'a depth map', face: 'a face map', segments: 'a people map', areas: 'a scene map' };
   function isV2(wf) { return !!(R2 && wf && R2.isV2(wf)); }
   function ours(e) { return !!e && typeof e.id === 'string' && /^rcp\./.test(e.id); }
   function storeLuts(res) {

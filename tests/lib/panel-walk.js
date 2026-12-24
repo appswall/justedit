@@ -94,7 +94,14 @@ function pageCheck(rest) {
         if (!top || !(top === b || b.contains(top))) out.push('tab ' + b.getAttribute('data-panel-btn') + ' is covered by ' + (top ? (top.id || top.className || top.tagName) : 'nothing'));
       });
     }
-    if (phone && open && !covered && root.getAttribute('data-sheet') !== 'full' && !vis(tabs)) out.push('the tab bar is hidden though the sheet is not full');
+    /* one bottom bar (docs/PANELS.md): the tabs also step aside while something is selected, and only while the object bar
+       (or its folded Tools tab) is there in their place */
+    /* upright, the object bar steps aside too while a sheet is up (wanted(), le-studio-objrail.js): then the sheet's own
+       Close must be there and under the finger, or nothing would lead back */
+    var shut = [].slice.call(panel.querySelectorAll('#sx-panel-head button')).filter(function (b) { return /close/i.test((b.getAttribute('aria-label') || '') + ' ' + b.textContent) && vis(b); })[0], canShut = false;
+    if (shut) { var cr = shut.getBoundingClientRect(), hitAt = document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2); canShut = !!hitAt && (shut === hitAt || shut.contains(hitAt)); }
+    var standIn = root.classList.contains('is-objsel') && c.sel().length > 0 && (vis(document.getElementById('sx-objrail')) || vis(document.getElementById('sx-objrail-tab')) || canShut);
+    if (phone && open && !covered && root.getAttribute('data-sheet') !== 'full' && !vis(tabs) && !standIn) out.push('the tab bar is hidden though the sheet is not full');
   }
   if (c.panels && typeof c.panels.check === 'function') { try { [].push.apply(out, (c.panels.check(rest) || []).map(function (x) { return 'studio: ' + x; })); } catch (e) { out.push('studio check threw: ' + e.message); } }
   /* (the same finding from both checks is said once) */
@@ -120,6 +127,27 @@ function pageDrag(a) {
       setTimeout(function () { target.dispatchEvent(ev(a.how === 'cancel' ? 'pointercancel' : 'pointerup', y)); res(a.how || 'up'); }, a.hold || 0);
     })();
   });
+}
+
+/* The way to a tab on a phone while something is selected (one bottom bar, docs/PANELS.md): put it down first, with Done
+   on the object bar where a finger can reach it, else as a tap on the empty canvas would; then the tabs are back. */
+async function putDown(page) {
+  const at = await page.evaluate(() => {
+    const c = window.LEStudio;
+    if (!c.isPhone() || !c.sel().length) return null;
+    const b = document.querySelector('#sx-objrail [data-cmd="objDone"]');
+    if (b && b.getClientRects().length) {
+      b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (b.contains(document.elementFromPoint(x, y))) return { x, y };
+    }
+    c.scene.select([]);
+    return {};
+  });
+  if (!at) return;
+  if (at.x != null) await page.touchscreen.tap(at.x, at.y);
+  await page.waitForFunction(() => !window.LEStudio.sel().length && !document.getElementById('sx').classList.contains('is-objsel'), null, { timeout: 4000 });
+  await page.waitForTimeout(150);   /* the page refits once the tabs are back */
 }
 
 /* ---------- the walk ---------- */
@@ -207,6 +235,7 @@ async function run(page, o) {
     ['tapTab', 16, async () => {
       const st = await state();
       if (!st.phone || st.sheet === 'full' && st.panel || await covered()) return 'skip';
+      await putDown(page);
       /* (a tab is touched once the page is at rest: mid-motion the bar may be on its way in or out) */
       await settle('before a tap');
       if ((await state()).sheet === 'full' && (await state()).panel) return 'skip';
@@ -404,6 +433,7 @@ async function run(page, o) {
   if (end.problems.length) failures.push({ step: 'end', action: 'close everything', problems: end.problems });
   const phone = (await state()).phone;
   if (phone) {
+    await putDown(page);
     const ok = await tapEl('#sx-tabs [data-panel-btn="text"]');
     end = await settle('end tap', async (st) => (st.panel === 'text' ? '' : 'a tap on Text at the end opened ' + st.panel));
     if (!ok) end.problems.unshift('the Text tab cannot be touched at the end');
@@ -416,4 +446,4 @@ async function run(page, o) {
   return { steps: trail.filter((x) => x !== 'skip').length, failures, trail: trail.filter((x) => x !== 'skip'), studio };
 }
 
-module.exports = { run, pageCheck, pageDrag, rng };
+module.exports = { run, pageCheck, pageDrag, putDown, rng };

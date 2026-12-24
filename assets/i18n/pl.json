@@ -107,7 +107,7 @@
   "err.notFoundLead": "Ten adres nie istnieje. Wróć na stronę główną, otwórz studio albo wypróbuj jedno z tych narzędzi.",
   "offline.eyebrow": "Offline",
   "offline.title": "Tej strony jeszcze nie ma na tym urządzeniu",
-  "offline.lead": "Jesteś offline, a ta strona nigdy nie była tu otwierana. Wszystko poniżej jest zapisane na tym urządzeniu i działa bez połączenia.",
+  "offline.lead": "Jesteś offline, a ta strona nie jest zapisana na tym urządzeniu. Wszystko poniżej jest zapisane na tym urządzeniu i działa bez połączenia.",
   "lang.label": "Język",
   "lang.suggest": "Używać JustEdit w języku: {lang}?",
   "lang.yes": "Tak, zmień",

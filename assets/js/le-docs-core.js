@@ -1141,6 +1141,25 @@
     return o;
   }
 
+  /* who a document is for: the customer, the employee, the tenant */
+  function partyOf(doc) {
+    var p = (doc.buyer && doc.buyer.name) || (doc.employee && doc.employee.name) || (doc.rent && doc.rent.tenant) || '';
+    return str(p, 200).trim();
+  }
+
+  /* the one amount a document is about, as text: its total, the net pay, the balance; '' when it has none */
+  function amountOf(doc) {
+    var K = (KINDS[doc.kind] || {}).items;
+    try {
+      if (K === 'sale') return money(totals(doc).total, doc);
+      if (K === 'payslip') return money(payslipTotals(doc).net, doc);
+      if (K === 'expense') return money(expenseTotals(doc).total, doc);
+      if (K === 'statement') return money(statementTotals(doc).closing, doc);
+    } catch (e) { return ''; }
+    return '';
+  }
+
+  var MAX_DRAFTS = 200;
   var store = {
     get: function () { return clone(load()); },
     bytes: function () { try { return (localStorage.getItem(KEY) || '').length * 2; } catch (e) { return 0; } },
@@ -1168,16 +1187,37 @@
     },
     removeClient: function (id) { var s = load(); s.clients = s.clients.filter(function (x) { return x.id !== id; }); save(); },
     drafts: function () { return clone(load().drafts).sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }); },
+    /* the saved documents as light rows, newest first, for a list: nothing is copied, because 200 documents with their
+       logos are megabytes. q: words that must all be in the name, the number or the type. amount(id) works out one row's total. */
+    rows: function (q) {
+      var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+      return load().drafts.map(function (x) {
+        return { id: x.id, kind: x.kind, country: x.country, number: String(x.number || ''), name: partyOf(x), date: x.date, sample: !!x.sampleMark || sampleParts(x).length > 0, updated: x.updated || 0 };
+      }).filter(function (r) {
+        var t = (r.name + ' ' + r.number + ' ' + kindTitle(r.kind, r.country)).toLowerCase();
+        return words.every(function (w) { return t.indexOf(w) >= 0; });
+      }).sort(function (a, b) { return b.updated - a.updated; });
+    },
+    amount: function (id) { var x = load().drafts.filter(function (y) { return y.id === id; })[0]; return x ? amountOf(x) : ''; },
+    maxDrafts: MAX_DRAFTS,
     draft: function (id) { var d0 = load().drafts.filter(function (x) { return x.id === id; })[0]; return d0 ? clone(d0) : null; },
     saveDraft: function (doc) {
       var s = load(), o = sanitizeDoc(doc);
       o.updated = Date.now();
       var i = s.drafts.findIndex(function (x) { return x.id === o.id; });
+      var was = s.drafts.slice(), gone = null;
       if (i >= 0) s.drafts[i] = o; else s.drafts.unshift(o);
-      s.drafts = s.drafts.slice(0, 200);
-      if (!save()) { if (i < 0) s.drafts.shift(); return null; }
+      /* full: the one not touched for the longest makes room, and the answer names it so the page can say so */
+      while (s.drafts.length > MAX_DRAFTS) {
+        gone = s.drafts.reduce(function (a, b) { return b !== o && (a === o || (b.updated || 0) <= (a.updated || 0)) ? b : a; });
+        s.drafts.splice(s.drafts.indexOf(gone), 1);
+      }
+      if (!save()) { s.drafts = was; return null; }
+      store.dropped = gone ? { kind: gone.kind, country: gone.country, number: String(gone.number || ''), name: partyOf(gone) } : null;
       return clone(o);
     },
+    /* worked with just now, so not the one that makes room when the store is full; kept with the next save */
+    touch: function (id) { var x = load().drafts.filter(function (y) { return y.id === id; })[0]; if (x) x.updated = Date.now(); },
     removeDraft: function (id) { var s = load(); s.drafts = s.drafts.filter(function (x) { return x.id !== id; }); save(); },
     pattern: function (kind, p) { var s = load(); if (p != null) { s.patterns[kind] = str(p, 60) || KINDS[kind].prefix; save(); } return s.patterns[kind] || (KINDS[kind] || KINDS.invoice).prefix; },
     peekNumber: function (kind, date) {
@@ -1192,6 +1232,26 @@
       var n = m ? Number(m[1]) : (s.counters[key] || 0) + 1;
       if (n > (s.counters[key] || 0)) { s.counters[key] = n; save(); }
       return s.counters[key];
+    },
+    /* the next number no saved document of this type has (except: the document asking) */
+    freeNumber: function (kind, date, except) {
+      var s = load(), r = resolvePattern(store.pattern(kind), date), n = (s.counters[kind + '|' + scopeOf(r)] || 0) + 1, taken = {};
+      s.drafts.forEach(function (x) { if (x.kind === kind && x.id !== except && !x.sampleMark) taken['n' + String(x.number || '').trim()] = 1; });
+      while (taken['n' + formatSeq(r, n)] && n < 1e6) n++;
+      return formatSeq(r, n);
+    },
+    /* Another saved document of the same type, business and (financial) year with the same number: { number, name, next },
+       else null. A document that already went out keeps its number; the one still being written is asked to change. */
+    numberTaken: function (doc) {
+      var no = String((doc && doc.number) || '').trim();
+      if (!no || doc.sampleMark || doc.kind === 'rent-receipt') return null;
+      function year(x) { return !isoOk(x.date) ? '' : x.country === 'IN' ? financialYear(x.date) : x.date.slice(0, 4); }
+      function biz(x) { return String((x.seller && x.seller.name) || '').trim().toLowerCase(); }
+      var y = year(doc), me = biz(doc), sent = doc.issuedAt && doc.issuedNo === doc.number;
+      var other = load().drafts.filter(function (x) {
+        return x.id !== doc.id && x.kind === doc.kind && !x.sampleMark && String(x.number || '').trim() === no && year(x) === y && (!me || !biz(x) || biz(x) === me) && (!sent || x.issuedAt);
+      })[0];
+      return other ? { number: no, id: other.id, name: partyOf(other), next: store.freeNumber(doc.kind, doc.date, doc.id) } : null;
     },
     counter: function (kind, date) { return load().counters[kind + '|' + scopeOf(resolvePattern(store.pattern(kind), date))] || 0; },
     /* the last finished document of a kind in a country, slimmed (memoryOf), so the next one starts from it */
@@ -1395,15 +1455,16 @@
     if (c === 'IN') doc.sign = { name: doc.kind === 'rent-receipt' ? 'R. K. Menon' : 'Ravi Kapoor', title: doc.kind === 'rent-receipt' ? 'Landlord' : 'Authorised signatory' };
     doc.supplyDate = doc.date;
     doc.reference = doc.kind === 'purchase-order' ? '' : 'PO-7781';
-    return sanitizeDoc(doc);
+    if (!prints(doc, 'buyer')) doc.buyer = {};
+    return sanitizeDoc(begin(doc));
   }
 
   /* =====================================================================
      Starting points: what a finished document leaves behind for the next one (memoryOf), and a ready-looking new
      document (prefill): the business profile, plus the previous document's client, lines and terms when there is
-     one, else invented sample data marked sampleMark (a "SAMPLE" watermark) until the person makes it theirs.
+     one, else invented sample data marked sampleMark (a "SAMPLE" watermark) until every part of it is replaced or cleared.
      ===================================================================== */
-  var CARRY = ['buyer', 'shipTo', 'currency', 'design', 'accent', 'labels', 'paper', 'terms_text', 'notes', 'payment', 'sign', 'media', 'words', 'roundTotal', 'dateStyle', 'printSafe', 'stampStyle'];
+  var CARRY = ['mine', 'buyer', 'shipTo', 'currency', 'design', 'accent', 'labels', 'paper', 'terms_text', 'notes', 'payment', 'sign', 'media', 'words', 'roundTotal', 'dateStyle', 'printSafe', 'stampStyle'];
   function memoryOf(doc) {
     doc = sanitizeDoc(doc);
     var K = KINDS[doc.kind].items, m = { kind: doc.kind, country: doc.country, when: Date.now() };
@@ -1412,7 +1473,7 @@
     if (doc.valid && doc.date) m.validDays = daysBetween(doc.date, doc.valid);
     if (doc.tax) m.tax = { pos: doc.tax.pos || '', province: doc.tax.province || '', inclusive: !!doc.tax.inclusive };
     if (doc.payQr) m.payQr = { on: !!doc.payQr.on };
-    if (K === 'sale' || K === 'delivery' || K === 'packing' || K === 'expense' || K === 'time') m.items = clone(doc.items).filter(function (x) { return x && (x.description || x.project || x.amount || x.price); }).slice(0, 40);
+    if (K === 'sale' || K === 'delivery' || K === 'packing' || K === 'expense' || K === 'time') m.items = clone(doc.items).filter(function (x) { return x && (x.description || x.project || x.amount || x.price); }).slice(0, 40).map(function (x) { delete x.smp; return x; });
     if (K === 'payslip') { m.employee = clone(doc.employee); m.earnings = clone(doc.earnings); m.deductions = clone(doc.deductions); }
     if (K === 'time' || K === 'expense') { m.employee = clone(doc.employee); m.rate = doc.rate; }
     if (doc.kind === 'rent-receipt') m.rent = clone(doc.rent);
@@ -1444,7 +1505,7 @@
       if (KINDS[doc.kind].due && prev.dueDays != null && prev.dueDays >= 0) { doc.terms = String(prev.dueDays); doc.due = addDays(doc.date, prev.dueDays); }
       if (KINDS[doc.kind].valid && prev.validDays > 0) doc.valid = addDays(doc.date, prev.validDays);
       if (doc.kind === 'credit-note' || doc.kind === 'receipt') doc.items = doc.items.slice(0, 3);
-      return { doc: sanitizeDoc(doc), source: 'previous' };
+      return { doc: adopt(sanitizeDoc(doc)), source: 'previous' }; /* one remembered by an older version may hold sample details */
     }
     var s = sample(doc.kind, c);
     /* the person's own business stays; everything else is example data, clearly marked */
@@ -1455,22 +1516,346 @@
       if (doc.payQr && doc.payQr.on) s.payment = '';
       s.sign = { name: '', title: c === 'IN' ? 'Authorised signatory' : '' };
       if (doc.kind === 'rent-receipt') s.seller = doc.seller;
+      s.mine = { seller: true, sign_title: true };
     }
-    s.sampleMark = true;
-    return { doc: sanitizeDoc(s), source: 'sample', ownSeller: hasSeller };
+    return { doc: markSample(sanitizeDoc(s)), source: 'sample', ownSeller: hasSeller };
   }
-  /* "Clear sample": keep the business, empty the example client, lines and notes */
-  function clearSample(doc, ownSeller) {
-    var b = blank(doc.kind, doc.country), keep = ['id', 'number', 'date', 'due', 'valid', 'design', 'paper', 'accent', 'labels', 'media', 'stamp', 'watermark'];
-    keep.forEach(function (k) { if (doc[k] != null) b[k] = doc[k]; });
-    if (ownSeller) { b.seller = doc.seller; b.logo = doc.logo; b.logoRatio = doc.logoRatio; b.signature = doc.signature; b.signRatio = doc.signRatio; b.payQr = doc.payQr; }
-    b.sampleMark = false;
-    return sanitizeDoc(b);
+  /* the lines of a sample are marked, so a price left behind under a new description is still known to be one */
+  function begin(s) { s.smp = true; (s.items || []).forEach(function (x) { x.smp = true; }); return s; }
+  /* "Clear sample": the example details go, what the person typed stays */
+  function clearSample(doc) { return clearParts(doc); }
+
+  /* =====================================================================
+     Sample details, part by part. A new document opens filled with an invented business, client, lines, account number,
+     signatory, order number and note. Each part counts as "sample" until it is replaced or cleared, and the SAMPLE mark
+     and the question before saving stay as long as one is left (sampleParts). A detail is known by its value, so a
+     document saved by an older version, a remembered one and a converted one are read the same way.
+     - doc.smp: this document began as a sample. Only then do ordinary values count too (a price, a quantity, "Director",
+       "Thank you for your business."), because in anyone else's document they are simply theirs.
+     - doc.mine, item.own: the fields the person typed from the start, or said are theirs, so the same words in their own
+       document are never questioned. An account number, a UPI id, an IBAN or a Pix key of the sample always is: nobody
+       can be paid there.
+     ===================================================================== */
+  function same(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function compact(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase(); }
+  var KNOWN = null, LINES = {};
+  function addTo(set, k, v) { v = same(v); if (v) (set[k] = set[k] || {})[v] = 1; }
+  function known() {
+    if (KNOWN) return KNOWN;
+    var me = {}, you = {}, first = {};
+    Object.keys(SAMPLE_PARTIES).forEach(function (c) {
+      SAMPLE_PARTIES[c].forEach(function (p, i) {
+        Object.keys(p).forEach(function (k) { addTo(i ? you : me, k, p[k]); });
+        first[same(String(p.address).split('\n')[0])] = 1;
+      });
+    });
+    addTo(me, 'name', 'R. K. Menon');
+    return (KNOWN = { seller: me, buyer: you, street: first, ibans: SAMPLE_IBANS() });
+  }
+  function SAMPLE_IBANS() { return [sampleIban('DE', '000000000123456789'), sampleIban('FR', '00000000000123456789000'), sampleIban('NL', 'TEST0123456789')].map(compact); }
+  /* what the sample lines hold, per field, for the kind of lines a document has */
+  function linePool(items) {
+    if (items === 'delivery') items = 'sale';
+    if (LINES[items]) return LINES[items];
+    var pool = {};
+    if (items === 'sale') {
+      Object.keys(SAMPLE_ITEMS).forEach(function (c) {
+        SAMPLE_ITEMS[c].forEach(function (r) {
+          addTo(pool, 'description', r[0]); addTo(pool, 'code', r[1]); if (r[2] !== '1') addTo(pool, 'qty', r[2]);
+          addTo(pool, 'price', r[4]); addTo(pool, 'price', r[4].replace(/,/g, '\u0001').replace(/\./g, ',').replace(/\u0001/g, '.'));
+        });
+      });
+      addTo(pool, 'rate', '8.875');
+    } else {
+      var kind = { packing: 'packing-list', statement: 'statement', expense: 'expense-report', time: 'timesheet', payslip: 'payslip' }[items];
+      if (kind) ['IN', 'GB', 'US', 'DE', 'JP'].forEach(function (c) {
+        var d0 = sample(kind, c);
+        (d0.items || []).forEach(function (x) { Object.keys(x).forEach(function (k) { if (k !== 'date' && k !== 'category' && x[k] !== '1') addTo(pool, k, x[k]); }); });
+        ['earnings', 'deductions'].forEach(function (l) { (d0[l] || []).forEach(function (x) { addTo(pool, l, x.amount); }); });
+        addTo(pool, 'opening', d0.opening); addTo(pool, 'hourly', d0.rate);
+      });
+    }
+    return (LINES[items] = pool);
+  }
+  var PEOPLE = { 'alex morgan': 1, 'ananya rao': 1 }, SIGNERS = { 'mara lindgren': 1, 'ravi kapoor': 1, 'r. k. menon': 1 };
+  var SAMPLE_NOTE = 'thank you for your business.', SAMPLE_ORDER = /(^|[^\w-])PO-7781(?![\w-])/i;
+  var SAMPLE_RENT = { tenant: 'ananya rao', landlord: 'r. k. menon', landlordPan: 'abcpm1234k', property: 'flat 302, palm grove apartments, 12th main, indiranagar, bengaluru 560038' };
+  /* one line of payment text that only the sample has */
+  function samplePayLine(l) {
+    var t = same(l), c = compact(l);
+    return /(^|\D)(001234567890|000123456789)(\D|$)|exmp0000123|@examplebank|example ?bank|examplexxx|harrow & finch|例銀行|ヨコカワデザイン/.test(t) || (/12-34-56/.test(t) && /(^|\D)12345678(\D|$)/.test(t)) ||
+      /(de|fr|nl)00123456789012345678/.test(c) || known().ibans.some(function (x) { return c.indexOf(x) >= 0; });
+  }
+  function samplePayId(q) {
+    var out = [];
+    if (/@examplebank$/i.test(same(q.upi))) out.push(['upi', 'UPI ID ' + q.upi]);
+    if (q.iban && (known().ibans.indexOf(compact(q.iban)) >= 0 || /^(de|fr|nl)00123456789012345678/.test(compact(q.iban)))) out.push(['iban', 'IBAN ' + q.iban]);
+    if (/@atlantica\.example$/i.test(same(q.pixKey))) out.push(['pixKey', 'Pix key ' + q.pixKey]);
+    return out;
+  }
+  function letterParts() { var L = LINES.letter; if (!L) { var x = sample('letter', 'GB').letter; L = LINES.letter = { subject: same(x.subject), salutation: same(x.salutation), body: {} }; x.body.split(/\n\s*\n/).forEach(function (p) { L.body[same(p)] = 1; }); } return L; }
+  var ID_WORDS = { address: 'address', email: 'email', phone: 'phone', state: 'state' };
+  /* which details a type of document prints: nobody is asked about something they cannot see */
+  function prints(doc, part) {
+    var k = doc.kind, I = KINDS[k].items;
+    if (part === 'buyer') return I !== 'payslip' && I !== 'expense' && k !== 'rent-receipt';
+    if (part === 'payment') return I === 'sale' || I === 'statement';
+    if (part === 'sign') return !(I === 'statement' || I === 'expense' || I === 'time' || k === 'quote' || k === 'estimate' || k === 'purchase-order');
+    if (part === 'reference') return (I === 'sale' || I === 'delivery' || I === 'packing') && k !== 'purchase-order';
+    if (part === 'notes') return I !== 'none' && k !== 'rent-receipt' && k !== 'letter';
+    return true;
+  }
+  var PAY_CODE = { invoice: 1, 'tax-invoice': 1, proforma: 1, quote: 1, estimate: 1 };
+  /* sampleParts(doc) → [{ id, name, text, at: [paths], hard }] in the order of the page; [] when nothing is left.
+     `at`: the fields that still hold a sample value; `hard`: payment details, which can only be replaced or cleared. */
+  function sampleParts(doc) {
+    var out = [], K = KINDS[doc.kind] || KINDS.invoice, I = K.items, began = !!doc.smp, mine = doc.mine || {};
+    function my(path) { return !!mine[path.replace(/\./g, '_')]; }
+    function party(key, name) {
+      var p = doc[key] || {}, set = known()[key], at = [], strong = false;
+      ['name', 'address', 'email', 'phone'].forEach(function (k) {
+        var hit = set[k] && set[k][same(p[k])] || (k === 'address' && began && p.address && known().street[same(String(p.address).split('\n')[0])]);
+        if (hit && !my(key + '.' + k)) { at.push(k); strong = true; }
+      });
+      Object.keys(p).forEach(function (k) {
+        if (/^(name|address|email|phone|legal|capital)$/.test(k) || !set[k] || !set[k][same(p[k])] || my(key + '.' + k)) return;
+        if (k === 'state' && (key === 'seller' ? !strong : !(strong || (began && !p.gstin)))) return;
+        if (strong || (began && !mine[key])) at.push(k);
+      });
+      if (!at.length) return;
+      var shown = at.indexOf('name') >= 0 ? [p.name] : at.map(function (k) { return ID_WORDS[k] || 'registration number'; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+      out.push({ id: key, name: name, text: shown.join(', '), at: at.map(function (k) { return key + '.' + k; }) });
+    }
+    if (doc.kind === 'rent-receipt') {
+      var r = doc.rent || {}, ra = Object.keys(SAMPLE_RENT).filter(function (k) { return same(r[k]) === SAMPLE_RENT[k] && !my('rent.' + k); });
+      if (began && same(r.amount) === '28,000.00' && !my('rent.amount')) ra.push('amount');
+      if (ra.length) out.push({ id: 'rent', name: 'Rent', text: ra.map(function (k) { return { tenant: 'tenant', landlord: 'landlord', landlordPan: 'landlord’s PAN', property: 'address', amount: 'monthly rent' }[k]; }).join(', '), at: ra.map(function (k) { return 'rent.' + k; }) });
+    } else party('seller', doc.kind === 'payslip' ? 'Employer' : 'Your business');
+    if (prints(doc, 'buyer')) party('buyer', doc.kind === 'purchase-order' ? 'Supplier' : doc.kind === 'letter' ? 'Recipient' : 'Customer');
+    if (I === 'payslip' || I === 'time' || I === 'expense') {
+      var e = doc.employee || {}, ea = [];
+      if (PEOPLE[same(e.name)] && !my('employee.name')) ea.push('name');
+      [['id', 'e-1042'], ['title', 'senior designer'], ['department', 'studio']].forEach(function (x) { if (same(e[x[0]]) === x[1] && !my('employee.' + x[0]) && (began || ea[0] === 'name')) ea.push(x[0]); });
+      if (ea.length) out.push({ id: 'employee', name: I === 'time' ? 'Worker' : 'Employee', text: ea[0] === 'name' ? e.name : ea.map(function (k) { return { id: 'ID', title: 'role', department: 'department' }[k]; }).join(', '), at: ea.map(function (k) { return 'employee.' + k; }) });
+    }
+    if (I === 'payslip') {
+      var pp = linePool('payslip'), all = [], left = [];
+      ['earnings', 'deductions'].forEach(function (l) { (doc[l] || []).forEach(function (x, i) { if (!String(x.amount || '').trim()) return; var hit = pp[l] && pp[l][same(x.amount)]; all.push(hit); if (hit && !(x.own && x.own.amount)) left.push(l + '.' + i + '.amount'); }); });
+      if (left.length && (began || all.every(Boolean))) out.push({ id: 'lines', name: 'Earnings and deductions', text: left.length + (left.length === 1 ? ' amount' : ' amounts'), at: left });
+    } else if (I !== 'none' && doc.kind !== 'rent-receipt') {
+      var pool = linePool(I), key = I === 'time' ? 'project' : I === 'statement' ? 'ref' : 'description', la = [], names = [], bits = [];
+      (doc.items || []).forEach(function (x, i) {
+        if (!x) return;
+        var own1 = x.own || {}, hit = function (k) { return !!(pool[k] && pool[k][same(x[k])] && !own1[k]); }, whole = hit(key);
+        if (I === 'statement') whole = whole && (hit('debit') || hit('credit'));
+        if (whole) { la.push('items.' + i); names.push(I === 'statement' ? x.ref : x[key]); }
+        if (whole || (began && x.smp)) Object.keys(pool).forEach(function (k) {
+          if (k === key || (I === 'statement' && k === 'description') || !hit(k)) return;
+          la.push('items.' + i + '.' + k);
+          if (!whole) bits.push('line ' + (i + 1) + ' ' + ({ qty: 'quantity', price: 'price', code: 'tax code', rate: 'tax rate', hs: 'HS code', net: 'net weight', gross: 'gross weight', dims: 'size', debit: 'amount', credit: 'amount', hours: 'hours', amount: 'amount', marks: 'marks', packages: 'packages' }[k] || k));
+        });
+      });
+      if (began && I === 'statement' && pool.opening[same(doc.opening)] && !my('opening')) { la.push('opening'); bits.push('opening balance'); }
+      if (began && I === 'time' && pool.hourly[same(doc.rate)] && !my('rate')) { la.push('rate'); bits.push('hourly rate'); }
+      if (la.length) out.push({ id: 'lines', name: 'Lines', text: names.slice(0, 2).map(function (n) { n = String(n); return n.length > 44 ? n.slice(0, 42).replace(/\s+\S*$/, '') + '…' : n; }).concat(names.length > 2 ? [names.length - 2 + ' more'] : [], bits.slice(0, 4)).join(', '), at: la });
+    }
+    if (doc.kind === 'credit-note' && began) {
+      var ca = [];
+      if (/^INV-\d{4}-0007$/.test(String(doc.original || '')) && !my('original')) ca.push('original');
+      if (same(doc.reason) === 'returned goods' && !my('reason')) ca.push('reason');
+      if (ca.length) out.push({ id: 'original', name: 'Credit note', text: ca.map(function (k) { return k === 'original' ? 'invoice number ' + doc.original : 'reason'; }).join(', '), at: ca });
+    }
+    if (doc.kind === 'letter') {
+      var L = doc.letter || {}, S = letterParts(), ta = [];
+      if (same(L.subject) === S.subject && !my('letter.subject')) ta.push('subject');
+      if (same(L.salutation) === S.salutation && !my('letter.salutation')) ta.push('salutation');
+      if (String(L.body || '').split(/\n\s*\n/).some(function (p) { return S.body[same(p)]; })) ta.push('body');
+      if (ta.length) out.push({ id: 'letter', name: 'Letter', text: ta.map(function (k) { return { subject: 'subject', salutation: 'greeting', body: 'text' }[k]; }).join(', '), at: ta.map(function (k) { return 'letter.' + k; }) });
+    }
+    if (prints(doc, 'payment')) {
+      var q = doc.payQr || {}, qs = q.on && PAY_CODE[doc.kind] ? samplePayId(q) : [], pl = String(doc.payment || '').split('\n').some(samplePayLine);
+      if (pl || qs.length) out.push({ id: 'payment', name: 'Payment details', hard: true, text: (pl ? ['example bank account'] : []).concat(qs.map(function (x) { return x[1]; })).join(', '), at: (pl ? ['payment'] : []).concat(qs.map(function (x) { return 'payQr.' + x[0]; })) });
+    }
+    if (prints(doc, 'sign')) {
+      var g = doc.sign || {}, sa = [];
+      if (SIGNERS[same(g.name)] && !my('sign.name')) sa.push('name');
+      if (began && same(g.title) === 'director' && !my('sign.title')) sa.push('title');
+      if (sa.length) out.push({ id: 'sign', name: 'Signed by', text: sa.map(function (k) { return g[k]; }).join(', '), at: sa.map(function (k) { return 'sign.' + k; }) });
+    }
+    if (prints(doc, 'reference') && SAMPLE_ORDER.test(String(doc.reference || '')) && !my('reference')) out.push({ id: 'reference', name: 'Order number', text: 'PO-7781', at: ['reference'] });
+    if (prints(doc, 'notes') && began && same(doc.notes) === SAMPLE_NOTE && !my('notes')) out.push({ id: 'notes', name: 'Note', text: String(doc.notes).trim(), at: ['notes'] });
+    /* a thank-you line and "Director" are true of most businesses: on their own they do not make a finished document a sample */
+    if (out.every(function (p) { return p.id === 'notes' || (p.id === 'sign' && p.at.join() === 'sign.title'); })) return [];
+    return out;
+  }
+  function at(o, path) { return path.split('.').reduce(function (a, k) { return a == null ? undefined : a[k]; }, o); }
+  function put(o, path, v) { var ks = path.split('.'), last = ks.pop(); ks.forEach(function (k) { o = o[k] = o[k] && typeof o[k] === 'object' ? o[k] : {}; }); o[last] = v; }
+  /* Empty the sample details of these parts (all of them when ids is left out); what the person typed stays. */
+  function clearParts(doc, ids) {
+    var o = clone(doc), I = KINDS[o.kind].items, gone = {};
+    sampleParts(o).forEach(function (p) {
+      if (ids && ids.indexOf(p.id) < 0) return;
+      p.at.forEach(function (path) {
+        var m = /^items\.(\d+)$/.exec(path);
+        if (m) { gone[m[1]] = 1; return; }
+        if (path === 'payment') { o.payment = String(o.payment || '').split('\n').filter(function (l) { return !samplePayLine(l); }).join('\n').trim(); return; }
+        if (path === 'letter.body') { var S = letterParts(); o.letter.body = String(o.letter.body || '').split(/\n\s*\n/).filter(function (x) { return !S.body[same(x)]; }).join('\n\n'); return; }
+        if (path === 'reference') { o.reference = String(o.reference).split(/\s*,\s*/).filter(function (x) { return !SAMPLE_ORDER.test(x); }).join(', '); return; }
+        put(o, path, /\.qty$/.test(path) && I !== 'packing' ? '1' : '');
+      });
+      if (p.id === 'payment' && o.payQr && samplePayId(doc.payQr || {}).length) { if (o.payQr.pixKey === '') o.payQr.city = ''; o.payQr.on = false; }
+      if (p.id === 'seller' && !o.seller.name) o.seller = {};
+      if (p.id === 'buyer' && !o.buyer.name) { o.buyer = {}; }
+      if (p.id === 'buyer' && p.at.indexOf('buyer.state') >= 0 && o.tax) o.tax.pos = '';
+      if (p.id === 'rent' && !o.rent.landlord) o.seller = {};
+    });
+    /* a sample line goes; one the person has begun to change keeps what is theirs */
+    var key = I === 'time' ? 'project' : I === 'statement' ? 'ref' : 'description';
+    if (Object.keys(gone).length) {
+      o.items = o.items.filter(function (x, i) {
+        if (!gone[i]) return true;
+        x[key] = '';
+        return ['description', 'price', 'debit', 'credit', 'amount', 'hours', 'code', 'net', 'gross', 'dims'].some(function (k) { return String(x[k] || '').trim() && !(k === 'description' && I === 'statement'); });
+      });
+      if (!o.items.length) o.items = blank(o.kind, o.country).items;
+    }
+    /* sample details this type of document does not print would come back with another type */
+    if (!ids) dropUnseen(o);
+    o.sampleMark = sampleParts(o).length > 0;
+    return sanitizeDoc(o);
+  }
+  function dropUnseen(o) {
+    if (!prints(o, 'buyer') && known().buyer.name[same((o.buyer || {}).name)]) o.buyer = {};
+    if (!prints(o, 'payment') && String(o.payment || '').split('\n').some(samplePayLine)) o.payment = '';
+    if (o.payQr && !o.payQr.on && samplePayId(o.payQr).length) { o.payQr.upi = o.payQr.iban = o.payQr.pixKey = ''; }
+    if (!prints(o, 'reference') && SAMPLE_ORDER.test(String(o.reference || ''))) o.reference = '';
+    if (!prints(o, 'sign') && o.sign && SIGNERS[same(o.sign.name)]) o.sign = {};
+    if (!prints(o, 'notes') && same(o.notes) === SAMPLE_NOTE) o.notes = '';
+    return o;
+  }
+  /* "It is mine": the person says a part is right as it is. Payment details of the sample are never anyone's. */
+  function keepPart(doc, id) {
+    sampleParts(doc).forEach(function (p) {
+      if (p.id !== id || p.hard) return;
+      p.at.forEach(function (path) {
+        var m = /^(items|earnings|deductions)\.(\d+)(?:\.(\w+))?$/.exec(path);
+        if (m) { var x = doc[m[1]][m[2]]; (x.own = x.own || {})[m[3] || (doc.kind === 'timesheet' ? 'project' : doc.kind === 'statement' ? 'ref' : 'description')] = true; }
+        else (doc.mine = doc.mine || {})[path.replace(/\./g, '_')] = true;
+      });
+    });
+    return doc;
+  }
+  /* A field typed from its first letter is the person's own, even when it ends as the same words. */
+  function typed(doc, path, v) { if (String(v == null ? '' : v).trim().length < 3) (doc.mine = doc.mine || {})[path.replace(/\./g, '_')] = true; }
+  function typedLine(x, key, v) { if (String(v == null ? '' : v).trim().length < 3) (x.own = x.own || {})[key] = true; }
+  function markSample(doc) { doc.sampleMark = sampleParts(doc).length > 0; return doc; }
+  /* A document from the store, or from an older version that took the mark off at the first typed name: when a detail that
+     only the sample has is still in it, it began as one. */
+  function adopt(doc) {
+    dropUnseen(doc);
+    if (!doc.smp && (doc.sampleMark || sampleParts(doc).length)) {
+      var I = KINDS[doc.kind].items, key = I === 'time' ? 'project' : I === 'statement' ? 'ref' : 'description', pool = I === 'none' || I === 'payslip' ? {} : linePool(I);
+      doc.smp = true;
+      (doc.items || []).forEach(function (x) { if (pool[key] && pool[key][same(x[key])]) x.smp = true; });
+    }
+    return markSample(doc);
+  }
+
+  /* =====================================================================
+     One document into another: a quotation into an invoice, an invoice into a receipt or a credit note. Pure: the
+     source is not changed. The new document has its own id, the next number of its own series and today's date.
+     Between two "sale" kinds every field that decides the money is copied, so the total is the same to the last unit.
+     What belongs to one document only is never copied: its number, dates, stamp, IRN, part payments and issue mark.
+     ===================================================================== */
+  var KEEP = ['seller', 'buyer', 'shipTo', 'logo', 'logoRatio', 'signature', 'signRatio', 'design', 'paper', 'labels', 'accent', 'media', 'dateStyle', 'sign', 'payment', 'footer', 'printSafe', 'sampleMark', 'smp', 'mine'];
+  var KEEP_SALE = ['words', 'payQr', 'notes', 'terms_text', 'buyerRef', 'greeting', 'greetingText', 'seasonMotif'];
+  /* what the total is made of (totals): copied as it is, empty or not, because "no round-off" is part of the total too */
+  var MONEY = ['items', 'discount', 'shipping', 'shippingRate', 'roundTotal', 'tax', 'currency', 'fxRate'];
+  var STAGE = { quote: 1, estimate: 1, 'purchase-order': 1, proforma: 2, invoice: 3, 'tax-invoice': 3, receipt: 4, 'credit-note': 4, 'delivery-note': 4 };
+  function convert(doc, kind) {
+    var old = sanitizeDoc(doc), k = kindsFor(old.country).indexOf(kind) >= 0 ? kind : 'invoice';
+    var nd = blank(k, old.country);
+    nd.number = store.freeNumber(k, nd.date); /* two quotations turned into invoices one after the other get two numbers */
+    var a = KINDS[old.kind].items, b = KINDS[k].items, both = a === 'sale' && b === 'sale';
+    function keep(list) { list.forEach(function (f) { if (old[f] != null && old[f] !== '') nd[f] = clone(old[f]); }); }
+    keep(KEEP);
+    if (both) {
+      keep(KEEP_SALE);
+      MONEY.forEach(function (f) { if (own(old, f)) nd[f] = clone(old[f]); else delete nd[f]; });
+    } else {
+      keep(['currency']);
+      nd.tax = Object.assign({}, nd.tax, { pos: old.tax.pos || '', province: old.tax.province || '' });
+      if (a === b) nd.items = clone(old.items);
+      /* a delivery note lists the goods, not the prices */
+      if (a === 'sale' && b === 'delivery') {
+        nd.items = old.items.map(function (x) { var y = { description: x.description || '', code: x.code || '', qty: x.qty == null ? '1' : x.qty, unit: x.unit || '', price: '', rate: '' }; if (x.smp) y.smp = true; if (x.own) y.own = clone(x.own); return y; });
+        delete nd.payment;
+        keep(['notes']);
+      }
+    }
+    var s0 = STAGE[old.kind] || 0, s1 = STAGE[k] || 0;
+    if (s0 === 3 && (k === 'credit-note' || k === 'receipt')) { nd.original = old.number; nd.originalDate = old.date; (nd.mine = nd.mine || {}).original = true; nd.reference = nd.madeFrom = old.number; }
+    /* the new document names the one it came from; the customer's own order number stays beside it */
+    else if (s0 && s1 > s0 && old.number) { nd.madeFrom = old.number; nd.reference = old.number + (old.reference && old.reference !== old.number ? ', ' + old.reference : ''); }
+    else if (both) keep(['reference', 'madeFrom']);
+    if (s0 === 3 && s1 === 3) keep(['paid', 'supplyDate']);
+    /* the same time to pay, or to accept, counted from today */
+    if (KINDS[old.kind].due && KINDS[k].due && isoOk(old.due) && isoOk(old.date)) { nd.terms = String(Math.max(0, daysBetween(old.date, old.due))); nd.due = addDays(nd.date, Number(nd.terms)); }
+    if (KINDS[old.kind].valid && KINDS[k].valid && isoOk(old.valid) && isoOk(old.date)) nd.valid = addDays(nd.date, Math.max(0, daysBetween(old.date, old.valid)));
+    return markSample(sanitizeDoc(nd));
+  }
+
+  /* What the Document menu needs when a document is tried in another type and back (switchKind in le-docs-studio.js).
+     changes(): the fields that differ; empty, missing and false are the same. carries(): does a change of this field
+     belong in the other type too? carry(): a copy of `to` with what was changed between `a` and `b`. */
+  function plain(v) {
+    if (typeof v === 'string') return v;
+    var t = JSON.stringify(v, function (k, x) { return x === '' || x == null || x === false ? undefined : x; });
+    return !t || t === '{}' || t === '[]' ? '' : t;
+  }
+  var NOT_TYPED = { smp: 1, mine: 1, sampleMark: 1, id: 1, v: 1, kind: 1, updated: 1, issuedAt: 1, issuedNo: 1, kept: 1 };
+  function changes(a, b) {
+    return Object.keys(Object.assign({}, a, b)).filter(function (f) { return !NOT_TYPED[f] && a[f] !== b[f] && plain(a[f]) !== plain(b[f]); });
+  }
+  function carries(from, to, f) {
+    var a = KINDS[from], b = KINDS[to];
+    if (f === 'date' || f === 'reference') return true;
+    if (f === 'due' || f === 'terms') return !!(a.due && b.due);
+    if (f === 'valid') return !!(a.valid && b.valid);
+    if (a.items !== b.items) return f === 'notes' || KEEP.indexOf(f) >= 0;
+    return KEEP.indexOf(f) >= 0 || KEEP_SALE.indexOf(f) >= 0 || MONEY.indexOf(f) >= 0;
+  }
+  function carry(a, b, to) {
+    var o = clone(to);
+    changes(a, b).forEach(function (f) {
+      if (!carries(b.kind, to.kind, f) || (f === 'reference' && (b.madeFrom || to.madeFrom))) return;
+      if (b[f] == null) delete o[f]; else o[f] = clone(b[f]);
+    });
+    if (b.mine) o.mine = Object.assign({}, o.mine, b.mine);
+    return markSample(sanitizeDoc(o));
+  }
+
+  /* What a document can be turned into, in the order people need it; only the types its country has. */
+  var TURNS = {
+    quote: ['tax-invoice', 'invoice', 'delivery-note'], proforma: ['tax-invoice', 'invoice', 'delivery-note'],
+    estimate: ['quote', 'tax-invoice', 'invoice', 'delivery-note'],
+    invoice: ['receipt', 'delivery-note', 'credit-note'], 'tax-invoice': ['receipt', 'delivery-note', 'credit-note']
+  };
+  function turns(doc) {
+    var has = kindsFor(doc.country);
+    return (own(TURNS, doc.kind) ? TURNS[doc.kind] : []).filter(function (k) { return has.indexOf(k) >= 0; });
+  }
+  /* Is the money the same after convert()? { same, was, now, field }: `field` names the first part that was not carried. */
+  function sameMoney(a, b) {
+    var names = { items: 'the lines', discount: 'the discount', shipping: 'the delivery charge', shippingRate: 'the tax on delivery', roundTotal: 'the rounding', tax: 'the tax settings', currency: 'the currency', fxRate: 'the exchange rate' };
+    var x = amountOf(a), y = amountOf(b), f = '';
+    if (x !== y) MONEY.some(function (m) { if (JSON.stringify(a[m] == null ? '' : a[m]) !== JSON.stringify(b[m] == null ? '' : b[m])) f = names[m]; return !!f; });
+    return { same: x === y, was: x, now: y, field: f };
   }
 
   LE.docs = {
     version: 1,
-    memoryOf: memoryOf, previous: previous, prefill: prefill, clearSample: clearSample,
+    convert: convert, changes: changes, carries: carries, carry: carry, turns: turns, sameMoney: sameMoney, partyOf: partyOf, amountOf: amountOf, memoryOf: memoryOf, previous: previous, prefill: prefill, clearSample: clearSample, sampleParts: sampleParts, clearParts: clearParts, keepPart: keepPart, markSample: markSample, adoptSample: adopt, typed: typed, typedLine: typedLine,
     COUNTRIES: COUNTRIES, COUNTRY_ORDER: COUNTRY_ORDER, CURRENCIES: CURRENCIES, KINDS: KINDS, KIND_ORDER: KIND_ORDER, IN_STATES: IN_STATES,
     CA_PROVINCES: CA_PROVINCES, LANGS: LANGS, EN: EN, LOCAL: LOCAL, LOCAL_TITLES: LOCAL_TITLES, PHRASES: PHRASES,
     kindsFor: kindsFor, kindTitle: kindTitle, label: label, greeting: greeting, GREETINGS: GREETINGS, title: title, suggestCountry: suggestCountry,

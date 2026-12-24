@@ -71,6 +71,7 @@
   /* What the engine files take to download: their compressed copies (assets/engine/, le-ai-engine.js FILES.packed). */
   var ENGINE_WASM = 1801878, ENGINE_GPU = 4182412;
   var QUALITY = ['', 'Good', 'Better', 'Best'];
+  var LIGHT_ID = 'birefnet-lite-512';   /* the light fallback for the large graphics-card models (le-bgremove-pro.js), never listed */
   function normDef(d) {
     if (!d || typeof d !== 'object' || !/^[\w.-]{1,60}$/.test(d.id || '')) return null;
     var m = Object.assign({
@@ -78,7 +79,7 @@
       supportId: 'cutout.' + d.id, tier: 'standard', runtime: 'wasm', subject: 'general', size: 320, norm: IMAGENET, sigmoid: false, memoryMB: 0, about: {}
     }, d);
     m.needs = (d.needs || NEEDS.concat(m.runtime === 'webgpu' ? ['webgpu'] : [])).slice();
-    m.listed = m.tier === 'standard' || m.tier === 'pro';
+    m.listed = d.listed !== false && (m.tier === 'standard' || m.tier === 'pro');   /* listed: false: a fallback, never an option */
     m.bundled = m.listed;
     m.name = m.label;
     m.qualityLabel = m.qualityMax === 3 ? QUALITY[Math.max(1, Math.min(3, m.quality))] : (m.quality >= m.qualityMax ? 'Best' : m.quality > m.qualityMax / 2 ? 'Better' : 'Good');
@@ -90,7 +91,7 @@
     if (!defs.some(function (d) { return d && d.id === m.supportId; })) {
       defs.push({ id: m.supportId, name: 'Background remover: ' + m.label, needs: m.needs.slice(), wants: [], memoryMB: m.memoryMB, downloadMB: m.downloadMB, engineMB: Math.round((m.runtime === 'webgpu' ? ENGINE_GPU : ENGINE_WASM) / 1e6) });
     }
-    if (m.listed && global.LEPwa && typeof global.LEPwa.describeModel === 'function') {
+    if ((m.tier === 'standard' || m.tier === 'pro') && global.LEPwa && typeof global.LEPwa.describeModel === 'function') {   /* named in the storage manager, listed or not */
       var a = m.about || {};
       global.LEPwa.describeModel(m.id, { name: 'Background remover: ' + m.label, about: m.bestFor + (a.model ? ' (' + a.model + (a.licence ? ', ' + a.licence : '') + ')' : '') });
     }
@@ -448,13 +449,14 @@
   function rejectAll(err) {
     Object.keys(pending).forEach(function (k) { pending[k].reject(err); delete pending[k]; });
   }
-  /* Headless (CLI / MCP engine): unload the model after a quiet spell (window.LE_MODEL_IDLE_MS, default 5 minutes), so
-     long agent runs do not hold every model in memory. The next cut-out loads it again (from Cache Storage). */
+  /* The model leaves memory after a quiet spell: headless (CLI / MCP engine) after window.LE_MODEL_IDLE_MS (default
+     5 minutes), so long agent runs do not hold every model; in the editor after LE.modelFetch.keepMs() (a minute; a phone
+     already lets it go after each run, below). The next cut-out loads it again (from Cache Storage). */
   var idleT = null;
   function idleArm() {
-    if (global.LE_AGENT_HEADLESS !== true) return;
+    var ms = global.LE_AGENT_HEADLESS === true ? +global.LE_MODEL_IDLE_MS || 300000 : LE.modelFetch && LE.modelFetch.keepMs ? LE.modelFetch.keepMs() : 60000;
     if (idleT) clearTimeout(idleT);
-    idleT = setTimeout(function () { idleT = null; if (worker && !Object.keys(pending).length) API.unload(); }, +global.LE_MODEL_IDLE_MS || 300000);
+    idleT = setTimeout(function () { idleT = null; if (worker && !Object.keys(pending).length) API.unload(); }, ms);
   }
   function killWorker(err) {
     if (worker) { worker.terminate(); worker = null; }
@@ -634,8 +636,10 @@
       /* Up to a phone camera's 12 MP, on a device with memory to spare (not device().older), the worker gets the whole photo
          and scales it itself: the page's scaling was its longest task in a cut-out (0.45 s at 4x CPU; the copy of the photo
          for the worker shows no long task). Bigger photos and older phones keep the page's scaling, one copy at a time.
+         iPhones and iPads always keep it: Safari ends a tab that holds a second whole copy of the photo in a worker, so
+         there the worker is only ever sent the working size (tests/cutout-ios.test.js).
          LE_BGREMOVE_PAGE_SCALE keeps the page's way everywhere (docs/ANIMATION-LOAD.md). */
-      if (g && W * H <= 12.6e6 && !device().older && global.LE_BGREMOVE_PAGE_SCALE !== true && src.getContext) {
+      if (g && W * H <= 12.6e6 && !device().older && !device().ios && global.LE_BGREMOVE_PAGE_SCALE !== true && src.getContext) {
         try { bmp = await createImageBitmap(src); } catch (eW) { bmp = null; }
       }
       if (!bmp && g && (g.keep || g.w !== W || g.h !== H)) {
@@ -691,6 +695,9 @@
     cutout: async function (src, opts) {
       opts = opts || {};
       var id = opts.model || 'u2netp', dev = device(), mdl = find(id);
+      /* A graphics-card model that ended this tab last time (crashedHere) starts with the light one this time (LIGHT_ID) */
+      var light = mdl && mdl.runtime === 'webgpu' && id !== LIGHT_ID && find(LIGHT_ID) ? LIGHT_ID : null;
+      if (light && crashedHere(id)) { id = light; mdl = find(id); light = null; }
       var maxSide = opts.maxSide || budget().maxSide;
       /* Where memory is short the working size is this device's, whatever the caller asked for: a smaller one is fine,
          a larger one is how a phone's page gets ended. */
@@ -721,6 +728,9 @@
              graphics model (whose memory is the model's own, about the same at any working size), would only fill
              the device a second time: those go straight to the warning, where Try again is the person's choice. */
           if (tries === 0 && mem && started && !(mdl && mdl.runtime === 'webgpu') && maxSide > 512) { tries++; maxSide = Math.round(maxSide / 2); await new Promise(function (go) { setTimeout(go, 150); }); if (opts.signal && opts.signal.aborted) throw aborted(); continue; }
+          /* A large graphics-card model that ran out of memory or stopped: once more with the light one (LIGHT_ID, the
+             Fine detail model at 512 px), which needs about a third of the memory. Same photo, a slightly softer edge. */
+          if (tries === 0 && light && (mem || fault === 'engine' || fault === 'lost' || fault === 'timeout')) { tries++; forgetCrash(id); id = light; mdl = find(id); light = null; await new Promise(function (go) { setTimeout(go, 150); }); if (opts.signal && opts.signal.aborted) throw aborted(); continue; }
           var bad = coded(mem ? 'This device ran out of memory for this photo.' : ((e && e.message) || 'The cut-out failed.'), e.code && e.code !== 'engine' && fault === 'engine' ? e.code : fault, e);
           bad.maxSide = maxSide;
           throw bad;

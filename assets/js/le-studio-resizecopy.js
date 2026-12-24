@@ -83,9 +83,15 @@
   /* Adds one editable page per size after the current page, as one undo step, and opens the first of them.
      sizes: [{ id, name, w, h }]; over: { sizeId: { fit, focal } } (Export → Every size's per-size choices).
      Resolves { added, skipped, pages: [index] } or null when nothing was added (and says why). */
+  var WAIT = null;
   function addSizesAsPages(c, sizes, over, opts) {
     opts = opts || {};
     if (!c.S.project) { c.toast('Open a design first.'); return null; }
+    if (WAIT) return WAIT;   /* a second press while the first waits */
+    if (!LE.resize) {
+      var pr = c.S.project, pg = pr.activePage;
+      return (WAIT = c.size.ready().then(function () { WAIT = null; return c.S.project === pr && pr.activePage === pg ? addSizesAsPages(c, sizes, over, opts) : null; }, function (err) { WAIT = null; c.toast(err.message); return null; }));
+    }
     if (c.scene && c.scene._commitEdit) c.scene._commitEdit(true);   /* a text being typed is part of the page */
     if (c.S.preview) {
       if (c.S.preview.type === 'size') c.size.cancel();
@@ -151,9 +157,8 @@
   function previewInto(c, cur, z, art, cache) {
     var key = z.id + '|' + z.w + 'x' + z.h;
     if (cache[key]) { show(art, cache[key]); return Promise.resolve(); }
-    var d = adapted(c, cur, z, null);
     var scale = Math.min(1, PV / Math.max(z.w, z.h));
-    return c.hiddenRender(d, scale, { small: true }).then(function (cv) {
+    return c.size.ready(true).then(function () { return c.hiddenRender(adapted(c, cur, z, null), scale, { small: true }); }).then(function (cv) {
       if (PVC.by === cache) cache[key] = cv;
       if (art.isConnected) show(art, cv);
       else if (PVC.by !== cache) cv.width = cv.height = 0;
@@ -205,10 +210,14 @@
     if (c.S.preview) c.size.cancel();
     if (same(z, c.doc())) { c.toast('This page is already that size.'); return null; }
     var was = c.sheet ? c.sheet() : null;
-    c.size.apply(z.w, z.h, z.name);
-    if (was) c.sheet('half');   /* on a phone the new shape shows above the sizes */
-    c.toast('Resized to ' + z.name + '.', { action: { label: 'Undo', fn: function () { c.scene.undo(); } } });
-    return { w: z.w, h: z.h };
+    var ran = c.size.apply(z.w, z.h, z.name);   /* true, or a promise of it while le-resize.js loads */
+    function done(ok) {
+      if (!ok) return null;
+      if (was) c.sheet('half');   /* on a phone the new shape shows above the sizes */
+      c.toast('Resized to ' + z.name + '.', { action: { label: 'Undo', fn: function () { c.scene.undo(); } } });
+      return { w: z.w, h: z.h };
+    }
+    return ran && ran.then ? ran.then(done) : done(ran);
   }
   function card(c, o) {
     var sec = c.ui.section('Choose a size', '<button type="button" class="sx-link rc-choose" aria-haspopup="dialog">More sizes</button>');

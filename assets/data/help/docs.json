@@ -11,7 +11,7 @@
  "docs-kind": {
   "title": "Document type",
   "short": "Switch between invoice, quote, receipt, payslip and the rest, keeping your details.",
-  "long": "Changing the type keeps your business, the customer, the design and, where it makes sense, the lines. A credit note made from an invoice remembers the invoice number it corrects.",
+  "long": "Changing the type keeps your business, the customer, the design and, where it makes sense, the lines. A document you have not sent stays one document, and going back gives it its own number again. One you have sent or saved is kept, and the new type becomes a second document. To keep both on purpose, use Turn into.",
   "where": [
    "Turning a quote into an invoice",
    "Making a credit note for an invoice"
@@ -123,7 +123,7 @@
  },
  "docs-design": {
   "title": "Design",
-  "short": "The look of the document: 31 designs that work for every type and country.",
+  "short": "The look of the document: 90 designs that work for every type and country.",
   "long": "Every design prints correctly on A4 and US Letter, keeps important text inside safe margins and writes real, searchable text into the PDF.",
   "where": [
    "Matching your brand",
@@ -132,8 +132,8 @@
  },
  "docs-gallery": {
   "title": "Choose a design",
-  "short": "Shows all 31 designs drawn with your own details.",
-  "long": "Each preview is your document in that design. Filter by style: Luxury, Classic, Corporate, Minimal, Modern, Bold or Creative.",
+  "short": "Shows all 90 designs drawn with your own details.",
+  "long": "Each picture is your document in that design. Tap one to see it beside the design in use, then press Use and its name. The row at the top shows one style at a time.",
   "where": []
  },
  "docs-gallery-all": {
@@ -142,9 +142,10 @@
   "long": "Filters the gallery. Your choice is kept for the next document.",
   "where": []
  },
+ "docs-gallery-best": {"title":"Best for you","short":"Six designs that suit your business and this document.","long":"Picked on this device from the kind of business in your profile and the document you are making. Every other design is below them.","where":["When you do not want to look through all of them"]},
  "docs-gallery-luxury": {
-  "title": "Luxury designs",
-  "short": "Show only the luxury designs.",
+  "title": "Elegant designs",
+  "short": "Show only the elegant designs.",
   "long": "Filters the gallery. Your choice is kept for the next document.",
   "where": []
  },
@@ -155,14 +156,14 @@
   "where": []
  },
  "docs-gallery-corporate": {
-  "title": "Corporate designs",
-  "short": "Show only the corporate designs.",
+  "title": "Business designs",
+  "short": "Show only the business designs.",
   "long": "Filters the gallery. Your choice is kept for the next document.",
   "where": []
  },
  "docs-gallery-minimal": {
-  "title": "Minimal designs",
-  "short": "Show only the minimal designs.",
+  "title": "Simple designs",
+  "short": "Show only the simple designs.",
   "long": "Filters the gallery. Your choice is kept for the next document.",
   "where": []
  },
@@ -778,6 +779,25 @@
   "long": "Based on the published rules listed in docs/DOCUMENTS.md. It is a checklist, not legal advice: check local requirements with your accountant.",
   "where": []
  },
+ "docs-turn": {
+  "title": "Turn into",
+  "short": "Makes the next document from this one: the same lines, the same total.",
+  "long": "When a customer accepts a quotation, turn it into an invoice. When an invoice is paid, turn it into a receipt. The customer, the lines, discounts, delivery and tax are copied, the new document gets its own number and today’s date, and it names the one it came from. The document you started from stays as it is.",
+  "where": [
+   "A customer accepts your quotation",
+   "An invoice is paid and needs a receipt",
+   "Goods go out with a delivery note"
+  ]
+ },
+ "docs-list-search": {
+  "title": "Search my documents",
+  "short": "Finds a saved document by the customer’s name, the number or the type.",
+  "long": "Every document you save on this device is in this list, newest first. Type part of a name or a number, such as Ravi or 0012, to find one. Delete removes it from this device for good.",
+  "where": [
+   "Finding an old invoice",
+   "Opening last month’s payslip to make the next one"
+  ]
+ },
  "docs-save": {
   "title": "Save draft",
   "short": "Keeps the document in this browser to finish later.",
@@ -793,7 +813,7 @@
  "pdf.insp.documents": {
   "title": "Business documents",
   "short": "Tax invoices, quotes, payslips and more, laid out for your country.",
-  "long": "Opens Documents: 16 everyday document types for 14 countries in 31 designs, saved as PDFs with real text. Check local requirements with your accountant.",
+  "long": "Opens Documents: 16 everyday document types for 14 countries in 90 designs, saved as PDFs with real text. Check local requirements with your accountant.",
   "where": [
    "Billing a client",
    "Paying staff or claiming expenses"
@@ -1034,8 +1054,8 @@
  },
  "docs-clear-sample": {
   "title": "Clear sample",
-  "short": "Removes the example client, lines and notes, and keeps your business.",
-  "long": "A new document starts with sample data so you can see the finished look. Clear it in one tap, or just type over it: the SAMPLE mark goes away as soon as the client or the lines are yours.",
+  "short": "Removes every example detail that is left, and keeps what you typed.",
+  "long": "A new document starts with sample data so you can see the finished look. Clear it in one tap, or just type over it. The SAMPLE mark goes away when the last example detail is gone: business, client, lines, payment details, signatory, order number and note.",
   "where": [
    "Starting from a clean page"
   ]
@@ -1164,9 +1184,10 @@
  "docs-wz-look": {
   "title": "Pick a look",
   "short": "Live previews of designs that suit your business, with your own details.",
-  "long": "Every design keeps the same legal fields and totals. See all designs opens the full gallery.",
+  "long": "Every design keeps the same legal fields and totals, and you can change it at any time. See all designs opens the full gallery.",
   "where": []
  },
+ "docs-wz-page": {"title":"See the whole page","short":"Your document as it will print, with the part you are filling lit up.","long":"The strip above each question is a close-up of the real page. It follows the field you are typing in.","where":[]},
  "docs-wz-months": {
   "title": "Months",
   "short": "One receipt page for each month.",
@@ -1291,6 +1312,26 @@
    "Logistics, travel, health"
   ]
  },
+ "docs-design-due": {"title":"Amount first","short":"Modern design. What is owed, by when, and the code to pay it, before anything else.","long":"Amount first: What is owed, by when, and the code to pay it, before anything else. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Getting paid quickly","Freelancers, software, consultants"]},
+ "docs-design-halves": {"title":"Half page","short":"Modern design. A deep block of colour on top, a clean white table below.","long":"Half page: A deep block of colour on top, a clean white table below. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Agencies, consultants, finance"]},
+ "docs-design-oversize": {"title":"Oversize","short":"Modern design. One giant word runs off the top of the page.","long":"Oversize: One giant word runs off the top of the page. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Studios, events, creative work"]},
+ "docs-design-tally": {"title":"Side total","short":"Modern design. The lines on the left, the total and the payment code in a panel on the right.","long":"Side total: The lines on the left, the total and the payment code in a panel on the right. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Shops, software, anyone paid by phone"]},
+ "docs-design-ground": {"title":"Colour base","short":"Modern design. White above, and a broad band at the foot that holds the total.","long":"Colour base: White above, and a broad band at the foot that holds the total. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Cafés, salons, shops"]},
+ "docs-design-spot": {"title":"Big circle","short":"Modern design. The total sits inside one large circle.","long":"Big circle: The total sits inside one large circle. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Events, food, creative work"]},
+ "docs-design-till": {"title":"Till receipt","short":"Modern design. A strip of receipt paper on a coloured page.","long":"Till receipt: A strip of receipt paper on a coloured page. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Cafés, shops, market stalls"]},
+ "docs-design-index": {"title":"Index","short":"Modern design. Every label in one column on the left, on a strict grid.","long":"Index: Every label in one column on the left, on a strict grid. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Architects, law, consultants"]},
+ "docs-design-rail": {"title":"Upright title","short":"Modern design. The title reads up a wide band of colour on the left edge.","long":"Upright title: The title reads up a wide band of colour on the left edge. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Logistics, builders, agencies"]},
+ "docs-design-numeral": {"title":"Big number","short":"Modern design. The invoice number, as large as a poster.","long":"Big number: The invoice number, as large as a poster. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Designers, architects"]},
+ "docs-design-strip": {"title":"Summary bar","short":"Modern design. From, to, number, date and total on one bar across the page.","long":"Summary bar: From, to, number, date and total on one bar across the page. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Transport, travel, clinics"]},
+ "docs-design-tiles": {"title":"Tiles","short":"Modern design. Each part of the page on its own rounded card.","long":"Tiles: Each part of the page on its own rounded card. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Software, clinics, shops"]},
+ "docs-design-headline": {"title":"Headline","short":"Modern design. Two lines of very large type. No boxes, no lines.","long":"Headline: Two lines of very large type. No boxes, no lines. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Agencies, designers"]},
+ "docs-design-blocks": {"title":"Colour blocks","short":"Modern design. The top of the page is a wall of flat colour.","long":"Colour blocks: The top of the page is a wall of flat colour. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Creative work, events, food"]},
+ "docs-design-sentence": {"title":"Sentence","short":"Modern design. Says what is owed in one line of large serif type.","long":"Sentence: Says what is owed in one line of large serif type. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Law, boutiques, consultants"]},
+ "docs-design-figures": {"title":"Large figures","short":"Modern design. A numbered list where every amount is large and easy to read.","long":"Large figures: A numbered list where every amount is large and easy to read. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Architects, finance, designers"]},
+ "docs-design-banner": {"title":"Banner","short":"Modern design. A ribbon of colour runs down the amounts and ends in the total.","long":"Banner: A ribbon of colour runs down the amounts and ends in the total. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Fashion, hotels, events"]},
+ "docs-design-initial": {"title":"Initial","short":"Modern design. The first letter of your business, or your logo, fills the corner.","long":"Initial: The first letter of your business, or your logo, fills the corner. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Boutiques, hotels, restaurants"]},
+ "docs-design-timeline": {"title":"Timeline","short":"Modern design. One thick line from the day of issue to the day it is due.","long":"Timeline: One thick line from the day of issue to the day it is due. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Agencies, freelancers, clinics"]},
+ "docs-design-slip": {"title":"Payment slip","short":"Modern design. A slip at the foot of the page to cut off and pay with.","long":"Payment slip: A slip at the foot of the page to cut off and pay with. Every legal field, the tax tables and the totals print in full, the text stays real, selectable text in the PDF, and the page prints cleanly in black and white.","where":["Clinics, builders, customers who pay on paper"]},
  "docs-design-nordic": {
   "title": "Nordic",
   "short": "Minimal design. Quiet type, a pale corner circle and plenty of white space.",

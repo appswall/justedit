@@ -1152,11 +1152,11 @@
   }
 
   /* ---------- Catalogue (styles) ---------- */
-  /* Catalogue cards show each layout with real photos: the CC0 part of the sample pool (assets/photos/collage, no credit
-     needed), started at a different photo per card so neighbours differ. The colour under each photo stays as the
+  /* Catalogue cards show each layout with real photos: the CC0 part of the sample pool and our own (assets/photos/collage, no
+     credit needed), started at a different photo per card so neighbours differ. The colour under each photo stays as the
      fallback while a photo loads or when it is not on this device. On hover (a slow swap on touch screens) the card
      turns into a finished post: the collage set on a page with a title. */
-  var EXAMPLES = ['people-08', 'still-01', 'nature-01', 'people-03', 'books-02', 'sky-04', 'people-07', 'books-04', 'people-02', 'people-04'];
+  var EXAMPLES = ['people-08', 'still-01', 'nature-01', 'portrait-02', 'books-02', 'sky-04', 'people-07', 'books-04', 'portrait-03', 'pet-01'];
   var POST_TITLES = [['weekend, slowly', 'June'], ['Our summer', 'The trip'], ['Field notes', 'Walks'], ['Hello, autumn', 'Favourites'], ['Little moments', 'Saved'], ['Road trip', 'Five days']];
   function seedOf(s) { var n = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 9973; return n; }
   function exampleUrl(i) { return rootPath() + 'assets/photos/collage/' + EXAMPLES[i % EXAMPLES.length] + '.jpg'; }

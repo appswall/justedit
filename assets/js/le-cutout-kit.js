@@ -705,6 +705,45 @@
       if (s.decontaminate) info.photo = decontaminate(ctx.rgb(), a, w, h, Math.max(3, Math.round(Math.max(w, h) * 0.008)));
       return { a: a, info: info };
     },
+    /* The studio's object picker: ctx.extra is the cut-out model's mask of one object's box (the whole photo's size).
+       s: { how: 'keep' | 'remove', pick: the object's box, others: [{ label, box }] the other found objects that overlap it }.
+       Where the box also holds part of a neighbour (two people side by side), the pixels are shared out the way several
+       subjects are (ownCore: a race from the middle of each box, slower across colour edges, at up to 1024 px), and only
+       the picked object's share is used. It is then added to the cut-out, or taken out of it (of the whole photo when
+       there is no cut-out yet). null: the model found nothing there. */
+    'cutout.object': function (ctx, s) {
+      var w = ctx.w, h = ctx.h, n = w * h, m = ctx.extra, i;
+      if (!m) return null;
+      var others = (s.others || []).filter(function (o) { return inter(o.box, s.pick.box) > 0; });
+      if (others.length) {
+        var sc = Math.min(1, 1024 / Math.max(w, h)), sw = Math.max(1, Math.round(w * sc)), sh = Math.max(1, Math.round(h * sc)), sm = resample(m, w, h, sw, sh);
+        var small = null, rgbOf = function () {
+          if (small) return small;
+          var rgb = ctx.rgb(); small = new Uint8ClampedArray(sw * sh * 4);
+          for (var y = 0; y < sh; y++) { var Y = Math.min(h - 1, Math.floor((y + 0.5) / sc)); for (var x = 0; x < sw; x++) { var j = (Y * w + Math.min(w - 1, Math.floor((x + 0.5) / sc))) * 4, q = (y * sw + x) * 4; small[q] = rgb[j]; small[q + 1] = rgb[j + 1]; small[q + 2] = rgb[j + 2]; small[q + 3] = 255; } }
+          return small;
+        };
+        var key = function (b) { return [r4(b.x), r4(b.y), r4(b.w), r4(b.h)].join(','); }, mine = key(s.pick.box);
+        var O = ownCore(sm, sw, sh, [{ label: s.pick.label || 'object', box: s.pick.box, score: 1, from: 'detector' }].concat(others.map(function (o) { return { label: o.label || 'object', box: o.box, score: 1, from: 'detector' }; })), 0.0002, rgbOf);
+        /* a neighbour's share goes; what nobody owns, and what the mask's own loose parts hold, stays with the picked object */
+        var gone = O.subjects.map(function (sb) { return sb.from !== 'mask' && key(sb.box) !== mine; });
+        if (gone.some(Boolean) && O.subjects.some(function (sb) { return key(sb.box) === mine; })) {
+          var kp = new Float32Array(sw * sh);
+          for (i = 0; i < kp.length; i++) { var ow = O.owner[i]; kp[i] = ow && gone[ow - 1] ? 0 : 1; }
+          kp = resample(blur(kp, sw, sh, Math.max(0.8, Math.max(sw, sh) / 1000)), sw, sh, w, h);
+          var mm = new Float32Array(n);
+          for (i = 0; i < n; i++) mm[i] = m[i] * kp[i];
+          m = mm;
+        }
+      }
+      var sum = 0;
+      for (i = 0; i < n; i++) sum += m[i];
+      if (sum / n < 0.0004) return null;
+      var a = new Float32Array(n), base = ctx.base, keep = s.how !== 'remove';
+      if (keep) for (i = 0; i < n; i++) a[i] = Math.max(base ? base[i] : 0, m[i]);
+      else for (i = 0; i < n; i++) { var k1 = 1 - m[i]; a[i] = (base ? base[i] : 1) * k1 * k1; }   /* squared: a soft edge leaves no ghost of the object */
+      return { a: a, info: { how: keep ? 'keep' : 'remove', area: r4(sum / n), shared: others.length } };
+    },
     'cutout.clean': function (ctx, s) {
       if (!ctx.base) return null;
       var a = new Float32Array(ctx.base), w = ctx.w, h = ctx.h, n = w * h, i, L, info = { removedParts: 0, removedArea: 0, filledHoles: 0, filledArea: 0, keptGaps: 0, clearedFaint: 0 };
@@ -782,13 +821,77 @@
 
   /* ================================================================ design files (le-link) */
   /* name, the layer, its numeric box, op, path, E(code, message, path) → result. Changes the layer in place. */
-  function fileOp(name, layer, box, op, path, E) {
+  /* cutout.frame: a cut-out product centred on a page of the right size (Ready to sell). The sums are le-subject-frame.js, the same
+     for the studio, Batch edit, the remover page and the command line. */
+  function framing() {
+    if (root && root.LE && root.LE.subjectFrame) return root.LE.subjectFrame;
+    try { if (typeof module === 'object' && module && module.exports && typeof require === 'function' && typeof __dirname === 'string') return require(require('path').join(__dirname, 'le-subject-frame.js')); } catch (e) { /* not in Node */ }
+    return null;
+  }
+  function frameSpec(op, path, E) {
+    var F = framing();
+    if (!F) throw E('unsupported', 'cutout.frame needs le-subject-frame.js, which did not load.', path + '/op');
+    var pre = F.preset(op.preset == null ? 'white-square' : op.preset);
+    if (!pre) throw E('invalid', 'No preset "' + String(op.preset).slice(0, 40) + '". Presets: ' + F.names().join(', ') + '. For another size leave "preset" out and give "width" and "height".', path + '/preset');
+    var s = { preset: op.preset == null && (op.width != null || op.height != null) ? null : (op.preset || 'white-square'), width: pre.width, height: pre.height, fill: pre.fill, shadow: pre.shadow, background: pre.background };
+    ['width', 'height'].forEach(function (k) {
+      if (op[k] == null) return;
+      if (!num(op[k]) || op[k] < 16 || op[k] > 20000) throw E('invalid', '"' + k + '" is a number of pixels from 16 to 20000.', path + '/' + k);
+      s[k] = Math.round(op[k]);
+    });
+    if (!s.preset && (op.width == null || op.height == null)) throw E('invalid', 'Give both "width" and "height", or a "preset".', path + (op.width == null ? '/width' : '/height'));
+    if (op.fill != null) { if (!num(op.fill) || op.fill < 10 || op.fill > 100) throw E('invalid', '"fill" is how much of the page the product takes, 10 to 100 percent (85 by default).', path + '/fill'); s.fill = op.fill; }
+    if (op.shadow != null) { if (['none', 'soft', 'under'].indexOf(op.shadow) < 0) throw E('invalid', '"shadow" is "none", "soft" (all round) or "under" (where it stands).', path + '/shadow'); s.shadow = op.shadow; }
+    if (op.background != null) { if (!/^(#[0-9a-f]{3}|#[0-9a-f]{6}|auto|transparent)$/i.test(String(op.background))) throw E('invalid', '"background" is a colour like "#FFFFFF", "auto" (a pale colour picked from the product) or "transparent".', path + '/background'); s.background = op.background; }
+    return s;
+  }
+  /* page and l are changed. a: the mask (0…1), w × h, over the whole photo. photo: its size in pixels, or null. rgb(w, h): its pixels, or null. */
+  function framePut(page, l, a, w, h, photo, rgb, s, path, E) {
+    var F = framing(), reg = isObj(l.crop) && l.crop.w > 0 && l.crop.h > 0 ? l.crop : { x: 0, y: 0, w: 1, h: 1 }, m = F.measure(a, w, h, { region: reg });
+    if (!m) throw E('invalid', 'The cut-out of "' + l.id + '" is empty, so there is nothing to place. Make the cut-out again (another "model", or a "box").', path + '/id');
+    var ph = photo || { w: w, h: h }, was = l.w / reg.w;
+    var p = F.place(m, { photo: { w: ph.w * reg.w, h: ph.h * reg.h }, width: s.width, height: s.height, fill: s.fill / 100, rotation: l.rotation, flipX: l.flipX, flipY: l.flipY });
+    var bg = s.background, note;
+    if (/^auto$/i.test(bg)) {
+      bg = '#F4F0EA';
+      if (rgb) {
+        var k = Math.min(1, 240 / Math.max(w, h)), tw = Math.max(1, Math.round(w * k)), th = Math.max(1, Math.round(h * k)), d = new Uint8ClampedArray(rgb(tw, th));
+        for (var y = 0; y < th; y++) for (var x = 0; x < tw; x++) d[(y * tw + x) * 4 + 3] = Math.round(a[Math.min(h - 1, Math.floor((y + 0.5) * h / th)) * w + Math.min(w - 1, Math.floor((x + 0.5) * w / tw))] * 255);
+        bg = F.tint({ data: d, width: tw, height: th });
+      } else note = 'The photo\'s pixels are not open here, so the background is a neutral off-white.';
+    }
+    var sc = p.w / Math.max(1e-6, was * reg.w), sh = F.shadow(s.shadow, m, p), c = l.cutout;
+    l.x = r2(p.x); l.y = r2(p.y); l.w = r2(p.w); l.h = r2(p.h);
+    if (num(l.radius)) l.radius = r2(l.radius * sc);
+    if (isObj(l.border) && num(l.border.width)) l.border.width = r2(l.border.width * sc);
+    if (num(c.feather)) c.feather = r2(c.feather * sc);
+    if (isObj(c.outline) && num(c.outline.width)) c.outline.width = r2(c.outline.width * sc);
+    if (sh.shadow) l.shadow = sh.shadow; else if (l.shadow != null) l.shadow = null;
+    var fx = (Array.isArray(l.fx) ? l.fx : []).filter(function (e) { return !e || e.type !== 'contact-shadow'; });
+    if (sh.fx) fx.push(Object.assign({ id: 'fx-under', on: true }, sh.fx));
+    if (fx.length || Array.isArray(l.fx)) l.fx = fx;
+    page.width = s.width; page.height = s.height; page.background = { type: 'color', color: bg };
+    var others = (page.layers || []).filter(function (x) { return x && x !== l && x.id !== l.id; }).map(function (x) { return x.id; }), issues = [];
+    if (p.touches.length) issues.push({ issue: 'subject-touches-edge', severity: 'medium', why: 'The photo cuts the product off at the ' + p.touches.join(' and ') + ', so it sits against that side of the page.', next: 'Use a photo that shows the whole product.' });
+    if (photo && p.enlarged) issues.push({ issue: 'enlarged', severity: 'low', why: 'The product is drawn at ' + r2(p.scale) + ' times its own pixels, so it may look soft.', next: 'Use a larger photo, a smaller "width" and "height", or a lower "fill".' });
+    var out = { updated: [l.id], frame: { preset: s.preset || undefined, width: s.width, height: s.height, subject: { x: Math.round(p.subject.x), y: Math.round(p.subject.y), w: Math.round(p.subject.w), h: Math.round(p.subject.h) }, fill: s.fill, shadow: s.shadow, background: bg, upscaled: photo ? p.enlarged : undefined, issues: issues } };
+    if (others.length) out.others = others, note = (note ? note + ' ' : '') + 'The page has its new size; the other layers stayed where they were.';
+    if (note) out.note = note;
+    return out;
+  }
+
+  function fileOp(name, layer, box, op, path, E, page) {
     if (!layer || layer.type !== 'image') throw E('invalid', (layer ? '"' + layer.id + '" is a ' + layer.type + ' layer' : 'That layer') + '; ' + name + ' needs a photo layer.', path + '/id');
     if (!layer.src) throw E('invalid', 'The photo slot "' + layer.id + '" is empty. Fill it first (image.fill).', path + '/id');
     if (name === 'image.crop') { var r = cropCompute(layer, box, op, path, E); layer.x = r.x; layer.y = r.y; layer.w = r.w; layer.h = r.h; layer.crop = r.crop; return { updated: [layer.id], crop: r.crop, box: { x: r.x, y: r.y, w: r.w, h: r.h } }; }
     /* The photo's pixels, when the reader has them (K.pixels: the justedit engine, which has the photo open). Without
        them the operations that look at colours are refused. */
     var px = K.pixels ? K.pixels(layer.src) : null;
+    if (name === 'cutout.frame') {
+      var fs0 = frameSpec(op, path, E), mk = layer.cutout && layer.cutout.src ? pngDecode(layer.cutout.src) : null;
+      if (!mk) throw E('invalid', '"' + layer.id + '" has no cut-out ' + (layer.cutout ? 'that can be read here' : 'to frame') + '. Make one first (image.cutout) in the same batch or an earlier one.', path + '/id');
+      return framePut(page, layer, mk.a, mk.w, mk.h, px ? { w: px.w, h: px.h } : imageSize(layer.src), px ? px.rgb : null, fs0, path, E);
+    }
     var noPixels = ' needs the photo\'s pixels, which this reader does not have. justedit (apply, cutout, batch) and MCP (design_apply, photos_cutout) open the photo and run it; so does agent mode in the app.';
     if (!px && (name === 'cutout.color' || name === 'cutout.points')) throw E('unsupported', name + noPixels + ' cutout.shape and cutout.brush work here.', path + '/op');
     var s = SPEC[name](op, path, E);
@@ -912,6 +1015,7 @@
         API.touch(W, h.page, l.id);
         return Promise.resolve({ updated: [l.id], crop: r.crop, box: { x: r.x, y: r.y, w: r.w, h: r.h } });
       }
+      if (name === 'cutout.frame') return frameNeed().then(function () { return frameAgent(W, h, op, path, E, c); });
       var s = SPEC[name](op, path, E);
       if (!c) throw E('unsupported', 'The studio is not ready.', path);
       return planes(c, W, l).then(function (P) {
@@ -941,6 +1045,42 @@
     };
   }
   /* cutout.points without a mask: run the model on the committed design, then apply the hints (studio). */
+  var KIT_AT = (root && root.document && root.document.currentScript && root.document.currentScript.src) || '';
+  function frameNeed() { return framing() ? Promise.resolve() : root.LE.lazy(KIT_AT.replace(/le-cutout-kit\.js/, 'le-subject-frame.js')); }
+  function sizeOf(cv) { return { w: cv.width, h: cv.height }; }
+  function smallRgb(photo) { return function (w, h) { var t = toCanvas(photo, w, h), d = t.getContext('2d').getImageData(0, 0, w, h).data; return d; }; }
+  function frameAgent(W, h, op, path, E, c) {
+    var l = h.layer, s = frameSpec(op, path, E), later = (W.after || []).some(function (j) { return j.id === l.id; });
+    if (!c) throw E('unsupported', 'The studio is not ready.', path);
+    var M = root.LE.modules, mod = root.LEStudioCutout ? Promise.resolve() : M && M.need ? M.need('cutout') : Promise.resolve();
+    if (later) {
+      W.after.push({ kind: 'cutout-frame', id: l.id, page: h.page, run: function (out) { return mod.then(function () { return frameAfter(l.id, s, out); }); } });
+      return { updated: [l.id], frame: 'after-commit', message: 'The cut-out runs after this batch, then the product is framed; "followUp" in the answer has the place (its own undo step).' };
+    }
+    if (!l.cutout) throw E('invalid', API.quote(l.id) + ' has no cut-out to frame. Run image.cutout first, in this batch or an earlier one.', path + '/id');
+    return Promise.all([planes(c, W, l), mod]).then(function (g) {
+      var P = g[0];
+      if (!P || !P.base) throw E('invalid', 'The photo of ' + API.quote(l.id) + ' or its cut-out is not loaded yet. Try again in a moment.', path + '/id');
+      var page = W.pages[h.page], r = framePut(page, l, P.base, P.w, P.h, sizeOf(P.photo), smallRgb(P.photo), s, path, E);
+      if (root.LEStudioCutout && root.LEStudioCutout.framed) root.LEStudioCutout.framed(l.id);
+      W.pagesTouched[h.page] = 1;
+      if (h.page === W.active) W.resizedActive = true;
+      API.touch(W, h.page, l.id);
+      return r;
+    });
+  }
+  /* After image.cutout in the same batch: the page that is open, as one undo step. */
+  function frameAfter(id, s, out) {
+    var c = studio(), l0 = c.L(id), E = function (code, m) { return new Error(m); };
+    return Promise.resolve(l0 && l0.cutout ? planes(c, null, l0) : null).then(function (P) {
+      if (!P || !P.base) throw new Error('there is no cut-out to frame.');
+      var d = JSON.parse(JSON.stringify(c.doc())), l = d.layers.filter(function (x) { return x.id === id; })[0];
+      var r = framePut(d, l, P.base, P.w, P.h, sizeOf(P.photo), smallRgb(P.photo), s, '', E);
+      if (root.LEStudioCutout && root.LEStudioCutout.framed) root.LEStudioCutout.framed(id);
+      c.replaceDoc(d, true); c.markDirty(); c.fit(); c.fire('resize');
+      out.followUp.push({ kind: 'cutout-frame', id: id, ok: true, message: 'Framed for selling: ' + r.frame.width + ' × ' + r.frame.height + ' px.', frame: r.frame, note: r.note });
+    }).catch(function (e) { out.followUp.push({ kind: 'cutout-frame', id: id, ok: false, message: 'The product could not be framed: ' + String(e && e.message || e).slice(0, 160) }); });
+  }
   function pointsAfter(id, s, out) {
     var c = studio(), M = root.LE.modules;
     var need = root.LEStudioCutout ? Promise.resolve() : (M && M.need ? M.need('cutout') : Promise.reject(new Error('The background remover is not available.')));
@@ -990,10 +1130,10 @@
     kwIdle = setTimeout(function () { if (kw && kwPhoto) { kwPhoto = ''; kw.postMessage({ op: 'forget' }); } }, 30000);
   }
   /* the operations that read the photo's colours (ctx.rgb in CORE) */
-  function needsRgb(name, s) { return name === 'cutout.color' || (name === 'cutout.refine' && !!(s.matte || s.decontaminate)) || (name === 'cutout.clean' && !!s.holes); }
+  function needsRgb(name, s) { return name === 'cutout.color' || (name === 'cutout.object' && !!(s.others && s.others.length)) || (name === 'cutout.refine' && !!(s.matte || s.decontaminate)) || (name === 'cutout.clean' && !!s.holes); }
   function bitmapCanvas(b) { var cv = root.document.createElement('canvas'); cv.width = b.width; cv.height = b.height; cv.getContext('2d').drawImage(b, 0, 0); if (b.close) b.close(); return cv; }
   /* -> { a: null, w, h, info, stats, mask: { blob, canvas }, photo: { blob, canvas } | null } or null (nothing to do) */
-  function liveOff(c, l, name, s) {
+  function liveOff(c, l, name, s, extra) {
     return canvasOf(c, null, l.src).then(function (photo) {
       if (!photo) return null;
       var sc = Math.min(1, MAX_SIDE / Math.max(photo.width, photo.height)), w = Math.max(1, Math.round(photo.width * sc)), h = Math.max(1, Math.round(photo.height * sc));
@@ -1001,8 +1141,11 @@
       return canvasOf(c, null, cut ? cut.asset : null).then(function (mk) {
         return mk ? root.createImageBitmap(mk) : null;
       }).then(function (mb) {
-        if (!needsRgb(name, s)) return kitCall({ op: name, f: frame(l), w: w, h: h, s: s, mask: mb, photo: null }, mb ? [mb] : []);
-        return withPhoto(l.src, photo, function (pb, key) { return kitCall({ op: name, f: frame(l), w: w, h: h, s: s, mask: mb, photo: pb, photoKey: key }, [mb, pb].filter(Boolean)); });
+        /* extra: a second mask picture some operations take (cutout.object: the model's mask of the object's box) */
+        return (extra ? root.createImageBitmap(extra) : Promise.resolve(null)).then(function (eb) {
+          if (!needsRgb(name, s)) return kitCall({ op: name, f: frame(l), w: w, h: h, s: s, mask: mb, extra: eb, photo: null }, [mb, eb].filter(Boolean));
+          return withPhoto(l.src, photo, function (pb, key) { return kitCall({ op: name, f: frame(l), w: w, h: h, s: s, mask: mb, extra: eb, photo: pb, photoKey: key }, [mb, eb, pb].filter(Boolean)); });
+        });
       }).then(function (d) {
         if (d.empty) return null;
         return { w: w, h: h, info: d.info, stats: d.stats, mask: { blob: d.mask.blob, canvas: bitmapCanvas(d.mask.bitmap) }, photo: d.photo ? { blob: d.photo.blob, canvas: bitmapCanvas(d.photo.bitmap) } : null };
@@ -1024,24 +1167,24 @@
   }
 
   /* ---------- the same engine on the committed design (people's tools) → one undo step ---------- */
-  function live(c, id, name, s) {
+  function live(c, id, name, s, extra) {
     var l = c.L(id);
     if (!l || l.type !== 'image') return Promise.resolve(null);
     if (name === 'image.crop') { var r = cropCompute(l, l, s, '', function (code, m) { return new Error(m); }); c.patch(id, { x: r.x, y: r.y, w: r.w, h: r.h, crop: r.crop }); return Promise.resolve({ info: r }); }
     if (offThread() && CORE[name]) {
-      return liveOff(c, l, name, s).then(function (r) { return r ? liveCommit(c, id, c.L(id) || l, r) : null; }, function (e) {
+      return liveOff(c, l, name, s, extra).then(function (r) { return r ? liveCommit(c, id, c.L(id) || l, r) : null; }, function (e) {
         /* a worker that cannot start here (a strict policy, a lost worker): the same work on the page */
         if (root.console) root.console.warn('Touch-up on the page instead: ' + ((e && e.message) || e));
         kitDrop(e);
-        return liveOn(c, id, l, name, s);
+        return liveOn(c, id, l, name, s, extra);
       });
     }
-    return liveOn(c, id, l, name, s);
+    return liveOn(c, id, l, name, s, extra);
   }
-  function liveOn(c, id, l, name, s) {
+  function liveOn(c, id, l, name, s, extra) {
     return planes(c, null, l).then(function (P) {
       if (!P) return null;
-      var out = CORE[name]({ f: frame(l), w: P.w, h: P.h, base: P.base, rgb: P.rgb }, s);
+      var out = CORE[name]({ f: frame(l), w: P.w, h: P.h, base: P.base, rgb: P.rgb, extra: extra ? alphaPlane(extra, P.w, P.h) : null }, s);
       if (!out) return null;
       var C = root.LEStudioCutout;
       return C.storeMask(planeCanvas(out.a, P.w, P.h)).then(function (assetId) {
@@ -1855,7 +1998,7 @@
   }
 
   var K = {
-    VERSION: 1, MAX_SIDE: MAX_SIDE, OPS: ['image.crop', 'cutout.shape', 'cutout.brush', 'cutout.points', 'cutout.color', 'cutout.refine', 'cutout.clean'],
+    VERSION: 1, MAX_SIDE: MAX_SIDE, OPS: ['image.crop', 'cutout.shape', 'cutout.brush', 'cutout.points', 'cutout.color', 'cutout.refine', 'cutout.clean', 'cutout.frame'],
     offThread: offThread,
     frame: frame, pageToN: pageToN, nToPage: nToPage, toN: toN, cropCompute: cropCompute, parsePath: parsePath, specs: SPEC, core: CORE,
     previewPaint: previewPaint, raster: rasterPolys, blur: blur, morph: morph, matte: matte, autoMatte: autoMatte, boxSpec: boxSpec, boxToPhoto: boxToPhoto, decontaminate: decontaminate, guided: guided, resample: resample, components: components, colorRemoval: colorRemoval, stats: stats,

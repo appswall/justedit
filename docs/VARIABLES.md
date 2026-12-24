@@ -63,7 +63,9 @@ Numbers are read as people type them (`1,234.50`, `1.234,50`, `₹ 1 200`, `12%`
 (day first; `11/30/2026` reads month first), `12 Nov 2026`, `Nov 12, 2026` or an Excel day number. Formatting uses the
 browser's language (`LE.variables.locale` overrides). An unknown pipe or a bad argument is drawn literally (`{{a|shout}}`) and
 reported by lint as `unknown-pipe`. A missing value keeps its `{{token}}` on screen (so you see what is left to fill) and is
-empty in bulk output. One pass: a value that contains `{{…}}` is never expanded.
+empty in bulk output. A field name is letters a to z, numbers, `_`, `.` and `-`; the agents' Create many also reads a column's own
+name, `{{Full name}}`, as the field `full_name`, and stops at `{{…}}` that cannot be a field. There a date or a price
+without a pipe or a saved type is printed as the row writes it (`12 March 2027`). One pass: a value that contains `{{…}}` is never expanded.
 
 ## Fill once (the Fields panel)
 
@@ -88,8 +90,10 @@ Fields → **Create many** (`?tool=bulk`). Six steps; one primary action each; t
 
 1. **Your list**: paste cells from a spreadsheet, choose or drop a `.csv` / `.tsv` / `.xlsx` (sheet picker), **Type it here**
    (a table on wide screens, one card per row on a phone), or **Try the example list**. First row = column names.
-2. **Which column is which**: each field picks a column (matched by name, label, common synonyms, then type), "Leave empty" or "Same text for
-   every row". Unmatched required fields and unused columns are listed.
+2. **Which column is which**: each field picks a column (matched by name, label, what the word means, then type; the word lists are `SYN` in
+   `le-variables.js`), or: "Leave empty" (`blank`: it prints nothing), "Keep your words" / "Keep the sample words" (the text on the design),
+   "Number them for me" (`series`, `countUp`), "Same text for every row". On a quick maker's page sample words are never kept unless picked
+   (`LEStudioMakers.fieldSamples` tells them from the person's own). Unused columns and empty fields are named here and on Check.
 3. **Photos** (only when a photo is bound): choose photos or a folder; matched by file name, case and extension ignored
    (`ana.jpg` = `Ana.JPG` = `ana`); not-found names, duplicate names and unused photos are listed.
 4. **Check**: every row coerced and measured with the real fonts. Problems: `missing` (required), `type` (not a number, date,
@@ -109,6 +113,9 @@ collapses, leading and trailing dots and spaces go, reserved Windows names get `
 and duplicates get `-2`, `-3` (case-insensitive). Nothing can leave the zip's root.
 
 The CSV report quotes every cell and prefixes `'` to cells starting with `= + - @`, tab or CR (no formula injection).
+
+**Numbered runs** with no list: `LEStudioVariables.numbered({ key, start, n, noun })` makes a table of `n` numbers (up to 1,000) and opens
+Create. The makers' "How many? Start at" box uses it (docs/MAKERS.md, `many`).
 
 ## The bulk engine and its limits
 
@@ -189,53 +196,14 @@ Three operations in the agent vocabulary, implemented in `LE.variables.agent`:
 | `bulk.create` | batch op: `{ "op": "bulk.create", "rows": [{ "name": "Ana" }, …], "page": 0 }` | Output "pages": one page per row after the template page, in the batch (one undo step). |
 | `bulk.create` | call: `LEAgent.bulk({ "rows": [ … ] \| "csv": "name,price\n…", "output": "png", "name": "{{name}}", "photos": { "ana.jpg": "data:…" }, "dryRun": false })` | Rows in, a zip or PDF out as base64 (≤ 20 MB) with `problems` per row (`{ row, kind, key \| layer, message }`), `skipped`, `mapping`, `ms`. `dryRun: true` only checks. |
 
-Wiring for `assets/js/le-agent.js` (not edited here; another engineer owns it):
+`bulk` and `bulk.create` also take `map: { "field": "column" }` (or `mapping`) when names differ. For files, a field that
+no column fills is refused (`invalid` at `/map`, with `fix`, `blank` and `unused`) unless `allowBlank: true`; pages output
+adds the pages and warns. A field with its own words on the page keeps them on every copy. Answers carry `first` (the first
+design filled in), `blank`, `unused` and `warnings`. A page value that holds a field (`reason: "For {{course}}"`, as a
+quick maker stores it) is opened first, so `course` is a field of the list.
 
-```js
-// after OPS.make:
-function varOp(name) { return function (W, op, path) { return LE.varBoot.ready().then(function (V) { return V.agent.op(name, W, op, path, err); }); }; }
-OPS['variables.set'] = varOp('variables.set');
-OPS['values.set'] = varOp('values.set');
-OPS['bulk.create'] = varOp('bulk.create');
-// in OP_ALIASES: variables: 'variables.set', values: 'values.set', bulk: 'bulk.create'
-// in the console / call switch, next to case 'export':
-case 'bulk': case 'bulk.create': if (o.output && o.output !== 'pages') return LE.varBoot.ready().then(function (V) { var c = C(); syncP(); return V.agent.bulk(o, project(), { asset: function (id) { return c && c.mem[id] ? c.mem[id].canvas : LE.project.assetRecord(id).then(function (r) { return r && r.blob; }); } }); }).then(function (r) { return wrap(r); });
-// in window.LEAgent: bulk: function (o) { return call(Object.assign({ op: 'bulk' }, o)); }
-// in help(): the three operations and their fields (copy the table above).
-// in summarize(): case 'variables.set': return 'Define fields'; case 'values.set': return 'Fill in fields'; case 'bulk.create': return 'Add ' + (op.rows || []).length + ' pages from a list';
-```
-
-The gate (`gate()` → `LE.project.validate`) already keeps page `values`, layer `bind` / `overflow` / `minSize` and
-`W.studio.variables`, so nothing else changes there.
-
-CLI (`tools/le-cli`, not edited here):
-
-```js
-// lib/page-adapter.js, next to render():
-function bulk(input) {
-  if (!cur) return Promise.resolve({ ok: false, code: 'no-session', errors: [{ path: '', message: 'No design is open.' }] });
-  return LE.varBoot.ready().then(function (V) { return V.agent.bulk(input, cur.project, { asset: canvasFor }); });
-}
-// window.__lecli: …, bulk: guard(bulk),
-// lib/service.js:
-async bulk(file, o) { const abs = this.sandbox.file(file, 'the design'); return this.exclusive(abs, async () => { await this.open(abs); const r = await this.engine.call(abs, 'bulk', o, 600000); if (!r.ok && !r.rows) fail(r); return r; }); }
-// lib/cli.js COMMANDS:
-async bulk(args) {
-  const file = args._[0];
-  if (!file || !args.data || !args.out) throw usage('justedit bulk <design> --data list.csv -o out.zip [--format png|jpeg|webp|pdf|sheet] [--name "{{name}}"] [--photos dir] [--dry-run]');
-  const csv = fs.readFileSync(args.data, 'utf8');
-  const photos = {};
-  if (args.photos) for (const f of fs.readdirSync(args.photos)) if (/\.(png|jpe?g|webp)$/i.test(f)) photos[f] = 'data:image/' + (/png$/i.test(f) ? 'png' : /webp$/i.test(f) ? 'webp' : 'jpeg') + ';base64,' + fs.readFileSync(path.join(args.photos, f)).toString('base64');
-  return withService(args, async (svc) => {
-    const r = await svc.bulk(file, { csv, output: args.format || 'png', name: args.name, photos, dryRun: !!args['dry-run'], maxBytes: 2e9 });
-    if (r.file) fs.writeFileSync(args.out, Buffer.from(r.file.data, 'base64'));
-    out(args, Object.assign({}, r, { file: r.file ? args.out : null }), (x) => (x.count != null ? 'Made ' + x.count + ' designs → ' + args.out : 'Checked ' + x.rows + ' rows') + (x.problems.length ? '\n' + x.problems.map((p) => '  row ' + (p.row + 1) + ' ' + p.kind + ': ' + p.message).join('\n') : ''));
-    return r.ok ? 0 : 1;
-  });
-}
-```
-
-`MULTI`/known flags in `parseArgs` need `data`, `photos`, `name`, `dry-run` if the parser checks names.
+Where it is wired: `assets/js/le-agent.js` (`LEAgent.bulk` and the operations), `tools/le-cli/lib/page-adapter.js`,
+`service.js`, `cli.js` (`justedit bulk`) and `mcp.js` (`design_bulk`).
 
 ## Shared-file hunks (for review)
 

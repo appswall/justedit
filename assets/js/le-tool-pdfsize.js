@@ -17,7 +17,7 @@
   try { opts = JSON.parse(root.getAttribute('data-tw-opts') || '{}') || {}; } catch (e) { opts = {}; }
   function known(t) { return TARGETS.some(function (x) { return x[0] === t; }); }
   var fixed = known(opts.target) ? opts.target : null;
-  var S = { file: null, target: fixed || '2mb', strip: false, busy: false, ac: null, out: null, report: null, name: '' };
+  var S = { file: null, target: fixed || '2mb', strip: false, busy: false, ac: null, out: null, report: null, name: '', src: null, note: '' };   /* src: the decrypted bytes of a protected PDF */
   function bytesOf(t) { var m = /^(\d+)(kb|mb)$/.exec(t); return +m[1] * (m[2] === 'mb' ? 1e6 : 1e3); }
   function label(t) { return TARGETS.filter(function (x) { return x[0] === t; })[0][1]; }
   /* Rounded up, so a file a little over a limit never reads as the limit. */
@@ -30,6 +30,7 @@
   ui.appendChild(drop.el);
   var dropErr = h('<div class="tw-err" role="alert" hidden></div>');
   ui.appendChild(dropErr);
+  var lock = h('<div hidden data-tw-lock></div>');
 
   var work = h('<div class="tw-doc" hidden>' +
     '<div class="tw-file"><span class="tw-file-t"><b data-tw-name></b><small data-tw-size></small></span><button type="button" class="btn btn-sm" data-tw-new>Another PDF</button></div>' +
@@ -43,6 +44,7 @@
     '<div class="tw-studio"><button type="button" class="btn btn-lg tw-open" data-tw-studio><span>Open in PDF Studio</span>' + ARROW + '</button><p>Takes this PDF along. Compress several at once, type your own size, or edit, sign and merge it.</p></div>' +
     '</div>');
   ui.appendChild(work);
+  work.insertBefore(lock, work.querySelector('[data-tw-prog]'));
   function q(s) { return work.querySelector(s); }
   var prog = q('[data-tw-prog]'), result = q('[data-tw-result]'), status = q('[data-tw-status]'), goBtn = q('[data-tw-go]');
   function say(t) { status.textContent = t; }
@@ -76,7 +78,7 @@
     if (!file || S.busy) return;
     hideErr();
     if (!/pdf$/i.test(file.type || '') && !/\.pdf$/i.test(file.name || '')) { showErr(['That is not a PDF', 'Choose a file that ends in .pdf.'], dropErr); return; }
-    S.file = file; clear(); say('');
+    S.file = file; S.src = null; S.note = ''; closeLock(); clear(); say('');
     q('[data-tw-name]').textContent = file.name || 'document.pdf';
     q('[data-tw-size]').textContent = size(file.size) + ' now';
     drop.el.hidden = true; work.hidden = false;
@@ -97,23 +99,44 @@
     q('[data-tw-gorow]').hidden = true; prog.hidden = false; setStage('Getting ready…', null);
     var file = S.file, limit = bytesOf(S.target);
     return engine().then(function (B) {
-      return B.compress(file, { targetBytes: limit, stripMetadata: S.strip, allowRaster: !!pictures, name: file.name, signal: S.ac.signal, onProgress: function (done, total, what) {
-        setStage(/^Images/.test(what || '') ? 'Making the photos lighter…' : /^Clean/.test(what || '') ? 'Tidying the file…' : pictures ? 'Turning pages into pictures…' : 'Nearly done…', total ? Math.min(1, done / total) : null);
+      return B.compress(S.src || file, { targetBytes: limit, stripMetadata: S.strip, allowRaster: !!pictures, name: file.name, signal: S.ac.signal, onProgress: function (done, total, what) {
+        setStage(/^Making/.test(what || '') ? what + '…' : /^Clean/.test(what || '') ? 'Tidying the file…' : pictures ? 'Turning pages into pictures…' : 'Nearly done…', total ? Math.min(1, done / total) : null);
       } });
     }).then(function (res) {
       S.busy = false; prog.hidden = true;
       if (file !== S.file) return;
-      S.out = res.bytes; S.report = res.report;
+      S.out = res.bytes; S.report = res.report; S.report.originalBytes = file.size;
       S.name = K.baseName(file.name) + (res.report.rasterized ? '-compressed-pictures.pdf' : '-compressed.pdf');
       drawResult(limit, !!pictures);
     }, function (e) {
-      S.busy = false; prog.hidden = true; q('[data-tw-gorow]').hidden = false;
+      S.busy = false; prog.hidden = true;
+      if (file !== S.file) return;
+      if (e && e.code === 'password' && !S.src) return unlock(file, pictures);
+      q('[data-tw-gorow]').hidden = false;
       if (e && (e.cancelled || e.name === 'AbortError')) { say('Cancelled. Nothing was saved.'); return; }
-      if (e && e.code === 'password') showErr(['This PDF is locked', 'It needs its password before it can be made smaller. Remove the password first, then compress it.']);
-      else if (e && /could not be read as a PDF/.test((e && e.message) || '')) showErr(['This file could not be read', 'It does not look like a PDF, or it is damaged. Try another file.']);
+      if (e && /could not be read as a PDF/.test((e && e.message) || '')) showErr(['This file could not be read', 'It does not look like a PDF, or it is damaged. Try another file.']);
       else showErr(['The compressor stopped', 'Something went wrong and nothing was saved. Check your connection the first time you use it, then try again.']);
     });
   }
+  /* A protected PDF is opened in place (le-tool-open.js: the password box, or the question about the author's limits),
+     then compressed as asked. The decrypted copy stays in memory only while this file is on the page. */
+  function unlock(file, pictures) {
+    return K.load('assets/js/le-tool-open.js').then(function () { return file.arrayBuffer(); }).then(function (b) {
+      if (file !== S.file) return null;
+      return LE.toolOpen.open(b, { name: file.name, host: lock, onOther: another });
+    }).then(function (r) {
+      if (!r || file !== S.file) return;
+      S.src = r.bytes; S.note = r.note;
+      return run(pictures);
+    }, function (e) {
+      if (file !== S.file || (e && e.code === 'cancelled')) return;
+      q('[data-tw-gorow]').hidden = false;
+      showErr(['This PDF cannot be opened here', e && e.code === 'unsupported' ? 'It is protected in a way we cannot open.' : 'The part that opens protected PDFs could not be loaded. Check your connection and try again.']);
+    });
+  }
+  /* The file changed: its card goes, and its password box is emptied. */
+  function closeLock() { if (LE.toolOpen) LE.toolOpen.cancel(lock); lock.hidden = true; lock.textContent = ''; }
+  function another() { if (S.ac) S.ac.abort(); S.file = null; S.src = null; closeLock(); clear(); work.hidden = true; drop.el.hidden = false; say(''); drop.pick(); }
   function drawResult(limit, pictures) {
     var r = S.report, n = S.out.length, saved = r.originalBytes ? Math.round((1 - n / r.originalBytes) * 100) : 0;
     result.innerHTML = '';
@@ -126,7 +149,8 @@
     result.appendChild(line);
     var notes = [];
     if (r.images && r.images.recompressed) notes.push(r.images.recompressed + (r.images.recompressed === 1 ? ' picture' : ' pictures') + ' made lighter.');
-    if (r.textSelectable) notes.push('Text is still sharp and selectable.');
+    if (S.note) notes.push(S.note);
+    if (r.textSelectable && r.hasText !== false) notes.push('Text is still sharp and selectable.');
     /* The line under the list already says what turning pages into pictures costs. */
     r.notes.forEach(function (t) { if (!/cannot be reached without|already tidy/.test(t)) notes.push(t); });
     if (notes.length) { var ul = h('<ul></ul>'); notes.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); result.appendChild(ul); }
@@ -142,12 +166,13 @@
     } else { dl.classList.add('btn-gold'); row.appendChild(dl); }
     result.appendChild(row);
     result.hidden = false;
+    K.next(result, { blob: new Blob([S.out], { type: 'application/pdf' }), name: S.name });
     say(r.reached ? 'Compressed. Download it below.' : 'This is as small as it gets with the text kept sharp.');
     try { row.firstChild.focus({ preventScroll: true }); } catch (e) { /* fine */ }
   }
   goBtn.addEventListener('click', function () { run(false); });
   q('[data-tw-cancel]').addEventListener('click', function () { if (S.ac) S.ac.abort(); });
-  q('[data-tw-new]').addEventListener('click', function () { if (S.ac) S.ac.abort(); S.file = null; clear(); work.hidden = true; drop.el.hidden = false; say(''); drop.pick(); });
+  q('[data-tw-new]').addEventListener('click', another);
 
   /* The original file goes to the studio's compress job, at the size chosen here. */
   var studioBtn = q('[data-tw-studio]');

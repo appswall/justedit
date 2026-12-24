@@ -10,7 +10,7 @@
   background: var(--surface); color: var(--ink);
   border: 1px solid var(--line); box-shadow: var(--shadow-lg);
 }
-.por-offer[hidden] { display: none; }
+.por-offer[hidden], .ps-agent-on .por-offer { display: none; }   /* an assistant's bar takes the same place */
 .por-offer-ic { flex: none; width: 36px; height: 36px; border-radius: var(--r-sm, 10px); display: grid; place-items: center; background: var(--surface-2); color: var(--ink); }
 .por-offer-ic svg { width: 19px; height: 19px; }
 .por-offer-t { flex: 1 1 auto; min-width: 0; margin: 0; display: grid; gap: 1px; font-size: 13px; line-height: 1.4; color: var(--muted); }

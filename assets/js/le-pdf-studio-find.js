@@ -183,7 +183,9 @@
     pop.hidden = false;
     var r = anchor.getBoundingClientRect();
     pop.style.top = Math.max(8, Math.min(global.innerHeight - pop.offsetHeight - 8, r.bottom + 8)) + 'px';   /* never above the screen (a phone on its side): it scrolls instead, pdf-studio.css */
-    pop.style.left = clamp(r.right - pop.offsetWidth, 8, global.innerWidth - pop.offsetWidth - 8) + 'px';
+    /* no room under it on a short screen: beside the button, so the button that closes it stays in view */
+    var beside = r.bottom + 8 + pop.offsetHeight > global.innerHeight - 8 && r.top < 60 && r.left - pop.offsetWidth - 8 >= 8;
+    pop.style.left = clamp(beside ? r.left - pop.offsetWidth - 8 : r.right - pop.offsetWidth, 8, global.innerWidth - pop.offsetWidth - 8) + 'px';
     setTimeout(function () {
       d.addEventListener('pointerdown', function off(e) {
         if (pop.contains(e.target) || anchor.contains(e.target)) return;

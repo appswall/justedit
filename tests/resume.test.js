@@ -2,6 +2,8 @@
    PDF (the ATS promise), the LaTeX writer, the step-by-step workbench, editing on the page, and the phone layout. */
 'use strict';
 
+/* the example person's details ask before they are saved: this one is meant to go out as a sample */
+async function sampleAnyway(page, sel) { await page.click(sel); await page.click('.rsm-ask [data-act="sample-anyway"]'); }
 async function studio(h, browser, base, vp) {
   const page = await h.open(browser, base, '/pdf-studio/', vp || 'desktop');
   page.setDefaultTimeout(90000);
@@ -174,7 +176,7 @@ cases['step by step: eight steps, typing updates the page, a job added, the ATS 
   await page.click('[data-act="resume-next"]');
   await page.fill('[data-f="name"]', 'Kavya Iyer');
   await page.waitForFunction(() => [...document.querySelectorAll('.rsm-page text')].some((t) => /KAVYA IYER/.test(t.textContent)));
-  h.assert(await page.evaluate(() => ![...document.querySelectorAll('.rsm-page text')].some((t) => t.textContent === 'SAMPLE')), 'typing your name removes the SAMPLE mark');
+  h.assert(await page.evaluate(() => [...document.querySelectorAll('.rsm-page text')].some((t) => t.textContent === 'SAMPLE')), 'the SAMPLE mark stays while the jobs and the summary are the example’s');
   /* experience: add a job */
   await page.evaluate(() => PS.resume.goStep(3));
   await page.click('[data-add="experience"]');
@@ -194,13 +196,13 @@ cases['step by step: eight steps, typing updates the page, a job added, the ATS 
   await page.waitForSelector('.rsm-job-score');
   h.assert(/of the advert/.test(await page.textContent('.rsm-job-score')), 'the job match reports a score');
   /* downloads */
-  const [pdf] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="resume-pdf-2"]')]);
+  const [pdf] = await Promise.all([page.waitForEvent('download'), sampleAnyway(page, '[data-act="resume-pdf-2"]')]);
   h.assert(/^Kavya-Iyer-Resume\.pdf$/.test(pdf.suggestedFilename()), 'PDF name: ' + pdf.suggestedFilename());
-  const [ats] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="resume-ats"]')]);
+  const [ats] = await Promise.all([page.waitForEvent('download'), sampleAnyway(page, '[data-act="resume-ats"]')]);
   h.assert(/-ATS\.pdf$/.test(ats.suggestedFilename()), 'ATS copy name');
-  const [tex] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="resume-latex"]')]);
+  const [tex] = await Promise.all([page.waitForEvent('download'), sampleAnyway(page, '[data-act="resume-latex"]')]);
   h.assert(/\.(tex|zip)$/.test(tex.suggestedFilename()), 'LaTeX file');
-  const [txt] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="resume-txt"]')]);
+  const [txt] = await Promise.all([page.waitForEvent('download'), sampleAnyway(page, '[data-act="resume-txt"]')]);
   h.assert(/\.txt$/.test(txt.suggestedFilename()), 'plain text');
   /* saved on this device */
   const saved = await page.evaluate(() => LE.resume.store.drafts().map((d) => d.basics.name));
@@ -263,6 +265,7 @@ cases['opens in the PDF Studio: the résumé and a business document become ordi
   await page.evaluate(() => PS.resume.open({ mode: 'steps', design: 'gallery-cv', step: 7 }));
   await page.waitForSelector('[data-act="resume-studio"]');
   await page.click('[data-act="resume-studio"]');
+  await page.click('.rsm-ask [data-act="sample-anyway"]');
   await page.waitForFunction(() => window.PS && PS.S && PS.S.pages && PS.S.pages.length >= 1 && document.querySelector('.rsm-work[hidden]'), null, { timeout: 60000 });
   const r = await page.evaluate(async () => {
     const ref = PS.S.pages[0], d = PS.S.docs[ref.docId];
@@ -278,7 +281,62 @@ cases['opens in the PDF Studio: the résumé and a business document become ordi
   await page.waitForSelector('[data-act="docs-studio"]');
   const before = await page.evaluate(() => PS.S.pages.length);
   await page.click('[data-act="docs-studio"]');
+  await page.click('.pdm-ask [data-act="sample-anyway"]');
   await page.waitForFunction((n) => PS.S.pages.length > n, before, { timeout: 60000 });
+  h.assert.noErrors(page);
+};
+
+cases['sample details: the check names each part left and is not 100 until they are gone; the question before saving; every script is in the PDF'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base);
+  await page.evaluate(() => PS.resume.open({ mode: 'steps', design: 'meridian-cv', step: 1 }));
+  await page.fill('[data-f="name"]', 'Obi Eze');
+  await page.evaluate(() => PS.resume.goStep(7));
+  await page.waitForSelector('.rsm-ck.is-fix');
+  h.assert(/Summary.*example/.test(await page.textContent('.rsm-checks')) && Number(await page.textContent('.rsm-ring strong')) < 100, 'the example person’s summary, jobs and skills are named');
+  await page.click('[data-act="resume-pdf-3"]');
+  await page.waitForSelector('.rsm-ask-list');
+  h.assert.equal(await page.evaluate(() => !!document.querySelector('.rsm-ask [data-part="name"]')), false, 'the typed name is theirs');
+  await page.click('[data-act="sample-clear"]');
+  const r = await page.evaluate(async () => {
+    const RS = LE.resume, d = PS.resume.doc, out = { mark: d.sampleMark, name: d.basics.name, text: RS.text(d) };
+    /* an honest résumé: nothing of the example, nothing asked, 100 */
+    const own = RS.blank(); own.basics = { name: 'Obi Eze', title: 'Senior Product Designer', email: 'obi@eze.example', phone: '+44 7700 900123', location: 'Bengaluru, India', links: [] };
+    own.sections[0].items = [{ role: 'Product Designer', org: 'Hart', start: '2020-01', current: true, text: '- Ran the shop' }]; own.sections[2].items = [{ name: 'Tools', items: 'Figma' }];
+    out.own = RS.adoptSample(RS.sanitize(own)).sampleMark;
+    /* saved by an older version after one typed word */
+    const old = RS.sample(); delete old.smp; old.sampleMark = false; old.basics.name = 'Obi Eze'; old.sections.forEach((s) => s.items.forEach((i) => { delete i.smp; }));
+    out.old = RS.sampleParts(RS.adoptSample(RS.sanitize(old))).length;
+    await LE.pdf.ready();
+    out.lost = [];
+    for (const n of ['தமிழ் செல்வன்', 'श्रीमती कृष्णा', 'محمد النور', '王小明']) {
+      own.basics.name = n; own.summary = n + ' leads teams.';
+      const f = await LE.resumeRender.pdf(own), p = await (await pdfjsLib.getDocument({ data: f.bytes, isEvalSupported: false }).promise).getPage(1), t = (await p.getTextContent()).items.map((x) => x.str).join('').replace(/\s+/g, '');
+      if (t.split(n.replace(/\s+/g, '')).length < 3) out.lost.push(n + ': ' + t.slice(0, 80));
+    }
+    return out;
+  });
+  h.assert(r.mark === false && r.name === 'Obi Eze' && !/Maya|Northwind|Figma/.test(r.text), 'one tap clears the example, the typed name stays: ' + r.text);
+  h.assert(r.own === false && r.old >= 6, 'an honest résumé is not questioned; an older saved one is read the same way: ' + r.own + ' ' + r.old);
+  h.assert.equal(r.lost.join(' | '), '', 'names in every script');
+  h.assert.noErrors(page);
+};
+
+cases['phones: a word under every icon, 44 px, the step in use wholly in view, Download on the last step'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base, 'small');
+  await page.evaluate(() => PS.resume.open({ mode: 'steps', step: 0 }));
+  await page.waitForSelector('.rsm-dots .is-on');
+  const bad = await page.evaluate(() => {
+    const out = [];
+    for (let i = 0; i < 8; i++) {
+      PS.resume.goStep(i);
+      const a = document.querySelector('.rsm-dots').getBoundingClientRect(), b = document.querySelector('.rsm-dots .is-on').getBoundingClientRect();
+      if (b.left < a.left - 1 || b.right > a.right + 1) out.push('step ' + (i + 1) + ' is cut');
+      document.querySelectorAll('.rsm-head-acts button, .rsm-item-acts button, .rsm-link-row button, .rsm-nav button').forEach((x) => { const r = x.getBoundingClientRect(); if (!r.width) return; if (!x.innerText.trim()) out.push(x.getAttribute('aria-label') + ' has no word'); if (r.width < 44 || r.height < 44 || r.right > innerWidth + 1) out.push(x.innerText + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' to ' + Math.round(r.right)); });
+    }
+    if (!/Download PDF/.test(document.querySelector('.rsm-nav').innerText)) out.push('no Download on the last step');
+    return out;
+  });
+  h.assert.equal([...new Set(bad)].join(' | '), '');
   h.assert.noErrors(page);
 };
 

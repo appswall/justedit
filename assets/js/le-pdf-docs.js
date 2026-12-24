@@ -677,8 +677,185 @@
     return rows;
   }
 
+  /* a date, an amount, a number: a cell of the body, never a column name */
+  function isValue(s) { return /^[-+(]?\s*(?:[$€£¥₹]|rs\.?|inr)?\s*[-+]?\d/i.test(String(s).trim()); }
+  var OUT = '(?:withdrawals?|debits?|paid out|money out)', IN = '(?:deposits?|credits?|paid in|money in)';
+  var OUTIN = new RegExp('^(' + OUT + ')\\s+(' + IN + ')(?:\\s+(balance))?$', 'i'), INOUT = new RegExp('^(' + IN + ')\\s+(' + OUT + ')(?:\\s+(balance))?$', 'i');
+  var LASTBAL = new RegExp('^(' + OUT + '|' + IN + ')\\s+(balance)$', 'i'), MOVES = new RegExp('^(?:' + OUT + '|' + IN + ')\\b', 'i');
+  function isMove(s) { return MOVES.test(s) || /^balance\b/i.test(s); }
+  /* the row of column names: the row with the most words and no value in it, with values under it (or bold over plain rows).
+     Names set so close that they read as one piece ("Debit Credit") are taken apart, by the length of the words. */
+  function headRow(rows) {
+    var best = -1;
+    rows.forEach(function (r, i) {
+      if (r.chunks.length < 3 || i === rows.length - 1) return;
+      if (!r.chunks.every(function (c) { return /[^\d\W]|[^\x00-\x7F]/.test(c.str) && !isValue(c.str) && c.str.length <= 40; })) return;
+      if (best < 0 || r.chunks.length > rows[best].chunks.length) best = i;
+    });
+    if (best < 0) return null;
+    var h = rows[best], below = rows.slice(best + 1).filter(function (r) { return r.chunks.length >= 2; });
+    if (!below.length) return null;
+    var valued = below.filter(function (r) { return r.chunks.some(function (c) { return isValue(c.str); }); }).length;
+    var bold = h.chunks.every(function (c) { return c.bold; }) && below.some(function (r) { return r.chunks.some(function (c) { return !c.bold; }); });
+    if (valued < below.length * 0.5 && !bold) return null;
+    if (!h.named) {
+      h.named = true;
+      var out = [];
+      h.chunks.forEach(function (c) {
+        var str = c.str.replace(/\s+/g, ' '), m = OUTIN.exec(str) || INOUT.exec(str);
+        if (!m && LASTBAL.test(str) && h.chunks.some(function (o) { return o !== c && MOVES.test(o.str); }) && !h.chunks.some(function (o) { return o !== c && /^balance/i.test(o.str); })) m = LASTBAL.exec(str);
+        if (!m) { out.push(c); return; }
+        var cw = (c.x1 - c.x0) / str.length, at = 0;
+        m.slice(1).filter(Boolean).forEach(function (w) {
+          at = str.indexOf(w, at);
+          out.push({ x0: c.x0 + at * cw, x1: c.x0 + (at + w.length) * cw, str: w, bold: c.bold, size: c.size, close: true });
+          at += w.length;
+        });
+      });
+      h.chunks = out;
+    }
+    return { row: h, at: best, below: rows.slice(best + 1) };
+  }
+  /* which column name a value belongs to. Under a name: that one. Beside the names: between the starts of two names when this
+     table hangs its values from the left edge of the names, between the ends when it hangs them from the right edge. */
+  function nameOf(c, head, lean) {
+    var best = -1, ov = 0, second = 0;
+    head.forEach(function (n, i) {
+      var o = Math.min(n.x1, c.x1) - Math.max(n.x0, c.x0);
+      if (o > ov) { second = ov; ov = o; best = i; } else if (o > second) second = o;
+    });
+    if (best >= 0) return { i: best, sure: ov >= second * 1.5 };
+    var L = -1, R = -1;
+    head.forEach(function (n, i) { if (n.x0 <= c.x0 + 2) L = i; if (R < 0 && n.x1 >= c.x1 - 2) R = i; });
+    if (L < 0) return { i: R < 0 ? 0 : R, sure: true };
+    if (R < 0) return { i: L, sure: true };
+    if (L === R || lean) return { i: L === R || lean < 0 ? L : R, sure: true };
+    return { i: c.x0 - head[L].x1 <= head[R].x0 - c.x1 ? L : R, sure: false };
+  }
+  /* -1: values start with their names, 1: they end with them, 0: cannot be told */
+  function leanOf(head, rows) {
+    var l = 0, r = 0;
+    rows.forEach(function (row) {
+      row.chunks.forEach(function (c) {
+        if (!isValue(c.str)) return;
+        head.forEach(function (n, i) {
+          if (Math.min(n.x1, c.x1) - Math.max(n.x0, c.x0) <= 0) return;
+          if (Math.abs(n.x0 - c.x0) < 2.5 && Math.abs(n.x1 - c.x1) >= 2.5) l++;
+          else if (Math.abs(n.x1 - c.x1) < 2.5 && Math.abs(n.x0 - c.x0) >= 2.5) r++;
+          else if (n.x1 < c.x1 - 2.5 && n.x0 <= c.x0 + 2.5 && !(head[i + 1] && head[i + 1].x0 < c.x1)) l++;
+          else if (n.x0 > c.x0 + 2.5 && n.x1 >= c.x1 - 2.5 && !(head[i - 1] && head[i - 1].x1 > c.x0)) r++;
+        });
+      });
+    });
+    return l > r * 2 ? -1 : r > l * 2 ? 1 : 0;
+  }
+  function meets(c, col) { return Math.min(col[1], c.x1) - Math.max(col[0], c.x0) > 0; }
+
+  /* The columns of a run of rows. Where text sits on most rows gives most of them (spread); the names at the top give the
+     ones that hold a value on few rows or none, and a page without names takes them from the page before (hint, what the last
+     call left: { cols, head, kind }). The result carries .head, and .unsure when a value could belong to either neighbour. */
+  function columnsOf(rows, hint) {
+    var h = headRow(rows), cols = spread(rows);
+    if (!cols) return null;
+    var em = rows[0].size || 10, clear = em * 0.45;
+    var head = h ? h.row.chunks.map(function (c) { return { x0: c.x0, x1: c.x1, close: c.close || isMove(c.str) }; }) : null;
+    var body = h ? h.below : rows;
+    cols.unsure = 0;
+    if (!h && hint) { var from = follow(rows, cols, hint); if (from) { cols = from.cols; head = from.head; cols.unsure = 0; cols.followed = true; } }
+    var lean = head ? leanOf(head, body) : 0;
+    if (h) {
+      /* two or more names in one column: values that sit close, or long descriptions, joined them */
+      var out = [];
+      cols.forEach(function (col) {
+        var names = head.filter(function (n) { return meets(n, col) && cols.every(function (o) { return o === col || !meets(n, o); }); });
+        for (var i = 1, ok = names.length > 1; i < names.length; i++) if (!names[i].close && names[i].x0 - names[i - 1].x1 < em * 0.8) ok = false;
+        if (!ok) { out.push(col); return; }
+        var parts = names.map(function (n) { return { x0: n.x0, x1: n.x1, vals: 0, words: 0 }; }), across = 0, n = 0, unsure = 0;
+        body.forEach(function (r) {
+          r.chunks.forEach(function (c) {
+            if (!meets(c, col)) return;
+            n++;
+            if (!isValue(c.str) && c.x0 < names[0].x1 && c.x1 > names[1].x1) across++;
+            var at = nameOf(c, names, lean), p = parts[at.i], val = isValue(c.str);
+            /* words start under their own name, however far they run */
+            if (!val) { var s = 0; names.forEach(function (m, k) { if (m.x0 <= c.x0 + 2) s = k; }); if (s < at.i) p = parts[s]; }
+            else if (!at.sure) unsure++;
+            p[val ? 'vals' : 'words']++;
+            p.x0 = Math.min(p.x0, c.x0); p.x1 = Math.max(p.x1, c.x1);
+          });
+        });
+        if (across > n / 2 && !parts.slice(1).some(function (p) { return p.vals; })) { out.push(col); return; }
+        for (var k = 1; k < parts.length; k++) {
+          var a = parts[k - 1], b = parts[k];
+          if (a.x1 < b.x0) continue;
+          var cut = a.words && !b.words ? b.x0 : (Math.max(a.x0, b.x0) + Math.min(a.x1, b.x1)) / 2;
+          a.x1 = cut - 0.25; b.x0 = cut + 0.25;
+        }
+        cols.unsure += unsure;
+        parts.forEach(function (p) { out.push([p.x0, p.x1]); });
+      });
+      /* names beside their values, not over them (names from the left edge, amounts to the right edge): one column */
+      var free = head.filter(function (n) { return !out.some(function (c) { return meets(n, c); }); }), bare = out.filter(function (c) { return !head.some(function (n) { return meets(n, c); }); });
+      bare.forEach(function (c, i) {
+        var at = free.length === bare.length ? { i: head.indexOf(free[i]), sure: true } : nameOf({ x0: c[0], x1: c[1] }, head, lean), n = head[at.i];
+        if (free.indexOf(n) < 0 || out.some(function (o) { return o !== c && Math.min(o[1], Math.max(c[1], n.x1)) - Math.max(o[0], Math.min(c[0], n.x0)) > 0; })) return;
+        c[0] = Math.min(c[0], n.x0); c[1] = Math.max(c[1], n.x1);
+        if (!at.sure) cols.unsure++;
+      });
+      /* a name over no column: few rows have a value there, or none on this page */
+      head.forEach(function (n) {
+        if (out.some(function (c) { return meets(n, [c[0] - (n.close ? 0 : clear), c[1] + (n.close ? 0 : clear)]); })) return;
+        out.push([n.x0, n.x1]);
+      });
+      out.sort(function (a, b) { return a[0] - b[0]; });
+      out.unsure = cols.unsure;
+      cols = out;
+    }
+    /* values that sit in no column yet */
+    var strays = [];
+    body.forEach(function (r) { if (r.chunks.length >= 2) r.chunks.forEach(function (c) { if (isValue(c.str) && !cols.some(function (o) { return meets(c, o); })) strays.push(c); }); });
+    strays.forEach(function (c) {
+      if (cols.some(function (o) { return meets(c, o); })) return; /* found its column with an earlier one */
+      if (head) {
+        var at = nameOf(c, head, lean), n = head[at.i];
+        var ci = -1, most = 0;
+        cols.forEach(function (o, i) { var v = Math.min(o[1], n.x1) - Math.max(o[0], n.x0); if (v > most) { most = v; ci = i; } });
+        if (ci >= 0) {
+          var lo = Math.min(cols[ci][0], c.x0), hi = Math.max(cols[ci][1], c.x1);
+          if (!cols.some(function (o, i) { return i !== ci && Math.min(o[1], hi) - Math.max(o[0], lo) > 0; })) { cols[ci][0] = lo; cols[ci][1] = hi; if (!at.sure) cols.unsure++; return; }
+        }
+        cols.unsure++;
+        return;
+      }
+      /* no names anywhere: a value well clear of every column is a column of its own, and the person is told */
+      cols.unsure++;
+      if (cols.every(function (o) { return c.x0 - o[1] >= clear || o[0] - c.x1 >= clear; })) { cols.push([c.x0, c.x1]); cols.sort(function (a, b) { return a[0] - b[0]; }); }
+    });
+    cols.head = head;
+    cols.names = h ? h.row : null;
+    return cols;
+  }
+  function kindOf(rows) {
+    var n = 0, v = 0;
+    rows.forEach(function (r) { if (r.chunks.length < 2) return; n++; if (isValue(r.chunks[0].str)) v++; });
+    return v > n / 2 ? 'value' : 'word';
+  }
+  /* rows without column names that carry on the table of the page before: its columns, when every column here is one of them */
+  function follow(rows, cols, hint) {
+    var H = hint.cols, n = H.length;
+    if (cols.length >= n || cols.length < 2 || cols.length < n / 2 || kindOf(rows) !== hint.kind) return null;
+    if (cols[0][0] < H[0][0] - 8 || cols[cols.length - 1][1] > H[n - 1][1] + 8) return null;
+    var used = {}, good = cols.every(function (c, ci) {
+      var best = -1, ov = 0;
+      H.forEach(function (o, i) { var v = Math.min(o[1], c[1]) - Math.max(o[0], c[0]); if (v > ov) { ov = v; best = i; } });
+      if (best < 0 || used[best] || (ci === 0 && best !== 0)) return false;
+      return (used[best] = true);
+    });
+    if (!good) return null;
+    return { cols: H.map(function (c) { return [c[0], c[1]]; }), head: hint.head };
+  }
   /* column separators from where no chunk of a multi-chunk row sits */
-  function columnsOf(rows) {
+  function spread(rows) {
     var multi = rows.filter(function (r) { return r.chunks.length >= 2; });
     if (!multi.length) return null;
     var lo = Infinity, hi = -Infinity;
@@ -713,6 +890,9 @@
 
   function isNumberish(s) { return /^[-+(]?[$€£¥₹]?\s?\d[\d,.\s]*%?\)?$/.test(String(s).trim()); }
 
+  function isAmount(s) { return /\d[.,]\d{2}\)?$/.test(String(s).trim()) && isNumberish(s); }
+  var TWO = /^[-+(]?[$€£¥₹]?\s?[\d,]*\d\.\d{2}\)?\s+[-+(]?[$€£¥₹]?\s?[\d,]*\d\.\d{2}\)?$/; /* two amounts in one piece */
+
   /* builds a grid from rows and columns; wrapped lines are merged into the cell above */
   function grid(rows, cols) {
     var lineH = median(rows.map(function (r) { return r.size; })) * 1.2 || 12;
@@ -729,6 +909,14 @@
         /* a chunk spanning several columns stays in the first; counted so the row is not mistaken for data */
         var covered = cols.filter(function (col) { return Math.min(col[1], c.x1) - Math.max(col[0], c.x0) > 1; }).length;
         if (covered > 1) spans++;
+        if (covered > 1 && /\D.*\d[.,]\d{2}\)?$/.test(c.str) && !isNumberish(c.str)) out.unsure = (out.unsure || 0) + 1; /* words and an amount that touch */
+        if (cells[idx] && isAmount(c.str) && isAmount(cells[idx]) || TWO.test(c.str)) {
+          out.unsure = (out.unsure || 0) + 1;
+          /* two amounts of one row are never one cell: the empty column beside them takes one */
+          if (cells[idx] && idx > 0 && !cells[idx - 1]) { cells[idx - 1] = cells[idx]; bold[idx - 1] = bold[idx]; cells[idx] = ''; bold[idx] = null; }
+          else if (cells[idx] && idx + 1 < cols.length && !cells[idx + 1]) idx++;
+        }
+        if (r === cols.names && cells[idx] && isMove(c.str) && idx + 1 < cols.length && !cells[idx + 1]) idx++; /* names set close together over wide amounts */
         cells[idx] = cells[idx] ? cells[idx] + ' ' + c.str : c.str;
         bold[idx] = bold[idx] == null ? c.bold : bold[idx] && c.bold;
       });
@@ -772,14 +960,21 @@
     return bodyNums || boldHead || g.length >= 3;
   }
 
-  /* finds table blocks on one page: runs of rows with 2+ chunks sharing column gaps */
-  function detect(rows, rect) {
+  /* finds table blocks on one page: runs of rows with 2+ chunks sharing column gaps.
+     memo (optional, one object for a whole file) carries the columns of one page to the next: memo.page is set by the caller */
+  function detect(rows, rect, memo) {
+    var hint = memo && memo.last && memo.last.page === memo.page - 1 ? memo.last : null;
+    function keep(rs, cols) {
+      hint = null; /* only the first table of a page can carry on the last one of the page before */
+      if (memo) memo.last = { page: memo.page, cols: cols, head: cols.head, kind: kindOf(rs) };
+    }
     if (rect) {
       var inRect = rows.map(function (r) {
         var ch = r.chunks.filter(function (c) { return c.x1 > rect.x && c.x0 < rect.x + rect.w && r.y > rect.y && r.y - r.size * 0.8 < rect.y + rect.h; });
         return ch.length ? { y: r.y, size: r.size, chunks: ch } : null;
       }).filter(Boolean);
-      var cols = columnsOf(inRect);
+      var cols = columnsOf(inRect, hint);
+      if (cols) keep(inRect, cols);
       if (!cols) return inRect.length ? [{ rows: inRect, cols: [[rect.x, rect.x + rect.w]] }] : [];
       return [{ rows: inRect, cols: cols }];
     }
@@ -791,8 +986,8 @@
       var left = cur.length ? Math.min.apply(null, cur.filter(function (r) { return r.chunks.length >= 2; }).map(function (r) { return r.chunks[0].x0; }).concat([Infinity])) : 0;
       while (cur.length && cur[cur.length - 1].chunks.length < 2 && cur[cur.length - 1].chunks[0].x0 < left + 10) cur.pop();
       if (cur.filter(function (r) { return r.chunks.length >= 2; }).length >= 2) {
-        var cols = columnsOf(cur);
-        if (cols) blocks.push({ rows: cur, cols: cols });
+        var cols = columnsOf(cur, hint);
+        if (cols) { blocks.push({ rows: cur, cols: cols }); keep(cur, cols); }
       }
       cur = [];
     }
@@ -812,13 +1007,13 @@
 
   function tableFromBlock(b, pageNo) {
     var g = grid(b.rows, b.cols);
-    /* drop empty columns */
-    var keep = b.cols.map(function (_, i) { return g.some(function (r) { return r.cells[i]; }); });
+    /* drop empty columns (not the ones the page before has names for) */
+    var keep = b.cols.map(function (_, i) { return b.cols.followed || g.some(function (r) { return r.cells[i]; }); });
     var cols = b.cols.filter(function (_, i) { return keep[i]; });
     g.forEach(function (r) { r.cells = r.cells.filter(function (_, i) { return keep[i]; }); r.bold = r.bold.filter(function (_, i) { return keep[i]; }); });
     var header = headerOf(g);
     return {
-      page: pageNo, pages: [pageNo], header: header,
+      page: pageNo, pages: [pageNo], header: header, unsure: (b.cols.unsure || 0) + (g.unsure || 0),
       columns: cols.map(function (c) { return { x0: Math.round(c[0] * 10) / 10, x1: Math.round(c[1] * 10) / 10 }; }),
       rows: g.map(function (r) { return r.cells; }),
       box: { x: cols[0][0], y: b.rows[0].y - b.rows[0].size, w: cols[cols.length - 1][1] - cols[0][0], h: b.rows[b.rows.length - 1].y - b.rows[0].y + b.rows[0].size * 1.3 }
@@ -835,7 +1030,7 @@
         var pages = [];
         if (opts.page === 'all' || opts.page == null) for (var i = 0; i < Math.min(pdf.numPages, 300); i++) pages.push(i);
         else pages.push(Math.max(0, Math.min(pdf.numPages - 1, Number(opts.page) || 0)));
-        var tables = [];
+        var tables = [], memo = {};
         var scanned = 0;
         var chain = Promise.resolve();
         pages.forEach(function (pi) {
@@ -845,7 +1040,8 @@
                 page.cleanup();
                 if (!res.items.length) { scanned++; return; }
                 var rows = toRows(res.items);
-                detect(rows, opts.rect || null).forEach(function (b) {
+                memo.page = pi;
+                detect(rows, opts.rect || null, memo).forEach(function (b) {
                   var t = tableFromBlock(b, pi);
                   if (t.rows.length) tables.push(t);
                 });
@@ -863,18 +1059,23 @@
       });
     });
   }
+  /* the same column names over the same places: one table, although one page has wide values in a column and the other none */
+  function sameNames(both, a, b, ca, cb) {
+    return !!both && a.join('\u0001') === b.join('\u0001') && ca.every(function (c, i) { return Math.min(c.x1, cb[i].x1) - Math.max(c.x0, cb[i].x0) > 0; });
+  }
   /* a table that continues on the next page (same columns), with its header repeated, becomes one table */
   function mergeAcrossPages(tables) {
     var out = [];
     tables.forEach(function (t) {
       var prev = out[out.length - 1];
       var same = prev && t.page === prev.pages[prev.pages.length - 1] + 1 && prev.columns.length === t.columns.length &&
-        prev.columns.every(function (c, i) { return Math.abs(c.x0 - t.columns[i].x0) < 8 || Math.abs(c.x1 - t.columns[i].x1) < 8; });
+        (prev.columns.every(function (c, i) { return Math.abs(c.x0 - t.columns[i].x0) < 8 || Math.abs(c.x1 - t.columns[i].x1) < 8; }) || sameNames(prev.header && t.header, prev.rows[0], t.rows[0], prev.columns, t.columns));
       if (same) {
         var rows = t.rows;
         if (prev.header && rows.length && rows[0].join('\u0001') === prev.rows[0].join('\u0001')) rows = rows.slice(1);
         prev.rows = prev.rows.concat(rows);
         prev.pages.push(t.page);
+        prev.unsure = (prev.unsure || 0) + (t.unsure || 0);
       } else out.push(t);
     });
     return out;
@@ -939,7 +1140,7 @@
     render: renderDoc, fileName: fileName, formatNumber: formatNumber, dueFrom: dueFrom, store: store,
     /* tables */
     extractTables: extractTables, columnTypes: columnTypes, plainNumber: plainNumber, toCsv: toCsv, toXlsx: toXlsx,
-    _internals: { toRows: toRows, columnsOf: columnsOf, grid: grid, detect: detect, tableFromBlock: tableFromBlock, mergeAcrossPages: mergeAcrossPages } /* also used by le-pdf-to-office.js */
+    _internals: { toRows: toRows, columnsOf: columnsOf, grid: grid, detect: detect, tableFromBlock: tableFromBlock, mergeAcrossPages: mergeAcrossPages, sameNames: sameNames, headRow: headRow, isValue: isValue } /* also used by le-pdf-to-office.js */
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -1676,10 +1877,14 @@
         st.tables.forEach(function (t) { if (!t.types) t.types = D.columnTypes(t); });
         st.sel = tables.length ? st.tables.indexOf(tables[0]) : (st.tables.length ? 0 : -1);
         var scanned = tables.scannedPages && tables.scannedPages === tables.pageCount;
-        ctx.msg.textContent = tables.length ? tables.length + ' table' + (tables.length === 1 ? '' : 's') + ' found. Check each one before you export.' : scanned ? 'No text here: the page looks scanned. Scanned pages cannot be read yet.' : 'No table found. Try dragging a box around it.';
+        ctx.msg.textContent = tables.length ? tables.length + ' table' + (tables.length === 1 ? '' : 's') + ' found. Check each one before you export.' + unsureText(tables) : scanned ? 'No text here: the page looks scanned. Scanned pages cannot be read yet.' : 'No table found. Try dragging a box around it.';
         renderResults();
         return go(tables.length ? tables[0].pages[0] : st.page);
       }).catch(function (e) { ctx.msg.textContent = 'Could not read this PDF: ' + (e && e.message ? e.message : e); });
+    }
+    function unsureText(list) {
+      var n = list.filter(function (t) { return t.unsure; }).length;
+      return !n ? '' : list.length === 1 ? ' Its columns are not certain.' : ' The columns of ' + n + ' are not certain.';
     }
     function renderResults() {
       resList.innerHTML = '';
@@ -1700,6 +1905,7 @@
       var hd = h('label', 'pd-check', '<input type="checkbox"' + (t.header ? ' checked' : '') + '><span>First row is a header</span>');
       $('input', hd).addEventListener('change', function (e) { t.header = e.target.checked; t.types = D.columnTypes(t); renderGrid(); });
       gridBox.appendChild(hd);
+      if (t.unsure) gridBox.appendChild(h('p', 'pd-callout pd-unsure', 'The columns of this table are not certain: some values sit between two columns. Compare it with the PDF.'));
       var n = (t.rows[0] || []).length;
       var tbl = h('table', 'pd-grid');
       var ctl = h('tr', 'pd-grid-ctl');

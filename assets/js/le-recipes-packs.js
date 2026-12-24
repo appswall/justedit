@@ -205,7 +205,7 @@
 
   var COVER = /^rcp-([a-z]+)-(\d{2})$/;
   /* What the recipes landing shows before the occasions (scripts/gen-media/recipes-landing.js writes it; the "after"
-     pictures are made by scripts/gen-media/recipe-afters.js). All ids are built-in recipes in le-engine.js.
+     pictures are made by scripts/gen-media/recipe-afters.js). All ids are built-in recipes in le-recipes-builtin.js.
      - hero: the looks the hero film cycles through, each with the grade the landing draws over the film (CSS only).
      - signature: bold looks, each on its own cover photo from the bundled stock library.
      - moods: one travel photo in six looks; `photo` is an occasion cover. */

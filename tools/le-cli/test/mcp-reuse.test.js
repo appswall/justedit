@@ -78,6 +78,19 @@ test('reuses a matching serve (one Chromium) and history shows by mcp:<sid>', as
     assert.ok(JSON.stringify(ch).indexOf(s.session) >= 0);
   } finally { await s.close(); }
 });
+test('design_new from a template and add then crop go through the shared serve too', async () => {
+  const s = await mcp({ root: SDIR });
+  try {
+    const n = await s.call('design_new', { path: 'tpl.jedesign.json', template: 'a4-store-sale', texts: { word: 'NOW' } });
+    assert.ok(!n.r.isError && n.j.template === 'a4-store-sale', n.r.content[0].text.slice(0, 400));
+    fs.copyFileSync(path.join(__dirname, '..', '..', '..', 'assets', 'photos', 'collage', 'people-01.jpg'), path.join(SDIR, 'p.jpg'));
+    let r = await s.call('design_apply', { path: 'a.jedesign.json', ops: [{ op: 'add', layer: { id: 'hero', type: 'image', src: 'p.jpg', x: 0, y: 0, w: 100, h: 100 } }] });
+    assert.ok(!r.r.isError, r.r.content[0].text);
+    r = await s.call('design_apply', { path: 'a.jedesign.json', ops: [{ op: 'image.crop', id: 'hero', box: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 }, units: 'photo' }] });
+    assert.ok(!r.r.isError, r.r.content[0].text);
+    assert.strictEqual((await s.service()).svc, null, 'no engine was started in the MCP process');
+  } finally { await s.close(); }
+});
 test('refuses a serve with different allowHosts', async () => {
   if (!SERVE) skip('no serve');
   const s = await mcp({ root: SDIR, allowHosts: ['images.example.com'] });
@@ -164,13 +177,13 @@ test('tools: doctor, sessions, models_list answer without tokens; models_pull ov
   const tok = /\/api\/([\w-]+)\//.exec(SERVE.info.api)[1];
   const s = await mcp({ root: SDIR });
   try {
-    const d = await s.call('doctor', {});
+    const d = await s.call('doctor', { detail: true });
     assert.ok(!d.r.isError && d.j.store && Array.isArray(d.j.sessions) && d.j.mcp.reused, d.r.content[0].text.slice(0, 300));
     assert.ok(d.r.content[0].text.indexOf(tok) < 0, 'doctor: no token');
     const se = await s.call('sessions', {});
     assert.ok(se.j.servers.some((x) => x.pid === SERVE.child.pid && x.healthy));
     assert.ok(se.r.content[0].text.indexOf(tok) < 0, 'sessions: no token');
-    const ml = await s.call('models_list', {});
+    const ml = await s.call('models_list', { detail: true });
     assert.ok(ml.j.models.length >= 10);
     process.env.LE_MODELS_MAX = '1000';
     try {

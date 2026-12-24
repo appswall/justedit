@@ -60,10 +60,12 @@
 @media (max-width: 720px) {
   .b64-io { grid-template-columns: minmax(0, 1fr); }
   .b64-mid { justify-content: center; }
-  .b64-mid .tl-ibtn svg { transform: rotate(90deg); }
+  .b64-mid #swap svg { transform: rotate(90deg); }
   .b64-box textarea { min-height: 140px; }
 }
 @media (max-width: 899px) { .b64-files { grid-template-columns: minmax(0, 1fr); } }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .b64-box textarea, .b64-file textarea, #bIn, #bName, #bType { font-size: 16px; } }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="dev">
@@ -111,7 +113,7 @@
       </div>
       <div class="b64-io">
         <div class="b64-box"><label for="inp"><span id="inLbl">Text to encode</span><small id="inSize"></small></label><textarea id="inp" class="textarea" spellcheck="false" autocapitalize="off" placeholder="Type or paste text…"></textarea></div>
-        <div class="b64-mid"><button type="button" class="tl-ibtn" id="swap" aria-label="Swap: decode the result"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button></div>
+        <div class="b64-mid"><button type="button" class="btn" id="swap" aria-label="Swap: decode the result"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>Swap</button></div>
         <div class="b64-box"><label for="out"><span id="outLbl">Base64</span><small id="sizes"></small></label><textarea id="out" class="textarea" readonly spellcheck="false" placeholder="The result appears here as you type."></textarea></div>
       </div>
       <p class="b64-hint" id="hint" hidden><span>This looks like Base64.</span><button type="button" class="btn btn-sm" id="hintGo">Decode it instead</button></p>

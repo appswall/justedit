@@ -1,4 +1,4 @@
-/* JustEdit maps: inference worker (assets/js/le-maps.js starts it; one worker per kind: 'depth', 'face' or 'segments').
+/* JustEdit maps: inference worker (assets/js/le-maps.js starts it; one worker per kind: 'depth', 'face', 'segments' or 'areas').
  * Promoted from labs/maps/maps-worker.js (X6); the lab's file now loads this one.
  *
  * Owns onnxruntime-web (the WASM build already shipped in assets/vendor/ort/, never a CDN) and every pixel-heavy step:
@@ -12,6 +12,7 @@
 (function () {
   'use strict';
   try { importScripts('le-ai-engine.js'); } catch (e) { /* the engine then comes from its full file */ }
+  try { importScripts('le-ai-lean.js'); } catch (e) { /* the model then starts the plain way (le-ai-lean.js: less memory) */ }
 
   var ort = null, kind = '', sessions = {}, specs = {}, ep = 'wasm';
 
@@ -60,7 +61,7 @@
     for (var key in m.bytes) {
       try {
         /* On WebGPU, operators it lacks (the 4-bit MatMulNBits among them, unverified) run on its CPU side; 'auto' lists wasm as the fallback provider. */
-        sessions[key] = await ort.InferenceSession.create(new Uint8Array(m.bytes[key]), { executionProviders: ep === 'webgpu' && m.ep === 'auto' ? ['webgpu', 'wasm'] : [ep], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
+        sessions[key] = await (self.LEAiLean ? self.LEAiLean.create(ort, new Uint8Array(m.bytes[key]), { executionProviders: ep === 'webgpu' && m.ep === 'auto' ? ['webgpu', 'wasm'] : [ep], graphOptimizationLevel: 'all', logSeverityLevel: 3 }) : ort.InferenceSession.create(new Uint8Array(m.bytes[key]), { executionProviders: ep === 'webgpu' && m.ep === 'auto' ? ['webgpu', 'wasm'] : [ep], graphOptimizationLevel: 'all', logSeverityLevel: 3 }));
       } catch (e) { throw new Error('session create failed (' + key + '): ' + explain(e)); }
     }
     var t2 = now();
@@ -71,6 +72,8 @@
         if (k === 'depth') feeds[n] = new ort.Tensor('float32', new Float32Array(3 * sp.warm * sp.warm), [1, 3, sp.warm, sp.warm]);
         else if (k === 'detector') feeds[n] = new ort.Tensor('float32', new Float32Array(128 * 128 * 3), [1, 128, 128, 3]);
         else if (k === 'landmarks' || k === 'parts') feeds[n] = new ort.Tensor('float32', new Float32Array(256 * 256 * 3), [1, 256, 256, 3]);
+        else if (k === 'areas') feeds[n] = new ort.Tensor('float32', new Float32Array(3 * 64 * 64), [1, 3, 64, 64]);
+        else if (k === 'figures') continue;   /* one fixed size: a warm-up would cost as much as the photo */
         else if (k === 'blend') feeds[n] = new ort.Tensor('float32', new Float32Array(146 * 2), [1, 146, 2]);
         else continue;
         await s.run(feeds);
@@ -447,10 +450,173 @@
     return { res: out, transfer: transfer };
   }
 
+  /* ================================================================ areas ================================================================
+     What each part of the photo is: person, sky, plants, ground, water, building, mountain, lamp, object (everything else). The model
+     (EfficientViT-Seg B2 trained on ADE20K; its 150 classes are summed into these nine inside the file) reads the whole photo at its
+     own shape on a 32-pixel grid of about 512 x 512 pixels and answers on an eighth of that. Each plane is brought to `side` and
+     snapped to the photo's edges with a guided filter; the nine always add up to 1. */
+  var AREAS = ['person', 'sky', 'plants', 'ground', 'water', 'building', 'mountain', 'lamp', 'object'];
+  async function runAreas(m) {
+    var t0 = now(), s = sessions.areas; if (!s) throw new Error('The scene model is not loaded');
+    var bmp = m.bitmap, W = bmp.width, H = bmp.height, S = m.grid || 512, k = Math.sqrt(S * S / (W * H)), i, a;
+    var w = clamp(Math.round(W * k / 32) * 32, 160, S * 2.5), h = clamp(Math.round(H * k / 32) * 32, 160, S * 2.5);
+    var px = drawTo(bmp, w, h).ctx.getImageData(0, 0, w, h).data, n = w * h, inp = new Float32Array(3 * n), feeds = {};
+    for (i = 0; i < n; i++) { inp[i] = px[i * 4] / 255; inp[n + i] = px[i * 4 + 1] / 255; inp[2 * n + i] = px[i * 4 + 2] / 255; }
+    feeds[s.inputNames[0]] = new ort.Tensor('float32', inp, [1, 3, h, w]);
+    var res;
+    try { res = await s.run(feeds); } catch (e) { throw new Error('inference failed: ' + explain(e)); }
+    var out = res[s.outputNames[0]], mw = out.dims[3], mh = out.dims[2], raw = out.data, mn = mw * mh, t1 = now();
+    var side = m.side || 768, q = Math.min(1, side / Math.max(W, H)), ow = Math.max(1, Math.round(W * q)), oh = Math.max(1, Math.round(H * q)), on = ow * oh;
+    var gp = drawTo(bmp, ow, oh).ctx.getImageData(0, 0, ow, oh).data, g = new Float32Array(on);
+    /* Edges are judged in square-root light, so a dark coat against a dark wall still has one. */
+    for (i = 0; i < on; i++) g[i] = Math.sqrt((0.299 * gp[i * 4] + 0.587 * gp[i * 4 + 1] + 0.114 * gp[i * 4 + 2]) / 255);
+    var r = Math.max(2, Math.round(Math.max(ow, oh) / Math.max(mw, mh) * 0.9)), sum = new Float32Array(on), planes = [], share = {}, eps = 4e-4;
+    for (a = 0; a < AREAS.length; a++) {
+      var p = raw.subarray(a * mn, (a + 1) * mn), mx = 0, tot = 0;
+      for (i = 0; i < mn; i++) { tot += p[i]; if (p[i] > mx) mx = p[i]; }
+      share[AREAS[a]] = Math.round(tot / mn * 1e4) / 1e4;
+      if (mx < 0.08) { planes.push(null); continue; }   /* not in this photo: nothing to refine */
+      var up = guidedFilter(g, resizePlane(p, mw, mh, ow, oh), ow, oh, r, eps);
+      for (i = 0; i < on; i++) { var v = clamp(up[i], 0, 1); v = v * v * (3 - 2 * v); up[i] = v; sum[i] += v; }
+      planes.push(up);
+    }
+    var rs = { width: ow, height: oh, share: share, names: AREAS }, transfer = [];
+    rs.timings = { inferMs: t1 - t0, postMs: now() - t1 };
+    rs.figures = [];
+    if (sessions.figures && m.figures !== false) {
+      var t2 = now();
+      try { rs.figures = await runFigures(bmp, g, planes, sum, ow, oh); } catch (e) { rs.figuresError = explain(e); }   /* the areas still stand */
+      rs.figures.forEach(function (f) { transfer.push(f.plane); });
+      rs.timings.figuresMs = now() - t2;
+    }
+    AREAS.forEach(function (name, j) {
+      var u8 = new Uint8Array(on), pl = planes[j];
+      if (pl) for (i = 0; i < on; i++) u8[i] = sum[i] > 1e-4 ? Math.round(pl[i] / sum[i] * 255) : (name === 'object' ? 255 : 0);
+      rs[name] = u8.buffer; transfer.push(u8.buffer);
+    });
+    return { res: rs, transfer: transfer };
+  }
+
+  /* ---------- figures: each person, animal, vehicle or piece of furniture by itself ----------
+     RTMDet-Ins small (COCO) answers with a box, a class and an 80 x 80 outline for each find on a 640 x 640 square. At most six are
+     kept, ranked by kind (people first), size and certainty. Things people hold or wear (bags, umbrellas, balls) stay with the person. Where two people meet,
+     the scene map's person plane is shared out between them, so the parts add up to the same clean edge. */
+  var FIGURES = 6, UPRIGHT = { 0: 5, 1: 1, 2: 1, 3: 1, 5: 1, 7: 1, 10: 0.5, 11: 0.5, 13: 0.5, 14: 1, 15: 2, 16: 2, 17: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 2, 23: 2, 56: 0.5, 57: 0.5, 58: 0.5 };
+  /* What people carry: it stays with the person. */
+  var CARRIED = { 24: 1, 25: 1, 26: 1, 27: 1, 28: 1, 32: 1, 38: 1 };
+  /* Runs the figure model on a part of the picture (fractions x, y, w, h) and returns what it finds there. */
+  async function detect(bmp, at, keep) {
+    var S = 640, M = 80, s = sessions.figures, cw = bmp.width * at.w, ch = bmp.height * at.h, k = S / Math.max(cw, ch), nw = Math.max(1, Math.round(cw * k)), nh = Math.max(1, Math.round(ch * k)), i, j;
+    var c = new OffscreenCanvas(S, S), x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = 'rgb(114,114,114)'; x.fillRect(0, 0, S, S); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, bmp.width * at.x, bmp.height * at.y, cw, ch, 0, 0, nw, nh);
+    var px = x.getImageData(0, 0, S, S).data, n = S * S, inp = new Float32Array(3 * n), feeds = {};
+    for (i = 0; i < n; i++) { inp[i] = px[i * 4] / 255; inp[n + i] = px[i * 4 + 1] / 255; inp[2 * n + i] = px[i * 4 + 2] / 255; }
+    feeds[s.inputNames[0]] = new ort.Tensor('float32', inp, [1, 3, S, S]);
+    var out = await s.run(feeds), dets = out.dets.data, labels = out.labels.data, masks = out.masks.data, N = out.labels.dims[1], all = [];
+    var mw = Math.max(1, Math.min(M, Math.round(nw / 8))), mh = Math.max(1, Math.min(M, Math.round(nh / 8)));
+    for (j = 0; j < N; j++) {
+      var score = dets[j * 5 + 4], label = Number(labels[j]);
+      if (!keep(label, score)) continue;
+      var pl = new Float32Array(mw * mh), area = 0, x0 = mw, y0 = mh, x1 = 0, y1 = 0;
+      for (var yy = 0; yy < mh; yy++) for (var xx = 0; xx < mw; xx++) {
+        var v = 1 / (1 + Math.exp(-masks[(j * M + yy) * M + xx])); pl[yy * mw + xx] = v;
+        if (v > 0.5) { area++; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+      }
+      if (area < Math.max(6, mw * mh * 0.0012) || y1 - y0 < mh * 0.05) continue;
+      all.push({ label: label, score: score, pl: pl, area: area, rank: (UPRIGHT[label] || 0) * Math.sqrt(area) * score, box: { x: x0 / mw, y: y0 / mh, w: (x1 + 1 - x0) / mw, h: (y1 + 1 - y0) / mh } });
+    }
+    return { all: all, mw: mw, mh: mh };
+  }
+  /* A small figure is looked at again, close up: its outline comes out as sharp as a large one's. Returns that part of the
+     picture (pixels of the planes) with the figure, and the figure with what it carries and whoever else is there; null when it is not found again. */
+  async function closeUp(bmp, f, ow, oh) {
+    var W = bmp.width, H = bmp.height, side = Math.max(f.box.w * W, f.box.h * H) * 1.3, bx = (f.box.x + f.box.w / 2) * W, by = (f.box.y + f.box.h / 2) * H, i;
+    var x0 = Math.round(clamp((bx - side / 2) / W, 0, 1) * ow), x1 = Math.round(clamp((bx + side / 2) / W, 0, 1) * ow), y0 = Math.round(clamp((by - side / 2) / H, 0, 1) * oh), y1 = Math.round(clamp((by + side / 2) / H, 0, 1) * oh), w = x1 - x0, h = y1 - y0;
+    if (w < 8 || h < 8) return null;
+    var at = { x: x0 / ow, y: y0 / oh, w: w / ow, h: h / oh }, d = await detect(bmp, at, function (l, sc) { return (UPRIGHT[l] || CARRIED[l]) && sc > 0.3; });
+    var best = null, most = 0.6;
+    d.all.forEach(function (q) {
+      if (q.label !== f.label) return;
+      var qx = at.x + q.box.x * at.w, qy = at.y + q.box.y * at.h, qw = q.box.w * at.w, qh = q.box.h * at.h;
+      var iw = Math.min(qx + qw, f.box.x + f.box.w) - Math.max(qx, f.box.x), ih = Math.min(qy + qh, f.box.y + f.box.h) - Math.max(qy, f.box.y), both = Math.max(0, iw) * Math.max(0, ih), iou = both / (qw * qh + f.box.w * f.box.h - both);
+      if (iou > most) { most = iou; best = q; }
+    });
+    if (!best) return null;
+    var own = resizePlane(best.pl, d.mw, d.mh, w, h), whole = own.slice();
+    d.all.forEach(function (q) { if (q !== best) { var u = resizePlane(q.pl, d.mw, d.mh, w, h); for (i = 0; i < u.length; i++) if (u[i] > whole[i]) whole[i] = u[i]; } });
+    return { x: x0, y: y0, w: w, h: h, own: own, whole: whole, cell: Math.max(w, h) / Math.max(d.mw, d.mh) };
+  }
+  /* The person area follows the close-up outlines; what falls outside them goes to the areas around it. */
+  function trimPerson(planes, sum, ups, near, ow, oh) {
+    var person = planes[0], on = ow * oh, i, a, cut = null;
+    if (!person || !near.some(Boolean)) return;
+    near.forEach(function (z, k) {
+      if (!z) return;
+      cut = cut || new Float32Array(on).fill(1);
+      for (var y = 0; y < z.h; y++) for (var x = 0; x < z.w; x++) {
+        i = (y + z.y) * ow + x + z.x;
+        var others = 0; for (a = 0; a < ups.length; a++) if (a !== k && ups[a][i] > others) others = ups[a][i];
+        /* The close-up fades out before its own frame, unless that is the edge of the photo. */
+        var m = Math.min(z.x ? x : 1e9, z.y ? y : 1e9, z.x + z.w < ow ? z.w - 1 - x : 1e9, z.y + z.h < oh ? z.h - 1 - y : 1e9), say = clamp(m / Math.max(2, z.cell * 2), 0, 1);
+        cut[i] = Math.min(cut[i], 1 - say * (1 - clamp(Math.max(z.whole[y * z.w + x], others) * 3 - 0.45, 0, 1)));
+      }
+    });
+    var r = Math.max(4, Math.round(Math.max(ow, oh) * 0.025)), rest = planes.map(function (p, k) { return p && k ? boxBlur(p, ow, oh, r) : null; });
+    for (i = 0; i < on; i++) {
+      if (cut[i] > 0.996) continue;
+      var off = person[i] * (1 - cut[i]), all = 0;
+      for (a = 1; a < planes.length; a++) if (rest[a]) all += rest[a][i];
+      if (all < 1e-4) continue;
+      person[i] -= off;
+      for (a = 1; a < planes.length; a++) if (rest[a]) planes[a][i] += off * rest[a][i] / all;
+    }
+  }
+  async function runFigures(bmp, g, planes, sum, ow, oh) {
+    var i, z, person = planes[0], first = await detect(bmp, { x: 0, y: 0, w: 1, h: 1 }, function (l, sc) { return UPRIGHT[l] && sc >= (l === 0 ? 0.3 : 0.38); }), all = first.all, mw = first.mw, mh = first.mh;
+    all.sort(function (a, b) { return b.score - a.score; });
+    var kept = [];
+    all.forEach(function (f) {   /* the same thing found twice, or a part of a person found again */
+      var twin = kept.some(function (q) { var both = 0; for (i = 0; i < f.pl.length; i++) if (f.pl[i] > 0.5 && q.pl[i] > 0.5) both++; return both > 0.6 * Math.min(f.area, q.area); });
+      if (!twin) kept.push(f);
+    });
+    kept.sort(function (a, b) { return b.rank - a.rank; }); kept = kept.slice(0, FIGURES);
+    var on = ow * oh, r = Math.max(2, Math.round(Math.max(ow, oh) / Math.max(mw, mh) * 0.7)), ups = kept.map(function (f) { return resizePlane(f.pl, mw, mh, ow, oh); }), near = kept.map(function () { return null; }), looks = 0;
+    for (z = 0; z < kept.length && looks < 3; z++) {
+      var bx = kept[z].box; if (Math.max(bx.w * bmp.width, bx.h * bmp.height) > 0.62 * Math.max(bmp.width, bmp.height)) continue;
+      looks++;
+      var c = near[z] = await closeUp(bmp, kept[z], ow, oh);
+      if (c) for (var cy = 0; cy < c.h; cy++) ups[z].set(c.own.subarray(cy * c.w, (cy + 1) * c.w), (cy + c.y) * ow + c.x);
+    }
+    trimPerson(planes, sum, ups, near, ow, oh);
+    /* Near an outline each person's own answer decides; a little further out (hair, a bag, a sleeve) the nearest person does. */
+    var tot = new Float32Array(on), wide = new Float32Array(on), wb = Math.max(3, Math.round(Math.max(ow, oh) * 0.03)), blur = ups.map(function (u, a) { return kept[a].label === 0 ? boxBlur(boxBlur(u, ow, oh, wb), ow, oh, wb) : null; });
+    kept.forEach(function (f, a) { if (f.label === 0) for (i = 0; i < on; i++) { tot[i] += ups[a][i]; wide[i] += blur[a][i]; } });
+    return kept.map(function (f, a) {
+      var raw = ups[a], fine = guidedFilter(g, raw, ow, oh, near[a] ? Math.max(2, Math.round(near[a].cell * 0.7)) : r, 4e-4), u8 = new Uint8Array(on);
+      for (i = 0; i < on; i++) {
+        var v = clamp(fine[i] * 1.3 - 0.15, 0, 1); v = v * v * (3 - 2 * v);
+        if (f.label === 0) {
+          var own = clamp(tot[i] * 2 - 0.3, 0, 1), share = raw[i] / Math.max(tot[i], 0.05) * own + blur[a][i] / Math.max(wide[i], 1e-4) * (1 - own), pp = person && sum[i] > 1e-4 ? person[i] / sum[i] : 0;
+          v = Math.max(v * Math.min(1, share * 1.6), pp * share * clamp(blur[a][i] * 14, 0, 1));
+        }
+        u8[i] = Math.round(clamp(v, 0, 1) * 255);
+      }
+      return { label: f.label, score: Math.round(f.score * 100) / 100, box: f.box, plane: u8.buffer };
+    });
+  }
+
   /* ---------- message loop ---------- */
+  /* The whole photo and the size wanted (le-maps.js bitmapOf): scaled here, the way the page scaled it. */
+  function scaledTo(b, to) {
+    var c = new OffscreenCanvas(to.w, to.h), x = c.getContext('2d');
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, to.w, to.h);
+    try { b.close(); } catch (e) { /* ignore */ }
+    return c.transferToImageBitmap();
+  }
   self.onmessage = async function (e) {
     var m = e.data, id = m.id;
     try {
+      if (m.to && m.bitmap) m.bitmap = scaledTo(m.bitmap, m.to);
       if (m.type === 'init') post(id, true, await init(m));
       else if (m.type === 'depth') {
         var r = await runDepth(m);
@@ -468,6 +634,10 @@
         var sg = await runSegments(m);
         post(id, true, sg.res, sg.transfer);
         try { m.bitmap.close(); } catch (e5) { /* ignore */ }
+      } else if (m.type === 'areas') {
+        var ar = await runAreas(m);
+        post(id, true, ar.res, ar.transfer);
+        try { m.bitmap.close(); } catch (e6) { /* ignore */ }
       } else if (m.type === 'dispose') {
         for (var k in sessions) { try { await sessions[k].release(); } catch (e4) { /* ignore */ } }
         sessions = {}; post(id, true, {});

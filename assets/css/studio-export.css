@@ -24,6 +24,15 @@
 @media (pointer: coarse) { .sxe-present kbd { display: none; } }
 :root[data-theme="dark"] .sxe-present-ic { color: var(--ink); }
 
+/* The panel's first frames (slices() in le-studio-export.js): the sections still to come, and what holds the bar down. */
+.sxe-next { display: none !important; }
+.sxe-fill { height: 100vh; }
+/* The cuts of the interface font, made ahead (prime()). Drawn, never seen or read. */
+.sxe-cuts { position: fixed; left: 0; top: 0; width: 8px; height: 8px; overflow: hidden; opacity: 0; pointer-events: none; contain: strict; font-family: var(--font); }
+.sxe-cuts i { position: absolute; font-style: normal; }
+.sxe-cuts i::before { content: attr(data-t); }
+.sxe-cuts .is-d { font-family: var(--font-display, var(--font)); }
+
 /* Sticky action bar: the primary action stays under the thumb. */
 .sxe-body { padding-bottom: 0 !important; }
 .sxe-actions {
@@ -37,7 +46,7 @@
 .sxe-actions.has-print { grid-template-columns: 1fr 1fr; }
 .sxe-actions.has-print > :first-child { grid-column: 1 / -1; }
 .sxe-act { min-width: 0; white-space: nowrap; }
-.sxe-act { min-height: 48px; justify-content: center; font-weight: 720; }
+.sxe-act { min-height: 48px; justify-content: center; font-weight: 650; }
 .sxe-act .sx-ic { width: 18px; height: 18px; }
 .sxe-act.btn-gold, .sxe-act.btn-gold span { color: var(--gold-ink); }
 .sxe-act.is-unsupported { opacity: 0.62; }
@@ -74,6 +83,10 @@
 
 /* Progress with Cancel. */
 .sxe-progress { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sxe-agentjob { position: fixed; z-index: 90; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); width: min(360px, calc(100vw - 32px)); padding: 4px 16px; transform: translateX(-50%); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 28px rgba(0, 0, 0, .22); }
+.sxe-agentjob .sxe-progress { border: 0; }
+/* In the bar with Download: on top of the buttons, always in view. */
+.sxe-actions > .sxe-progress { grid-column: 1 / -1 !important; order: -1; padding: 0 0 4px; border: 0; }
 .sxe-progress-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .sxe-progress-top .btn { min-height: 44px; }
 .sxe-bar { position: relative; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
@@ -200,3 +213,26 @@
   .sxe-thumb:not(.is-ready) .sxe-thumb-art { animation: none; }
   .sxe-bar i { transition: none; }
 }
+
+/* Little height or width (a phone on its side, a short window, a closed fold): the row that stays in view is one line, so the choices above it have
+   the room; in the narrow column beside the canvas the two short buttons go without their picture, never without their word. */
+@media (max-height: 540px), (max-width: 339px) {
+  .sxe-actions.has-print { grid-template-columns: minmax(max-content, 1.5fr) repeat(2, minmax(max-content, 1fr)); padding-top: 6px; padding-bottom: 6px; }
+  .sxe-actions.has-print > :first-child { grid-column: auto; }
+  .sxe-actions .sxe-act { min-height: 44px; padding-left: 8px; padding-right: 8px; }
+  .sxe-actions.has-print > :not(:first-child) svg { display: none; }
+}
+
+/* File types: the size each one would have, under its name. */
+.sxe-types.sx-seg > button { flex-direction: column; gap: 0; min-height: 48px; padding-top: 4px; padding-bottom: 4px; }
+.sxe-types small { font-size: 11px; font-weight: 500; line-height: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sxe-types.is-limited small { display: none; }
+.sxe-limits { gap: 8px; }
+.sxe-limits .sx-chip { min-height: 44px; }
+.sxe-limit-own .sx-input { min-height: 44px; font-size: 16px; }
+.sx-export-info.is-over small { color: var(--warn); }
+.sxe-body .sx-export-info { scroll-margin-bottom: 96px; }
+
+/* While a file is made its button says so: words a person can read, not white on pale grey. */
+.sx .sxe-actions > .sxe-act:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); border-color: var(--border); text-shadow: none; }
+.sx .sxe-actions > .sxe-act:disabled > span { color: inherit !important; }

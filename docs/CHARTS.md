@@ -132,7 +132,9 @@ A first row that is all numbers is treated as data (columns become "Column 1"…
 
 ## The Chart panel
 
-Elements → **Chart from your numbers**, Apps → **Chart**, `?tool=chart`, or the **Edit chart** chip when a chart group is selected.
+Elements → **Chart from your numbers**, Apps → **Chart**, `?tool=chart`, or the **Edit chart** chip (**Edit table** for a table) when a chart group is selected.
+
+Words typed on the page stay: `LE.charts.adopt(page, id, ctx)` reads them back into the data before a chart is edited or updated (the panel and `chart.update` both call it). A cell, heading, title or a label that is one value of the data becomes that value; a worked-out number that was typed over is kept in `options.words` until **Use the number again**.
 
 1. **Data**: paste cells from a spreadsheet, choose or drop a `.csv` / `.tsv` / `.xlsx` (through `LE.variables.parseFile`; a sheet picker for workbooks; SheetJS loads only when an Excel file is chosen), or **Type it here** (a table on wide screens, one card per row on a phone). Or tap any of the 23 types to try it with example data. Their cards show ready-made pictures (`assets/img/previews/charts/<type>.webp`, `node scripts/preview-pics.js charts`, docs/LOADING.md "Tool previews") in the Clean theme with no brand kit; in another theme or with brand colours they are drawn for real, one after another.
 2. **Charts that fit this data**: what was read in words, cells that are not numbers with **Fix here**, and the suggestions as live thumbnails with their reasons. One tap puts the chart on the page.

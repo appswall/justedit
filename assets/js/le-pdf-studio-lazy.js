@@ -268,21 +268,23 @@
     var ex = PS.panels.export;
     if (!ex || typeof ex.build !== 'function') return;
     var b = ex.build;
-    function shareBuilt(asImages, btnEl) {
+    async function shareBuilt(asImages, btnEl) {
       if (!PS.S.pages.length) { if (PS.say) PS.say('Open a PDF first'); return; }
+      var seal = asImages ? null : await PS.sealFor(PS.S.pages);
+      if (!asImages && !seal) return;
       btnEl.disabled = true;
       M.need('share').catch(function () {});
       var pr = PS.progress ? PS.progress(asImages ? 'Making images to share' : 'Making the PDF to share', true) : null;
       var name = PS.outName(), baseN = name.replace(/\.pdf$/i, '');
       PS.buildPdf({ progress: pr }).then(function (bytes) {
-        if (!asImages) return [{ blob: new Blob([bytes], { type: 'application/pdf' }), name: name }];
+        if (!asImages) return seal(bytes).then(function (b) { return [{ blob: new Blob([b], { type: 'application/pdf' }), name: name }]; });
         return LE.pdf.toImages(bytes, { format: 'jpeg', scale: 2, quality: 0.88 }).then(function (imgs) {
           return imgs.map(function (im, i) { return { blob: im.blob, name: baseN + (imgs.length > 1 ? ' - page ' + (i + 1) : '') + '.jpg' }; });
         });
       }).then(function (items) {
         if (pr) pr.end();
         return PS.shareFiles(items, { title: baseN, zipName: baseN + ' - pages' });
-      }).catch(function (e) { if (pr) pr.end(); if (!(e && e.cancelled) && PS.say) PS.say('Could not share: ' + ((e && e.message) || e), 4200); })
+      }).catch(function (e) { if (pr) pr.end(); if (!(e && e.cancelled) && PS.saveFailed) PS.saveFailed(e, 'Could not share'); })
         .then(function () { btnEl.disabled = false; });
     }
     ex.build = function (pane) {

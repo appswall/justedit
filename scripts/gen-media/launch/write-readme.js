@@ -27,7 +27,7 @@ const gifs = [
   ['bgremove', 'Background removal in one tap, then a colour behind the cut-out.'],
   ['pets', 'The footer pets: the cat watches the pointer and hops when tapped, then Biscuit and Mochi come in and do the same.'],
   ['compress', 'Image compressor tool page: drop photos, pick Balanced, drag the compare slider, see the saved size.'],
-  ['split-pdf', 'Split PDF tool page: drop a PDF, pick Every page, split it into three files.'],
+  ['split-pdf', 'Split PDF tool page: drop a PDF, pick One file per page, split it into three files.'],
 ];
 const gifRows = [];
 gifs.forEach(([n, u]) => { gifRows.push(row('gif/' + n + '.gif', u + ' **Use in the README.**')); gifRows.push(row('gif/' + n + '.mp4', 'Same clip, H.264. For a `<video>` tag or release notes.')); gifRows.push(row('gif/' + n + '.webm', 'Same clip, VP9, smaller. For the site.')); gifRows.push(row('gif/' + n + '.jpg', 'Poster frame for the clip.')); });
@@ -63,7 +63,7 @@ ${table([
 ])}
 ## Regenerating
 
-Needs a static server on port 8790 serving the repo root (\`python3 -m http.server 8790 --bind 127.0.0.1\`), Playwright and ffmpeg.
+Needs a static server on port 8790 serving the repo root (\`node scripts/serve.js 8790\`), Playwright and ffmpeg.
 
 \`\`\`
 node scripts/gen-media/launch/record-gifs.js [name ...]     # GIF + MP4 + WebM + poster -> docs/launch/gif/ (and ph-thumb -> docs/launch/ph/)

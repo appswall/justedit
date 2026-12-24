@@ -203,8 +203,9 @@ cases['template cards shimmer until their preview arrives'] = async ({ browser, 
   await page.waitForSelector('.sh-tpl .sh-card-art');
   /* The site-wide picture watcher (app.js) marks the tile; its shimmer must survive the card's own background. */
   await page.waitForSelector('.sh-tpl .sh-card-art.le-iwp');
-  const st = await page.evaluate(() => { const t = document.querySelector('.sh-tpl .sh-card-art.le-iwp'); const cs = getComputedStyle(t); return { anim: cs.animationName, bg: cs.backgroundImage, img: getComputedStyle(t.querySelector('img')).opacity }; });
-  h.assert(st.anim === 'le-skel' && /gradient/.test(st.bg), 'waiting cards shimmer: ' + JSON.stringify(st));
+  const st = await page.evaluate(() => { const t = document.querySelector('.sh-tpl .sh-card-art.le-iwp'); const cs = getComputedStyle(t), b = getComputedStyle(t, '::before'); const own = cs.animationName === 'le-skel' && /gradient/.test(cs.backgroundImage), moved = t.classList.contains('le-iws') && b.animationName === 'le-iws' && b.content !== 'none' && b.display !== 'none' && /gradient/.test(b.backgroundImage); return { sweep: own || moved, anim: cs.animationName, before: b.animationName, img: getComputedStyle(t.querySelector('img')).opacity }; });
+  /* the sweep is painted on the tile, or moved on its ::before (le-iws, docs/ANIMATION-LOAD.md): one of the two runs */
+  h.assert(st.sweep, 'waiting cards shimmer: ' + JSON.stringify(st));
   h.assert.equal(st.img, '0', 'the picture waits hidden (no broken or half-drawn image)');
   release();
   await page.waitForFunction(() => !document.querySelector('.sh-tpl .sh-card-art.le-iwp') && document.querySelector('.sh-tpl img.le-in'), null, { timeout: 15000 });   /* then fades in */

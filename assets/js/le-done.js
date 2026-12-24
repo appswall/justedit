@@ -37,6 +37,7 @@
     '.le-done-row .le-done-pri{background:var(--primary,#3f67d9);border-color:transparent;color:#fff}' +
     '.le-done button:focus-visible,.le-done a:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface,#fff),0 0 0 4px var(--primary,#3f67d9)}' +
     '@media (hover:hover){.le-done-row button:hover,.le-done-row a:hover,.le-done-x:hover{background:var(--hover,rgba(0,0,0,.05))}.le-done-row .le-done-pri:hover{background:var(--primary,#3f67d9);filter:brightness(1.08)}}' +
+    '@media (pointer:coarse),(max-width:640px){.le-done-x,.le-done-row button,.le-done-row a{min-height:44px}.le-done-row{gap:8px}}' +
     '@media (max-width:640px){.le-done{right:12px;left:12px;width:auto;bottom:calc(76px + env(safe-area-inset-bottom));padding:10px 12px 12px}.le-done-n,.le-done [data-done=copy]{display:none}.le-done-row{margin-top:8px}}' +   /* phones: a smaller card that covers less of the design */
     '@media (prefers-reduced-motion:reduce){.le-done{transition:none}}';
 
@@ -54,7 +55,10 @@
     return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
   }
   function style() {
-    if (d.getElementById('le-done-css')) return;
+    if (style.on || d.getElementById('le-done-css')) return;
+    /* An adopted sheet restyles the card only. A <style> element restyles the whole page: over half a second on a slow
+       phone in the studio, just as the download finished. */
+    try { var sh = new CSSStyleSheet(); sh.replaceSync(CSS); d.adoptedStyleSheets = [].slice.call(d.adoptedStyleSheets).concat(sh); style.on = true; return; } catch (e) {}
     var s = d.createElement('style'); s.id = 'le-done-css'; s.textContent = CSS; d.head.appendChild(s);
   }
   function shareLinks(name) {
@@ -159,10 +163,9 @@
     el.addEventListener('mouseleave', arm);
     try { global.dispatchEvent(new CustomEvent('le-note', { detail: 'done' })); } catch (e) {}   /* one message at a time (app.js) */
     d.body.appendChild(el);
-    place(el);
-    void el.offsetWidth;
-    el.classList.add('is-in');
     cur = el; arm();
+    /* Its place is looked for a moment later, after a frame: the file was just written, and the two together held a slow phone. */
+    setTimeout(function () { if (cur !== el) return; place(el); void el.offsetWidth; el.classList.add('is-in'); }, 32);
     d.addEventListener('keydown', onKey, true);
     return el;
   }

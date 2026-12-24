@@ -165,8 +165,8 @@ cases['Photos and Elements tiles shimmer while their pictures load on a slow lin
     await page.evaluate((p) => window.LEStudio.openPanel(p), id);
     /* (the panel itself, not the placeholder its module is about to replace) */
     await page.waitForFunction(() => !document.querySelector('#sx-panel-body .le-load-wait') && document.querySelector('#sx-panel-body .le-iwp'), null, { timeout: 20000 });
-    const st = await page.evaluate(() => [...document.querySelectorAll('#sx-panel-body .le-iwp')].slice(0, 6).map((t) => { const cs = getComputedStyle(t); const im = t.querySelector('img'); return { anim: cs.animationName, grad: /gradient/.test(cs.backgroundImage), hidden: !im || getComputedStyle(im).opacity === '0' }; }));
-    h.assert(st.length && st.every((x) => x.anim === 'le-skel' && x.grad && x.hidden), id + ': every waiting tile shimmers with its picture hidden: ' + JSON.stringify(st));
+    const st = await page.evaluate(() => [...document.querySelectorAll('#sx-panel-body .le-iwp')].slice(0, 6).map((t) => { const cs = getComputedStyle(t), b = getComputedStyle(t, '::before'); const im = t.querySelector('img'); const own = cs.animationName === 'le-skel' && /gradient/.test(cs.backgroundImage), moved = t.classList.contains('le-iws') && b.animationName === 'le-iws' && b.content !== 'none' && b.display !== 'none' && /gradient/.test(b.backgroundImage); return { sweep: own || moved, anim: cs.animationName, before: b.animationName, hidden: !im || getComputedStyle(im).opacity === '0' }; }));
+    h.assert(st.length && st.every((x) => x.sweep && x.hidden), id + ': every waiting tile shimmers with its picture hidden: ' + JSON.stringify(st));
   }
   open = true;
   await page.waitForFunction(() => !document.querySelector('#sx-panel-body .le-iwp'), null, { timeout: 20000 });

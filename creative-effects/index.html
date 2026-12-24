@@ -67,7 +67,18 @@
         
         <section class="pg-sec pg-short" aria-label="In short">
           <p class="k-label pg-short-k">In short</p>
-          <p class="pg-answer">Expert mode adds dozens of effects: film grain and halation, bloom and glow, light leaks, dust and scratches, lens blur and tilt-shift, sharpening, and stylised looks. Each one is a setting you can adjust, reorder or turn down, not a change baked into the photo. It is free, needs no account and runs in your browser, so your files are never uploaded.</p>
+          <p class="pg-answer" id="pg-answer">Expert mode adds dozens of effects: film grain and halation, bloom and glow, light leaks, dust and scratches, lens blur and tilt-shift, sharpening, and stylised looks. Each one is a setting you can adjust, reorder or turn down, not a change baked into the photo. It is free, needs no account and runs in your browser, so your files are never uploaded.</p>
+          <button type="button" class="pg-readmore" data-pg-more aria-controls="pg-answer" aria-expanded="false" hidden>Read more</button>
+          <nav class="pg-jump" aria-label="On this page">
+            <ul>
+              <li><a href="#pg-does-title">What it does</a></li>
+              <li><a href="#pg-flow-title">How it works</a></li>
+              <li><a href="#pg-clip-title">See it work</a></li>
+              <li><a href="#pg-vault-title">Privacy</a></li>
+              <li><a href="#pg-faq-title">Questions</a></li>
+              <li><a href="#pg-rel-title">Related</a></li>
+            </ul>
+          </nav>
         </section>
         
         <section class="pg-sec pg-does" aria-labelledby="pg-does-title">
@@ -76,12 +87,12 @@
             <h2 class="k-title pg-h2" id="pg-does-title">What can film and creative effects do?</h2>
             
           </div>
-          <ul class="k-grid pg-bal pg-does-list" data-n="5" style="--k-min:250px">
-            <li class="k-card"><span class="k-icon" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Film looks: grain, halation, fade, cross process, light leaks, dust and scratches</p></li>
-            <li class="k-card"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Glow and light: bloom, glow, soft focus, haze, sun rays and lens flare</p></li>
-            <li class="k-card"><span class="k-icon k-icon--3" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Blur: lens blur, tilt-shift, iris, motion, radial and surface blur</p></li>
-            <li class="k-card"><span class="k-icon" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Detail: sharpen, clarity, texture, dehaze and noise reduction</p></li>
-            <li class="k-card"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Stylise: duotone, halftone, pixelate, glitch, oil paint and sketch</p></li>
+          <ul class="pg-does-list pg-ticks" data-n="5">
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Film looks: grain, halation, fade, cross process, light leaks, dust and scratches</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Glow and light: bloom, glow, soft focus, haze, sun rays and lens flare</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Blur: lens blur, tilt-shift, iris, motion, radial and surface blur</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Detail: sharpen, clarity, texture, dehaze and noise reduction</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Stylise: duotone, halftone, pixelate, glitch, oil paint and sketch</p></li>
           </ul>
         </section>
         <section class="pg-sec pg-flow" aria-labelledby="pg-flow-title">
@@ -90,10 +101,10 @@
             <h2 class="k-title pg-h2" id="pg-flow-title">How does it work?</h2>
             
           </div>
-          <ol class="pg-flow-list">
-            <li class="k-card k-card--hue" id="pg-step-1"><span class="k-icon" aria-hidden="true">1</span><p>Open the studio in Expert mode and add a photo.</p></li>
-            <li class="k-card k-card--hue" id="pg-step-2"><span class="k-icon k-icon--2" aria-hidden="true">2</span><p>Choose Add effect and search by name, for example grain, bloom or blur.</p></li>
-            <li class="k-card k-card--hue" id="pg-step-3"><span class="k-icon k-icon--3" aria-hidden="true">3</span><p>Adjust the sliders, or drag the handles that effects with a position or an area show on the photo. Stack as many effects as you like, then download.</p></li>
+          <ol class="pg-flow-list pg-line">
+            <li id="pg-step-1"><span class="pg-step-n" aria-hidden="true">1</span><p>Open the studio in Expert mode and add a photo.</p></li>
+            <li id="pg-step-2"><span class="pg-step-n" aria-hidden="true">2</span><p>Choose Add effect and search by name, for example grain, bloom or blur.</p></li>
+            <li id="pg-step-3"><span class="pg-step-n" aria-hidden="true">3</span><p>Adjust the sliders, or drag the handles that effects with a position or an area show on the photo. Stack as many effects as you like, then download.</p></li>
           </ol>
         </section>
         <section class="pg-sec pg-clip" aria-labelledby="pg-clip-title">
@@ -122,9 +133,11 @@
               <p><b>No.</b> Works offline. Your bills, IDs, and photos never leave your device. Photos are edited by your browser on this device, using your graphics hardware. Nothing is uploaded, there is no account, and nothing is added to what you export.</p>
               <a class="pg-link" href="../privacy-proof/">Check it yourself<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">0</span><span class="k-stat__label">bytes of your files uploaded</span><div class="k-meter" style="--v:0.02" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Free</span><span class="k-stat__label">No account, nothing to sign up for</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Here</span><span class="k-stat__label">The work happens in this browser</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
+            <ul class="pg-facts" aria-label="In three facts">
+              <li><b>0 bytes</b><span>of your files uploaded</span></li>
+              <li><b>Free</b><span>No account, nothing to sign up for</span></li>
+              <li><b>On this device</b><span>The work happens in this browser</span></li>
+            </ul>
           </div>
         </section>
         <section class="pg-sec pg-faq" aria-labelledby="pg-faq-title">
@@ -146,14 +159,14 @@
             <h2 class="k-title pg-h2" id="pg-rel-title">What goes well with it?</h2>
             
           </div>
-          <ul class="k-related pg-bal pg-related" data-n="4">
+          <ul class="k-related pg-bal pg-related pg-swipe" data-n="4">
             <li><a class="k-card" href="../colour-grading/"><span class="k-icon" aria-hidden="true"><svg data-icon="sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span><h3>Colour grading</h3><p>Curves, hue bands, colour wheels and LUTs</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../relight/"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg></span><h3>Relight and depth effects</h3><p>Add lights, rim light, light rays and depth fog</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../photo-editor/"><span class="k-icon k-icon--3" aria-hidden="true"><svg data-icon="sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span><h3>Photo editor</h3><p>Crop, light, colour and filters</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../studio/?make=film"><span class="k-icon" aria-hidden="true"><svg data-icon="filters" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/></svg></span><h3>Film camera looks</h3><p>Your photo on 35mm, an instant print or a disposable</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
           </ul>
           <h3 class="pg-sub">More in develop and grade</h3>
-          <ul class="pg-pgrid pg-pgrid--sm pg-bal" data-n="2">
+          <ul class="pg-pgrid pg-pgrid--sm pg-bal pg-swipe" data-n="2">
             <li class="pg-pc"><a class="k-card pg-pcard" href="../raw-develop/"><span class="pg-pc-pic"><img src="../assets/photos/pages/card/raw-develop.webp" width="480" height="300" alt="" loading="lazy" decoding="async"></span><span class="k-icon pg-pc-ic" aria-hidden="true"><svg data-icon="camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span><span class="pg-pc-t"><b>Camera RAW develop</b><small>Open camera RAW files and develop them</small></span><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li class="pg-pc"><a class="k-card pg-pcard" href="../hdr-merge/"><span class="pg-pc-pic"><img src="../assets/photos/pages/card/hdr-merge.webp" width="480" height="300" alt="" loading="lazy" decoding="async"></span><span class="k-icon k-icon--2 pg-pc-ic" aria-hidden="true"><svg data-icon="stack" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="13" height="16" rx="2"/><path d="M8 2h11a2 2 0 0 1 2 2v15"/></svg></span><span class="pg-pc-t"><b>HDR merge</b><small>Merge two to nine exposures into one</small></span><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
           </ul>
@@ -168,6 +181,7 @@
             <div class="k-actions"><a class="btn btn-gold btn-lg k-btn-on-deep" href="../studio/?mode=expert&tab=develop&cat=creative">Add an effect<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
           </div>
         </section>
+        <div class="pg-stick" data-pg-stick hidden><a class="btn btn-gold btn-lg" href="../studio/?mode=expert&tab=develop&cat=creative">Add an effect<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
         <!-- BEGIN site footer -->
         <footer class="hp-foot lh-mega">
           <div class="lh-sky lh-deco" aria-hidden="true"></div>
@@ -213,6 +227,20 @@
 <script src="../assets/js/le-footer.js" defer></script>
 <script>(function(){var v=document.querySelector('[data-pg-video]');if(!v)return;var b=document.querySelector('[data-pg-vbtn]'),f=v.parentNode,io='IntersectionObserver' in window,auto=io&&!!b&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData),m=auto&&!!v.getAttribute('data-m')&&matchMedia('(max-width: 600px)').matches,p=false,ready=false;function rdy(){f.classList.add('is-ready')}f.classList.add('pg-fade');v.addEventListener('loadeddata',rdy);setTimeout(rdy,3000);function poster(){if(!v.getAttribute('poster')){v.setAttribute('poster',m?v.getAttribute('data-mp'):v.getAttribute('data-poster'));var im=new Image();im.onload=rdy;im.src=v.getAttribute('poster')}if(m)f.classList.add('is-m')}function go(){if(p)return;if(!ready){ready=true;}v.play().catch(function(){})}if(!io){poster();return}new IntersectionObserver(function(x,o){if(x[0].isIntersecting){poster();o.disconnect()}},{rootMargin:'600px 0px'}).observe(v);if(!auto)return;v.removeAttribute('controls');b.hidden=false;function t(){b.setAttribute('aria-pressed',p?'true':'false');b.lastChild.textContent=p?'Play':'Pause';f.classList.toggle('is-paused',p)}b.addEventListener('click',function(){p=!p;if(p)v.pause();else go();t()});new IntersectionObserver(function(x){x.forEach(function(i){if(i.isIntersecting)go();else v.pause()})},{threshold:0.35}).observe(v);t()})();</script>
 <script>(function(){var a=document.querySelector('[data-ph-art]');if(!a||!('IntersectionObserver' in window))return;new IntersectionObserver(function(x){a.classList.toggle('is-off',!x[0].isIntersecting)},{threshold:0.05}).observe(a)})();</script>
+<script>(function(){var d=document,ph=window.matchMedia&&matchMedia('(max-width: 719px)');
+var a=d.getElementById('pg-answer'),m=d.querySelector('[data-pg-more]');
+var rm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||d.documentElement.classList.contains('lh-still'),open=false,an;
+if(a&&m&&ph&&ph.matches){a.classList.add('is-clamp');if(a.scrollHeight>a.clientHeight+8){m.hidden=false;m.addEventListener('click',function(){var h0=a.offsetHeight;if(an)an.cancel();open=!open;a.classList.toggle('is-clamp',!open);var h1=a.offsetHeight;m.setAttribute('aria-expanded',open?'true':'false');m.textContent=open?'Show less':'Read more';
+if(rm||!a.animate||h0===h1)return;a.classList.remove('is-clamp');a.style.overflow='hidden';var me=an=a.animate([{height:h0+'px'},{height:h1+'px'}],{duration:260,easing:'cubic-bezier(0.23,1,0.32,1)'});
+me.onfinish=me.oncancel=function(){if(an!==me)return;an=null;a.style.overflow='';a.classList.toggle('is-clamp',!open)}})}else a.classList.remove('is-clamp')}
+if(!('IntersectionObserver' in window))return;
+if(!rm){var io=new IntersectionObserver(function(xs){xs.forEach(function(x){if(!x.isIntersecting)return;var t=x.target;io.unobserve(t);t.classList.add('is-in');setTimeout(function(){t.classList.remove('pg-rv','is-in')},600)})},{rootMargin:'0px 0px -8% 0px'});
+[].forEach.call(d.querySelectorAll('main .pg-sec, main .pg-endwrap'),function(t){if(t.getBoundingClientRect().top>innerHeight+80){t.classList.add('pg-rv');io.observe(t)}})}
+var s=d.querySelector('[data-pg-stick]');if(!s)return;
+var seen={},els=[['.pg-hero .k-actions','cta'],['#tool','tool'],['.pg-endwrap','end'],['footer','foot']],past=false;
+function up(){var on=past&&!seen.cta&&!seen.tool&&!seen.end&&!seen.foot;s.classList.toggle('is-on',on);if(on)s.removeAttribute('inert');else s.setAttribute('inert','')}
+s.hidden=false;s.setAttribute('inert','');
+els.forEach(function(p){var el=d.querySelector(p[0]);if(!el)return;new IntersectionObserver(function(x){seen[p[1]]=x[0].isIntersecting;if(p[1]==='cta'&&!x[0].isIntersecting&&x[0].boundingClientRect.top<0)past=true;if(p[1]==='cta'&&x[0].isIntersecting)past=false;up()},{threshold:0}).observe(el)})})();</script>
 <script>(function(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var S='.pg-sec .k-section-head,.pg-sec .k-card,.pg-sec .k-frame,.pg-sec .k-faq,.pg-sec .pg-sample-parts,.pg-group .k-card',vh=innerHeight,els=[].filter.call(document.querySelectorAll(S),function(el){return !el.closest('.pg-hx,.pg-hero,.hp-dir-list')&&!(el.parentElement&&el.parentElement.closest(S))&&el.getBoundingClientRect().top>vh*0.92});if(!els.length)return;var io=new IntersectionObserver(function(x){var k=0;x.forEach(function(i){if(!i.isIntersecting)return;var el=i.target;io.unobserve(el);el.style.transitionDelay=Math.min(k++,6)*50+'ms';el.classList.add('is-in');setTimeout(function(){el.classList.remove('pg-rv','is-in');el.style.transitionDelay=''},1500)})},{threshold:0.1,rootMargin:'0px 0px -6% 0px'});els.forEach(function(el){el.classList.add('pg-rv');io.observe(el)})})();</script>
 </body>
 </html>

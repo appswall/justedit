@@ -52,7 +52,7 @@
               <h1 class="k-display" id="pg-title">Make a small photo <em>big enough to print.</em></h1>
               <p class="pg-lead">Select a photo and choose 2× or 4×.</p>
               <div class="k-actions hp-cta">
-              <a class="btn btn-gold btn-lg" href="#tool">Upscale a photo now<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <a class="btn btn-gold btn-lg" href="#tool" data-tw-pick>Upscale a photo now<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
               <p class="pg-ph-alt"><a class="pg-ph-link" href="../studio/?tool=upscale">Open the Design Studio<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
               <p class="pg-promise"><svg data-icon="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><b>Free, no account.</b> Works offline. Your bills, IDs, and photos never leave your device.</span></p>
@@ -73,7 +73,18 @@
         
         <section class="pg-sec pg-short" aria-label="In short">
           <p class="k-label pg-short-k">In short</p>
-          <p class="pg-answer">Select a photo and choose 2× or 4×. AI detail redraws edges and texture with a model that runs on this device, on the graphics card where it can; Standard resizes at once with no download. The result replaces the photo in your design, with one undo. It is free, needs no account and runs in your browser, so your files are never uploaded.</p>
+          <p class="pg-answer" id="pg-answer">Select a photo and choose 2× or 4×. AI detail redraws edges and texture with a model that runs on this device, on the graphics card where it can; Standard resizes at once with no download. The result replaces the photo in your design, with one undo. It is free, needs no account and runs in your browser, so your files are never uploaded.</p>
+          <button type="button" class="pg-readmore" data-pg-more aria-controls="pg-answer" aria-expanded="false" hidden>Read more</button>
+          <nav class="pg-jump" aria-label="On this page">
+            <ul>
+              <li><a href="#pg-does-title">What it does</a></li>
+              <li><a href="#pg-flow-title">How it works</a></li>
+              <li><a href="#pg-clip-title">See it work</a></li>
+              <li><a href="#pg-vault-title">Privacy</a></li>
+              <li><a href="#pg-faq-title">Questions</a></li>
+              <li><a href="#pg-rel-title">Related</a></li>
+            </ul>
+          </nav>
         </section>
         
         <section class="pg-sec pg-does" aria-labelledby="pg-does-title">
@@ -82,12 +93,12 @@
             <h2 class="k-title pg-h2" id="pg-does-title">What can AI photo upscaler do?</h2>
             
           </div>
-          <ul class="k-grid pg-bal pg-does-list" data-n="5" style="--k-min:250px">
-            <li class="k-card"><span class="k-icon" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>2× or 4× bigger</p></li>
-            <li class="k-card"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>AI detail with a 5 MB model and the AI engine, downloaded once when you first use it, then offline</p></li>
-            <li class="k-card"><span class="k-icon k-icon--3" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Standard method with no download, for a quick enlargement</p></li>
-            <li class="k-card"><span class="k-icon" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Shows how long this photo will take on this device before it starts</p></li>
-            <li class="k-card"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Keeps your crop and edits; download the design or just the enlarged photo</p></li>
+          <ul class="pg-does-list pg-ticks" data-n="5">
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>2× or 4× bigger</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>AI detail with a 5 MB model and the AI engine, downloaded once when you first use it, then offline</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Standard method with no download, for a quick enlargement</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Shows how long this photo will take on this device before it starts</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Keeps your crop and edits; download the design or just the enlarged photo</p></li>
           </ul>
         </section>
         <section class="pg-sec pg-flow" aria-labelledby="pg-flow-title">
@@ -96,10 +107,10 @@
             <h2 class="k-title pg-h2" id="pg-flow-title">How does it work?</h2>
             
           </div>
-          <ol class="pg-flow-list">
-            <li class="k-card k-card--hue" id="pg-step-1"><span class="k-icon" aria-hidden="true">1</span><p>Drop a photo on this page, or open one in the studio and choose Upscale.</p></li>
-            <li class="k-card k-card--hue" id="pg-step-2"><span class="k-icon k-icon--2" aria-hidden="true">2</span><p>Choose 2× or 4× and the method.</p></li>
-            <li class="k-card k-card--hue" id="pg-step-3"><span class="k-icon k-icon--3" aria-hidden="true">3</span><p>Wait for the result, compare it with the original, and download.</p></li>
+          <ol class="pg-flow-list pg-line">
+            <li id="pg-step-1"><span class="pg-step-n" aria-hidden="true">1</span><p>Drop a photo on this page, or open one in the studio and choose Upscale.</p></li>
+            <li id="pg-step-2"><span class="pg-step-n" aria-hidden="true">2</span><p>Choose 2× or 4× and the method.</p></li>
+            <li id="pg-step-3"><span class="pg-step-n" aria-hidden="true">3</span><p>Wait for the result, compare it with the original, and download.</p></li>
           </ol>
         </section>
         <section class="pg-sec pg-clip" aria-labelledby="pg-clip-title">
@@ -128,9 +139,11 @@
               <p><b>No.</b> Works offline. Your bills, IDs, and photos never leave your device. Your photo never leaves this device. The AI model is downloaded once, when you ask for it, and then runs offline in your browser.</p>
               <a class="pg-link" href="../privacy-proof/">Check it yourself<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">0</span><span class="k-stat__label">bytes of your files uploaded</span><div class="k-meter" style="--v:0.02" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Free</span><span class="k-stat__label">No account, nothing to sign up for</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Here</span><span class="k-stat__label">The work happens in this browser</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
+            <ul class="pg-facts" aria-label="In three facts">
+              <li><b>0 bytes</b><span>of your files uploaded</span></li>
+              <li><b>Free</b><span>No account, nothing to sign up for</span></li>
+              <li><b>On this device</b><span>The work happens in this browser</span></li>
+            </ul>
           </div>
         </section>
         <section class="pg-sec pg-faq" aria-labelledby="pg-faq-title">
@@ -151,14 +164,14 @@
             <h2 class="k-title pg-h2" id="pg-rel-title">What goes well with it?</h2>
             
           </div>
-          <ul class="k-related pg-bal pg-related" data-n="4">
+          <ul class="k-related pg-bal pg-related pg-swipe" data-n="4">
             <li><a class="k-card" href="../photo-enhancer/"><span class="k-icon" aria-hidden="true"><svg data-icon="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg></span><h3>Photo enhancer</h3><p>Fix dark, blurry, grainy and small photos in one press</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../studio/?tool=upscale"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="resize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span><h3>Upscale</h3><p>Enlarge a photo with sharpening</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../background-remover/"><span class="k-icon k-icon--3" aria-hidden="true"><svg data-icon="cutout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-4 3.6-6 7-6s6.2 2 7 6"/><path d="M3 3h3M18 3h3M3 3v3M21 3v3" /></svg></span><h3>Background remover</h3><p>Cut out one clear subject on this device, with a brush for touch-ups</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../photo-editor/"><span class="k-icon" aria-hidden="true"><svg data-icon="sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span><h3>Photo editor</h3><p>Crop, light, colour and filters</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
           </ul>
           <h3 class="pg-sub">More in templates, invitations and print</h3>
-          <ul class="pg-pgrid pg-pgrid--sm pg-bal" data-n="6">
+          <ul class="pg-pgrid pg-pgrid--sm pg-bal pg-swipe" data-n="6">
             <li class="pg-pc"><a class="k-card pg-pcard" href="../design-templates/"><span class="pg-pc-pic"><img src="../assets/photos/pages/card/template-gallery.webp" width="480" height="300" alt="" loading="lazy" decoding="async"></span><span class="k-icon pg-pc-ic" aria-hidden="true"><svg data-icon="grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span class="pg-pc-t"><b>Design templates</b><small>Over 400 templates for posts, stories, invitations, menus and print</small></span><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li class="pg-pc"><a class="k-card pg-pcard" href="../invitation-maker/"><span class="pg-pc-pic"><img src="../assets/photos/pages/card/invitation-maker.webp" width="480" height="300" alt="" loading="lazy" decoding="async"></span><span class="k-icon k-icon--2 pg-pc-ic" aria-hidden="true"><svg data-icon="calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="pg-pc-t"><b>Invitation maker</b><small>Invitations for parties, weddings and events, to send or print</small></span><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li class="pg-pc"><a class="k-card pg-pcard" href="../wedding-invitation-maker/"><span class="pg-pc-pic"><img src="../assets/photos/pages/card/wedding-invitations.webp" width="480" height="300" alt="" loading="lazy" decoding="async"></span><span class="k-icon k-icon--3 pg-pc-ic" aria-hidden="true"><svg data-icon="star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></span><span class="pg-pc-t"><b>Wedding invitation maker</b><small>Wedding invitations, save the dates, RSVP cards and signs that match</small></span><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
@@ -177,6 +190,7 @@
             <div class="k-actions"><a class="btn btn-gold btn-lg k-btn-on-deep" href="../studio/?tool=upscale">Upscale a photo<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
           </div>
         </section>
+        <div class="pg-stick" data-pg-stick hidden><a class="btn btn-gold btn-lg" href="#tool" data-tw-pick>Upscale a photo now<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
         <!-- BEGIN site footer -->
         <footer class="hp-foot lh-mega">
           <div class="lh-sky lh-deco" aria-hidden="true"></div>
@@ -224,6 +238,20 @@
 <script src="../assets/js/le-footer.js" defer></script>
 <script>(function(){var v=document.querySelector('[data-pg-video]');if(!v)return;var b=document.querySelector('[data-pg-vbtn]'),f=v.parentNode,io='IntersectionObserver' in window,auto=io&&!!b&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData),m=auto&&!!v.getAttribute('data-m')&&matchMedia('(max-width: 600px)').matches,p=false,ready=false;function rdy(){f.classList.add('is-ready')}f.classList.add('pg-fade');v.addEventListener('loadeddata',rdy);setTimeout(rdy,3000);function poster(){if(!v.getAttribute('poster')){v.setAttribute('poster',m?v.getAttribute('data-mp'):v.getAttribute('data-poster'));var im=new Image();im.onload=rdy;im.src=v.getAttribute('poster')}if(m)f.classList.add('is-m')}function go(){if(p)return;if(!ready){ready=true;}v.play().catch(function(){})}if(!io){poster();return}new IntersectionObserver(function(x,o){if(x[0].isIntersecting){poster();o.disconnect()}},{rootMargin:'600px 0px'}).observe(v);if(!auto)return;v.removeAttribute('controls');b.hidden=false;function t(){b.setAttribute('aria-pressed',p?'true':'false');b.lastChild.textContent=p?'Play':'Pause';f.classList.toggle('is-paused',p)}b.addEventListener('click',function(){p=!p;if(p)v.pause();else go();t()});new IntersectionObserver(function(x){x.forEach(function(i){if(i.isIntersecting)go();else v.pause()})},{threshold:0.35}).observe(v);t()})();</script>
 <script>(function(){var a=document.querySelector('[data-ph-art]');if(!a||!('IntersectionObserver' in window))return;new IntersectionObserver(function(x){a.classList.toggle('is-off',!x[0].isIntersecting)},{threshold:0.05}).observe(a)})();</script>
+<script>(function(){var d=document,ph=window.matchMedia&&matchMedia('(max-width: 719px)');
+var a=d.getElementById('pg-answer'),m=d.querySelector('[data-pg-more]');
+var rm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||d.documentElement.classList.contains('lh-still'),open=false,an;
+if(a&&m&&ph&&ph.matches){a.classList.add('is-clamp');if(a.scrollHeight>a.clientHeight+8){m.hidden=false;m.addEventListener('click',function(){var h0=a.offsetHeight;if(an)an.cancel();open=!open;a.classList.toggle('is-clamp',!open);var h1=a.offsetHeight;m.setAttribute('aria-expanded',open?'true':'false');m.textContent=open?'Show less':'Read more';
+if(rm||!a.animate||h0===h1)return;a.classList.remove('is-clamp');a.style.overflow='hidden';var me=an=a.animate([{height:h0+'px'},{height:h1+'px'}],{duration:260,easing:'cubic-bezier(0.23,1,0.32,1)'});
+me.onfinish=me.oncancel=function(){if(an!==me)return;an=null;a.style.overflow='';a.classList.toggle('is-clamp',!open)}})}else a.classList.remove('is-clamp')}
+if(!('IntersectionObserver' in window))return;
+if(!rm){var io=new IntersectionObserver(function(xs){xs.forEach(function(x){if(!x.isIntersecting)return;var t=x.target;io.unobserve(t);t.classList.add('is-in');setTimeout(function(){t.classList.remove('pg-rv','is-in')},600)})},{rootMargin:'0px 0px -8% 0px'});
+[].forEach.call(d.querySelectorAll('main .pg-sec, main .pg-endwrap'),function(t){if(t.getBoundingClientRect().top>innerHeight+80){t.classList.add('pg-rv');io.observe(t)}})}
+var s=d.querySelector('[data-pg-stick]');if(!s)return;
+var seen={},els=[['.pg-hero .k-actions','cta'],['#tool','tool'],['.pg-endwrap','end'],['footer','foot']],past=false;
+function up(){var on=past&&!seen.cta&&!seen.tool&&!seen.end&&!seen.foot;s.classList.toggle('is-on',on);if(on)s.removeAttribute('inert');else s.setAttribute('inert','')}
+s.hidden=false;s.setAttribute('inert','');
+els.forEach(function(p){var el=d.querySelector(p[0]);if(!el)return;new IntersectionObserver(function(x){seen[p[1]]=x[0].isIntersecting;if(p[1]==='cta'&&!x[0].isIntersecting&&x[0].boundingClientRect.top<0)past=true;if(p[1]==='cta'&&x[0].isIntersecting)past=false;up()},{threshold:0}).observe(el)})})();</script>
 <script>(function(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var S='.pg-sec .k-section-head,.pg-sec .k-card,.pg-sec .k-frame,.pg-sec .k-faq,.pg-sec .pg-sample-parts,.pg-group .k-card',vh=innerHeight,els=[].filter.call(document.querySelectorAll(S),function(el){return !el.closest('.pg-hx,.pg-hero,.hp-dir-list')&&!(el.parentElement&&el.parentElement.closest(S))&&el.getBoundingClientRect().top>vh*0.92});if(!els.length)return;var io=new IntersectionObserver(function(x){var k=0;x.forEach(function(i){if(!i.isIntersecting)return;var el=i.target;io.unobserve(el);el.style.transitionDelay=Math.min(k++,6)*50+'ms';el.classList.add('is-in');setTimeout(function(){el.classList.remove('pg-rv','is-in');el.style.transitionDelay=''},1500)})},{threshold:0.1,rootMargin:'0px 0px -6% 0px'});els.forEach(function(el){el.classList.add('pg-rv');io.observe(el)})})();</script>
 </body>
 </html>

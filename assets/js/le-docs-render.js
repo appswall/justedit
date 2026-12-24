@@ -1,4 +1,4 @@
-/* JustEdit documents, part 2 of 3: LE.docsRender. 31 designs, one layout engine, two painters.
+/* JustEdit documents, part 2 of 3: LE.docsRender. 90 designs (with le-docs-designs.js and le-docs-modern.js), one layout engine, two painters.
    A design is data (fonts, colours, header, table and totals styles). The layout engine flows a document onto A4 or
    US Letter pages as a display list (rectangles, lines, text runs, images) measured with the real font files
    (fontkit, the same metrics pdf-lib writes), so the SVG preview and the PDF match line for line.
@@ -222,11 +222,48 @@
     return Promise.resolve(LE.fonts.bytes(family, weight, false, text)).then(function (bytes) {
       var u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       var fk = fkOf && fkOf.get(bytes);
-      if (!fk) { fk = global.fontkit.create(u8); if (fkOf) fkOf.set(bytes, fk); }
+      if (!fk) { fk = quick(global.fontkit.create(u8)); if (fkOf) fkOf.set(bytes, fk); }
       var key = family + '|' + weight + '|' + u8.length;
       if (!faceCache[key]) faceCache[key] = { family: family, weight: weight, bytes: u8, fk: fk, upm: fk.unitsPerEm, widths: new Map(), key: key };
       return faceCache[key];
     });
+  }
+  /* fontkit works out a glyph's box from its outline before it tells how wide it is. Only the width is needed here, and
+     that is one number in the font's hmtx table, so glyphs of this copy (never the PDF's own) get it from there. */
+  function quick(fk) {
+    try {
+      if (fk._variationProcessor || !fk.hmtx) return fk;
+      var get = fk.getGlyph, m = fk.hmtx.metrics, last = m.length - 1;
+      fk.getGlyph = function (id, cps) {
+        var g = get.call(fk, id, cps);
+        if (g && !g._metrics) { try { g._metrics = { advanceWidth: m.get(Math.min(id, last)).advance, advanceHeight: 0, leftBearing: 0, topBearing: 0 }; } catch (e) { g._metrics = null; } }
+        return g;
+      };
+    } catch (e) { /* the slow way still works */ }
+    return fk;
+  }
+  /* the first text in a face reads its tables: one face per turn */
+  function warmFaces(fonts, turn) {
+    var list = [];
+    Object.keys(fonts.roles).forEach(function (r) { fonts.roles[r].forEach(function (f) { if (!f.warm && list.indexOf(f) < 0) list.push(f); }); });
+    return list.reduce(function (p, f) { return p.then(turn).then(function () { f.warm = true; rawWidth(f, 'Total 0123,456.78 fi'); }); }, Promise.resolve()).then(function () { return fonts; });
+  }
+  /* A turn: resolves in a task of its own, and not while the person scrolls, swipes or has a finger down. Everything that
+     draws many pages (the gallery, the pictures in the guided form) goes through it. */
+  var moved = 0, finger = 0, watching = false;
+  function watchHands() {
+    if (watching || !global.document) return; watching = true;
+    var d = global.document, o = { capture: true, passive: true }, now = function () { return Date.now(); };
+    d.addEventListener('scroll', function () { moved = now(); }, o);
+    d.addEventListener('wheel', function () { moved = now(); }, o);
+    d.addEventListener('touchstart', function () { finger = now(); }, o);
+    d.addEventListener('touchmove', function () { finger = now(); }, o);
+    ['touchend', 'touchcancel'].forEach(function (k) { d.addEventListener(k, function () { finger = 0; moved = now(); }, o); });
+  }
+  function handsBusy() { var t = Date.now(); return t - moved < 160 || (finger && t - finger < 1200); }
+  function quietTurn() {
+    watchHands();
+    return new Promise(function (ok) { (function look() { setTimeout(function () { if (handsBusy()) setTimeout(look, 60); else ok(); }, 0); })(); });
   }
   /* Standard PDF fonts as a last resort (no font files): measured with pdf-lib's own metrics. */
   function standard() {
@@ -243,8 +280,27 @@
     return stdFaces;
   }
 
+  /* Letters that join or stack, and letters none of the faces has: drawn by the browser (le-pdf-text.js), loaded only for
+     a page that holds some. out.lost: letters that are in no font on this device. */
+  var ODD = /[\u0300-\u036f\u0590-\u109f\u1100-\u11ff\u1700-\u1cff\ua800-\uabff\ufb1d-\ufdff\ufe00-\ufe0f\ufe70-\ufefe\ud800-\udbff]/;
+  function withSides(out, roles, text) {
+    if (!global.document) return Promise.resolve(out);
+    var seen = Array.from(new Set(text)).filter(function (ch) { return ch > '~'; });
+    var need = seen.some(function (ch) { return ODD.test(ch) || Object.keys(out.roles).some(function (r) { return !out.roles[r].some(function (f) { return covers(f, ch.codePointAt(0)); }); }); });
+    if (!need) return Promise.resolve(out);
+    return (LE.pdfText ? Promise.resolve() : lazy('assets/js/le-pdf-text.js')).then(function () {
+      return LE.pdfText.sides(out.roles, function (r) { return roles[r] || roles.body; }, covers, text);
+    }).then(function (lost) { out.lost = lost; return out; }, function () { out.lost = true; return out; });
+  }
+
   /* Resolve the fonts a document needs: { roles: { display, body, bold, label: [faces…] }, cjk: 'ok'|'missing'|null } */
   function prepareFonts(design, doc, text) {
+    return pageFonts(design, doc, text).then(function (out) {
+      var own = JSON.stringify(Object.assign({}, doc, { logo: '', signature: '' }));
+      return withSides(out, design.fonts, out.std || out.cjk === 'missing' ? text : own).then(function () { if (out.cjk === 'missing' && out.lost === false) out.cjk = 'ok'; return out; });
+    });
+  }
+  function pageFonts(design, doc, text) {
     var lang = (D.COUNTRIES[doc.country] || {}).lang;
     var needCjk = wantsCjk(text);
     var cjkFam = CJK_FAMILY[lang] || (needCjk ? (/[぀-ヿ]/.test(text) ? 'Noto Sans JP' : 'Noto Sans SC') : null);
@@ -281,24 +337,49 @@
     });
   }
 
+  /* the letters a standard PDF font can write beyond Latin-1 */
+  var WINANSI = '\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178';
   function covers(face, cp) {
-    if (face.std) return cp >= 0x20 && cp < 0x17F && cp !== 0x20B9;
+    if (face.std) return (cp >= 0x20 && cp < 0x7F) || (cp >= 0xA0 && cp <= 0xFF) || WINANSI.indexOf(String.fromCodePoint(cp)) >= 0;
     try { return face.fk.hasGlyphForCodePoint(cp); } catch (e) { return false; }
   }
   function rawWidth(face, s) {
-    var w = face.widths.get(s);
+    var w = face.widths.get(s), t0;
     if (w != null) return w;
-    if (face.std) { try { w = face.font.widthOfTextAtSize(s, 1000) / 1000; } catch (e) { w = s.length * 0.55; } }
+    if (budget != null) { if (budget <= 0) throw PAUSE; t0 = performance.now(); }
+    if (face.side) w = face.stand.widthOfTextAtSize(s, 100) / 100;
+    else if (face.std) { try { w = face.font.widthOfTextAtSize(s, 1000) / 1000; } catch (e) { w = s.length * 0.55; } }
     else {
       try { var run = face.fk.layout(s); w = 0; for (var i = 0; i < run.glyphs.length; i++) w += run.glyphs[i].advanceWidth; w /= face.upm; }
       catch (e) { w = s.length * 0.55; }
     }
     if (face.widths.size > 20000) face.widths.clear();
     face.widths.set(s, w);
+    if (t0 != null) budget -= performance.now() - t0;
     return w;
+  }
+  /* Shaping new text is the slow part of a layout, and every design in a new font shapes the same words again. In turns
+     (the gallery) a layout may shape for about 8 ms, then it stops and starts over in the next turn: everything measured
+     so far is remembered, so it runs quickly to where it was. */
+  var budget = null, PAUSE = { pause: true };
+  function inSlices(turn, fn) {
+    var tries = 0;
+    return (function go() {
+      return turn().then(function () {
+        budget = ++tries > 90 ? null : 8;
+        try { return fn(); } catch (e) { if (e !== PAUSE) throw e; return PAUSE; } finally { budget = null; }
+      }).then(function (r) { return r === PAUSE ? go() : r; });
+    })();
   }
   /* split text into runs per face of the chain (first face that has the glyph) */
   function runs(chain, s) {
+    var parts = chain.side ? LE.pdfText.cut(chain, String(s), covers) : null;
+    if (parts) return parts.reduce(function (a, p) { return a.concat(p.side ? [{ s: p.s, f: chain.side }] : plainRuns(chain, p.s)); }, []);
+    return plainRuns(chain, s);
+  }
+  /* what letter spacing adds after a run; letters that join are never pulled apart */
+  function spread(r, ls) { return r.f.side ? 0 : ls * Array.from(r.s).length; }
+  function plainRuns(chain, s) {
     var out = [], cur = null, buf = '';
     var arr = Array.from(String(s));
     for (var i = 0; i < arr.length; i++) {
@@ -336,10 +417,16 @@
       if (design.c.band && design.c.band.toUpperCase() === design.c.accent.toUpperCase()) { res.band = acc; res.bandInk = inkOn(acc); res.bandMuted = mix(acc, res.bandInk, 0.7); }
       res.soft = mix(acc, '#FFFFFF', 0.92);
     }
+    if (design.modern) { res.band = res.band || acc; res.bandInk = inkOn(res.band); }
     res.accentInk = c.accentInk && !custom ? c.accentInk : inkOn(acc);
     /* accent as text must stay readable on the page */
     var page = res.paper || '#FFFFFF';
     res.accentText = contrast(acc, page) >= 3 ? acc : res.ink;
+    if (design.modern && contrast(acc, page) >= 2) { /* small labels: a deeper shade of the same colour until it reads */
+      var deep = acc;
+      for (var i = 0; i < 20 && Math.min(contrast(deep, page), contrast(deep, res.soft)) < 4.6; i++) deep = mix(deep, '#000000', 0.06);
+      res.accentText = deep;
+    }
     if (doc.printSafe) res.paper = null;
     return res;
   }
@@ -367,9 +454,24 @@
     this.y = 0;
     this.bs = design.body || 8.6;
     this.warnings = [];
+    /* modern layouts (le-docs-modern.js): their own columns, a reserved foot, and spacing that opens up or tightens so
+       a short document fills its page and a long one does not spill three lines onto a second (see layout()) */
+    this.room = this.opts.room || 1;
+    this.reserve = 0;
+    this.X = LAYOUTS[design.layout] || null;
+    if (this.X) {
+      if (this.room < 1) this.bs = Math.max(7.2, this.bs * (0.45 + 0.55 * this.room));
+      else this.bs *= 1 + (this.room - 1) * 0.12;
+      if (this.X.geo) this.X.geo(this);
+    }
     this.title = doc.kind === 'letter' ? { a: '', b: null } : D.title(doc.kind, doc.country, this.labels);
   }
   var P = Ctx.prototype;
+  /* what le-docs-modern.js registers: { geo, page, header, foot, narrow… } per layout, and table and totals styles */
+  var LAYOUTS = {}, TABLES = {}, TOTALS = {};
+  P.gap = function (v) { return v * this.room; };
+  /* the height a section label takes above its text (none when the labels hang in a left column) */
+  P.labH = function (v) { return this.ix != null ? 0 : v; };
   P.chain = function (role) { return this.fonts.roles[role] || this.fonts.roles.body; };
   P.L = function (key) { return D.label(key, { lang: this.lang, labels: this.labels }); };
   P.Ls = function (key, sep) { var l = this.L(key); return l.b ? l.a + (sep || ' / ') + l.b : l.a; };
@@ -379,19 +481,20 @@
     o = o || {};
     var size = o.size || this.bs, ls = o.ls || 0;
     s = o.caps ? String(s).toUpperCase() : String(s);
-    var w = 0, n = 0;
-    runs(this.chain(o.f || 'body'), s).forEach(function (r) { w += rawWidth(r.f, r.s) * size; n += Array.from(r.s).length; });
-    return w + ls * Math.max(0, n - 1);
+    var w = 0, end = 0;
+    runs(this.chain(o.f || 'body'), s).forEach(function (r) { w += rawWidth(r.f, r.s) * size + spread(r, ls); end = r.f.side ? 0 : ls; });
+    return w - end;
   };
-  P.newPage = function () {
+  /* fresh: the page starts its own document (the next month's rent receipt), so no "continued" line */
+  P.newPage = function (fresh) {
     this.page = { w: this.W, h: this.H, ops: [] };
     this.pages.push(this.page);
-    this.decor(this.pages.length === 1);
+    this.decor(this.pages.length === 1 || !!(fresh && this.X));
     this.y = this.M.t;
-    if (this.pages.length > 1) this.contHeader();
+    if (this.pages.length > 1 && !fresh) this.contHeader();
     return this.page;
   };
-  P.bottom = function () { return this.H - this.M.b - (this.D.footBand ? 26 : 0); };
+  P.bottom = function () { return this.H - this.M.b - (this.D.footBand ? 26 : 0) - this.reserve; };
   P.ensure = function (h) { if (this.y + h > this.bottom()) { this.newPage(); return true; } return false; };
   P.op = function (o) { if (this._deco) { o.deco = true; if (!o.box) o.box = opBox(o); } this.page.ops.push(o); return o; };
   /* a line icon (Lucide paths, le-docs-designs.js) in a size × size box with its top-left at x, y; vector stroke */
@@ -422,9 +525,9 @@
     if (!s) return 0;
     var size = o.size || this.bs, ls = o.ls || 0;
     var rs = runs(this.chain(o.f || 'body'), s);
-    var w = 0, n = 0;
-    rs.forEach(function (r) { r.w = rawWidth(r.f, r.s) * size; w += r.w; n += Array.from(r.s).length; });
-    var total = w + ls * Math.max(0, n - 1);
+    var w = 0, end = 0;
+    rs.forEach(function (r) { r.w = rawWidth(r.f, r.s) * size + spread(r, ls); w += r.w; end = r.f.side ? 0 : ls; });
+    var total = w - end;
     var sx = x;
     if (o.align === 'right') sx = x - total;
     else if (o.align === 'center') sx = x - total / 2;
@@ -433,17 +536,30 @@
     var rot = o.rot || 0, px = o.px != null ? o.px : x, py = o.py != null ? o.py : y;
     var ca = Math.cos(rot * Math.PI / 180), sa = Math.sin(rot * Math.PI / 180);
     rs.forEach(function (r) {
-      var cnt = Array.from(r.s).length;
-      var op = { t: 'text', x: cx, y: y, s: r.s, face: r.f, size: size, color: o.color || self.col.ink, ls: ls };
+      var op = { t: 'text', x: cx, y: y, s: r.s, face: r.f, size: size, color: o.color || self.col.ink, ls: r.f.side ? 0 : ls, w: r.w };
       if (rot) { var dx = cx - px, dy = y - py; op.x = px + dx * ca - dy * sa; op.y = py + dx * sa + dy * ca; op.rot = rot; }
       if (o.alpha != null && o.alpha < 1) op.alpha = o.alpha;
       if (o.wm) op.wm = true;
       self.op(op);
-      cx += r.w + ls * cnt;
+      cx += r.w;
     });
     return total;
   };
+  /* an e-mail or web address: made a little smaller first; when that is not enough it breaks after the @ or a dot, never
+     in the middle of a name */
+  var LINK = /^\S*(@\S|[a-z]\.[a-z]{2,})\S*$/i, SMALLEST = 6.8;
+  function linkParts(s) { return s.match(/[^@.]+[@.]*|[@.]+/g) || [s]; }
+  P.linkSize = function (s, o, maxW) {
+    var size = o.size || this.bs, self = this, w;
+    s = String(s == null ? '' : s).trim();
+    if (!LINK.test(s) || (w = this.width(s, o)) <= maxW) return size;
+    var floor = Math.min(size, Math.max(SMALLEST, size * 0.8)), one = size * maxW / w * 0.99;
+    if (one >= floor) return one;
+    var long = Math.max.apply(null, linkParts(s).map(function (p) { return self.width(p, o); }));
+    return Math.max(Math.min(size, 5.6), Math.min(size, size * maxW / long * 0.99));
+  };
   /* wrap text into lines that fit maxW (words, then characters for long words and CJK) */
+  function letters(ctx, s) { return ctx.fonts.lost != null ? LE.pdfText.clusters(s) : Array.from(s); } /* never between a letter and its marks */
   P.wrap = function (s, o, maxW) {
     var self = this, out = [];
     String(s == null ? '' : s).split(/\r?\n/).forEach(function (para) {
@@ -454,9 +570,15 @@
         var test = line + tok;
         if (!line || self.width(test.replace(/\s+$/, ''), o) <= maxW) { line = test; }
         else { out.push(line.replace(/\s+$/, '')); line = tok.replace(/^\s+/, ''); }
-        while (line && self.width(line.replace(/\s+$/, ''), o) > maxW && Array.from(line).length > 1) {
-          var arr = Array.from(line), cut = arr.length - 1;
+        while (line && self.width(line.replace(/\s+$/, ''), o) > maxW && letters(self, line).length > 1) {
+          var arr = letters(self, line), cut = arr.length - 1;
           while (cut > 1 && self.width(arr.slice(0, cut).join(''), o) > maxW) cut--;
+          if (LINK.test(line.trim())) {
+            var done = 0, best = 0, at = 0;
+            linkParts(line).forEach(function (q) { done += Array.from(q).length; if (done <= cut) { best = done; if (/@$/.test(q)) at = done; } });
+            if (at && self.width(arr.slice(at).join('').trim(), o) <= maxW) best = at; /* the whole domain on the next line */
+            if (best) cut = best;
+          }
           out.push(arr.slice(0, cut).join('')); line = arr.slice(cut).join('');
         }
       });
@@ -467,12 +589,13 @@
   /* paragraph: returns the height used; lh is the line height factor */
   P.para = function (x, y, s, o, maxW, lh) {
     o = o || {};
-    var size = o.size || this.bs, step = size * (lh || 1.42), self = this;
+    var size = this.linkSize(s, o, maxW), step = size * (lh || 1.42), self = this;
+    if (size !== (o.size || this.bs)) o = Object.assign({}, o, { size: size });
     var lines = this.wrap(s, o, maxW);
     lines.forEach(function (l, i) { if (l) self.text(o.align === 'right' ? x + maxW : o.align === 'center' ? x + maxW / 2 : x, y + size * 0.8 + i * step, l, o); });
     return lines.length * step;
   };
-  P.paraHeight = function (s, o, maxW, lh) { var size = (o && o.size) || this.bs; return this.wrap(s, o, maxW).length * size * (lh || 1.42); };
+  P.paraHeight = function (s, o, maxW, lh) { var size = this.linkSize(s, o || {}, maxW); return this.wrap(s, Object.assign({}, o, { size: size }), maxW).length * size * (lh || 1.42); };
   P.image = function (src, x, y, w, h) { if (src) this.op({ t: 'img', src: src, x: x, y: y, w: w, h: h }); };
   /* a small label in the design's label style */
   P.lab = function (x, y, key, o) {
@@ -481,6 +604,11 @@
     var st = { f: 'label', size: o.size || L.size || 6.6, ls: L.ls || 0, caps: L.caps, color: o.color || this.col[L.color || 'accentText'] || this.col.accentText, align: o.align };
     if (L.color === 'faint') st.color = o.color || this.col.faint;
     /* designs with an icon set put a small line icon before section labels */
+    if (this.ix != null && x === this.x0 && !o.align) { /* the left index column */
+      var iw = this.x0 - this.ix - 14;
+      this.wrap(l.a, { f: st.f, size: st.size, ls: st.ls }, iw).forEach(function (ln, i) { this.text(this.ix, y + i * st.size * 1.3, ln, st); }, this);
+      return st.size;
+    }
     var icn = this.D.icons && o.icon !== false ? (o.icon || (typeof key === 'string' ? LAB_ICON[key] : null)) : null;
     if (icn && LE.docsDesigns && o.align !== 'center') {
       var isz = Math.max(7.5, st.size * 1.5);
@@ -547,7 +675,7 @@
     o = o || {};
     var col = o.col || ctx.col, yy = y;
     ctx.lab(x, yy + 6, key, { color: o.labelColor });
-    yy += 6 + 9;
+    yy += ctx.labH(6 + 9);
     var name = honor(ctx, (p && p.name) || '');
     if (name) yy += ctx.para(x, yy, name, { f: 'bold', size: ctx.bs + 1.2, color: col.ink }, w, 1.3);
     partyLines(ctx, p, which).forEach(function (l) { yy += ctx.para(x, yy, l, { size: ctx.bs, color: col.muted }, w, 1.42); });
@@ -571,7 +699,7 @@
     if (K.valid && D.isoOk(doc.valid)) rows.push(['validUntil', ctx.date(doc.valid)]);
     if (K.delivery && D.isoOk(doc.deliveryDate)) rows.push(['deliveryDate', ctx.date(doc.deliveryDate)]);
     if (doc.kind === 'credit-note' && doc.original) rows.push(['original', doc.original + (D.isoOk(doc.originalDate) ? ' · ' + ctx.date(doc.originalDate) : '')]);
-    if (doc.reference && doc.kind !== 'purchase-order' && /^(sale|delivery|packing)$/.test(K.items)) rows.push(['poNumber', doc.reference]);
+    if (doc.reference && doc.kind !== 'purchase-order' && /^(sale|delivery|packing)$/.test(K.items)) rows.push([doc.madeFrom && String(doc.reference).indexOf(doc.madeFrom) === 0 ? 'reference' : 'poNumber', doc.reference]); /* our own earlier document, or the customer's order */
     if (doc.country === 'IN' && (doc.kind === 'tax-invoice' || doc.kind === 'credit-note' || doc.kind === 'proforma' || doc.kind === 'delivery-note')) {
       var pos = (doc.tax && doc.tax.pos) || (doc.buyer && doc.buyer.state) || '';
       var st = D.IN_STATES.filter(function (x) { return x[0] === pos; })[0];
@@ -610,6 +738,7 @@
     o = o || {};
     rows = rows.slice(0, 5);
     if (!rows.length) return 0;
+    var hang = ctx.ix; ctx.ix = null; /* labels stay over their values, also in a design whose labels hang on the left */
     var n = rows.length, cw = w / n, h = 0;
     var L = ctx.D.label || {};
     rows.forEach(function (r, i) {
@@ -621,6 +750,7 @@
       var hh = ctx.para(cx, y + 11, r[1], { f: 'bold', size: ctx.bs + 0.6, color: o.valueColor || ctx.col.ink }, cw - 10, 1.3);
       h = Math.max(h, 11 + hh);
     });
+    ctx.ix = hang;
     return h + 4;
   }
 
@@ -703,6 +833,7 @@
   P.decor = function (first) {
     var c = this.col, D0 = this.D, W = this.W, H = this.H;
     if (c.paper) this.rect(0, 0, W, H, { fill: c.paper });
+    if (this.X && this.X.page) this.X.page(this, first);
     art(this, 'page', { x: 0, y: 0, w: W, h: H }, first);
     if (D0.header === 'side') { this.rect(0, 0, this.side, H, { fill: c.band }); art(this, 'side', { x: 0, y: 0, w: this.side, h: H }, first); }
     if (D0.frame === 'double') { this.rect(20, 20, W - 40, H - 40, { stroke: c.accent, sw: 0.7 }); this.rect(24, 24, W - 48, H - 48, { stroke: c.accent, sw: 0.3 }); }
@@ -864,8 +995,10 @@
   P.contHeader = function () {
     var s = this.doc.seller || {};
     var y = this.M.t;
-    this.text(this.x0, y + 9, s.name || '', { f: 'bold', size: this.bs + 0.5 });
-    this.text(this.x1, y + 9, this.title.a + (this.doc.number ? '  ' + this.doc.number : '') + ' · ' + this.L('continued').a, { size: this.bs - 0.5, color: this.col.muted, align: 'right' });
+    var no = this.title.a + (this.doc.number ? '  ' + this.doc.number : '') + ' · ' + this.L('continued').a, two = this.X && this.width(s.name || '', { f: 'bold', size: this.bs + 0.5 }) + this.width(no, { size: this.bs - 0.5 }) + 12 > this.x1 - this.x0;
+    this.text(this.x0, y + 9, two ? this.wrap(s.name || '', { f: 'bold', size: this.bs + 0.5 }, this.x1 - this.x0)[0] || '' : s.name || '', { f: 'bold', size: this.bs + 0.5 });
+    if (two) { y += 13; this.text(this.x0, y + 9, no, { size: this.bs - 0.5, color: this.col.muted }); }
+    else this.text(this.x1, y + 9, no, { size: this.bs - 0.5, color: this.col.muted, align: 'right' });
     this.hline(this.x0, this.x1, y + 18, this.col.rule, 0.5);
     this.y = y + 32;
     if (this.D.header === 'side') this.sideCont();
@@ -1083,6 +1216,7 @@
 
   /* Parties row: bill to (and ship to) on the left, meta on the right when the header did not show it */
   function partiesRow(ctx, hdr, blocks) {
+    if (hdr.parties) return; /* the header already holds them */
     var x0 = ctx.x0, x1 = ctx.x1, w = x1 - x0, y = ctx.y;
     var rows = hdr.meta ? (hdr.rest || []) : metaRows(ctx).filter(function (r) { return !(hdr.number && r[0] === 'number'); });
     var mw = rows.length ? Math.min(240, w * 0.42) : 0;
@@ -1105,9 +1239,14 @@
   /* cols: [{ key, label:{a,b}, align, flex (desc) or min }]; rows: [{ cells: { key: text }, sub: { key: text }, strong }] */
   function table(ctx, cols, rows, o) {
     o = o || {};
-    var c = ctx.col, style = o.style || ctx.D.table || 'rule', x0 = o.x0 != null ? o.x0 : ctx.x0, x1 = o.x1 != null ? o.x1 : ctx.x1, w = x1 - x0;
+    var c = ctx.col, style = o.style || ctx.D.table || 'rule';
+    /* labels in a left column: a table with many number columns takes the full width */
+    if (ctx.ix != null && o.x0 == null && cols.length > 5) o = Object.assign({}, o, { x0: ctx.ix });
+    if (TABLES[style] && !(ctx.ix != null && cols.length > 5)) return TABLES[style](ctx, cols, rows, o);
+    var x0 = o.x0 != null ? o.x0 : ctx.x0, x1 = o.x1 != null ? o.x1 : ctx.x1, w = x1 - x0;
     var size = o.size || (cols.length > 7 ? ctx.bs - 1.2 : cols.length > 5 ? ctx.bs - 0.5 : ctx.bs);
     var pad = style === 'grid' ? 5 : style === 'open' ? 6 : 7;
+    var modern = !!ctx.X, thick = style === 'thick', bare = style === 'bare', tile = style === 'tile', column = style === 'column' && !o.x0 && ctx.colW;
     var headSize = Math.max(6, size - 1.4);
     var L = ctx.D.label || {};
     var headCaps = L.caps !== false && style !== 'grid';
@@ -1121,6 +1260,7 @@
         var mw = Math.max(ctx.width(col.label.a, headSt), col.label.b ? ctx.width(col.label.b, { size: headSize - 0.4 }) : 0);
         rows.forEach(function (r) { var v = r.cells[col.key]; if (v != null && v !== '') mw = Math.max(mw, ctx.width(String(v), { f: r.strong ? 'bold' : 'body', size: size })); });
         col.w = Math.min(col.max || 140, mw + pad * 2);
+        if (column && col === cols[cols.length - 1]) col.w = ctx.colW;
         fixed += col.w;
       });
     }
@@ -1137,6 +1277,7 @@
       /* too many numbers: squeeze the fixed columns */
       var k = (w * 0.7) / fixed;
       cols.forEach(function (col) { if (!col.flex) col.w *= k; });
+      if (column) cols[cols.length - 1].w = ctx.colW;
       flexW = w * 0.3;
     }
     flexCols.forEach(function (col) { col.w = flexW / flexCols.length; });
@@ -1144,19 +1285,32 @@
     cols.forEach(function (col) { xs.push(xx); xx += col.w; });
     var bilingual = cols.some(function (col) { return col.label.b; });
     var headH = (bilingual ? headSize * 2.6 : headSize * 1.5) + pad * 1.6;
+    /* 'tile': the rows sit on a white card, one card per page */
+    var seg = null;
+    function openTile() { if (tile) seg = { page: ctx.page, at: ctx.page.ops.length, y: ctx.y }; }
+    function closeTile(pad2) {
+      if (!seg) return;
+      seg.page.ops.splice(seg.at, 0, { t: 'rect', x: x0 - 14, y: seg.y - 6, w: w + 28, h: seg.end - seg.y + 6 + (pad2 || 6), fill: c.tile || '#FFFFFF', stroke: c.paper ? null : c.rule, sw: 0.6, r: ctx.D.radius || 0 });
+      seg = null;
+    }
     function drawHead() {
+      openTile();
       var y = ctx.y;
       var fill = style === 'fill' ? (c.head || c.accent) : style === 'soft' || style === 'grid' ? c.soft : null;
       var ink = style === 'fill' ? (c.headInk || c.accentInk) : style === 'grid' ? c.ink : (L.color === 'faint' ? c.faint : c.accentText);
       if (fill) ctx.rect(x0, y, w, headH, { fill: fill, r: style === 'soft' && ctx.D.radius ? Math.min(4, ctx.D.radius) : 0 });
       if (style === 'grid') ctx.rect(x0, y, w, headH, { stroke: c.rule, sw: 0.6 });
       cols.forEach(function (col, i) {
+        if (column && i === cols.length - 1) return;
         var ax = col.align === 'right' ? xs[i] + col.w - pad : col.align === 'center' ? xs[i] + col.w / 2 : xs[i] + pad;
         var by = y + pad * 0.8 + headSize * 0.95;
         ctx.text(ax, by, col.label.a, Object.assign({ color: ink, align: col.align }, headSt));
         if (col.label.b) ctx.text(ax, by + headSize * 1.25, col.label.b, { size: headSize - 0.4, color: style === 'fill' ? mix(ink, fill, 0.35) : c.faint, align: col.align });
         if (style === 'grid' && i > 0) ctx.vline(xs[i], y, y + headH, c.rule, 0.6);
       });
+      if (column) ctx.text(x1 - pad, y + pad * 0.8 + headSize * 0.95, cols[cols.length - 1].label.a, Object.assign({ color: c.bandInk, align: 'right' }, headSt));
+      if (thick) { ctx.rect(x0, y - 2.4, w, 2.4, { fill: c.ink }); ctx.hline(x0, x1, y + headH, c.ink, 0.6); }
+      if (bare || tile || (style === 'column')) ctx.hline(x0, column ? x1 - ctx.colW : x1, y + headH, c.rule, 0.7);
       if (style === 'rule' || style === 'open') ctx.hline(x0, x1, y + headH, style === 'open' ? c.ink : (ctx.D.thinRules ? c.rule : c.ink), style === 'open' ? 0.5 : 0.8);
       ctx.y = y + headH;
     }
@@ -1171,24 +1325,31 @@
         return { main: main, sub: sub };
       });
       var nLines = Math.max.apply(null, cellLines.map(function (cl) { return cl.main.length + cl.sub.length * 0.92; }).concat([1]));
-      var rh = nLines * lh + pad * (style === 'open' ? 1.55 : 1.4);
-      if (ctx.ensure(rh)) drawHead();
+      var rp = modern ? Math.max(3, pad * 1.5 * ctx.room) : 0; /* row padding, above and below together */
+      var rh = nLines * lh + (modern ? rp : pad * (style === 'open' ? 1.55 : 1.4));
+      if (ctx.y + rh > ctx.bottom()) { closeTile(); ctx.newPage(); drawHead(); }
       var y = ctx.y;
       if (style === 'zebra' && ri % 2 === 1) ctx.rect(x0, y, w, rh, { fill: c.soft });
       if (r.fill) ctx.rect(x0, y, w, rh, { fill: r.fill });
       cols.forEach(function (col, i) {
         var cl = cellLines[i];
         var ax = col.align === 'right' ? xs[i] + col.w - pad : col.align === 'center' ? xs[i] + col.w / 2 : xs[i] + pad;
-        var ty = y + pad * (style === 'open' ? 0.95 : 0.75) + size * 0.95;
-        cl.main.forEach(function (ln, k) { ctx.text(ax, ty + k * lh, ln, { f: r.strong || (col.strong && ln) ? 'bold' : 'body', size: size, color: col.muted ? c.muted : c.ink, align: col.align }); });
+        var ty = y + (modern ? rp * 0.5 + size * 1.02 : pad * (style === 'open' ? 0.95 : 0.75) + size * 0.95), inBand = column && i === cols.length - 1;
+        cl.main.forEach(function (ln, k) { ctx.text(ax, ty + k * lh, ln, { f: r.strong || (col.strong && ln) ? 'bold' : 'body', size: size, color: inBand ? c.bandInk : col.muted ? c.muted : c.ink, align: col.align }); });
         cl.sub.forEach(function (ln, k) { ctx.text(ax, ty + (cl.main.length + k * 0.92) * lh - lh * 0.08, ln, { size: size - 1, color: c.muted, align: col.align }); });
         if (style === 'grid' && i > 0) ctx.vline(xs[i], y, y + rh, c.rule, 0.6);
       });
       if (style === 'grid') { ctx.vline(x0, y, y + rh, c.rule, 0.6); ctx.vline(x1, y, y + rh, c.rule, 0.6); ctx.hline(x0, x1, y + rh, c.rule, 0.6); }
       else if (style === 'rule' || style === 'soft' || style === 'fill') ctx.hline(x0, x1, y + rh, c.rule, 0.5);
       else if (style === 'open') ctx.hline(x0, x1, y + rh, c.rule, 0.35);
+      else if (style === 'column') ctx.hline(x0, column ? x1 - ctx.colW : x1, y + rh, c.rule, 0.5);
+      else if ((bare || tile) && ri < rows.length - 1) ctx.hline(x0, x1, y + rh, c.rule, 0.5);
+      else if (thick && ri === rows.length - 1) ctx.hline(x0, x1, y + rh, c.ink, 1.2);
       ctx.y = y + rh;
+      if (seg) seg.end = ctx.y;
     });
+    closeTile(4);
+    if (tile) ctx.y += 8;
     ctx.y += o.after == null ? 14 : o.after;
     return { xs: xs, cols: cols };
   }
@@ -1197,6 +1358,7 @@
   function totalsBlock(ctx, rows, o) {
     o = o || {};
     var c = ctx.col, D0 = ctx.D, style = o.style || D0.totals || 'stack';
+    if (TOTALS[style]) return TOTALS[style](ctx, rows, o);
     var w = o.w || Math.min(270, (ctx.x1 - ctx.x0) * 0.5), x1 = ctx.x1, x0 = x1 - w;
     var step = ctx.bs * 1.75;
     var grand = rows.filter(function (r) { return r.grand; })[0];
@@ -1262,7 +1424,7 @@
     var lines = ctx.wrap(text, st, w);
     var lh = st.size * 1.45;
     ctx.ensure(Math.min(18 + lines.length * lh, 120));
-    if (key) { ctx.lab(x0, ctx.y + 6, key); ctx.y += 13; }
+    if (key) { ctx.lab(x0, ctx.y + 6, key); ctx.y += ctx.labH(13); }
     var self = ctx;
     lines.forEach(function (ln) {
       if (ctx.y + lh > ctx.bottom()) ctx.newPage();
@@ -1323,9 +1485,9 @@
     ctx.pages.forEach(function (pg, i) {
       ctx.page = pg;
       var y = ctx.H - (D0.footBand ? 12 : 30);
-      var ink = D0.footBand ? c.bandInk : c.faint;
+      var ink = pg.footInk || (D0.footBand ? c.bandInk : c.faint);
       var pn = n > 1 ? ctx.L('page').a + ' ' + (i + 1) + ' ' + ctx.L('of').a + ' ' + n : '';
-      var x0 = ctx.x0, x1 = ctx.x1;
+      var x0 = ctx.fx0 != null ? ctx.fx0 : ctx.x0, x1 = ctx.fx1 != null ? ctx.fx1 : ctx.x1;
       if (foot) {
         var lines = ctx.wrap(foot, { size: 6.6 }, x1 - x0 - (pn ? 70 : 0));
         lines.slice(-3).reverse().forEach(function (ln, k) { ctx.text(x0, y - k * 8.6, ln, { size: 6.6, color: ink }); });
@@ -1338,14 +1500,28 @@
      Bodies per kind
      ===================================================================== */
 
+  /* who the document is for: [[label key, party, 'buyer' | 'ship']], the same for the body and for a header that shows them */
+  function partyBlocks(doc) {
+    var k = doc.kind, items = (D.KINDS[k] || {}).items, ship = doc.shipTo || {}, hasShip = !!(ship.name || ship.address);
+    if (items === 'delivery' || items === 'packing') return [['consignee', doc.buyer, 'buyer']].concat(hasShip ? [['deliverTo', ship, 'ship']] : []);
+    if (items === 'statement') return [['customer', doc.buyer, 'buyer']];
+    if (items !== 'sale') return [];
+    var blocks = [[k === 'quote' || k === 'estimate' ? 'preparedFor' : k === 'receipt' ? 'receivedFrom' : k === 'credit-note' ? 'creditTo' : k === 'purchase-order' ? 'vendor' : 'billTo', doc.buyer, 'buyer']];
+    if (k === 'purchase-order') blocks.push(['deliverTo', hasShip ? ship : doc.seller, 'ship']);
+    else if (hasShip) blocks.push(['shipTo', ship, 'ship']);
+    return blocks;
+  }
+  /* the payment code of this document, or null; worked out once per layout */
+  function payOf(ctx) {
+    if (ctx._pay !== undefined) return ctx._pay;
+    var doc = ctx.doc, pay = LE.docsPay && LE.qr && global.qrcode ? LE.docsPay.payload(doc, D.totals(doc)) : null;
+    if (doc.payQr && doc.payQr.on && LE.docsPay && LE.docsPay.offered(doc) && !(pay && pay.text)) ctx.warnings.push({ id: 'pay', text: pay && pay.problems.length ? 'Payment code left out: ' + pay.problems[0].text : 'The payment code could not be made on this device.' });
+    return (ctx._pay = pay && pay.text ? pay : null);
+  }
+
   function saleBody(ctx, hdr) {
     var doc = ctx.doc, c = ctx.col, k = doc.kind, cc = doc.country, t = D.totals(doc);
-    var buyerKey = k === 'quote' || k === 'estimate' ? 'preparedFor' : k === 'receipt' ? 'receivedFrom' : k === 'credit-note' ? 'creditTo' : k === 'purchase-order' ? 'vendor' : 'billTo';
-    var blocks = [[buyerKey, doc.buyer, 'buyer']];
-    var ship = doc.shipTo || {};
-    if (k === 'purchase-order') blocks.push(['deliverTo', ship.name || ship.address ? ship : doc.seller, 'ship']);
-    else if (ship.name || ship.address) blocks.push(['shipTo', ship, 'ship']);
-    partiesRow(ctx, hdr, blocks);
+    partiesRow(ctx, hdr, partyBlocks(doc));
     if (k === 'credit-note' && doc.reason) noteBlock(ctx, 'reason', doc.reason, { color: c.ink, after: 8 });
 
     var isIN = cc === 'IN' && t.scheme === 'gst-in' && (k === 'tax-invoice' || k === 'credit-note' || k === 'proforma');
@@ -1431,22 +1607,21 @@
     var leftNotes = function (x, y, w) {
       var yy = y;
       if (wordsText || cnText) {
-        ctx.lab(x, yy + 6, 'inWords'); yy += 13;
+        ctx.lab(x, yy + 6, 'inWords'); yy += ctx.labH(13);
         if (cnText) yy += ctx.para(x, yy, cnText, { f: 'bold', size: ctx.bs }, w, 1.4);
         if (wordsText) yy += ctx.para(x, yy, wordsText, { f: cnText ? 'body' : 'bold', size: ctx.bs - (cnText ? 0.6 : 0), color: cnText ? c.muted : c.ink }, w, 1.4);
         yy += 10;
       }
-      if (pay) { yy += 2; yy += payBlock(ctx, x, yy, Math.min(w, 320), pay, doc.payment); }
-      else if (doc.payment) {
-        ctx.lab(x, yy + 6, 'payment'); yy += 13;
-        yy += ctx.para(x, yy, doc.payment, { size: ctx.bs - 0.3, color: c.muted }, w, 1.45);
+      if (pay && !hdr.payTop) { yy += 2; yy += payBlock(ctx, x, yy, Math.min(w, 320), pay, doc.payment); }
+      else if (doc.payment || pay) {
+        ctx.lab(x, yy + 6, 'payment'); yy += ctx.labH(13);
+        yy += ctx.para(x, yy, pay ? payLines(pay, doc.payment) : doc.payment, { size: ctx.bs - 0.3, color: c.muted }, w, 1.45);
+        if (pay && pay.method === 'pix') { ctx.text(x, yy + 10, 'Pix copia e cola', { f: 'label', size: 6.2, color: c.muted }); yy += 13; yy += ctx.para(x, yy, pay.text, { size: 5.6, color: c.muted }, w, 1.3); }
       }
       ctx.leftY = yy;
     };
-    var pay = LE.docsPay && LE.qr && global.qrcode ? LE.docsPay.payload(doc, t) : null;
-    if (doc.payQr && doc.payQr.on && LE.docsPay && LE.docsPay.offered(doc) && !(pay && pay.text)) ctx.warnings.push({ id: 'pay', text: pay && pay.problems.length ? 'Payment code left out: ' + pay.problems[0].text : 'The payment code could not be made on this device.' });
-    if (pay && !pay.text) pay = null;
-    if (pay) {
+    var pay = payOf(ctx);
+    if (pay && !hdr.payTop) {
       /* keep the whole left column (words, payment text, code) on the page with the totals */
       var lw0 = ctx.x1 - Math.min(270, (ctx.x1 - ctx.x0) * 0.5) - ctx.x0 - 26;
       var est = (wordsText ? 13 + ctx.paraHeight(wordsText, { f: 'bold' }, lw0, 1.4) + 10 : 0) + payHeight(ctx, Math.min(lw0, 320), pay, doc.payment);
@@ -1454,7 +1629,7 @@
     }
     ctx.leftY = 0;
     var p0t = ctx.page;
-    totalsBlock(ctx, tr, { left: leftNotes });
+    totalsBlock(ctx, tr, { left: wordsText || cnText || doc.payment || pay ? leftNotes : null, t: t });
     if (doc.stamp && STAMPS[doc.stamp]) stampMark(ctx, ctx.page === p0t ? ctx.leftY : 0);
     ctx.y = Math.max(ctx.y, ctx.leftY + 12);
 
@@ -1464,8 +1639,8 @@
       var sw0 = 170, nr = D.hsnSummary(doc, t).length + 2;
       ctx.ensure(Math.max(110, nr * ctx.bs * 2.2 + 30));
       var y0 = ctx.y, p0 = ctx.page;
-      hsnTable(ctx, t, ctx.x1 - sw0 - 28);
-      if (ctx.page === p0) { var yh = ctx.y; ctx.y = y0 + 4; signBlock(ctx, { w: sw0, x: ctx.x1 - sw0 }); ctx.y = Math.max(ctx.y, yh); signDone = true; }
+      hsnTable(ctx, t, ctx.narrow ? ctx.x1 : ctx.x1 - sw0 - 28);
+      if (ctx.page === p0 && !ctx.narrow) { var yh = ctx.y; ctx.y = y0 + 4; signBlock(ctx, { w: sw0, x: ctx.x1 - sw0 }); ctx.y = Math.max(ctx.y, yh); signDone = true; }
     }
     if (cc === 'JP' && t.scheme === 'rate' && t.groups.length) jpSummary(ctx, t, reducedAny);
 
@@ -1530,6 +1705,7 @@
     blocks = blocks.filter(function (b) { return String(b[1] || '').trim(); });
     if (!needSign) { blocks.forEach(function (b) { noteBlock(ctx, b[0], b[1]); }); return; }
     var w = ctx.x1 - ctx.x0, sw = 190, lw = w - sw - 36;
+    if (ctx.narrow) { blocks.forEach(function (b) { noteBlock(ctx, b[0], b[1]); }); signBlock(ctx, { x: ctx.x0, w: Math.min(190, w) }); return; }
     var est = blocks.reduce(function (a, b) { return a + 14 + ctx.paraHeight(b[1], { size: ctx.bs - 0.3 }, lw, 1.45) + 12; }, 0);
     ctx.ensure(Math.max(100, Math.min(est, 200)));
     var y0 = ctx.y, p0 = ctx.page;
@@ -1562,8 +1738,8 @@
     else { tot.a1 = ctx.money(rows.reduce(function (a, r) { return a + (r.taxes.CGST || 0); }, 0), { plain: true }); tot.a2 = ctx.money(rows.reduce(function (a, r) { return a + (r.taxes[sg2] || 0); }, 0), { plain: true }); }
     body.push({ cells: tot, strong: true });
     ctx.ensure(60);
-    ctx.lab(ctx.x0, ctx.y + 6, 'taxSummary'); ctx.y += 12;
-    table(ctx, cols, body, { style: ctx.D.table === 'grid' ? 'grid' : 'rule', size: ctx.bs - 1.6, x1: xEnd || ctx.x1, after: 8 });
+    ctx.lab(ctx.x0, ctx.y + 6, 'taxSummary'); ctx.y += ctx.labH(12);
+    table(ctx, cols, body, { style: ctx.narrow && (cols.length > 5 || ctx.x1 - ctx.x0 < 300) ? 'stack' : ctx.D.table === 'grid' ? 'grid' : ctx.X ? 'bare' : 'rule', small: true, size: ctx.bs - (ctx.ix != null ? 2.2 : 1.6), x0: ctx.x0, x1: xEnd || ctx.x1, after: 8 });
   }
   function jpSummary(ctx, t, reducedAny) {
     var doc = ctx.doc, st = D.styleOf(doc);
@@ -1572,14 +1748,14 @@
       return { cells: { r: D.formatRate(g.rate, st) + ' ' + (ctx.labels !== 'en' && ctx.fonts.cjk !== 'missing' ? '対象' : 'taxable') + (g.reduced ? ' ※' : ''), b: ctx.money(t.inclusive ? g.gross : g.base), x: ctx.money(g.amount) } };
     });
     ctx.ensure(50);
-    ctx.lab(ctx.x0, ctx.y + 6, 'taxSummary'); ctx.y += 12;
-    table(ctx, cols, rows, { x1: ctx.x0 + (ctx.x1 - ctx.x0) * 0.62, size: ctx.bs - 0.4 });
+    ctx.lab(ctx.x0, ctx.y + 6, 'taxSummary'); ctx.y += ctx.labH(12);
+    table(ctx, cols, rows, { style: ctx.X ? 'bare' : undefined, small: true, x1: ctx.x0 + (ctx.x1 - ctx.x0) * (ctx.narrow ? 1 : 0.62), size: ctx.bs - 0.4 });
     void reducedAny;
   }
 
   function deliveryBody(ctx, hdr) {
     var doc = ctx.doc, c = ctx.col, st = D.styleOf(doc), IN = doc.country === 'IN';
-    partiesRow(ctx, hdr, [['consignee', doc.buyer, 'buyer']].concat(doc.shipTo && (doc.shipTo.name || doc.shipTo.address) ? [['deliverTo', doc.shipTo, 'ship']] : []));
+    partiesRow(ctx, hdr, partyBlocks(doc));
     var info = [];
     if (doc.ship && doc.ship.carrier) info.push(['carrier', doc.ship.carrier]);
     if (doc.ship && doc.ship.vehicle) info.push(['Vehicle no.', doc.ship.vehicle]);
@@ -1609,7 +1785,7 @@
 
   function packingBody(ctx, hdr) {
     var doc = ctx.doc, st = D.styleOf(doc), pt = D.packingTotals(doc);
-    partiesRow(ctx, hdr, [['consignee', doc.buyer, 'buyer']].concat(doc.shipTo && (doc.shipTo.name || doc.shipTo.address) ? [['deliverTo', doc.shipTo, 'ship']] : []));
+    partiesRow(ctx, hdr, partyBlocks(doc));
     var sh = doc.ship || {}, info = [];
     ['carrier', 'mode', 'from', 'to', 'incoterms'].forEach(function (k) { if (sh[k]) info.push([k === 'carrier' ? 'carrier' : { mode: 'Mode', from: 'Port of loading', to: 'Port of discharge', incoterms: 'Incoterms' }[k], sh[k]]); });
     if (info.length) ctx.y += metaStrip(ctx, ctx.x0, ctx.y, ctx.x1 - ctx.x0, info) + 14;
@@ -1625,7 +1801,7 @@
 
   function statementBody(ctx, hdr) {
     var doc = ctx.doc, c = ctx.col, s = D.statementTotals(doc);
-    partiesRow(ctx, hdr, [['customer', doc.buyer, 'buyer']]);
+    partiesRow(ctx, hdr, partyBlocks(doc));
     /* four figures */
     var figs = [['opening', s.opening], ['debit', s.debits], ['credit', s.credits], ['closing', s.closing]];
     var w = ctx.x1 - ctx.x0, cw = (w - 30) / 4, y = ctx.y;
@@ -1634,8 +1810,10 @@
     figs.forEach(function (f, i) {
       var x = ctx.x0 + i * (cw + 10), last = i === 3;
       ctx.rect(x, y, cw, 50, { fill: last ? c.accent : c.soft, r: ctx.D.radius ? 6 : 0 });
-      ctx.text(x + 12, y + 17, ctx.L(f[0]).a, { f: 'label', size: 6.4, caps: true, ls: 0.8, color: last ? c.accentInk : c.muted });
-      ctx.text(x + cw - 12, y + 38, ctx.money(f[1]), { f: 'bold', size: ctx.bs + 3, color: last ? c.accentInk : c.ink, align: 'right' });
+      var ll = ctx.L(f[0]).a, ls = { f: 'label', size: 6.4, caps: true, ls: 0.8 }, lw = ctx.width(ll, ls), k = lw > cw - 16 ? Math.max(0.72, (cw - 16) / lw) : 1;
+      ctx.text(x + (k < 1 ? 8 : 12), y + 17, ll, { f: 'label', size: 6.4 * k, caps: true, ls: 0.8 * k * k, color: last ? c.accentInk : c.muted });
+      var fs = ctx.bs + 3, fw = ctx.X ? ctx.width(ctx.money(f[1]), { f: 'bold', size: fs }) : 0;
+      ctx.text(x + cw - 12, y + 38, ctx.money(f[1]), { f: 'bold', size: fw > cw - 18 ? fs * (cw - 18) / fw : fs, color: last ? c.accentInk : c.ink, align: 'right' });
     });
     ctx.y = y + 68;
     var cols = [{ key: 'date', label: ctx.L('date'), max: 74 }, { key: 'ref', label: ctx.L('reference'), max: 84 }, { key: 'desc', label: ctx.L('description'), flex: true },
@@ -1685,7 +1863,7 @@
     void hdr;
     var nRows = Math.max((doc.earnings || []).length, (doc.deductions || []).length) + 2;
     ctx.ensure(nRows * ctx.bs * 2.4 + 30);
-    var half = (w - 24) / 2, startY = ctx.y, ytd = pt.hasYtd;
+    var slim = ctx.x1 - ctx.x0 < 320, mid = ctx.D.table === 'tile' ? 38 : 24, half = slim ? w : (w - mid) / 2, startY = ctx.y, ytd = pt.hasYtd;
     function list(x, key, rows, vals, total, totalKey) {
       var cols = [{ key: 'l', label: ctx.L(key), flex: true }, { key: 'a', label: ctx.L('amount'), align: 'right', max: 90 }];
       if (ytd) cols.push({ key: 'y', label: ctx.L('ytd'), align: 'right', max: 90 });
@@ -1696,7 +1874,8 @@
       return ctx.y;
     }
     var y1 = list(ctx.x0, 'earnings', doc.earnings || [], pt.earnings, pt.gross, 'grossPay');
-    var y2 = list(ctx.x0 + half + 24, 'deductions', doc.deductions || [], pt.deductions, pt.totalDeductions, 'totalDeductions');
+    if (slim) startY = y1;
+    var y2 = list(slim ? ctx.x0 : ctx.x0 + half + mid, 'deductions', doc.deductions || [], pt.deductions, pt.totalDeductions, 'totalDeductions');
     ctx.y = Math.max(y1, y2) + 4;
     /* net pay */
     ctx.ensure(70);
@@ -1704,7 +1883,7 @@
     ctx.rect(ctx.x0, ny, w, 52, { fill: c.accent, r: ctx.D.radius ? 8 : 0 });
     ctx.text(ctx.x0 + 16, ny + 22, ctx.Ls('netPay'), { f: 'bold', size: ctx.bs + 2, color: c.accentInk });
     var words = D.amountWords(pt.net, doc.currency, doc.country === 'IN' ? 'indian' : 'intl');
-    ctx.text(ctx.x0 + 16, ny + 38, ctx.width(words, { size: ctx.bs - 1 }) < w * 0.6 ? words : '', { size: ctx.bs - 1, color: mix(c.accentInk, c.accent, 0.2) });
+    ctx.text(ctx.x0 + 16, ny + 38, ctx.width(words, { size: ctx.bs - 1 }) < w * 0.6 ? words : '', { size: ctx.bs - 1, color: ctx.X ? c.accentInk : mix(c.accentInk, c.accent, 0.2) });
     ctx.text(ctx.x1 - 16, ny + 33, ctx.money(pt.net), { f: 'display', size: 20, color: c.accentInk, align: 'right' });
     ctx.y = ny + 70;
     if (doc.notes) noteBlock(ctx, 'notes', doc.notes);
@@ -1749,6 +1928,8 @@
   }
 
   /* Rent receipts: one per month, each on its own page (an HRA claim wants one receipt a month) */
+  /* what one rent receipt is for: the monthly rent, or three of them */
+  function rentAmount(doc) { var r = doc.rent || {}, v = D.parseAmount(r.amount, 2, '.'); return isNaN(v) ? 0 : v * (r.period === 'quarterly' ? 3 : 1); }
   function rentPages(ctx) {
     var doc = ctx.doc, r = doc.rent || {}, c = ctx.col;
     /* period 'quarterly': one receipt per three months (amount × 3); payDay: each receipt is dated that day of its last month */
@@ -1756,16 +1937,16 @@
     var n = Math.max(1, Math.min(12, parseInt(r.months, 10) || 1));
     if (per === 3) n = Math.max(1, Math.ceil(n / 3));
     var start = /^\d{4}-\d{2}$/.test(r.from || '') ? r.from : D.isoToday().slice(0, 7);
-    var amt = D.parseAmount(r.amount, 2, '.'); if (isNaN(amt)) amt = 0;
-    amt *= per;
+    var amt = rentAmount(doc);
     var payDay = Math.max(0, Math.min(28, parseInt(r.payDay, 10) || 0));
     var isoAt = function (k, day) { var y0 = Number(start.slice(0, 4)), m0 = Number(start.slice(5, 7)) - 1 + k; return (y0 + Math.floor(m0 / 12)) + '-' + ('0' + (m0 % 12 + 1)).slice(-2) + '-' + ('0' + (day || 1)).slice(-2); };
     for (var i = 0; i < n; i++) {
       var iso = isoAt(i * per);
-      if (i > 0) ctx.newPage();
-      (HEADERS[ctx.D.header] || HEADERS.letter)(ctx);
+      if (i > 0) ctx.newPage(true);
       var month = D.monthName(iso, 'IN');
       if (per === 3) month = D.monthName(iso, 'IN') + ' – ' + D.monthName(isoAt(i * 3 + 2), 'IN');
+      ctx.rentMonth = month;   /* a design may show it in its header */
+      (HEADERS[ctx.D.header] || HEADERS.letter)(ctx);
       var no = doc.number ? (n > 1 ? doc.number + '/' + (i + 1) : doc.number) : '';
       var w = ctx.x1 - ctx.x0, y = ctx.y;
       ctx.rect(ctx.x0, y, w, 64, { fill: c.soft, r: ctx.D.radius ? 8 : 0 });
@@ -1790,6 +1971,7 @@
       signBlock(ctx, { forLine: false, label: 'Landlord’s signature' });
       ctx.y = Math.max(ctx.y, sy + 90);
       noteBlock(ctx, null, 'For an HRA claim keep one receipt per month. The landlord’s PAN is needed when the rent is more than ₹1,00,000 a year.', { size: ctx.bs - 1.2, color: c.faint });
+      if (ctx.X && ctx.X.foot && i < n - 1) ctx.X.foot(ctx); /* every receipt is a document of its own; build() does the last */
     }
   }
 
@@ -1890,8 +2072,8 @@
   /* The premium designs (shapes, icons, photos, gradient bands) live in le-docs-designs.js, loaded once on demand. */
   var desJob = null;
   function designsReady() {
-    if (LE.docsDesigns) return Promise.resolve(LE.docsDesigns);
-    if (!desJob) desJob = lazy('assets/js/le-docs-designs.js').then(function () { return LE.docsDesigns || null; }, function () { desJob = null; return null; });
+    if (LE.docsDesigns && LE.docsModern) return Promise.resolve(LE.docsDesigns);
+    if (!desJob) desJob = lazy('assets/js/le-docs-designs.js').then(function () { return lazy('assets/js/le-docs-modern.js'); }).then(function () { return LE.docsDesigns || null; }, function () { desJob = null; return LE.docsDesigns || null; });
     return desJob;
   }
   /* le-docs-designs.js adds its designs here: [{ id, name, group, … }]; existing ids are upgraded in place */
@@ -1916,10 +2098,29 @@
     }).then(function (m) {
       media = m || {};
       return prepareFonts(des, doc, docText(doc));
-    }).then(function (fonts) {
-      var ctx = new Ctx(doc, des, fonts, opts);
+    }).then(function (fonts) { return opts.turn ? warmFaces(fonts, opts.turn) : fonts; }).then(function (fonts) {
+      var turn = opts.turn || function () { return new Promise(function (ok) { setTimeout(ok, 0); }); };
+      if (!LAYOUTS[des.layout]) return opts.turn ? inSlices(turn, function () { return build(doc, des, fonts, opts, media); }) : build(doc, des, fonts, opts, media);
+      /* modern layouts: a short document gets more air, a slightly long one tightens to stay on one page. Each try is a
+         slice of its own, so the page stays smooth. */
+      var at = function (r) { var run = function () { return build(doc, des, fonts, Object.assign({}, opts, { room: r }), media); }; return opts.turn ? inSlices(turn, run) : turn().then(run); };
+      return at(1).then(function (one) {
+        if (one.used === 1) return at(1.25).then(function (two) {
+          if (two.used > 1) return one;
+          var per = (two.end - one.end) / 0.25, room = per > 1 ? Math.min(2.2, 1 + (one.room - 10) / per) : 1;
+          if (room <= 1.3) return two;
+          return at(room).then(function (x) { return x.used === 1 ? x : at(1 + (room - 1) * 0.75).then(function (y) { return y.used === 1 ? y : two; }); });
+        });
+        var list = one.used <= 6 ? [0.86, 0.72, 0.6].slice(0, one.used > 3 ? 2 : 3) : [];
+        return (function next(i) { return i >= list.length ? one : at(list[i]).then(function (x) { return x.used < one.used ? x : next(i + 1); }); })(0);
+      });
+    });
+  }
+  function build(doc, des, fonts, opts, media) {
+      var ctx = new Ctx(doc, des, fonts, opts), used = 0;
       ctx.media = media;
       if (fonts.cjk === 'missing') ctx.warnings.push({ id: 'cjk', text: (ctx.lang === 'ja' ? 'Japanese' : 'Chinese') + ' text needs a font that is not on this copy of JustEdit, so labels are in English and other ' + (ctx.lang === 'ja' ? 'Japanese' : 'Chinese') + ' text may not show.' });
+      if (fonts.lost) ctx.warnings.push({ id: 'letters', text: 'Some letters are in no font on this device, so they show as boxes. Connect to the internet once and open this again to get the font.' });
       if (fonts.std) ctx.warnings.push({ id: 'fonts', text: 'The design’s fonts did not load, so a standard font is used.' });
       ctx.newPage();
       var K = D.KINDS[doc.kind] || D.KINDS.invoice;
@@ -1935,19 +2136,21 @@
         else if (K.items === 'time') timeBody(ctx, hdr);
         else letterBody(ctx, hdr);
       }
+      used = ctx.pages.length;
+      var end = ctx.y, left = ctx.bottom() - ctx.y; /* where the content stops, and what is free under it */
+      if (ctx.X && ctx.X.foot) ctx.X.foot(ctx);
       /* India's delivery challan: three copies */
       if (doc.kind === 'delivery-note' && doc.country === 'IN' && doc.copies !== false && ctx.pages.length <= 2 && !opts.single) {
         var base = ctx.pages.slice();
         ['Original for consignee', 'Duplicate for transporter', 'Triplicate for consignor'].forEach(function (lab, i) {
-          var set = i === 0 ? base : base.map(function (p) { return { w: p.w, h: p.h, ops: p.ops.slice() }; });
+          var set = i === 0 ? base : base.map(function (p) { return { w: p.w, h: p.h, ops: p.ops.slice(), footInk: p.footInk }; });
           set.forEach(function (p) { p.copy = lab; });
           if (i) set.forEach(function (p) { ctx.pages.push(p); });
         });
-        ctx.pages.forEach(function (p) { ctx.page = p; ctx.text(ctx.x1, 16, p.copy.toUpperCase(), { f: 'label', size: 6.4, ls: 1.2, color: ctx.col.faint, align: 'right' }); });
+        ctx.pages.forEach(function (p) { ctx.page = p; ctx.text(ctx.X && ctx.fx1 != null ? ctx.fx1 : ctx.x1, ctx.X ? ctx.H - 12 : 16, p.copy.toUpperCase(), { f: 'label', size: 6.4, ls: 1.2, color: p.footInk || ctx.col.faint, align: 'right' }); });
       }
       footers(ctx);
-      return { pages: ctx.pages, warnings: ctx.warnings, fonts: fonts, W: ctx.W, H: ctx.H, design: des.id, doc: doc };
-    });
+      return { pages: ctx.pages, warnings: ctx.warnings, fonts: fonts, W: ctx.W, H: ctx.H, design: des.id, doc: doc, used: used, end: end, room: left };
   }
 
   /* =====================================================================
@@ -1984,7 +2187,7 @@
       } else if (op.t === 'text') {
         var f = op.face || {};
         var fam = f.css || ("'" + f.family + "'");
-        out.push('<text x="' + svgNum(op.x) + '" y="' + svgNum(op.y) + '" font-family="' + esc(fam) + '" font-weight="' + (f.weight || 400) + '" font-size="' + svgNum(op.size) + '" fill="' + op.color + '"' + (op.ls ? ' letter-spacing="' + svgNum(op.ls) + '"' : '') + (op.rot ? ' transform="rotate(' + svgNum(op.rot) + ' ' + svgNum(op.x) + ' ' + svgNum(op.y) + ')"' : '') + al + ' xml:space="preserve">' + esc(op.s) + '</text>');
+        out.push('<text x="' + svgNum(op.x) + '" y="' + svgNum(op.y) + '" font-family="' + esc(fam) + '" font-weight="' + (f.weight || 400) + '" font-size="' + svgNum(op.size) + '" fill="' + op.color + '"' + (op.ls ? ' letter-spacing="' + svgNum(op.ls) + '"' : '') + (f.side ? ' style="font-kerning:auto"' + (LE.pdfText.startsRtl(op.s) ? ' direction="rtl" text-anchor="end"' : '') : '') + (op.rot ? ' transform="rotate(' + svgNum(op.rot) + ' ' + svgNum(op.x) + ' ' + svgNum(op.y) + ')"' : '') + al + ' xml:space="preserve">' + esc(op.s) + '</text>');
       } else if (op.t === 'img') {
         out.push('<image href="' + esc(op.preview || op.src) + '" x="' + svgNum(op.x) + '" y="' + svgNum(op.y) + '" width="' + svgNum(op.w) + '" height="' + svgNum(op.h) + '" preserveAspectRatio="' + (op.fit === 'fill' ? 'none' : 'xMidYMid meet') + '"' + al + '/>');
       }
@@ -1992,11 +2195,22 @@
     out.push('</svg>');
     return out.join('');
   }
+  /* one page → a picture on a canvas, for many pages at once (le-docs-paint.js) */
+  function paint(page, cv, o) {
+    o = Object.assign({ fonts: function () { return webFonts({ pages: [page] }); } }, o);
+    return (LE.docsPaint ? Promise.resolve() : lazy('assets/js/le-docs-paint.js')).then(function () { return LE.docsPaint.paint(page, cv, o); });
+  }
+  /* What drawing many designs needs, all at once: adding a script restyles the whole page, so not one by one while it draws. */
+  function drawReady() {
+    return Promise.all([designsReady()].concat(['le-docs-paint', 'le-gradients', 'le-stock-local', 'le-docs-pay'].map(function (n) {
+      return (n === 'le-docs-paint' ? LE.docsPaint : n === 'le-gradients' ? LE.grad && LE.grad.pixels : n === 'le-stock-local' ? LE.stockLocal : LE.docsPay) ? null : lazy('assets/js/' + n + '.js').catch(function () {});
+    })));
+  }
   /* the faces a layout uses, for the browser (so the SVG draws with the same fonts) */
   function webFonts(res) {
     if (!LE.fonts || !LE.fonts.load) return Promise.resolve();
     var want = {};
-    res.pages.forEach(function (p) { p.ops.forEach(function (op) { if (op.t === 'text' && op.face && !op.face.std) { var k = op.face.family; (want[k] = want[k] || { w: {}, t: '' }); want[k].w[op.face.weight] = 1; if (want[k].t.length < 6000) want[k].t += op.s; } }); });
+    res.pages.forEach(function (p) { p.ops.forEach(function (op) { if (op.t === 'text' && op.face && !op.face.std && !op.face.side) { var k = op.face.family; (want[k] = want[k] || { w: {}, t: '' }); want[k].w[op.face.weight] = 1; if (want[k].t.length < 6000) want[k].t += op.s; } }); });
     return Promise.all(Object.keys(want).map(function (fam) {
       return Promise.resolve(LE.fonts.load(fam, { weights: Object.keys(want[fam].w).map(Number), text: want[fam].t })).catch(function () {});
     }));
@@ -2020,7 +2234,7 @@
         var fonts = new Map(), images = new Map(), jobs = [];
         res.pages.forEach(function (p) {
           p.ops.forEach(function (op) {
-            if (op.t === 'text' && op.face && !fonts.has(op.face)) {
+            if (op.t === 'text' && op.face && !op.face.side && !fonts.has(op.face)) {
               var f = op.face;
               fonts.set(f, null);
               jobs.push((f.std ? pdf.embedFont(L.StandardFonts[f.std]) : pdf.embedFont(f.bytes, { subset: true })).then(function (ef) { fonts.set(f, ef); }));
@@ -2069,6 +2283,8 @@
                 page.drawSvgPath(op.d, po);
               } else if (op.t === 'diamond') {
                 page.drawSvgPath('M' + op.cx + ' ' + (op.cy - op.r) + 'L' + (op.cx + op.r) + ' ' + op.cy + 'L' + op.cx + ' ' + (op.cy + op.r) + 'L' + (op.cx - op.r) + ' ' + op.cy + 'Z', { x: 0, y: H, color: hexRgb(L, op.fill), borderWidth: 0 });
+              } else if (op.t === 'text' && op.face && op.face.side) {
+                page.pushOperators.apply(page, LE.pdfText.pictureOps(page, op.face.stand, op.s, { x: op.x, y: H - op.y, size: op.size, color: rgb(op.color), angle: -(op.rot || 0), opacity: al == null ? 1 : al }));
               } else if (op.t === 'text') {
                 var ef = fonts.get(op.face);
                 if (!ef) return;
@@ -2115,12 +2331,17 @@
     var base = (t + ' ' + (doc.number || '') + (doc.buyer && doc.buyer.name ? ' ' + doc.buyer.name : '')).replace(/[\\/:*?"<>|\u0000-\u001F]+/g, '').replace(/\s+/g, '-').slice(0, 100);
     return (base || 'document') + '.pdf';
   }
-  function pdf(doc, opts) { return layout(doc, opts).then(function (res) { return toPDF(res).then(function (bytes) { return { bytes: bytes, pages: res.pages.length, warnings: res.warnings, name: fileName(res.doc) }; }); }); }
+  /* the sample's account number, UPI id or pay code never goes out on a page that does not say SAMPLE */
+  function honest(doc) { doc = D.sanitize(doc); if (D.sampleParts(doc).some(function (p) { return p.hard; })) doc.sampleMark = true; return doc; }
+  function pdf(doc, opts) { return layout(honest(doc), opts).then(function (res) { return toPDF(res).then(function (bytes) { return { bytes: bytes, pages: res.pages.length, warnings: res.warnings, name: fileName(res.doc) }; }); }); }
 
   LE.docsRender = {
-    DESIGNS: DESIGNS, GROUPS: GROUPS, seasonOn: seasonOn, design: design, layout: layout, toSVG: toSVG, toPDF: toPDF, pdf: pdf, webFonts: webFonts, fileName: fileName,
-    palette: palette, contrast: contrast, mix: mix, inkOn: inkOn, lum: lum, _internals: { runs: runs, prepareFonts: prepareFonts, HEADERS: HEADERS },
-    designsReady: designsReady, addDesigns: addDesigns, STAMPS: Object.keys(STAMPS), n2: n2,
+    DESIGNS: DESIGNS, GROUPS: GROUPS, seasonOn: seasonOn, design: design, layout: layout, toSVG: toSVG, paint: paint, quietTurn: quietTurn, drawReady: drawReady, toPDF: toPDF, pdf: pdf, honest: honest, webFonts: webFonts, fileName: fileName,
+    palette: palette, contrast: contrast, mix: mix, inkOn: inkOn, lum: lum, _internals: { runs: runs, prepareFonts: prepareFonts, HEADERS: HEADERS, rawWidth: rawWidth },
+    designsReady: designsReady, addDesigns: addDesigns,
+    /* for le-docs-modern.js */
+    kit: { LAYOUTS: LAYOUTS, TABLES: TABLES, TOTALS: TOTALS, HEADERS: HEADERS, partyBlocks: partyBlocks, partyLines: partyLines, honor: honor, metaRows: metaRows, metaLabel: metaLabel,
+      sellerIds: sellerIds, logoSize: logoSize, initials: initials, payOf: payOf, rentAmount: rentAmount, payLines: payLines }, STAMPS: Object.keys(STAMPS), n2: n2,
     /* payment codes and e-invoice files load on demand */
     payReady: function () { return LE.docsPay ? Promise.resolve(LE.docsPay) : lazy('assets/js/le-docs-pay.js').then(function () { return LE.docsPay; }); },
     einvoiceReady: function () { return LE.docsEinvoice ? Promise.resolve(LE.docsEinvoice) : lazy('assets/js/le-docs-einvoice.js').then(function () { return LE.docsEinvoice; }); }

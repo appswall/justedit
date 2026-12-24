@@ -24,7 +24,7 @@ async function loaded(page, sel, n) {
 }
 
 cases['every library has small pictures on disk, made from the looks it shows now'] = async ({ browser, base, h }) => {
-  const BUDGET = { gradients: 16, shapes: 32, wordart: 32, charts: 16, patterns: 16 };   /* KB a picture at most */
+  const BUDGET = { gradients: 16, shapes: 32, wordart: 32, charts: 16, patterns: 16, patterntiles: 28 };   /* KB a picture at most */
   for (const lib of Object.keys(LIBS)) {
     const map = mapOf(lib);
     h.assert(map && map.p && Object.keys(map.p).length, lib + ': no map between the previewpics marks; run node scripts/preview-pics.js ' + lib);

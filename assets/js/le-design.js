@@ -105,12 +105,15 @@
   }
   function mw(ctx, text, spacing) {
     if (!text) return 0;
+    if (LE.Scene) return LE.Scene.textWidth(ctx, text, spacing);   /* measured as the page draws it */
     if (!spacing) return ctx.measureText(text).width;
     var w = 0;
     for (var i = 0; i < text.length; i++) w += ctx.measureText(text.charAt(i)).width + spacing;
     return Math.max(0, w - spacing);
   }
   function wrap(ctx, text, maxW, spacing) {
+    var info = { broke: false };
+    if (LE.Scene) { info.lines = LE.Scene.wrapText(ctx, text, maxW, spacing, info); return info; }
     var paras = String(text).replace(/\r\n?/g, '\n').split('\n');
     var lines = [];
     var broke = false;
@@ -964,16 +967,16 @@
     Object.keys(vals).forEach(function (k) { var x = vals[k]; if (isObj(x) && x.img) { if (x.img.id) o[k] = x.img.id; } else o[k] = x; });
     return LE.Scene && LE.Scene.valuesOf ? LE.Scene.valuesOf(o) : o;
   }
-  /* Layer fields: bind { content, color, show, fit }, and on text overflow ("shrink" | "wrap" | "ellipsis") and minSize.
+  /* Layer fields: bind { content, color, show, fit }, and on text overflow ("shrink" | "wrap" | "ellipsis"), minSize and maxSize.
      Shorthand: "color": "{{brand}}" (or "fill") binds the colour; "fit": "shrink" on text with a {{field}} shrinks the
      filled-in text when it is drawn, not the template once. */
   COMMON.push('bind');
-  BY_TYPE.text.push('overflow', 'minSize');
+  BY_TYPE.text.push('overflow', 'minSize', 'maxSize');
   var TOKEN_ONLY = /^\{\{\s*([A-Za-z_][\w.-]{0,39})\s*\}\}$/;
   function readBind(src, path, l, d, rep, type) {
     var b = src.bind;
     var hasTok = function (k) { return typeof src[k] === 'string' && TOKEN_ONLY.test(src[k].trim()); };
-    if (b == null && !hasTok('color') && !hasTok('fill') && !(type === 'text' && (src.overflow != null || src.minSize != null))) {
+    if (b == null && !hasTok('color') && !hasTok('fill') && !(type === 'text' && (src.overflow != null || src.minSize != null || src.maxSize != null))) {
       if (!(type === 'text' && src.fit === 'shrink' && /\{\{/.test(String(src.text || '')))) return src;
     }
     var o = {};
@@ -994,6 +997,7 @@
     if (type === 'text') {
       if (src.overflow != null) { if (['shrink', 'wrap', 'ellipsis'].indexOf(src.overflow) < 0) rep.err(path + '/overflow', 'overflow is "shrink", "wrap" or "ellipsis".'); else l.overflow = src.overflow; }
       if (src.minSize != null) { var ms = numberAt(src.minSize, path + '/minSize', rep, 'minSize'); if (ms != null) l.minSize = clamp(ms, 1, 5000); }
+      if (src.maxSize != null) { var xs = numberAt(src.maxSize, path + '/maxSize', rep, 'maxSize'); if (xs != null) l.maxSize = clamp(xs, 1, 5000); }
       if (src.fit === 'shrink' && /\{\{/.test(String(src.text || ''))) { if (!l.overflow) l.overflow = 'shrink'; delete copy.fit; }
     }
     return copy;
@@ -1534,7 +1538,16 @@
             }
             l.w = Math.max(1, d.w);
             if (d.text) {
-              if (d.shrink) shrinkText(d, rep);
+              if (d.shrink) {
+                var full = l.size;
+                shrinkText(d, rep);
+                /* the wish stays with the layer: words typed later keep to the same box (le-objects.js, keepsBox) */
+                if (d.h != null && d.h !== 'auto' && !l.curve && !l.tfx && !l.maxSize && (!l.overflow || l.overflow === 'shrink')) {
+                  l.overflow = 'shrink';
+                  l.maxSize = full || (l.size ? 400 : 48);
+                  if (!l.minSize && l.size && l.size < l.maxSize * 0.4) l.minSize = l.size;
+                }
+              }
               if (d.h == null || d.h === 'auto') {
                 var m = measureText(l);
                 l.h = m ? Math.max(1, Math.ceil(m.height)) : Math.ceil((l.size || 48) * (l.lineHeight || 1.2) * String(l.text || '').split('\n').length);
@@ -2013,6 +2026,7 @@
     if (l.bind) { o.bind = {}; ['content', 'color', 'show', 'fit'].forEach(function (k) { if (l.bind[k]) o.bind[k] = l.bind[k]; }); }
     if (l.type === 'text' && l.overflow) o.overflow = l.overflow;
     if (l.type === 'text' && l.minSize) o.minSize = r2(l.minSize);
+    if (l.type === 'text' && l.maxSize && l.overflow === 'shrink') o.maxSize = r2(l.maxSize);
     expertOut(l, o, ctx);
     return o;
   }
@@ -2654,6 +2668,7 @@
     var box = c.h('<div class="sxd-share">' +
       '<p class="sxd-lead">Anyone with the link opens a copy of “' + esc(p.name) + '” and edits it. The template rides after the <b>#</b> in the link, so it never reaches a server.</p>' +
       '<p class="sxd-photo-note">' + c.ic('image') + '<span>Links never carry photos, notes or brand notes. The person who opens it adds their own photos; layout, text, colours, shapes and icons come along.</span></p>' +
+      '<div data-out></div>' +
       '<label class="sx-field">Credit (optional)<input class="sx-input" data-by maxlength="80" placeholder="Your name or handle" autocomplete="off"></label>' +
       '<div class="sxd-meter" data-meter><div class="sxd-meter-bar"><i></i></div><div class="sxd-meter-row"><b data-fit>Making the link…</b><span data-len></span></div></div>' +
       '<p class="sx-note" data-dropped hidden></p>' +
@@ -2665,6 +2680,8 @@
       (limited && limited.status === 'limited' ? '<p class="sx-note is-muted">This browser cannot compress links, so they are longer.</p>' : '') +
       '</div>');
     c.openModal('Share as <em>template link</em>', box);
+    /* Hidden pages, hidden layers and covered parts go along in the link and in the embed code: the same notice as in the design file. */
+    outReady().then(function (O) { return O.sheet(c, 'link', { project: p }); }).then(function (s) { if (s.found && box.isConnected) box.querySelector('[data-out]').appendChild(s.el); }).catch(function () {});
     var by = box.querySelector('[data-by]');
     if (remix && remix.by) by.value = remix.by;
     var input = box.querySelector('.sxd-linkrow input');

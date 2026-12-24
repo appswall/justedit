@@ -7,7 +7,8 @@
  * Runtime: assets/js/le-bgremove.js is loaded with LE.lazy only when someone asks for a cut-out.
  *
  * window.LEStudioCutout:
- *   run(layerId?, { model, matte, box }) -> Promise<{ asset, coverage, timings, matte, box, mask } | null>   one-tap cut-out (one undo step);
+ *   run(layerId?, { model, matte, box, maskOnly, text }) -> Promise<{ asset, coverage, timings, matte, box, mask } | null>   one-tap cut-out (one undo step);
+ *       maskOnly: nothing is stored or changed, the result is { mask: canvas, coverage, box, model } (the object picker); text: the words on the working wave
  *       matte (default: the panel's "Soft edges for hair", on): auto-matte the uncertain edge band in the worker;
  *       box { x, y, w, h } (0…1 of the whole photo): run the model on that region only, nothing outside is kept
  *   cancel()                                                                   stops a running cut-out; the document is untouched
@@ -18,6 +19,7 @@
  *     set({ tool: 'brush'|'pen'|'lasso'|'magic', mode: 'keep'|'erase' ('restore' = keep), size, hardness 0-100 (hard: true = 100),
  *     feather, tolerance, view: 'overlay'|'cutout'|'original' }), view(name), hold(on), zoom('in'|'out'|'fit'|k) }   (document units)
  *   putOn(layerId, 'transparent' | 'color' | 'blur', color?)                   backdrop behind the subject, as normal layers
+ *   sell(layerId, preset, { fill 0…1, shadow }) -> Promise                    Ready to sell (le-subject-frame.js PRESETS), one undo step
  *   storeMask(canvas) -> Promise<assetId>                                      adds a mask image to the design's assets
  *   isMask(metaOrName)                                                         true for generated mask assets
  *   thumbnail: { layouts(), build(opts) -> Promise<doc>, create(opts) -> Promise }   the thumbnail kit (Apps -> Thumbnail)
@@ -48,6 +50,7 @@
     cxZoomOut: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5M7.5 10.5h6"/>',
     cxFit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8" y="8" width="8" height="8" rx="1.5"/>',
     cxOne: '<path d="M5.5 8.5l2-1.5v10M16.5 8.5l2-1.5v10"/><circle cx="12" cy="10" r=".6"/><circle cx="12" cy="14.5" r=".6"/>',
+    cxObjects: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M10.2 9.2l5.3 2.6-2.3.8-.9 2.3z"/>',
     thumb: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z"/>'
   };
 
@@ -229,7 +232,8 @@
     var ran = false;
     refresh(c);
     /* The working overlay over the photo on the canvas (le-ai-shimmer.js); the panel keeps its own progress and Cancel. */
-    job.shim = LE.aiWorkingLayer ? LE.aiWorkingLayer(c, l.id, { text: 'Removing background', delay: 120 }) : null;
+    var waveText = opts.text || 'Removing background';
+    job.shim = LE.aiWorkingLayer ? LE.aiWorkingLayer(c, l.id, { text: waveText, delay: 120 }) : null;
     var unshim = function (v, bad) { if (job.shim) job.shim[bad ? 'stop' : 'done'](); job.shim = null; return v; };
     return remover().then(function (bg) {
       var info = bg.model(model);
@@ -250,7 +254,7 @@
               if (job.shim) {
                 /* the first download says so: its size, the share done, and that it is only needed once */
                 var dl = p.total && !p.cached && !p.stage;
-                job.shim.setText(dl ? 'Downloading ' + Math.max(1, Math.round(p.total / 1e6)) + ' MB, once only' : 'Removing background');
+                job.shim.setText(dl ? 'Downloading ' + Math.max(1, Math.round(p.total / 1e6)) + ' MB, once only' : waveText);
                 job.shim.setProgress(dl ? job.fraction : null);
               }
               paintProgress();
@@ -273,6 +277,9 @@
       if (!ran || !res || !res.mask) { ST.run = null; refresh(c); return null; }
       var cur = c.L(job.layerId);
       if (!cur || cur.src !== job.src) { ST.run = null; refresh(c); return null; }
+      /* The object picker (le-studio-cutout-tools.js) asks for the mask only: the model ran on one object's box, and the
+         picker adds that object to the cut-out there is, or takes it out. Nothing is stored or changed here. */
+      if (opts.maskOnly) { ST.run = null; scheduleUnload(90000); refresh(c); return { mask: res.mask, coverage: res.coverage, box: job.box, model: model }; }
       return storeMask(c, res.mask, res.png).then(function (assetId) {
         ST.run = null;
         var now = c.L(job.layerId);
@@ -340,7 +347,8 @@
   /* ---------- backdrops ("put it on") ---------- */
   function sameBox(a, b) { return Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5; }
   function backdropsOf(c, l) {
-    return c.scene.layers().filter(function (x) { return x.name === BACKDROP && x.id !== l.id && sameBox(x, l); });
+    var page = { x: 0, y: 0, w: c.scene._doc.width, h: c.scene._doc.height };
+    return c.scene.layers().filter(function (x) { return x.name === BACKDROP && x.id !== l.id && (sameBox(x, l) || (l.id !== c.S.baseId && sameBox(x, page))); });
   }
   function putOn(c, layerId, kind, color) {
     c = c || studio;
@@ -364,6 +372,224 @@
       c.scene.select([l.id]);
     });
     return made;
+  }
+
+  /* The same three choices on a page made by Ready to sell: the page's own colour, or the photo blurred over all of it. */
+  function putPage(c, id, kind) {
+    var l = c.L(id), d = c.doc();
+    c.batch(function () {
+      var old = backdropsOf(c, l).map(function (x) { return x.id; });
+      if (old.length) c.scene.remove(old);
+      if (kind !== 'blur') c.scene.setBackground({ type: 'color', color: kind === 'color' ? '#FFFFFF' : 'transparent' });
+      else {
+        var ph = c.mem[l.src].canvas;
+        var made = c.scene.add({ type: 'image', name: BACKDROP, src: l.src, x: 0, y: 0, w: d.width, h: d.height, crop: c.coverCrop(ph.width, ph.height, null, d.width, d.height, null), adjust: { blur: Math.max(10, Math.round(Math.max(d.width, d.height) / 60)), brightness: -6 } });
+        c.scene.order(made, 0);
+      }
+      c.scene.select([id]);
+    });
+  }
+
+  /* ---------- Ready to sell: the cut-out product centred on a page of the right size (le-subject-frame.js) ---------- */
+  var SELL = { base: {}, tiles: {} };
+  function needFrame() {
+    if (LE.subjectFrame) return Promise.resolve(LE.subjectFrame);
+    return (LE.modules && LE.modules.need ? LE.modules.need('subjectframe') : LE.lazy(ROOT + 'assets/js/le-subject-frame.js')).then(function () { return LE.subjectFrame; });
+  }
+  function photoRegion(c, l) {
+    /* the opened photo: the part the person kept, not what an earlier page size cut away */
+    var r = l.id === c.S.baseId ? c.studio().baseRegion : l.crop;
+    return r && r.w > 0 && r.h > 0 ? { x: r.x, y: r.y, w: r.w, h: r.h } : { x: 0, y: 0, w: 1, h: 1 };
+  }
+  /* { m, photo } of a cut-out layer, measured once for each mask. */
+  function subjectOf(c, l, region) {
+    var F = LE.subjectFrame, ph = c.mem[l.src], mk = l.cutout && c.mem[l.cutout.asset];
+    if (!F || !ph || !ph.canvas || !mk || !mk.canvas) return null;
+    var g = region || l.crop || { x: 0, y: 0, w: 1, h: 1 }, key = l.cutout.asset + JSON.stringify(g);
+    if (!SELL.m || SELL.key !== key) { SELL.m = F.read(mk.canvas, g); SELL.key = key; }
+    return SELL.m ? { m: SELL.m, photo: { w: ph.canvas.width * g.w, h: ph.canvas.height * g.h }, region: g } : null;
+  }
+  function placeOn(l, sub, W, H, fill) { return LE.subjectFrame.place(sub.m, { photo: sub.photo, width: W, height: H, fill: fill, rotation: l.rotation, flipX: l.flipX, flipY: l.flipY }); }
+  /* Is this layer where Ready to sell put it? → { fill, place } (read off the design itself, so undo, redo and a reload agree). */
+  function framedAs(c, l) {
+    var sub = l && l.cutout && subjectOf(c, l), d = c.doc();
+    if (!sub || l.id === c.S.baseId) return null;
+    var one = placeOn(l, sub, d.width, d.height, 1), k = l.w / sub.photo.w / one.scale, fill = Math.max(one.subject.w * k / d.width, one.subject.h * k / d.height);
+    if (!(fill > 0.05 && fill <= 1.001)) return null;
+    var p = placeOn(l, sub, d.width, d.height, fill), tol = Math.max(d.width, d.height) * 0.002;
+    return ['x', 'y', 'w', 'h'].every(function (q) { return Math.abs(p[q] - l[q]) <= tol; }) ? { fill: fill, place: p, sub: sub } : null;
+  }
+  function isContact(e) { return !!e && e.type === 'contact-shadow'; }
+  function shadowKind(l) { return (l.fx || []).some(function (e) { return isContact(e) && e.on !== false; }) ? 'under' : l.shadow ? 'soft' : 'none'; }
+  function shadowPatch(l, kind, sub, place) {
+    var s = LE.subjectFrame.shadow(kind, sub.m, place), fx = (l.fx || []).filter(function (e) { return !isContact(e); });
+    if (s.fx) fx.push(Object.assign({ id: 'fx-under', on: true }, s.fx));
+    return fx.length || (l.fx || []).length ? { shadow: s.shadow, fx: fx } : { shadow: s.shadow };
+  }
+  function shadowReady(c, kind) { return kind === 'under' && LE.fxBoot ? LE.fxBoot.load(c.scene) : Promise.resolve(); }
+  /* The opened photo is the page's base: a new page size cuts it to fill the page, and on a white page it downloads
+     see-through. A framed product is neither, so it stops being the base; undo makes it the base again. */
+  function sellBase(c) {
+    Object.keys(SELL.base).forEach(function (id) {
+      var l = c.L(id);
+      if (!l) return;
+      var d = c.scene._doc, full = Math.abs(l.x) < 0.5 && Math.abs(l.y) < 0.5 && Math.abs(l.w - d.width) < 0.5 && Math.abs(l.h - d.height) < 0.5;
+      if (full && !c.S.baseId) c.S.baseId = id;
+      else if (!full && c.S.baseId === id) c.S.baseId = null;
+    });
+  }
+  hook('init', function (c) { ['change', 'history'].forEach(function (n) { c.scene.on(n, function () { sellBase(c); }); }); });
+  function smallCopy(src, max) {
+    var s = Math.min(1, max / Math.max(src.width, src.height)), t = document.createElement('canvas');
+    t.width = Math.max(1, Math.round(src.width * s)); t.height = Math.max(1, Math.round(src.height * s));
+    var x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, t.width, t.height);
+    return t;
+  }
+  /* A small see-through copy of the product, for the four pictures and the pale colour. */
+  function sellSmall(c, l) {
+    var key = l.src + '|' + l.cutout.asset;
+    if (SELL.small && SELL.smallKey === key) return SELL.small;
+    var p = smallCopy(c.mem[l.src].canvas, 480), x = p.getContext('2d', { willReadFrequently: true });
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(c.mem[l.cutout.asset].canvas, 0, 0, p.width, p.height);
+    x.globalCompositeOperation = 'source-over';
+    SELL.small = p; SELL.smallKey = key; SELL.tiles = {};
+    SELL.tint = LE.subjectFrame.tint(x.getImageData(0, 0, p.width, p.height));
+    return p;
+  }
+  function pageColour(c, l, pre) { if (pre.background !== 'auto') return pre.background; sellSmall(c, l); return SELL.tint; }
+  function sellTile(c, l, sub, pre) {
+    var key = pre.id + JSON.stringify(sub.region) + (l.rotation || 0) + !!l.flipX + !!l.flipY, small = sellSmall(c, l);
+    if (SELL.tiles[key]) return SELL.tiles[key];
+    var k = 264 / pre.width, W = 264, H = Math.round(pre.height * k), pl = placeOn(l, sub, W, H, pre.fill / 100), g = sub.region;
+    var cv = document.createElement('canvas'), x = cv.getContext('2d');
+    cv.width = W; cv.height = H;
+    x.fillStyle = pageColour(c, l, pre); x.fillRect(0, 0, W, H);
+    x.imageSmoothingQuality = 'high';
+    if (pre.shadow !== 'none') { var sh = LE.subjectFrame.shadow('soft', sub.m, pl).shadow; x.shadowColor = sh.color; x.shadowBlur = sh.blur; x.shadowOffsetY = sh.y; }
+    x.translate(pl.x + pl.w / 2, pl.y + pl.h / 2);
+    x.rotate((l.rotation || 0) * Math.PI / 180);
+    x.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
+    x.drawImage(small, g.x * small.width, g.y * small.height, g.w * small.width, g.h * small.height, -pl.w / 2, -pl.h / 2, pl.w, pl.h);
+    return (SELL.tiles[key] = cv);
+  }
+  function openDownload(c, white) {
+    var o = c.S.exportOpts, pid = c.S.project && c.S.project.id;
+    if (!SELL.fmt) SELL.fmt = { pid: pid, was: o.format };
+    o.format = SELL.fmt.set = white ? 'jpeg' : 'png';
+    c.openPanel('export');
+  }
+  /* The file type is this design's: the next design opens with the person's own. */
+  hook('page', function () {
+    var c = studio, f = SELL.fmt;
+    if (!f || !c || !c.S.project || c.S.project.id === f.pid) return;
+    if (c.S.exportOpts.format === f.set) c.S.exportOpts.format = f.was;
+    SELL.fmt = null;
+  });
+  function isWhite(c) { var b = c.doc().background; return !!b && b.type === 'color' && /^#fff(fff)?$/i.test(String(b.color || '')); }
+  /* One tap, one undo step: page size, page colour, place and shadow. With other things on the page a new page is made. */
+  function sell(c, layerId, name, o) {
+    c = c || studio;
+    o = o || {};
+    var l0 = c.L(layerId);
+    if (!l0 || !l0.cutout) return Promise.resolve(null);
+    return needFrame().then(function (F) {
+      var pre = F.preset(name);
+      if (!pre) throw new Error('Ready to sell has: ' + F.names().join(', ') + '.');
+      var kind = o.shadow || pre.shadow;
+      return shadowReady(c, kind).then(function () { return pre; }, function () { return pre; });
+    }).then(function (pre) {
+      var l = c.L(layerId), sub = l && l.cutout && subjectOf(c, l, photoRegion(c, l));
+      if (!sub) { c.toast('There is nothing left of the photo to place. Bring some of it back with Touch up by hand.'); return null; }
+      var W = pre.width, H = pre.height, pl = placeOn(l, sub, W, H, o.fill || pre.fill / 100), cur = c.doc();
+      var back = backdropsOf(c, l).map(function (x) { return x.id; });
+      var others = cur.layers.some(function (x) { return x.id !== l.id && back.indexOf(x.id) < 0; });
+      var n = JSON.parse(JSON.stringify(cur.layers.filter(function (x) { return x.id === l.id; })[0]));
+      var k = pl.w / Math.max(1, l.w) * (l.crop ? l.crop.w / sub.region.w : 1);
+      if (LE.fxBoot && LE.fxBoot.rescale) LE.fxBoot.rescale(n, k);
+      if (n.radius) n.radius *= k;
+      if (n.border) n.border.width *= k;
+      if (n.cutout.feather) n.cutout.feather *= k;
+      if (n.cutout.outline) n.cutout.outline.width *= k;
+      n.cutout.enabled = true;
+      Object.assign(n, { x: pl.x, y: pl.y, w: pl.w, h: pl.h, crop: sub.region }, shadowPatch(n, o.shadow || pre.shadow, sub, pl));
+      var bg = { type: 'color', color: pageColour(c, l, pre) };
+      var done = function (id) {
+        /* nothing selected: the frame of the whole photo is larger than the page and would lie over the result */
+        c.scene.select([]);
+        c.fit();
+        c.renderFoot();
+        if (c.S.panel === 'cutout') c.renderPanel(true);
+        var said = 'Ready to sell. ' + W + ' × ' + H + ' px.' + (others ? ' Made on a new page.' : '');
+        c.toast(said, { action: { label: 'Undo', fn: function () { if (others) { if (SELL.page) SELL.page.undo(); } else c.scene.undo(); } } });
+        var t = c.E.toast, act = t && t.querySelector('.sx-toast-act');
+        if (act) {
+          var dl = act.cloneNode(false);
+          dl.textContent = 'Download';
+          dl.onclick = function (e) { e.stopPropagation(); t.click(); openDownload(c, pre.background === '#FFFFFF'); };
+          t.appendChild(dl);
+        }
+        return { layer: id, width: W, height: H, place: pl, page: others };
+      };
+      if (others) {
+        n.id = c.newId('l');
+        delete n.groupId; delete n.slot; delete n.link;
+        return LE.modules.need('pages').then(function () {
+          SELL.page = c.pages.insert([{ width: W, height: H, background: bg, layers: [n] }], null, 'Ready to sell');
+          return done(n.id);
+        });
+      }
+      var d = Object.assign({}, cur, { width: W, height: H, background: bg, layers: [n] });
+      delete d.print;
+      if (c.S.baseId === l.id) SELL.base[l.id] = 1;
+      c.replaceDoc(d, true);
+      sellBase(c);
+      if (cur.width !== W || cur.height !== H) {
+        var st = c.studio(), list = c.S.project.sizeHistory = c.S.project.sizeHistory || [];
+        st.anchor = null; st.lastResult = '';
+        list.push({ id: c.newId('s'), at: Date.now(), type: 'resize', label: pre.label, from: { w: cur.width, h: cur.height }, to: { w: W, h: H }, fit: 'contain', source: 'original', scaleContent: true, before: cur });
+        if (list.length > 50) list.splice(0, list.length - 50);
+        c.fire('resize');
+      }
+      c.markDirty();
+      return done(l.id);
+    }).catch(function (e) { c.toast((e && e.message) || 'That did not work. Nothing was changed.'); return null; });
+  }
+  function sellSection(c, body, img) {
+    var sec = el(c, '<section class="sxc-sell" aria-label="Ready to sell"><h3>Ready to sell</h3><p class="sx-note">Centres your product and sizes the picture.</p><div class="sxc-sell-grid" role="group" aria-label="Picture for a shop"></div><div class="sxc-sell-more"></div></section>');
+    body.appendChild(sec);
+    if (!LE.subjectFrame) { needFrame().then(function () { if (sec.isConnected) c.renderPanel(true); }, function () { sec.hidden = true; }); return; }
+    var F = LE.subjectFrame, id = img.id, sub = subjectOf(c, img, photoRegion(c, img)), d = c.doc(), now = framedAs(c, img);
+    if (!sub) { sec.hidden = true; return; }
+    var bg = d.background && d.background.type === 'color' ? String(d.background.color).toUpperCase() : '', grid = sec.querySelector('.sxc-sell-grid');
+    F.names().forEach(function (name) {
+      var pre = F.preset(name), on = !!now && d.width === pre.width && d.height === pre.height && bg === pageColour(c, img, pre).toUpperCase() && (shadowKind(img) !== 'none') === (pre.shadow !== 'none');
+      var b = el(c, '<button type="button" class="sxc-sell-tile" data-sell="' + name + '" aria-pressed="' + on + '"><span class="sxc-sell-pic"></span><span class="sxc-sell-name">' + pre.label + '</span></button>');
+      b.firstChild.appendChild(sellTile(c, img, sub, pre));
+      b.onclick = function () { sell(c, id, name); };
+      grid.appendChild(b);
+    });
+    if (!now) return;
+    var more = sec.querySelector('.sxc-sell-more');
+    more.appendChild(c.ui.slider({ label: 'Space around it', min: 0, max: 40, value: Math.round((1 - now.fill) * 100), reset: 15, fmt: function (v) { return Math.round(v) + '%'; }, onInput: function (v, key) {
+      var l = c.L(id), s2 = l && subjectOf(c, l), dd = c.doc();
+      if (!s2) return;
+      var pl = placeOn(l, s2, dd.width, dd.height, 1 - v / 100);
+      c.patch(id, Object.assign({ x: pl.x, y: pl.y, w: pl.w, h: pl.h }, shadowPatch(l, shadowKind(l), s2, pl)), key);
+    } }));
+    var row = el(c, '<div class="sxc-sell-shadow"><span id="sxc-sell-sh">Shadow</span></div>');
+    row.appendChild(c.ui.seg([['none', 'None'], ['soft', 'Soft'], ['under', 'Under it']], shadowKind(img), function (v) {
+      shadowReady(c, v).then(function () { var l = c.L(id), f = l && framedAs(c, l); if (f) { c.patch(id, shadowPatch(l, v, f.sub, f.place)); c.renderPanel(true); } }, function () { c.toast('That shadow could not load. Soft works on every device.'); });
+    }, 'sxc-seg'));
+    row.lastChild.setAttribute('aria-labelledby', 'sxc-sell-sh');
+    more.appendChild(row);
+    if (now.place.touches.length) more.appendChild(el(c, '<p class="sx-note sxc-sell-say">The product is cut off at the edge of the photo, so it sits against that side.</p>'));
+    if (now.place.enlarged) {
+      more.appendChild(el(c, '<p class="sx-note sxc-sell-say">The product is small in this photo, so it may look soft at this size.</p>'));
+      more.appendChild(btn(c, 'Make it sharper first', 'sparkle', 'btn btn-sm sx-block', function () { c.openPanel('apps', { app: 'enhance' }); }));
+    }
+    more.appendChild(btn(c, 'Download', 'download', 'btn btn-gold sx-block sxc-sell-dl', function () { openDownload(c, isWhite(c)); }));
+    more.appendChild(el(c, '<p class="sx-note">Check your marketplace’s own rules.</p>'));
   }
 
   /* ---------- panel ---------- */
@@ -697,6 +923,7 @@
     var other = el(c, '<details class="sxc-other"><summary data-le-help="cutout.model">Other quality options</summary><div class="sxc-models"><p class="sx-note">Checking this device…</p></div></details>');
     body.appendChild(other);
     var row = el(c, '<div class="sxc-acts sxc-more" role="group" aria-label="Other ways to cut out"><h3 class="sxc-acts-h">Or do it yourself</h3></div>');
+    row.appendChild(actRow(c, 'sxc-objects', 'cxObjects', 'Pick objects', 'Tap a person or thing to keep or remove it', function () { preciseTools(c, img.id, 'objects'); }));
     row.appendChild(actRow(c, 'sxc-manual', 'brush', 'Cut out by hand', 'Paint over what to keep', function () { toggleRefine(c, img.id, { manual: true }); }));
     row.appendChild(actRow(c, 'sxc-boxit', 'crop', 'Box the subject', 'Draw a box round what to keep', function () { preciseTools(c, img.id, 'box'); }));
     row.appendChild(actRow(c, 'sxc-precise', 'wand', 'Precise tools', 'Outline, click hints or pick a colour', function () { preciseTools(c, img.id); }, 'cutout.manual'));
@@ -780,27 +1007,34 @@
       body.appendChild(nc);
     }
     var head = el(c, '<div class="sxc-donehead"><span class="sxc-beta">Beta</span><span class="sx-note">' + c.esc(modelName(cut.model)) + '</span></div>');
-    body.appendChild(head);
     body.appendChild(c.ui.seg([['cut', 'Cut-out'], ['orig', 'Original']], cut.enabled === false ? 'orig' : 'cut', function (v) {
       c.patch(id, { cutout: { enabled: v === 'cut' } });
     }, 'sxc-seg'));
+    sellSection(c, body, img);
     var s3 = c.ui.section('Put it on');
     s3.setAttribute('data-le-help', 'cutout.backdrop');
     var b3 = s3.querySelector('.sx-sec-body');
+    /* Ready to sell: the page itself is what the product stands on */
+    var framed = LE.subjectFrame ? framedAs(c, img) : null, pageBg = c.doc().background || {};
     var has = backdropsOf(c, img)[0];
+    if (framed && !has && !(pageBg.type === 'color' && pageBg.color === 'transparent')) has = { page: true, type: 'shape', fill: { color: pageBg.type === 'color' ? pageBg.color : '' } };
     var kind = !has ? 'transparent' : has.type === 'image' ? 'blur' : 'color';
     var row = el(c, '<div class="sxc-put" role="group" aria-label="Backdrop"></div>');
     [['transparent', 'Transparent'], ['blur', 'Blurred photo'], ['color', 'Colour']].forEach(function (o) {
       var b = el(c, '<button type="button" class="sx-chip" aria-pressed="' + (kind === o[0]) + '">' + (o[0] === 'transparent' ? '<i class="sxc-clear" aria-hidden="true"></i>' : '') + o[1] + '</button>');
-      b.onclick = function () { putOn(c, id, o[0], o[0] === 'color' ? (has && has.fill && has.fill.color) || BACK_COLORS[0] : null); c.renderPanel(true); };
+      b.onclick = function () {
+        if (framed) putPage(c, id, o[0]);
+        else putOn(c, id, o[0], o[0] === 'color' ? (has && has.fill && has.fill.color) || BACK_COLORS[0] : null);
+        c.renderPanel(true);
+      };
       row.appendChild(b);
     });
     b3.appendChild(row);
     if (kind === 'color') {
       var bc = el(c, '<div class="sx-chips sxc-colors" role="group" aria-label="Backdrop colour"></div>');
-      BACK_COLORS.forEach(function (col) {
+      (has.page ? ['#FFFFFF'] : []).concat(BACK_COLORS).forEach(function (col) {
         var b = el(c, '<button type="button" class="sx-chip-color" aria-label="' + colorName(col) + ' backdrop" title="' + colorName(col) + '" aria-pressed="' + (has.fill && has.fill.color && has.fill.color.toUpperCase() === col) + '" style="background:' + col + '"></button>');
-        b.onclick = function () { c.patch(has.id, { fill: { type: 'solid', color: col } }); c.renderPanel(true); };
+        b.onclick = function () { if (has.page) c.scene.setBackground({ type: 'color', color: col }); else c.patch(has.id, { fill: { type: 'solid', color: col } }); c.renderPanel(true); };
         bc.appendChild(b);
       });
       b3.appendChild(bc);
@@ -813,6 +1047,7 @@
     var tools = el(c, '<div class="sxc-acts sxc-tools" role="group" aria-label="Fix edges"><h3 class="sxc-acts-h">Fix edges</h3></div>');
     tools.appendChild(actRow(c, 'sxc-refine', 'brush', 'Touch up by hand', 'Brush over parts to keep or erase', function () { toggleRefine(c, id); }, 'cutout.refine', !!BR));
     var ways = el(c, '<div class="sxc-ways" role="group" aria-label="Other ways to fix edges"></div>');
+    ways.appendChild(btn(c, 'Pick objects', null, 'sx-chip sxc-objects', function () { preciseTools(c, id, 'objects'); }));
     ways.appendChild(btn(c, 'Draw a box', null, 'sx-chip sxc-boxit', function () { preciseTools(c, id, 'box'); }));
     var precise = btn(c, 'Outline or colour', null, 'sx-chip sxc-precise', function () { preciseTools(c, id); });
     precise.setAttribute('aria-pressed', String(toolsOpen()));
@@ -828,6 +1063,7 @@
     /* Not right yet: run it again with another quality. Soft edges sits here, beside the runs it changes. */
     var redo = el(c, '<div class="sxc-redo"><h3 class="sxc-acts-h">Not quite right?</h3><p class="sx-note">Run it again with another quality.</p><div class="sxc-retry" role="group" aria-label="Run again with"></div></div>');
     var others = redo.querySelector('.sxc-retry');
+    redo.insertBefore(head, redo.querySelector('.sx-note'));   /* which quality it was made with, beside the others */
     redo.appendChild(matteToggle(c));
     body.appendChild(redo);
     remover().then(function (bg) {
@@ -1002,7 +1238,9 @@
     var md = modes(c), pr = rPrefs();
     /* Entering the mode finishes any other one (crop, draw…) before the working copy is made. */
     if (md) md.enter('cutout-refine', { label: 'Refine cut-out', icon: 'brush', hint: hintOf(opts.tool || 'brush', c.isPhone()), doneLabel: 'Done', cancelLabel: 'Cancel',
-      done: function () { endRefine(c, true); }, cancel: function () { endRefine(c, false); } });
+      done: function () { endRefine(c, true); }, cancel: function () { endRefine(c, false); },
+      /* Undo and Redo everywhere step through the strokes; with none left they do nothing (Cancel leaves). */
+      history: { can: function (w) { return !!BR && !BR.stroke && BR[w].length > 0; }, go: function (w) { if (!BR) return false; if (!BR.stroke) { if (w === 'undo') brushUndo(); else brushRedo(); } return true; } } });
     l = c.L(layerId);
     if (!l || BR) { if (md) md.ended('cutout-refine'); return false; }
     var work;
@@ -1029,6 +1267,8 @@
       pen: { pts: [], drag: null }, lasso: null, tap: null, space: false, panelWas: c.S.panel
     };
     c.scene.addAsset(BR.key, work);
+    BR.was = l.cutout === undefined ? undefined : BR.orig;
+    c.scene.holdCutout({ id: l.id, key: BR.key, was: BR.was });
     c.scene._patch(l.id, { cutout: cutoutSpec(l.cutout, { asset: BR.key, enabled: true, model: l.cutout ? l.cutout.model : 'manual', refine: l.cutout ? l.cutout.refine : 'none' }) });
     c.scene._mark();
     buildGhostSource(mem.canvas);
@@ -1059,8 +1299,27 @@
     refreshGhost();
   }
   /* What is removed (alpha = 1 - mask), at preview size: every view draws through it. */
-  function refreshGhost() {
+  /* Where a picture drawn from the working mask changed since the last frame of a stroke (fr, in mask pixels): its rectangle
+     in that picture in whole pixels, two over for the scaling, and the same rectangle in the mask. */
+  function partOf(cv, fr) {
+    var kx = cv.width / BR.work.width, ky = cv.height / BR.work.height;
+    var x0 = Math.max(0, Math.floor(fr.x0 * kx) - 2), y0 = Math.max(0, Math.floor(fr.y0 * ky) - 2), x1 = Math.min(cv.width, Math.ceil(fr.x1 * kx) + 2), y1 = Math.min(cv.height, Math.ceil(fr.y1 * ky) + 2);
+    return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0, sx: x0 / kx, sy: y0 / ky, sw: (x1 - x0) / kx, sh: (y1 - y0) / ky } : null;
+  }
+  /* Draw the part p of the working mask into the canvas, in place of what was there ('copy'), or the whole of it. */
+  function maskPart(cv, p, op) {
+    var x = cv.getContext('2d');
+    x.save();
+    if (p) { x.beginPath(); x.rect(p.x, p.y, p.w, p.h); x.clip(); }
+    if (op) { x.globalCompositeOperation = 'copy'; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.globalCompositeOperation = op; }
+    else x.globalCompositeOperation = 'copy';
+    if (p) x.drawImage(BR.work, p.sx, p.sy, p.sw, p.sh, p.x, p.y, p.w, p.h); else x.drawImage(BR.work, 0, 0, cv.width, cv.height);
+    x.restore();
+  }
+  /* fr: only what a stroke changed since the last frame (docs/ANIMATION-LOAD.md); without it, all of it. */
+  function refreshGhost(fr) {
     if (!BR || !BR.ghost) return;
+    if (fr) { var p = partOf(BR.ghost.rem, fr); if (p) maskPart(BR.ghost.rem, p, 'destination-out'); return; }
     var r = BR.ghost.rem, x = r.getContext('2d');
     x.globalCompositeOperation = 'copy';
     x.fillStyle = '#fff'; x.fillRect(0, 0, r.width, r.height);
@@ -1120,9 +1379,34 @@
     return CHECK;
   }
   function curView() { return BR.hold ? 'original' : BR.view; }
-  function drawOverlay() {
+  /* clip (overlay pixels, CSS): while a stroke paints, only the part under the brush and the cursor is drawn again. */
+  function drawOverlay(clip) {
     if (!BR || !BR.cv) return;
-    var x = BR.cv.getContext('2d'), v = view(), l = BR.c.scene._find(BR.id);
+    var x = BR.cv.getContext('2d'), d = BR.dpr;
+    BR.hoverDrawn = BR.hover && BR.tool === 'brush' && !BR.space ? { x: BR.hover.x, y: BR.hover.y, r: BR.size / 2 } : null;
+    if (!clip) { paintOverlay(x); return; }
+    var cx0 = Math.max(0, Math.floor(clip.x0 * d)), cy0 = Math.max(0, Math.floor(clip.y0 * d)), cx1 = Math.min(BR.cv.width, Math.ceil(clip.x1 * d)), cy1 = Math.min(BR.cv.height, Math.ceil(clip.y1 * d));
+    if (cx1 <= cx0 || cy1 <= cy0) return;
+    x.save();
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.beginPath(); x.rect(cx0, cy0, cx1 - cx0, cy1 - cy0); x.clip();
+    try { paintOverlay(x); } finally { x.restore(); }
+  }
+  /* The overlay part a stroke changed since the last frame: the mask's change on screen, with room for the scaled pictures'
+     smoothing, and the cursor where it was and where it is. */
+  function strokeClip(fr) {
+    var l = BR.c.scene._find(BR.id), g = BR.ghost;
+    if (!l || !g) return null;
+    var v = view(), cr = l.crop || { x: 0, y: 0, w: 1, h: 1 }, k = l.w * v.zoom / (cr.w * g.rem.width), pad = 3 + 3 * Math.max(1, k);
+    var b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    var add = function (px, py, r) { b.x0 = Math.min(b.x0, px - r); b.y0 = Math.min(b.y0, py - r); b.x1 = Math.max(b.x1, px + r); b.y1 = Math.max(b.y1, py + r); };
+    [[fr.x0, fr.y0], [fr.x1, fr.y0], [fr.x0, fr.y1], [fr.x1, fr.y1]].forEach(function (q) { var s = toScreen(q[0], q[1]); add(s.x, s.y, pad); });
+    if (BR.hoverDrawn) add(BR.hoverDrawn.x, BR.hoverDrawn.y, BR.hoverDrawn.r + 3);
+    if (BR.hover) add(BR.hover.x, BR.hover.y, BR.size / 2 + 3);
+    return b;
+  }
+  function paintOverlay(x) {
+    var v = view(), l = BR.c.scene._find(BR.id);
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, BR.cv.width, BR.cv.height);
     if (!l) return;
@@ -1247,6 +1531,7 @@
   function pushUndo(e) {
     BR.undo.push(e);
     BR.redo = [];
+    stepped();
     var bytes = 0;
     BR.undo.forEach(function (u) { bytes += u.data.data.length; });
     while (BR.undo.length > 1 && (BR.undo.length > UNDO_MAX || bytes > UNDO_BYTES)) bytes -= BR.undo.shift().data.data.length;
@@ -1260,8 +1545,10 @@
     BR.dirty = true;
     liveUpdate();
     BR.c.renderToolbar();
+    stepped();
     say((from === BR.undo ? 'Undid ' : 'Redid ') + (e.what || 'a change') + '.');
   }
+  function stepped() { var md = modes(BR && BR.c); if (md && md.stepped) md.stepped(); }
   function brushUndo() { if (BR) swapRegion(BR.undo, BR.redo); }
   function brushRedo() { if (BR) swapRegion(BR.redo, BR.undo); }
 
@@ -1280,6 +1567,8 @@
     x.restore();
     var s = BR.stroke;
     if (s) { s.x0 = Math.min(s.x0, m.x - r); s.y0 = Math.min(s.y0, m.y - r); s.x1 = Math.max(s.x1, m.x + r); s.y1 = Math.max(s.y1, m.y + r); }
+    var f = BR.fr || (BR.fr = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });   /* this frame's change */
+    f.x0 = Math.min(f.x0, m.x - r); f.y0 = Math.min(f.y0, m.y - r); f.x1 = Math.max(f.x1, m.x + r); f.y1 = Math.max(f.y1, m.y + r);
   }
   function strokeTo(p) {
     var m = toMask(p.x, p.y), r = Math.max(0.5, BR.size / 2 * m.k), s = BR.stroke;
@@ -1299,22 +1588,24 @@
       liveRaf = 0;
       if (!BR) return;
       var rec = BR.c.scene._assets[BR.key], sc = BR.c.scene;
+      /* while a stroke paints, only what changed since the last frame is drawn again; once it ends, all of it */
+      var fr = BR.stroke && !BR.frAll && BR.fr && BR.fr.x1 > BR.fr.x0 && window.LE_BRUSH_FULL !== true ? BR.fr : null;
+      BR.fr = null; BR.frAll = false;
       if (rec && BR.stroke && rec.canvas === BR.work && window.LE_BRUSH_FULL !== true) {
         /* While the finger is down the layer is drawn from a copy of the mask at most 2048 px a side, made with a plain
            scaled draw, and at the size it shows on screen (the scene's live draft, as for a slider). Drawing it from the
            whole mask smoothed for quality rebuilt that 12 MP picture's smaller sizes on every frame. When the stroke ends the
            layer is drawn from the whole mask again, the same picture as before (docs/ANIMATION-LOAD.md). */
         var W0 = BR.work.width, H0 = BR.work.height, k = Math.min(1, 2048 / Math.max(W0, H0)), lw = Math.max(1, Math.round(W0 * k)), lh = Math.max(1, Math.round(H0 * k));
-        var sm = BR.live || (BR.live = document.createElement('canvas'));
+        var sm = BR.live || (BR.live = document.createElement('canvas')), fresh = sm.width !== lw || sm.height !== lh || rec._cutAlpha !== sm;
         if (sm.width !== lw || sm.height !== lh) { sm.width = lw; sm.height = lh; }
-        var sx = sm.getContext('2d');
-        sx.globalCompositeOperation = 'copy'; sx.drawImage(BR.work, 0, 0, lw, lh); sx.globalCompositeOperation = 'source-over';
+        maskPart(sm, fr && !fresh ? partOf(sm, fr) : null, null);
         rec._cutOf = BR.work; rec._cutAlpha = sm;
         if (sc._liveAt) sc._liveAt[BR.id] = Date.now();
       } else if (rec) { rec._cutOf = null; rec._cutAlpha = null; if (sc._liveAt) delete sc._liveAt[BR.id]; }
       sc._scheduleImage(BR.id);
-      refreshGhost();
-      drawOverlay();
+      refreshGhost(fr);
+      drawOverlay(fr ? strokeClip(fr) : null);
     });
   }
   function startStroke(p) {
@@ -1322,6 +1613,7 @@
     px.globalCompositeOperation = 'copy';
     px.drawImage(BR.work, 0, 0);
     BR.stroke = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, last: null };
+    BR.fr = null; BR.frAll = true;   /* a stroke's first frame draws everything */
     strokeTo(p);
   }
   function region(s) {
@@ -1712,6 +2004,7 @@
     if (!b) return Promise.resolve(null);
     if (keep && b.pen.pts.length && penCanClose()) penClose();   /* a closed-able pen path is part of the work */
     BR = null;
+    c.scene.holdCutout(null);
     teardown(c, b);
     var l = c.scene._find(b.id);
     if (l) {
@@ -1814,7 +2107,7 @@
     h += tb('cutHold', 'compare', 'Hold to compare with the original', { pri: 2, pressed: BR.hold, title: 'Hold to compare with the original (\\)', cls: 'sxc-hold' }) + SEP +
       tb('cutZoom:out', 'cxZoomOut', 'Zoom out', { pri: 3, title: 'Zoom out (-)' }) + tb('cutZoom:in', 'cxZoomIn', 'Zoom in', { pri: 3, title: 'Zoom in (+)' }) +
       tb('cutZoom:fit', 'cxFit', 'Fit the photo', { pri: 3, title: 'Fit the photo (0)' }) + tb('cutZoom:1', 'cxOne', 'Zoom to 100 % (one photo pixel per screen pixel)', { pri: 3, title: '1:1, one photo pixel per screen pixel (1)' }) + SEP +
-      tb('cutUndo', 'undo', 'Undo', { pri: 1, disabled: !BR.undo.length, title: 'Undo (Ctrl+Z)' }) + tb('cutRedo', 'redo', 'Redo', { pri: ph ? 2 : 1, disabled: !BR.redo.length, title: 'Redo (Ctrl+Shift+Z)' });
+      tb('cutUndo', 'undo', 'Undo', { pri: 1, text: ph ? 'Undo' : false, disabled: !BR.undo.length, title: 'Undo (Ctrl+Z)' }) + tb('cutRedo', 'redo', 'Redo', { pri: ph ? 2 : 1, disabled: !BR.redo.length, title: 'Redo (Ctrl+Shift+Z)' });
     return h;
   });
   /* Keys while refining. This runs in the capture phase on window, ahead of the design engine's own key handler, which would
@@ -1889,7 +2182,16 @@
   hook('history', function (c) {
     if (!BR) return;
     var l = c.scene._find(BR.id);
-    if (!l || !l.cutout || l.cutout.asset !== BR.key) { var b = BR; BR = null; teardown(c, b); delete c.scene._assets[b.key]; c.renderToolbar(); }
+    if (l && l.type === 'image' && l.src === BR.src) {   /* the design changed underneath (an assistant, a panel): the strokes go on, over what the layer has now */
+      if (l.cutout && l.cutout.asset === BR.key) return;
+      BR.orig = l.cutout ? JSON.parse(JSON.stringify(l.cutout)) : null;
+      BR.was = l.cutout === undefined ? undefined : BR.orig;
+      c.scene.holdCutout({ id: l.id, key: BR.key, was: BR.was });
+      c.scene._patch(l.id, { cutout: cutoutSpec(l.cutout, { asset: BR.key, enabled: true, model: l.cutout ? l.cutout.model : 'manual', refine: l.cutout ? l.cutout.refine : 'none' }) });
+      c.scene._mark();
+      return;
+    }
+    var b = BR, md = modes(c); BR = null; c.scene.holdCutout(null); teardown(c, b); delete c.scene._assets[b.key]; if (md) md.ended('cutout-refine'); c.renderToolbar();
   });
   hook('select', function (c, ids) {
     if (BR && (ids.length !== 1 || ids[0] !== BR.id)) endRefine(c, true);
@@ -2311,6 +2613,8 @@
       done: function (o) { return endRefine(studio, true, o); }, cancel: function (o) { return endRefine(studio, false, o); }
     },
     putOn: function (layerId, kind, color) { return putOn(studio, layerId, kind, color); },
+    framed: function (layerId) { SELL.base[layerId] = 1; },   /* agent mode framed it (cutout.frame): see sellBase */
+    sell: function (layerId, preset, o) { return sell(studio, layerId, preset, o); },
     storeMask: function (canvas, blob) { return storeMask(studio, canvas, blob); },
     isMask: isMask,
     thumbnail: {

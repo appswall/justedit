@@ -183,6 +183,44 @@ module.exports = {
     h.assert.noErrors(page);
   },
 
+  'redaction: a bookmark that shows a hidden word gets its page number; a word left in a form field on another page is named and nothing is offered': async ({ browser, base, h }) => {
+    const page = await secPage(h, browser, base);
+    const res = await page.evaluate(async () => {
+      const S = LE.pdfSecurity, P = PDFLib;
+      async function make(elsewhere) {
+        const doc = await P.PDFDocument.create(), f = await doc.embedFont('Helvetica');
+        const a = doc.addPage([400, 400]), b = doc.addPage([400, 400]);
+        a.drawText('Account holder:', { x: 40, y: 340, size: 12, font: f }); a.drawText('Meera Kulkarni', { x: 140, y: 340, size: 12, font: f });
+        a.drawText('Opening balance', { x: 40, y: 300, size: 12, font: f }); b.drawText('Second page', { x: 40, y: 340, size: 12, font: f });
+        const form = doc.getForm(), t = form.createTextField('holder');
+        t.setText('Meera Kulkarni'); t.addToPage(elsewhere ? b : a, { x: 140, y: elsewhere ? 200 : 325, width: 150, height: 22 });
+        const N = P.PDFName.of, ctx = doc.context;
+        a.node.addAnnot(ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Text', Rect: [150, 335, 170, 355], Contents: P.PDFHexString.fromText('Ask Meera Kulkarni') })));
+        doc.setTitle('Statement Meera Kulkarni'); doc.setAuthor('Meera Kulkarni');
+        LE.pdfCopy.setOutline(doc, [{ title: 'Meera Kulkarni statement', page: a, children: [{ title: 'Kulkarni, page two', page: b }] }, { title: 'Balances', page: b }, { title: 'Web', uri: 'https://example.com/meera-kulkarni' }]);
+        return doc.save();
+      }
+      const box = [{ page: 0, rects: [{ x: 136, y: 45, w: 110, h: 18 }] }], out = {};
+      for (const mode of ['image', 'searchable']) {
+        const r = await S.redact(await make(false), box, { mode, dpi: 100 });
+        const pdf = await pdfjsLib.getDocument({ data: r.slice(0) }).promise, flat = (l) => (l || []).reduce((x, o) => x.concat(o.title, flat(o.items)), []);
+        out[mode] = { ok: r.report.ok, problems: r.report.verify.problems, warn: r.report.warnings, marks: flat(await pdf.getOutline()), found: (await S.searchFile(r, ['Meera', 'Kulkarni', 'kulkarni'])).found, mode: r.report.pageModes[0] };
+      }
+      const e = await S.redact(await make(true), box, { mode: 'image', dpi: 100 });
+      out.elsewhere = { ok: e.report.ok, problems: e.report.verify.problems };
+      return out;
+    });
+    ['image', 'searchable'].forEach((m) => {
+      h.assert(res[m].ok, m + ' is verified: ' + res[m].problems);
+      h.assert.equal(res[m].marks.join('|'), 'Page 1|Page 2|Balances|Web', m + ' bookmarks');
+      h.assert.equal(res[m].found.length, 0, m + ' nothing is left: ' + JSON.stringify(res[m].found));
+      h.assert(/2 bookmarks were renamed/.test(res[m].warn.join()), m + ' says so: ' + res[m].warn);
+    });
+    h.assert.equal(res.searchable.mode, 'searchable');
+    h.assert(!res.elsewhere.ok && /form field on page 2/.test(res.elsewhere.problems.join()), 'the other place is named: ' + res.elsewhere.problems);
+    h.assert.noErrors(page);
+  },
+
   'keep-text-selectable redaction deletes only the letters under the boxes, or falls back to a picture': async ({ browser, base, h }) => {
     const page = await secPage(h, browser, base);
     const res = await page.evaluate(async () => {

@@ -829,7 +829,8 @@ cases['scripts that need shaping (Devanagari, Arabic): their lines keep the scan
   });
   console.log('       engine retype of shaped scripts (read back, ink overlap with the shaped drawing): ' + JSON.stringify(res.engine.map((e) => ({ same: e.same, iou: e.iou && Math.round(e.iou * 100) / 100, error: e.error, warnings: e.warnings && e.warnings.length }))));
   h.assert(res.engine[0].same && res.engine[0].iou > 0.6, 'the check itself: Latin is typed and drawn right: ' + JSON.stringify(res.engine[0]));
-  h.assert(res.engine.slice(1).every((e) => e.error || !(e.same && e.iou > 0.6)), 'Edit text now types these scripts correctly: the rule in le-pdf-editable.js (needsShaping) can be lifted: ' + JSON.stringify(res.engine));
+  /* Edit text on normal pages types these scripts (le-pdf-text.js). Scanned pages still refuse them: needsShaping in le-pdf-editable.js. */
+  h.assert(res.engine.slice(1).every((e) => !e.error && e.same && e.iou > 0.6), 'Edit text types these scripts as the browser draws them, and they read back in order: ' + JSON.stringify(res.engine));
   h.assert(res.dev.keep && res.ara.keep && !res.lat.keep, 'which lines keep the scan: ' + JSON.stringify([res.dev, res.ara, res.lat]));
   h.assert(/can’t be typed again here yet/.test(res.dev.note) && !TECH.test(res.dev.note) && !/—/.test(res.dev.note), 'the note: ' + res.dev.note);
   h.assert(res.ara.dir === 'rtl' && /Arabic/.test(res.ara.family) && /Devanagari/.test(res.dev.family), 'script fonts: ' + JSON.stringify([res.dev, res.ara]));

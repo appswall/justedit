@@ -13,14 +13,17 @@ Last checked on 26 November 2026 against main fed24248 plus this branch. Tests t
 
 | Capability | Browser (agent mode) | CLI / MCP | Notes |
 |---|---|---|---|
-| New design at a size, fresh canvas | One call: `page.resize`, or `load` a new design | One call: `new --size 1080x1350` / `design_new` | Landing links (`?new=WxH`, `?preset=`) are for people; agents name the size directly. |
+| New design at a size, fresh canvas | One call: `page.resize`, or `load` a new design | One call: `new --size 1080x1350` / `design_new` | Papers by name (`a3 a4 a5 letter legal`) set the print size. Landing links (`?new=WxH`, `?preset=`) are for people; agents name the size directly. |
 | Add, edit, move, group, align, order layers | One call: `apply` | One call: `apply` / `design_apply` | Same operation list; errors name the operation and the likely meaning. |
-| Resize this page | One call: `page.resize` | One call: `page.resize` | Plain scaling. For the smart re-layout use `page.sizes` and remove the old page, or the Resize panel. |
-| Copy to more sizes | One call: `page.sizes` | One call: `page.sizes` | Browser uses the studio's Resize engine; files use the same rules. Layers that touch an edge stay on it; text re-flows on wider copies (also in the studio's own Copy to more sizes). |
-| Export PNG, JPG, WebP, PDF | One call: `export({ format, scale, pages })` | One call: `render` / `design_render` (+ `save_to`) | Transparent PNG: `transparent` (browser and `render --transparent`). |
-| Export every size | Several calls: `page.sizes`, then `export({ pages: "all" })` | Several calls: `page.sizes`, then `render --page all` | The Export panel's "Every size" picker itself is UI only. |
+| Resize this page | One call: `page.resize` | One call: `page.resize` | Laid out again for the new shape, the same rule as `page.sizes` and the Resize panel. `scaleContent: false` changes the page only. |
+| Turn the page (the main photo's Turn left, Turn right) | One call: `page.turn` | One call: `page.turn` | With everything on it. Not for collage, carousel and maker pages. |
+| Copy to more sizes | One call: `page.sizes` | One call: `page.sizes` | Browser uses the studio's Resize engine; files use the same rules. One shared rule (`assets/js/le-resize.js`), also behind the studio's own Copy to more sizes and Every size. |
+| Export PNG, JPG, WebP, PDF | One call: `export({ format, scale, pages })` | One call: `render` / `design_render` (+ `save_to`) | PDF: paper size of the page, words as text. Under a file size: `maxBytes` / `--max-bytes` / `max_bytes`. Transparent PNG: `transparent` (browser and `render --transparent`). |
+| Export every size | One call: `export({ sizes })` | One call: `render --sizes` / `design_render` with `sizes` | One file per size; the design keeps its pages. |
+| Animated GIF and MP4 video | One call: `export({ format: "gif" })` or `"mp4"` (+ `animate`) | One call: `render -o a.gif` / `a.mp4` (+ `--animate`), `design_render` with `save_to` | Entrances and page styles: `catalog("animations")` / `catalog animations`. Where the browser has no H.264 encoder the answer is `mp4-unavailable`. |
 | Process replay video (MP4, WebM) | Not yet | Not yet | Export panel only. |
-| Templates and quick makers (certificate, business card, ID badge, CV, flyer, QR maker, ...) | One call: `make` (`catalog("makers")`) | One call: `make` / `design_make` | |
+| Ready-made templates (posters, posts, stories, invitations, menus) | One call: `template.use` (`catalog("templates", words)`) | One call: `new --template` / `design_new` with `template`, `texts`, `photos`; or `template.use` | Text layouts and word art have no catalogue for agents yet. |
+| Quick makers (certificate, business card, ID badge, CV, flyer, QR maker, ...) | One call: `make` (`catalog("makers")`) | One call: `make` / `design_make` | |
 | Create many (variables, one design per row) | One call: `bulk({ rows or csv, output })`; `bulk.create` for pages | One call: `bulk` / `design_bulk` (new) | Files: PDF or a zip of PNG, JPG or designs. `bulk.create` (rows as pages of the same design) is studio only. |
 | Collage maker | One call: `collage` (layout or template), then `image.fill` | Same | `catalog("collages", n)` / `catalog layouts`. Sample photos: use stock photos. |
 | Charts (23 types, 9 themes) | One call: `chart.add`, `chart.update`, `chart.data` | Same | |
@@ -33,14 +36,15 @@ Last checked on 26 November 2026 against main fed24248 plus this branch. Tests t
 | RAW and HDR | One call: `raw.open`, `hdr.merge`, `raw.settings` | Not yet (answers `unsupported`) | |
 | Remove background | One call: `image.cutout` (model, box, subjects) | One call: `cutout` / MCP `photos_cutout` for photos, `image.cutout` without `mask` in a design (model, box) | The studio's own remover runs in the engine; the model is pulled once (`models pull --for bgremove`). `subjects` needs the studio. |
 | Polish a cut-out (stray specks, pinholes, haze) | One call: `cutout.clean` (new), then `cutout.brush` erase / keep | One call: `cutout.clean`, `cutout.brush` | The feedback block suggests `cutout.clean` when there are many loose parts. |
+| Ready to sell (centre a cut-out product, page size, background, shadow) | One call: `cutout.frame` after `image.cutout` (same batch works) | One call: `cutout --frame white-square` / `photos_cutout` with `frame`, `cutout.frame` in a design | Same rectangle as the studio, Batch edit and the remover page (`le-subject-frame.js`) |
 | Cut-out by hand (outline, hints, colour, edges) | One call each: `cutout.shape`, `cutout.points`, `cutout.color`, `cutout.refine` | One call each: the same operations, and `cutout.brush`, `cutout.clean` | The engine has the photo open, so hints, colour and matting work as in the studio. |
 | Keep or erase one person or object | One call: `cutout.keep` | Not yet (`unsupported`) | |
 | Text behind a subject | One call: `text.behind` | One call: `text.behind` without `mask` | The same remover makes the mask. |
-| Stock photos that ship with JustEdit | Several calls: fetch, then `image.fill` with a data URI | One call: `"src": "stock:<id>"` (`catalog photos`) | |
+| Stock photos that ship with JustEdit | One call: `"src": "stock:<id>"` (`catalog("photos")`) | One call: `"src": "stock:<id>"` (`catalog photos`) | |
 | Online stock search (Iconify, Pixabay, Openverse, Pexels, Unsplash) | One call: `catalog("stock", q, { source, kind })` | Not yet (deliberate) | Only after the person turned on online libraries; the agent never turns it on. The CLI engine has no network. Offline: `catalog photos`, `catalog icons`. |
 | Brand kit | One call: brand in the design; `check` reports | One call: `brand check --fix` / `brand_check` | |
 | Notes from the person | One call: `notes`, `resolveNote` | One call: `notes_read`, `notes_resolve` | |
-| Batch edit (full-screen wizard over many photos) | Several calls: a page per photo, `recipe` or `fx.add`, `export({ pages: "all" })` | One call: `batch` / `photos_batch` | Recipe, effects, any operations on the layer `photo`, format, longest side, quality. |
+| Batch edit (full-screen wizard over many photos) | Several calls: a page per photo, `recipe` or `fx.add`, `export({ pages: "all" })` | One call: `batch` / `photos_batch` | `auto` fixes light and colour on each photo; `cutout --frame` does Remove background with Same shape. Recipe, effects, any operations on the layer `photo`, format, longest side, quality. |
 | Apps menu, header menus | Not needed | Not needed | Navigation for people; every action they reach has an operation or command above, except the rows marked Not yet. |
 
 ## PDF Studio
@@ -49,6 +53,10 @@ Last checked on 26 November 2026 against main fed24248 plus this branch. Tests t
 |---|---|---|---|
 | Merge | One call: `LEPdfAgent.run("merge", { files })` | One call: `pdf merge` / `pdf_tools` | |
 | Split, extract, delete pages | One call: `extract`, `delete`; split makes files, so CLI / MCP | One call: `pdf split`, `extract`, `delete` | |
+| Read the words | One call: `run("text")` | One call: `pdf text` | Scans say so; run `ocr` first. |
+| Page numbers, flatten a form | One call: `run("number")`, `run("flatten")` | One call: `pdf number`, `pdf flatten` | |
+| Pictures to a PDF, PDF pages to pictures | Pictures: `run("merge", { files })` | One call: `pdf from-images`, `pdf to-images` | |
+| A saved workflow (`.jeflow`) | The person's Workflows panel | One call: `pdf run` | Rent receipts need the panel. |
 | Rotate | One call: `run("rotate")` | One call: `pdf rotate` | |
 | Compress | One call: `run("compress")` | One call: `pdf compress` with a preset or target | |
 | Fill forms | One call: `state()` lists fields, `run("fill")` | One call: `pdf info` lists fields, `pdf fill` | |

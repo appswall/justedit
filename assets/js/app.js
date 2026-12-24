@@ -236,9 +236,58 @@
     del: function (k) { try { window.localStorage.removeItem(k); return true; } catch (e) { return false; } }
   };
 
+  /* ---------- A window that forgets (private browsing) ----------
+     Safari's private windows (and Firefox's) keep site storage in memory only: what a page stores counts against the phone's
+     memory and is gone when the window closes, or sooner when Safari's storage process is ended for memory (which is how a
+     208 MB model vanished after a crash on an iPhone). Two signs, either one enough: the private window's own refusal of the
+     origin's file system (navigator.storage.getDirectory), or its refusal to keep a Blob in IndexedDB (seen by kv.set, or
+     tried once here with a one-byte Blob). Chrome's incognito shows neither, so it counts as a normal window, as before.
+       LE.safe.forgets()     Promise<boolean>, asked once per page (window.LE_FORGETS = true / false pins it, for tests)
+       LE.safe.forgetsNow()  the answer so far (false until known), and starts the check
+       LE.safe.forgetText    a sentence to add where a download says it is kept */
+  var forgetP = null, forgetV = false;
+  function opfsRefused() {
+    try {
+      if (!(navigator.storage && typeof navigator.storage.getDirectory === 'function') || !window.isSecureContext) return Promise.resolve(false);
+      return navigator.storage.getDirectory().then(function () { return false; }, function () { return true; });
+    } catch (e) { return Promise.resolve(false); }
+  }
+  /* Only Safari's engine (every iOS browser, Safari on a Mac) refuses Blobs in a private window; elsewhere nothing is written. */
+  function webkitOnly() {
+    var u = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(u) || (/AppleWebKit/.test(u) && !/Chrome|Chromium|Edg|Android|OPR/.test(u));
+  }
+  function blobRefused() {
+    if (refused) return Promise.resolve(true);
+    if (typeof Blob === 'undefined' || !webkitOnly() || !idb()) return Promise.resolve(false);
+    var key = '__le-blob-check';
+    return kv.set(key, new Blob(['1'])).then(function () { return kv.del(key).catch(function () {}); }, function () {}).then(function () { return refused; });
+  }
+  function forgets() {
+    if (window.LE_FORGETS === true || window.LE_FORGETS === false) { forgetV = window.LE_FORGETS; return Promise.resolve(forgetV); }
+    if (!forgetP) {
+      forgetP = new Promise(function (resolve) {
+        var done = false, finish = function (v) { if (done) return; done = true; forgetV = !!v; resolve(forgetV); };
+        setTimeout(function () { finish(refused); }, 2500);   /* a stalled store (Safari's first open) never holds a download up */
+        opfsRefused().then(function (o) {
+          if (o) return finish(true);
+          return blobRefused().then(finish);
+        }).catch(function () { finish(refused); });
+      });
+    }
+    return forgetP;
+  }
+  function forgetsNow() { forgets(); return window.LE_FORGETS === true || (window.LE_FORGETS !== false && (forgetV || refused)); }
+  var FORGET_TEXT = 'This is a private window, which keeps nothing after it closes, so this downloads again next time. A normal window keeps it.';
+  /* The sentence for a download of `bytes` (only models over 50 MB go unkept, le-model-fetch.js), with a leading space; '' otherwise. */
+  function forgetNote(bytes) { return bytes > 50 * 1048576 && forgetsNow() ? ' ' + FORGET_TEXT : ''; }
+  /* Asked early (when the page is idle), so the first download offer already knows. */
+  try { (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { forgets(); }); } catch (e) { /* asked on first use */ }
+
   LE.safe = {
     err: err, say: say, isQuota: isQuota, pack: pack, unpack: unpack, hasBlob: hasBlob, isPacked: isPacked, size: size,
     idb: idb, open: open, tx: tx, kv: kv, unsaved: unsaved, state: null, ls: ls,
+    forgets: forgets, forgetsNow: forgetsNow, forgetNote: forgetNote, forgetText: FORGET_TEXT,
     refusesBlobs: function () { return refused; }, _refuse: function (v) { refused = v !== false; }
   };
 })();
@@ -321,9 +370,21 @@
   function lsGetA(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSetA(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   function systemDark() { return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }
+  /* The browser bar's colour. Reading a style while the page starts makes the browser work out the whole page at once, so
+     the default theme's colours are known here (le-skins.css: --bar-solid, and --side in the studios) and the read that
+     confirms them waits until the page is on screen. Other themes read theirs in the next frame, before it is shown. */
+  var BAR = { light: ['#F6F6F8', '#ECECEE'], dark: ['#1E1E20', '#252527'] }, colorSoon = 0;
   function themeColor() {
+    var meta = document.querySelector('meta[name="theme-color"]:not([media])'), known = root.getAttribute('data-skin') === 'aqua';
+    if (!meta || !document.body) return;
+    if (known) meta.setAttribute('content', BAR[root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'][/\b(sx|ps)-body\b/.test(document.body.className) ? 1 : 0]);
+    if (document.hidden || !window.requestAnimationFrame) { setThemeColor(); return; }
+    if (!colorSoon) colorSoon = requestAnimationFrame(function () { if (known) setTimeout(setThemeColor, 0); else setThemeColor(); });
+  }
+  function setThemeColor() {
+    colorSoon = 0;
     var meta = document.querySelector('meta[name="theme-color"]:not([media])');
-    if (!meta) return;
+    if (!meta || !document.body) return;
     var cs = getComputedStyle(root), studio = document.body.classList.contains('sx-body') || document.body.classList.contains('ps-body');
     var c = (studio ? cs.getPropertyValue('--side') : cs.getPropertyValue('--bar-solid') || cs.getPropertyValue('--bg')).trim();
     if (c && /^#|^rgb/.test(c)) meta.setAttribute('content', c);
@@ -695,7 +756,7 @@
 
   IT.copy = function (text) {
     var done = function () { IT.say('Copied'); };
-    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(done).catch(function () { IT.say('Could not copy'); });
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(done).catch(function () { IT.say('Could not copy'); return false; });
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.style.position = 'fixed';
@@ -860,6 +921,7 @@
     ['Watermark', 'watermark-image/', 'Stamp text or a logo'],
     ['Color palette', 'color-picker/', 'Pick colors from a photo'],
     ['Shape generator', 'svg-shape-generator/', 'SVG shapes, spirals and Bauhaus tiles from maths'],
+    ['Pattern maker', 'pattern-maker/', 'Seamless stripes, polka dots, tiles and icon patterns'],
     ['Blur and sharpen', 'studio/?tool=blur', 'Soften or crisp a photo'],
     ['Background', 'studio/?tool=background', 'Crop, blur and dim a photo background'],
     ['Remove background', 'studio/?tool=cutout', 'Cut out a subject on this device (Beta)'],
@@ -1065,8 +1127,12 @@
       var cur = isCurrent(n[2]) ? 'page' : n[0] === sec ? 'true' : '';
       return '<a href="' + b + n[2] + '" data-le-sec="' + n[0] + '" title="' + n[3] + '"' + (cur ? ' aria-current="' + cur + '"' : '') + (n[4] ? ' data-i18n="' + n[4] + '"' : '') + '>' + n[1] + '</a>';
     }
+    /* "by" in handwriting: Caveat (OFL, assets/fonts/library/caveat) at weight 500, set as an outline so no font loads
+       for four letters' worth of header. Baseline at 45.7 of 60 units; .le-by-logo's margin lines the logo up with it. */
+    var BY_HAND = '<svg class="le-by-w" viewBox="0 0 50.8 60" width="12.7" height="15" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 45Q5 45 5 44Q4 44 4 43Q3 42 3 42Q3 42 3 41Q4 41 4 41Q4 41 4 41Q4 41 4 41Q5 41 5 41Q6 41 8 40Q10 39 13 37Q15 36 17 34Q19 31 20 30Q21 29 21 28Q21 27 21 26Q20 26 19 26Q17 26 15 27Q12 29 10 31Q9 32 7 34Q7 35 6 36Q5 37 5 38Q5 38 5 38Q5 39 4 39Q3 39 2 39Q2 39 2 39Q1 39 1 38Q1 37 0 37Q0 37 0 36Q-0 36 0 35Q0 34 1 33Q1 31 2 29Q2 27 3 25Q3 24 3 24Q3 24 4 23Q4 23 4 22Q4 21 4 20Q5 20 5 19Q5 19 6 18Q6 16 7 14Q7 14 8 13Q8 11 9 10Q9 8 10 7Q11 5 11 4Q12 2 13 1Q13 0 14 0Q14 -0 15 0Q15 0 16 1Q17 1 17 2Q17 2 17 2Q17 3 17 3Q17 4 16 6Q15 8 13 11Q12 15 10 18Q9 21 8 23Q8 26 7 28L7 29L8 27Q9 27 10 26Q11 25 12 24Q13 24 14 23Q15 23 16 22Q17 22 17 22Q17 22 18 22Q19 21 20 21Q22 21 23 22Q24 23 25 25Q26 26 25 28Q25 30 24 32Q24 32 24 32Q23 33 23 33Q23 34 22 35Q21 37 20 38Q18 39 17 40Q15 42 13 43Q11 44 10 44Q9 44 8 44Q7 45 7 45ZM28 60Q26 60 24 60Q22 60 20 59Q19 58 18 57Q18 56 19 55Q19 55 20 55Q21 54 21 55Q21 55 23 56Q24 56 26 56Q28 56 29 54Q31 53 31 51Q32 51 33 48Q35 46 36 44Q38 41 39 39Q39 38 39 38Q39 37 40 36Q40 35 40 35Q41 34 41 34Q41 33 41 32Q42 31 42 30Q43 29 44 27Q44 25 45 24Q46 22 46 21Q47 20 47 20Q48 20 48 20Q49 20 49 20Q50 21 51 22Q51 22 51 24Q50 25 49 27Q49 28 48 30Q47 31 47 31Q47 32 46 33Q46 34 45 35Q44 38 43 40Q42 41 42 43Q41 44 40 46Q39 49 37 51Q36 54 34 56Q33 56 32 57Q31 58 30 59Q29 59 28 60ZM37 43Q36 43 35 42Q34 41 33 40Q32 38 33 38Q33 37 33 37Q33 37 33 37Q32 37 32 36Q32 35 31 33Q31 31 31 29Q31 27 31 26Q32 25 32 23Q32 22 32 21Q32 20 32 19Q32 19 33 19Q35 18 36 20Q37 22 36 27Q36 29 36 32Q36 35 37 37Q37 39 39 40Q39 40 39 41Q39 41 39 42Q38 43 38 43Q37 43 37 43Z"/></svg>';
     return '' +
-      '<a class="le-brand" href="' + (b || './') + '" aria-label="JustEdit home" data-i18n-attr="aria-label:brand.home">' + mark() + '<span class="le-wordmark">justedit<span></span></span></a>' +
+      /* The byline sits under the name inside the home link (plain text: links cannot nest) and never adds height. */
+      '<a class="le-brand le-brand-by" href="' + (b || './') + '" aria-label="JustEdit by Evergrow, home" data-i18n-attr="aria-label:brand.home">' + mark() + '<span class="le-brand-t"><span class="le-wordmark">justedit<span></span></span><span class="le-by">' + BY_HAND + '<span class="le-by-logo">Evergrow</span></span></span></a>' +
       '<span class="le-top-title" aria-hidden="true"></span>' +
       '<nav class="le-links" aria-label="Sections" data-i18n-attr="aria-label:nav.sections">' + NAV.map(link).join('') + '</nav>' +
       '<span class="spacer"></span>' +
@@ -1089,12 +1155,7 @@
     });
     document.querySelectorAll('[data-theme-label]').forEach(function (s) { s.textContent = dark ? 'Light theme' : 'Dark theme'; });
     document.querySelectorAll('[data-ap-label]').forEach(function (s) { var st = LE.appearance.state(); s.textContent = (LE.appearance.skins.filter(function (k) { return k.id === st.skin; })[0] || {}).name + ' · ' + (st.mode === 'auto' ? IT.tt('appearance.auto', 'Auto') : dark ? IT.tt('appearance.dark', 'Dark') : IT.tt('appearance.light', 'Light')); });
-    var meta = document.querySelector('meta[name="theme-color"]:not([media])');
-    if (meta) {
-      var cs = getComputedStyle(root), studio = document.body.classList.contains('sx-body') || document.body.classList.contains('ps-body');
-      var c = (studio ? cs.getPropertyValue('--side') : (cs.getPropertyValue('--bar-solid') || cs.getPropertyValue('--bg'))).trim();
-      if (c) meta.setAttribute('content', c);
-    }
+    themeColor();
   }
 
   function mountShell() {
@@ -1142,11 +1203,14 @@
     afterMount();
   }
 
+  /* First measurements wait until the first frame is on screen: the page has its layout by then, so reading it costs nothing. */
+  function afterPaint(fn) {
+    if (document.hidden || !window.requestAnimationFrame) setTimeout(fn, 0);
+    else requestAnimationFrame(function () { setTimeout(fn, 0); });
+  }
   function afterMount() {
     syncTheme();
     initDirectory();
-    /* app.js sets a fixed theme-color after mounting; correct it once that has run. */
-    setTimeout(syncTheme, 0);
   }
 
   var lastFocus = null;
@@ -1182,8 +1246,10 @@
       return;
     }
     if (e.target.closest('[data-appearance]')) { setMenu(false); LE.appearance.open(); return; }
+    if (e.target.closest('[data-le-language]')) { e.preventDefault(); setMenu(false); openLanguage(); return; }
 
-    if (e.target.closest('[data-search]')) openSearch();
+    var find = e.target.closest('[data-search]');
+    if (find) openSearch(find);
   });
 
   document.addEventListener('keydown', function (e) {
@@ -1208,6 +1274,18 @@
     }
   });
 
+  /* Appearance, at the language list (the search's "Change language"; themes/#language does the same from any address). */
+  function openLanguage() {
+    LE.appearance.open();
+    /* The dialog and its languages are files of their own, loaded on the first opening. */
+    var left = 100;
+    (function look() {
+      var s = document.querySelector('#le-appearance[open] .ap-lang select');
+      if (s) { s.scrollIntoView({ block: 'center' }); s.focus({ preventScroll: true }); } else if (left--) setTimeout(look, 60);
+    })();
+  }
+  if (location.hash === '#language') window.addEventListener('load', openLanguage);
+
   /* Homepage tool directory: [data-tool-dir] holds a search field, category chips and groups of links. */
   function initDirectory() {
     var dir = document.querySelector('[data-tool-dir]');
@@ -1223,10 +1301,37 @@
     var popChip = dir.querySelector('[data-dir-cat="popular"]');
     var phone = popChip && window.matchMedia ? matchMedia('(max-width: 639px)') : null;
     var cat = phone && phone.matches ? 'popular' : 'all';
+    /* The "Every tool" page only ([data-dir-more], scripts/build-pages.js): the same index and ranking as the header search,
+       loaded when the box is first used. It takes away cards that only share a few letters, and lists up to six matches
+       that have no card here: above the cards when its best match is one of them, else below. */
+    var more = dir.querySelector('[data-dir-more]'), all = null, moreTop = null;
+    function askIndex() { if (more && !all) loadFind().then(function (ix) { if (all) return; all = ix; apply(); if (input) input.dispatchEvent(new CustomEvent('le-dir')); }).catch(function () {}); }
+    function clean(h) { return String(h || '').replace(/^(\.\.\/)+/, ''); }
+    function paintMore(res, shown) {
+      var rows = res ? res.items.filter(function (e) { return e.kind !== 'guide' && e.kind !== 'hub' && !shown[e.href]; }) : [];
+      if (res && res.close && Object.keys(shown).length) rows = [];
+      rows = rows.slice(0, 6);
+      var first = res && res.items[0], lead = !!(rows.length && (first === rows[0] || !Object.keys(shown).length));
+      var note = res && res.note;
+      more.hidden = !rows.length && !note;
+      if (more.hidden) { more.innerHTML = ''; return false; }
+      more.innerHTML = (note ? '<div class="tl-note"><p>' + escapeHtml(note.say) + '</p><a class="btn" href="' + base() + escapeHtml(note.href) + '">' + escapeHtml(note.name) + '</a></div>' : '') +
+        (rows.length ? '<h2 class="tl-more-h">' + (lead && !note ? 'Best matches' : 'More from JustEdit') + '</h2><ul class="tl-more-l">' + rows.map(function (e) {
+          return '<li><a href="' + escapeHtml(hrefTo(e.href)) + '"' + actAttr(e) + '><b>' + escapeHtml(e.name) + '</b><span>' + escapeHtml(e.desc) + '</span></a></li>';
+        }).join('') + '</ul>' : '');
+      var top = lead || !!note;
+      if (top !== moreTop) {
+        moreTop = top;
+        if (top) dir.querySelector('.pg-dir').insertBefore(more, dir.querySelector('[data-tl-fam]')); else dir.querySelector('.pg-dir').appendChild(more);
+      }
+      return true;
+    }
     function press() { chips.forEach(function (o) { o.setAttribute('aria-pressed', o.getAttribute('data-dir-cat') === cat ? 'true' : 'false'); }); }
     function apply() {
       var words = (input ? input.value : '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-      var total = 0;
+      var total = 0, res = all && words.length ? window.LEFind.search(all, input.value, { limit: 400 }) : null, inIndex = null, shown = {};
+      if (res && res.items.length && !res.close) { inIndex = {}; res.items.forEach(function (e) { inIndex[e.href] = 1; }); }
+      if (words.length) askIndex();
       dir.setAttribute('data-dir-now', words.length ? 'search' : cat);
       groups.forEach(function (g) {
         var id = g.getAttribute('data-dir-group');
@@ -1235,23 +1340,34 @@
         [].slice.call(g.querySelectorAll('li')).forEach(function (li) {
           var a = li.querySelector('[data-k]');
           var hay = a ? a.getAttribute('data-k') : '';
-          var ok = inCat && words.every(function (w) { return hay.indexOf(w) >= 0; });
+          var ok = inCat && words.every(function (w) { return hay.indexOf(w) >= 0; }) && !(inIndex && a && !inIndex[clean(a.getAttribute('href'))]);
           li.hidden = !ok;
-          if (ok) n++;
+          if (ok) { n++; if (more && a) shown[clean(a.getAttribute('href'))] = 1; }
         });
         g.hidden = n === 0;
         var count = g.querySelector('.hp-dir-label span');
         if (count) count.textContent = n;
         total += n;
       });
+      var found = more ? paintMore(res, shown) : false;
+      /* Nothing anywhere: the message, with every group still there to look through. */
+      if (more && !total && !found && words.length) groups.forEach(function (g) {
+        if (cat !== 'all' && g.getAttribute('data-dir-group') !== cat) return;
+        g.hidden = false;
+        [].forEach.call(g.querySelectorAll('li'), function (li) { li.hidden = false; });
+        var c = g.querySelector('.hp-dir-label span');
+        if (c) c.textContent = g.querySelectorAll('li').length;
+      });
       if (empty) {
-        empty.hidden = total > 0;
+        empty.hidden = total > 0 || found;
         var q = empty.querySelector('[data-dir-query]');
         if (q) q.textContent = input ? input.value.trim() : '';
       }
-      if (status) status.textContent = total + (total === 1 ? ' tool' : ' tools') + ' shown';
+      if (found) total += more.querySelectorAll('li').length;
+      if (status) status.textContent = more && !total && words.length ? 'Nothing matches. Every tool is listed below.' : total + (total === 1 ? ' tool' : ' tools') + ' shown';
     }
     if (input) input.addEventListener('input', apply);
+    if (input && more) input.addEventListener('focus', askIndex);
     chips.forEach(function (c) {
       c.addEventListener('click', function () {
         cat = c.getAttribute('data-dir-cat');
@@ -1297,9 +1413,9 @@
     if (bar) {
       window.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(dock); }, { passive: true });
       window.addEventListener('resize', function () { if (!raf) raf = requestAnimationFrame(dock); edge(); });
-      dock();
     }
-    if (rowEl) { rowEl.addEventListener('scroll', edge, { passive: true }); edge(); }
+    if (rowEl) rowEl.addEventListener('scroll', edge, { passive: true });
+    afterPaint(function () { if (bar) dock(); edge(); });
   }
 
   /* ---------- Apps: the catalogue and its forgiving search (assets/js/le-find.js reads assets/data/apps.json) ----------
@@ -1323,11 +1439,15 @@
   function isGuide(e) { return e.kind === 'guide'; }
   /* An Expert mode feature's label: "Expert mode · Light". */
   function xpNote(e) { return 'Expert mode' + (e.catName && e.catName !== 'Expert mode' ? ' · ' + e.catName : ''); }
+  /* A result's address (a direct answer may lie outside the site), and what an answer does in place: app.js opens the
+     languages or the storage list over the page instead of leaving it. */
+  function hrefTo(h) { return /^https?:/.test(h) ? h : base() + h; }
+  function actAttr(e) { return e.act === 'storage' ? ' data-le-storage' : e.act === 'language' ? ' data-le-language' : /^https?:/.test(e.href) ? ' target="_blank" rel="noopener"' : ''; }
   var KIND_NOTE = { studio: 'Studio', hub: 'Browse by need', guide: 'Guide' };
   function appRow(e, withCat) {
     var note = withCat ? (e.kind === 'guide' ? 'Guide · ' + (e.catName || '') : e.kind === 'feature' ? xpNote(e) : e.catName || KIND_NOTE[e.kind] || '') : '';
     if (e.variants && e.variants.length) note = (note ? note + ' · ' : '') + 'also to ' + e.variants.slice(0, 3).join(', ') + (e.variants.length > 3 ? '…' : '');
-    return '<a class="item le-sub" href="' + base() + e.href + '"' + (isCurrent(e.href) ? ' aria-current="page"' : '') + '><span>' + escapeHtml(e.name) + '</span>' + (note ? '<small>' + escapeHtml(note) + '</small>' : '') + '</a>';
+    return '<a class="item le-sub" href="' + escapeHtml(hrefTo(e.href)) + '"' + actAttr(e) + (isCurrent(e.href) ? ' aria-current="page"' : '') + '><span>' + escapeHtml(e.name) + '</span>' + (note ? '<small>' + escapeHtml(note) + '</small>' : '') + '</a>';
   }
   /* A category's own page gets a row in its fold only when the drawer does not already list it (hubs, studios). */
   function inDrawer(href) { return /^(studio|pdf-studio|convert-to-pdf|convert-pdf|recipes)\/$/.test(href) || HUBS.some(function (h) { return h[1] === href; }); }
@@ -1375,12 +1495,12 @@
     var html = (r.pins || []).map(function (p) { return '<a class="item le-sub le-pin" href="' + base() + p.href + '"><span>' + escapeHtml(p.name) + '</span><small>' + escapeHtml(p.desc) + '</small></a>'; }).join('') +
       ordered.slice(0, 30).map(function (e) { return appRow(e, true); }).join('');
     if (r.cats.length) html += '<p class="le-apps-note">Categories</p>' + r.cats.slice(0, 4).map(function (c) { return catHTML(c, false); }).join('');
+    if (r.note) html = '<p class="le-apps-note">' + escapeHtml(r.note.say) + '</p><a class="item le-sub" href="' + base() + escapeHtml(r.note.href) + '"><span>' + escapeHtml(r.note.name) + '</span></a>' + html;
     if (!html) html = '<p class="le-apps-note">No app matches “' + escapeHtml(q.trim()) + '”. Try one of these:</p>' + TRY.map(function (x) { return '<a class="item le-sub" href="' + base() + x[1].replace(/&/g, '&amp;') + '"><span>' + x[0] + '</span></a>'; }).join('');
-    else if (r.close) html = '<p class="le-apps-note">No exact match. The closest:</p>' + html;
+    else if (r.close && !r.note) html = '<p class="le-apps-note">No exact match. The closest:</p>' + html;
     list.innerHTML = html;
   }
 
-  var dialog;
   /* In the Design Studio and the PDF Studio the search is the studio's own quick search (le-studio-search.js): only what
      that studio can do, with templates, photos, vectors, fonts and help. It loads the first time it opens. */
   var qsWait = null;
@@ -1403,22 +1523,15 @@
     return qsWait;
   }
   IT.studioSearch = loadStudioSearch;
-  function openSearch() {
+  function openSearch(el) {
     setMenu(false);
     if (inStudio()) {
       if (window.LEStudioSearch && window.LEStudioSearch.open()) return;
-      loadStudioSearch().then(function (S) { S.open(); }, function () { openSiteSearch(); });
+      loadStudioSearch().then(function (S) { S.open(); }, function () { openSiteSearch(el); });
       return;
     }
-    openSiteSearch();
+    openSiteSearch(el);
   }
-  /* The search covers the page: moving parts behind it (the home's demo, its clips) rest until it closes. */
-  function covered(on) {
-    document.documentElement.classList.toggle('le-covered', on);
-    try { window.dispatchEvent(new CustomEvent('le-covered', { detail: { on: on } })); } catch (e) { /* an old browser keeps moving */ }
-  }
-  /* A phone: the search is as tall as what can be seen and starts where it starts (app.css, "A phone: the search is the
-     whole screen"). visualViewport gets smaller when the keyboard comes up; no CSS unit follows it on an iPhone. */
   /* The same for any other full-screen dialog with a field (the studios' search): while it is open on a phone it gets
      --seen-h and --seen-top, the height and top of what can be seen; its CSS sizes it by them (falling back to 100dvh).
        IT.seen(dialog, '(max-width: 640px)')   call on every opening; it lets go when the dialog closes */
@@ -1439,227 +1552,67 @@
     });
     set();
   };
-  var sxFit = null;
-  function fitSearch(on) {
-    var vv = window.visualViewport;
-    if (!dialog) return;
-    if (!on) {
-      if (sxFit) { if (vv) { vv.removeEventListener('resize', sxFit); vv.removeEventListener('scroll', sxFit); } window.removeEventListener('resize', sxFit); }
-      sxFit = null;
-      dialog.style.removeProperty('--sx-h'); dialog.style.removeProperty('--sx-top');
-      return;
-    }
-    if (!vv || sxFit) return;
-    sxFit = function () {
-      /* not while the page is pinched larger: the seen part is then a piece of the screen */
-      if (!window.matchMedia('(max-width: 640px)').matches || vv.scale > 1.01) { dialog.style.removeProperty('--sx-h'); dialog.style.removeProperty('--sx-top'); return; }
-      dialog.style.setProperty('--sx-h', Math.floor(vv.height) + 'px');
-      dialog.style.setProperty('--sx-top', Math.max(0, Math.round(vv.offsetTop)) + 'px');
-    };
-    vv.addEventListener('resize', sxFit); vv.addEventListener('scroll', sxFit); window.addEventListener('resize', sxFit);
-    sxFit();
+  /* The site's own search window is le-site-search.js with its styles: loaded when the pointer or a finger comes down on
+     Search, or once a site page is idle, so a phone's keyboard comes up with the tap. A studio asks for it only when its
+     own search cannot load. */
+  var SITE = null, ssWait = null, ssAsked = false;
+  function loadSiteSearch() {
+    if (ssWait) return ssWait;
+    ssWait = new Promise(function (res, rej) {
+      var bad = function () { ssWait = null; rej(new Error('le-site-search')); };
+      var css = document.createElement('link'), sc = document.createElement('script'), left = 2;
+      var ok = function () { if (--left) return; if (IT._siteSearch) res(SITE = IT._siteSearch); else bad(); };
+      css.rel = 'stylesheet'; css.href = base() + 'assets/css/le-site-search.css'; css.onload = ok; css.onerror = function () { css.remove(); sc.remove(); bad(); };
+      sc.src = base() + 'assets/js/le-site-search.js'; sc.onload = ok; sc.onerror = function () { css.remove(); sc.remove(); bad(); };
+      document.head.appendChild(css); document.head.appendChild(sc);
+    });
+    return ssWait;
   }
-  function openSiteSearch() {
-    if (!dialog) {
-      dialog = document.createElement('dialog');
-      /* le-sx: the visual browser layout (app.css). */
-      dialog.setAttribute('aria-label', 'Search tools');
-      dialog.className = 'le-dialog le-sx';
-      dialog.innerHTML = '<form method="dialog"><div class="sx-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.6-3.6"/></svg><input type="search" placeholder="Search tools, topics and studios" aria-label="Search tools" data-i18n-attr="placeholder:search.placeholder;aria-label:header.search" autocomplete="off" enterkeyhint="go"><button type="button" class="sx-clear" aria-label="Clear the search" title="Clear the search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button><kbd>Esc</kbd><button type="button" class="sx-shut">Close</button></div><div class="sx-body"></div><p class="empty-search hidden" data-i18n="search.none">No tools match. Try “resize”, “sign” or “collage”.</p><div class="sx-try"></div></form>';
-      document.body.appendChild(dialog);
-      IT.tr(dialog);
-      dialog.addEventListener('close', function () { covered(false); fitSearch(false); });
-      /* A finger that drags the list puts the keyboard away (the list gets the whole screen); a tap on a result does
-         not, so it lands where it was aimed. Only listening: the scroll itself is the browser's. */
-      (function (list) {
-        var y0 = null;
-        list.addEventListener('touchstart', function (e) { y0 = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
-        list.addEventListener('touchmove', function (e) {
-          if (y0 === null || Math.abs(e.touches[0].clientY - y0) < 12) return;
-          y0 = null;
-          var f = dialog.querySelector('.sx-top input');
-          if (f && document.activeElement === f) f.blur();
-        }, { passive: true });
-      })(dialog.querySelector('.sx-body'));
-      dialog.addEventListener('click', function (e) {
-        if (e.target === dialog) { dialog.close(); return; }
-        var loc = e.target.closest && e.target.closest('a[data-local]');
-        if (!loc) return;
-        e.preventDefault();
-        var hit = LOCAL[+loc.getAttribute('data-local')];
-        dialog.close();
-        if (hit) hit.run();
-      });
-      var input = dialog.querySelector('input');
-      /* A way out that can be seen (a phone has no Esc key and the edge beside the box is thin), and one tap to empty the box. */
-      var clear = dialog.querySelector('.sx-clear');
-      var clearShown = function () { clear.hidden = !input.value; };
-      dialog.querySelector('.sx-shut').addEventListener('click', function () { dialog.close(); });
-      clear.addEventListener('click', function () { input.value = ''; clearShown(); paintSearch(''); input.focus(); });
-      input.addEventListener('input', function () { clearShown(); paintSearch(input.value); });
-      input.addEventListener('keydown', function (e) {
-        var links = [].slice.call(dialog.querySelectorAll('a'));
-        var i = links.findIndex(function (a) { return a.getAttribute('aria-selected') === 'true'; });
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-          e.preventDefault();
-          if (!links.length) return;
-          if (i >= 0) links[i].removeAttribute('aria-selected');
-          i = e.key === 'ArrowDown' ? Math.min(links.length - 1, i + 1) : Math.max(0, i - 1);
-          links[i].setAttribute('aria-selected', 'true');
-          links[i].scrollIntoView({ block: 'nearest' });
-        } else if (e.key === 'Enter') {
-          e.preventDefault();
-          if (i < 0 && links.length) i = 0;
-          if (i >= 0) links[i].click();
-        } else if (e.key === 'Escape') {
-          /* A search field's own Escape only empties it; one press closes the search, as it does everywhere else. */
-          e.preventDefault();
-          dialog.close();
-        }
-      });
-    }
-    paintSearch('');
-    loadFind().then(function () { var i = dialog.querySelector('input'); if (i.value.trim()) paintSearch(i.value); }).catch(function () {});
-    dialog.showModal();
-    fitSearch(true);
-    covered(true);
-    dialog.querySelector('input').value = ''; dialog.querySelector('.sx-clear').hidden = true;
-    dialog.querySelector('input').focus();
+  function openSiteSearch(el) {
+    if (SITE) { SITE.open(); return; }
+    if (ssAsked) return;   /* pressed again while it downloads: it opens once */
+    ssAsked = true;
+    var job = loadSiteSearch().then(function (S) { ssAsked = false; S.open(); }, function () { ssAsked = false; IT.say('Search did not download. Check your connection and try again.'); });
+    if (el && LE.fb && LE.fb.track) LE.fb.track(job, el);
   }
+  function warmSiteSearch() { if (!inStudio() && !document.getElementById('sx') && !document.getElementById('ps-app')) loadSiteSearch().catch(function () {}); }
+  document.addEventListener('pointerdown', function (e) { if (e.target && e.target.closest && e.target.closest('[data-search]')) warmSiteSearch(); }, true);
+  window.addEventListener('load', function () { if (window.requestIdleCallback) requestIdleCallback(warmSiteSearch, { timeout: 4000 }); else setTimeout(warmSiteSearch, 1500); });
+  /* What le-site-search.js draws with. */
+  IT._search = { base: base, escapeHtml: escapeHtml, hrefTo: hrefTo, actAttr: actAttr, xpNote: xpNote, loadFind: loadFind, find: function () { return FIND; }, tools: TOOLS, hubs: HUBS };
 
-  /* The list of feature pages is a data file, fetched the first time the search is used and then drawn into the open list. */
-  var pagesAsked = false;
-  function loadPages() {
-    if (pagesAsked) return;
-    pagesAsked = true;
-    fetch(base() + 'assets/data/search.json', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : []; }).then(function (j) {
-      if (!Array.isArray(j) || !j.length) return;
-      PAGES = j;
-      var input = dialog && dialog.querySelector('input');
-      if (dialog) paintSearch(input ? input.value : '');
-    }).catch(function () { pagesAsked = false; });
-  }
-  /* Search window (a visual browser): before typing it shows the studios as a bento, every hub as a picture card and
-     the quick tools as square cards; while typing, the best match is a wide card, the rest square cards, and feature
-     guides compact rows. Every result is a plain link in reading order, so arrow keys and Enter walk through them. */
-  var TOOL_PICS = ' add-page-numbers background-remover base64-encoder case-converter color-converter color-picker compare-pdfs device-check favicon-generator hash-generator image-compressor image-converter image-cropper image-filters image-resizer image-to-base64 jpg-to-pdf json-formatter lorem-ipsum-generator merge-pdf organize-pdf password-generator pdf-to-jpg photo-privacy qr-code-generator rotate-flip-image rotate-pdf split-pdf text-diff unit-converter uuid-generator verify watermark-image watermark-pdf word-counter ';
-  var STUDIO_PICS = { 'studio/': 'photo', 'pdf-studio/': 'pdf', 'convert-to-pdf/': 'office', 'convert-pdf/': 'pdf','recipes/': 'social', 'about/': 'privacy-tools' };
-  function picOf(href, kind) {
-    var b = base(), slug = href.replace(/[?#].*$/, '').replace(/\/$/, '');
-    if (kind === 'hub') return b + 'assets/photos/jobs/' + slug + '-card.webp';
-    if (STUDIO_PICS[href]) return b + 'assets/photos/jobs/' + STUDIO_PICS[href] + '-card.webp';
-    var tool = /[?&]tool=([\w-]+)/.exec(href);
-    if (tool) return b + (/cutout|background/.test(tool[1]) ? 'assets/photos/tools/background-remover/card.webp' : /collage|meme|frame|text/.test(tool[1]) ? 'assets/photos/jobs/social-card.webp' : /redact|metadata/.test(tool[1]) ? 'assets/photos/tools/photo-privacy/card.webp' : 'assets/photos/jobs/photo-card.webp');
-    if (TOOL_PICS.indexOf(' ' + slug + ' ') >= 0) return b + 'assets/photos/tools/' + slug + '/card.webp';
-    return '';
-  }
-  function sxCard(t, cls) {
-    var pic = t.pic ? base() + t.pic : picOf(t.href, t.kind);
-    return '<li class="' + cls + '"><a href="' + base() + t.href + '" data-kind="' + t.kind + '">' +
-      '<span class="sx-pic' + (pic ? '' : ' sx-glyph') + '"' + (pic ? ' style="background-image:url(&quot;' + pic + '&quot;)"' : '') + '>' + (pic ? '' : GLYPH.app) + '</span>' +
-      '<span class="sx-txt"><b>' + escapeHtml(t.name) + '</b><span>' + escapeHtml(t.desc) + '</span></span></a></li>';
-  }
-  /* A small book for guides and a picture frame for apps with no card picture, so no thumbnail is ever blank. */
-  var GLYPH = {
-    guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M9 8h7"/></svg>',
-    app: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>'
-  };
-  function sxRow(t) {
-    /* A help guide: title, what it covers, "Guide · area · 3 min · 5 steps" and its first picture (a book when it has none). */
-    if (t.kind === 'page' && t.meta != null) return '<li class="sx-row sx-guide sx-gprev"><a href="' + base() + t.href + '" data-kind="page"><b>' + escapeHtml(t.name) + '</b><span>' + escapeHtml(t.desc) + '</span><small>' + escapeHtml(t.meta) + '</small>' +
-      (t.pic ? '<i class="sx-gpic" style="background-image:url(&quot;' + base() + t.pic + '&quot;)"></i>' : '<i class="sx-gpic">' + GLYPH.guide + '</i>') + '</a></li>';
-    if (t.kind === 'page') return '<li class="sx-row sx-guide"><a href="' + base() + t.href + '" data-kind="page">' + GLYPH.guide + '<b>' + escapeHtml(t.name) + '</b><span>' + escapeHtml(t.desc) + '</span></a></li>';
-    return '<li class="sx-row"><a href="' + base() + t.href + '" data-kind="' + t.kind + '"><b>' + escapeHtml(t.name) + '</b><span>' + escapeHtml(t.desc) + '</span></a></li>';
-  }
-  function sxSection(title, cls, items) {
-    return items ? '<section class="sx-sec"><h3>' + title + '</h3><ul class="' + cls + '">' + items + '</ul></section>' : '';
-  }
-  /* Nothing matched: the words go to the photo and template searches, and the everyday jobs are one tap away. */
+  /* The everyday jobs offered when nothing matches (here and in the search window). */
   var TRY = [['Edit a photo', 'studio/?tool=photo'], ['Make a photo smaller', 'image-compressor/'], ['Remove a background', 'background-remover/'], ['Sign a PDF', 'pdf-studio/?panel=sign'], ['Make a collage', 'collage-maker/'], ['Every tool', 'tools/']];
-  function tryRows(q) {
-    var e = encodeURIComponent(q.slice(0, 60)), t = escapeHtml(q.slice(0, 40));
-    return '<ul class="sx-rows"><li class="sx-row"><a href="' + base() + 'studio/?tool=templates&amp;q=' + e + '"><b>Look for “' + t + '” in templates</b><span>Ready-made designs you can change</span></a></li>' +
-      '<li class="sx-row"><a href="' + base() + 'studio/?tool=free-photos&amp;q=' + e + '"><b>Look for “' + t + '” in free photos</b><span>Pick one and use it in your design</span></a></li></ul>' +
-      '<p class="sx-try-h">Or start with one of these</p><ul class="sx-try-l">' + TRY.map(function (x) { return '<li><a href="' + base() + x[1].replace(/&/g, '&amp;') + '">' + x[0] + '</a></li>'; }).join('') + '</ul>';
-  }
-  function paintSearch(q) {
-    loadPages();
-    var words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    var body = dialog.querySelector('.sx-body');
-    var empty = dialog.querySelector('.empty-search');
-    var hubs = HUBS.map(function (h) { return { name: h[0], href: h[1], desc: h[2], kind: 'hub', k: '' }; });
-    var tools = TOOLS.map(function (t) { return { name: t[0], href: t[1], desc: t[2], kind: /^(studio|pdf-studio|convert-to-pdf|recipes)\/$/.test(t[1]) ? 'studio' : 'tool', k: '' }; });
-    var pages = PAGES.map(function (p) { return { name: p[0], href: p[1], desc: p[2], kind: 'page', k: p[3] || '', pic: p[4] || '' }; });
-    function hit(t) { var hay = (t.name + ' ' + t.desc + ' ' + t.href + ' ' + t.k).toLowerCase(); return words.every(function (w) { return hay.indexOf(w) >= 0; }); }
-    var html = '';
-    if (!words.length) {
-      var st = tools.filter(function (t) { return t.kind === 'studio'; });
-      html += sxSection('Studios', 'sx-bento', st.map(function (t, i) { return sxCard(t, i === 0 ? 'sx-big' : 'sx-card'); }).join(''));
-      html += sxSection('Browse by need', 'sx-hubs', hubs.map(function (t) { return sxCard(t, 'sx-hub'); }).join(''));
-      html += sxSection('Quick tools', 'sx-tiles', tools.filter(function (t) { return t.kind === 'tool'; }).map(function (t) { return sxCard(t, 'sx-tile'); }).join(''));
-    } else if (FIND) {
-      /* The forgiving search: best match as a wide card, then every matching app (sub-apps of a category directly, with the
-         category's name), then the categories themselves with their counts, then guides. */
-      var r = window.LEFind.search(FIND, q, { limit: 60 });
-      var kindOf = { app: 'tool', guide: 'page', feature: 'tool' };
-      var res = r.items.map(function (e) {
-        var more = e.variants && e.variants.length ? 'Also to ' + e.variants.slice(0, 3).join(', ') + (e.variants.length > 3 ? ' and more' : '') + '. ' : '';
-        if (e.kind === 'guide') return { name: e.name, href: e.href, desc: e.desc, meta: ['Guide', e.catName, e.meta].filter(Boolean).join(' · '), kind: 'page', pic: e.pic };
-        return { name: e.name, href: e.href, desc: (e.kind === 'feature' ? xpNote(e) + ' · ' : e.catName ? e.catName + ' · ' : e.kind === 'hub' ? 'Category · ' : '') + more + e.desc, kind: kindOf[e.kind] || e.kind, pic: e.pic };
-      });
-      var apps = res.filter(function (t) { return t.kind !== 'page'; }), guides = res.filter(function (t) { return t.kind === 'page'; });
-      /* A subject's own maker first ("gradient": Open Gradient maker). When it is the best match too, the wide card carries
-         its name instead of saying it twice. */
-      var pins = (r.pins || []).filter(function (p) { if (apps[0] && apps[0].href === p.href) { apps[0].name = p.name; return false; } return true; });
-      if (pins.length) html += '<ul class="sx-pins">' + pins.map(function (p) { return '<li class="sx-row sx-pin' + (p.id === 'photos' ? ' sx-pin-photos' : '') + '"><a href="' + base() + escapeHtml(p.href) + '" data-kind="pin"><i class="sx-pin-art" aria-hidden="true"></i><b>' + escapeHtml(p.name) + '</b><span>' + escapeHtml(p.desc) + '</span></a></li>'; }).join('') + '</ul>';
-      if (r.close) html += '<p class="sx-close">No exact match. These come closest.</p>';
-      if (apps.length) html += '<ul class="sx-lead">' + sxCard(apps[0], 'sx-hero') + '</ul>';
-      html += sxSection('Apps', 'sx-tiles', apps.slice(1, 25).map(function (t) { return sxCard(t, t.kind === 'hub' ? 'sx-hub' : 'sx-tile'); }).join(''));
-      html += sxSection('Categories', 'sx-rows', r.cats.map(function (c) {
-        return '<li class="sx-row"><a href="' + base() + (c.href || c.items[0].href) + '" data-kind="cat"><b>' + escapeHtml(c.name) + ' <span class="le-count">' + c.count + '</span></b><span>' + escapeHtml(c.desc) + '</span></a></li>';
-      }).join(''));
-      html += sxSection('More apps', 'sx-rows', apps.slice(25).map(sxRow).join(''));
-      html += sxSection('Guides', 'sx-rows', guides.map(sxRow).join(''));
-    } else {
-      /* Name matches rank first, then studios and tools, then hubs; guides last. */
-      var found = tools.concat(hubs).filter(hit);
-      var starts = function (t) { return t.name.toLowerCase().indexOf(words[0]) === 0 ? 0 : t.name.toLowerCase().indexOf(words[0]) > 0 ? 1 : 2; };
-      found.sort(function (a, b) { return starts(a) - starts(b); });
-      var gp = pages.filter(hit);
-      if (found.length) html += '<ul class="sx-lead">' + sxCard(found[0], 'sx-hero') + '</ul>';
-      html += sxSection('Tools and pages', 'sx-tiles', found.slice(1, 25).map(function (t) { return sxCard(t, t.kind === 'hub' ? 'sx-hub' : 'sx-tile'); }).join(''));
-      /* Guides with their own picture are picture cards too; the rest stay compact rows. */
-      html += sxSection('Guides', 'sx-tiles', gp.filter(function (t) { return t.pic; }).slice(0, 18).map(function (t) { return sxCard(t, 'sx-tile'); }).join(''));
-      html += sxSection(gp.some(function (t) { return t.pic; }) ? 'More guides' : 'Guides', 'sx-rows', gp.filter(function (t) { return !t.pic; }).slice(0, 20).map(sxRow).join(''));
-    }
-    /* In the Design Studio, its own apps, generators and quick makers come first and open right here (no page change). */
-    LOCAL = [];
-    if (words.length && window.LEStudio) {
-      if (window.LEStudioApps) LOCAL = window.LEStudioApps.search(q, 8);
-      else if (window.LE && LE.modules && LE.modules.need && !localAsked) {
-        localAsked = true;
-        LE.modules.need('panels2').then(function () { if (dialog && dialog.open) paintSearch(dialog.querySelector('input').value); }, function () {});
-      }
-      if (LOCAL.length) html = sxSection('In this studio', 'sx-rows', LOCAL.map(function (t, i) {
-        return '<li class="sx-row"><a href="#" data-local="' + i + '" data-kind="studio"><b>' + escapeHtml(t.name) + '</b><span>' + escapeHtml(t.group + ' · ' + t.desc) + '</span></a></li>';
-      }).join('')) + html;
-    }
-    body.innerHTML = html;
-    /* Enter opens the first link: a studio row when there is one, so the "Enter to open" hint moves there. */
-    body.classList.toggle('sx-has-local', LOCAL.length > 0);
-    var n = body.querySelectorAll('a').length;
-    empty.classList.toggle('hidden', n > 0);
-    dialog.querySelector('.sx-try').innerHTML = words.length && !n ? tryRows(q.trim()) : '';
-    body.scrollTop = 0;
-  }
-  var LOCAL = [], localAsked = false;
-
+  IT._search.TRY = TRY;
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     /* After the load event and the first idle moment: the offline download (the whole editor on a first visit) starts once
        the page has finished starting, not while it still is. */
     var swReg = null;
     window.addEventListener('load', function () {
-      var go = function () { navigator.serviceWorker.register(base() + 'sw.js', { scope: base() || './', updateViaCache: 'none' }).then(function (r) { swReg = r; }).catch(function () {}); };
+      /* Phones: only what is opened (docs/LOADING.md). The worker cannot see the device, so a phone that never had the
+         app leaves a note where the worker reads its other choices (le-packs-v1, ./__packs/app) before the worker is
+         registered: { light: true, keep: [] }. The worker then downloads the shared files and the part this page belongs
+         to, and each other part the first time it is used. A phone is what le-phone-gate.js calls one. A device that
+         already has a worker, or a choice, is left exactly as it is. */
+      var lightFirst = function () {
+        try {
+          var g = window.LE_PHONE_GATE;
+          if (g == null) g = !navigator.webdriver && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+          if (!g || !window.caches || navigator.serviceWorker.controller) return Promise.resolve();
+          var key = new URL((base() || './') + '__packs/app', location.href).href;
+          return navigator.serviceWorker.getRegistration(base() || './').then(function (reg) {
+            if (reg) return;
+            return caches.open('le-packs-v1').then(function (c) {
+              return c.match(key).then(function (hit) {
+                if (hit) return;
+                var at = Date.now();
+                return c.put(key, new Response(JSON.stringify({ app: null, keep: [], light: true, at: at }), { headers: { 'content-type': 'application/json', 'x-le-at': String(at) } }));
+              });
+            });
+          }).catch(function () {});
+        } catch (e) { return Promise.resolve(); }
+      };
+      var go = function () { lightFirst().then(function () { return navigator.serviceWorker.register(base() + 'sw.js', { scope: base() || './', updateViaCache: 'none' }); }).then(function (r) { swReg = r; }).catch(function () {}); };
       var idle = function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1000); };
       /* A page the worker already serves registers as before (that is only the check for a new version). A first visit
          waits until the page has gone quiet: no file of its own finished and no tap or key for 3 s, at most 15 s, or at
@@ -1717,6 +1670,30 @@
 
   window.addEventListener('offline', function () { IT.say('You are offline. Tools on this device keep working.'); });
 
+  /* Long pages open in slices. The sections far below the first screen keep a placeholder height while the page starts, so
+     the browser lays out what is on screen first; after that each one gets its layout by itself, in an idle moment. The
+     finished page is exactly the same. Not when a page opens part way down (a link to a section, a reload, Back). */
+  (function () {
+    if (!window.requestIdleCallback || !window.CSS || !CSS.supports || !CSS.supports('contain-intrinsic-size', 'auto 1px') || location.hash) return;
+    var nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    if (!nav || nav.type !== 'navigate') return;
+    var list = [].filter.call(document.querySelectorAll('#main .pg > section, #main .home > section, #main.pg > section, #main.home > section'), function (el) { return [].indexOf.call(el.parentNode.children, el) >= 2; });
+    var foot = document.querySelector('.hp-foot');
+    if (foot) list.push(foot);
+    if (list.length < 3) return;
+    list.forEach(function (el) { el.style.contentVisibility = 'auto'; el.style.containIntrinsicSize = 'auto ' + (el === foot ? 2200 : 800) + 'px'; });
+    function next() {
+      var el = list.shift();
+      if (!el) return;
+      el.style.contentVisibility = el.style.containIntrinsicSize = '';
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+      requestIdleCallback(next, { timeout: 300 });
+    }
+    function start() { requestIdleCallback(next, { timeout: 1000 }); }
+    if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+    window.addEventListener('beforeprint', function () { while (list.length) { var el = list.shift(); el.style.contentVisibility = el.style.containIntrinsicSize = ''; } });
+  })();
+
   mountShell();
   /* The saved language (or an offer for a supported browser language) loads the runtime; it translates the page itself. */
   if (IT.wantsI18n()) IT.loadI18n();
@@ -1734,8 +1711,8 @@
     var lift = function () { var on = (window.scrollY || document.documentElement.scrollTop) > 2; if (on !== lifted) { lifted = on; bar.classList.toggle('is-scrolled', on); } };
     window.addEventListener('scroll', lift, { passive: true });
     /* Reading the scroll position here, while the page's scripts still run, made the browser lay the whole page out at
-       once (one long task on long pages). In a frame callback the layout is the one the frame needs anyway. */
-    if (window.requestAnimationFrame) requestAnimationFrame(lift); else lift();
+       once (one long task on long pages). */
+    afterPaint(lift);
     if (!h1 || !bar.classList.contains('le-top') || !window.IntersectionObserver || document.querySelector('.hp-hero')) return;
     /* The title sits in the pill's own flow (beside the logo, before search and menu), so it can never cover them. */
     var t = bar.querySelector('.le-top-title');

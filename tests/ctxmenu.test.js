@@ -183,7 +183,8 @@ cases['all 8 skins, light and dark: the menu is opaque enough and its text reads
 
 cases['phone: a long press opens the actions as a sheet with 44 px rows, and they work'] = async ({ browser, base, h }) => {
   const { page, shape } = await studio(browser, base, h, 'small');
-  const p = await h.centerOf(page, shape);
+  let p = await h.centerOf(page, shape);   /* the page takes its place under the bars a moment after opening */
+  for (let same = 0, k = 0; same < 4 && k < 40; k++) { await page.waitForTimeout(100); const q = await h.centerOf(page, shape); same = Math.abs(q.x - p.x) + Math.abs(q.y - p.y) < 1 ? same + 1 : 0; p = q; }
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
   await page.waitForTimeout(800);

@@ -54,10 +54,10 @@
         },
         {
           "title": "Answer a few questions, or show all fields",
-          "text": "A new document opens already looking finished, using invented sample details marked **SAMPLE**. Choose **Answer 6 quick questions** (the number depends on the type) to be asked one thing at a time, **Show all fields** to see the whole form, or **It looks right, finish** to go straight to the download.",
+          "text": "A new document opens already looking finished, using invented sample details marked **SAMPLE**. Tap the picture of the design you like, or **See all designs**. Then press **Fill it in** to be asked one thing at a time, **Show all fields instead** to see the whole form, or **It looks right, finish** to go straight to the download.",
           "shot": {
             "name": "docs-intro",
-            "alt": "A new invoice with the sample client. On the left the three choices: Answer 6 quick questions, Show all fields and It looks right, finish. The Start button is ringed.",
+            "alt": "A new invoice with the sample client. Under Pick a look are large pictures of the invoice in several designs. The Fill it in button is ringed.",
             "caption": "The start screen. Guided and All fields can be switched at any time."
           }
         },
@@ -102,7 +102,7 @@
         {
           "title": "Guided questions",
           "text": [
-            "Guided mode asks one question per screen, with the usual answer already picked. Every question is optional. **Back** is always there, and **Skip to finish** goes straight to the finished screen. Anything you skip keeps its sensible default or the sample data.",
+            "Guided mode starts with the design: **Pick a look** shows your own document in a few designs that suit your business. Then it asks one question per screen, with the usual answer already picked. The page stays in view, and the part you are filling is lit up. On a phone it is a close-up above the question; press **See the whole page** to see all of it. Every question is optional. **Back** is always there, and **Skip to finish** goes straight to the finished screen. Anything you skip keeps its sensible default or the sample data.",
             "For an invoice the questions are:"
           ],
           "bullets": [
@@ -110,12 +110,11 @@
             "**Who is it for?** Recent clients come first. Clients are remembered on this device when you download a document.",
             "**What are you billing for?** Add each line with a quantity, a price and a tax rate. A description you used before fills in its price by itself.",
             "**When should they pay?** Choose a number of days or a date.",
-            "**How should they pay you?** Bank details, and a payment code where your country has one.",
-            "**Pick a look.** Live previews of designs that suit your business."
+            "**How should they pay you?** Bank details, and a payment code where your country has one."
           ],
           "shot": {
             "name": "docs-wizard-client",
-            "alt": "Step 2 of 6, Who is it for. The sample client and A new client are shown. Next is ringed.",
+            "alt": "Step 2 of 5, Who is it for. The sample client and A new client are shown. Next is ringed.",
             "caption": "Step 2: pick a recent client or add a new one."
           },
           "tip": "A quote, a receipt or a credit note asks a slightly different set of questions."
@@ -145,7 +144,7 @@
         },
         {
           "title": "Choose a design",
-          "text": "Under **Design**, press **Choose a design** to see every design drawn with your own details. Filter by style: **Luxury**, **Corporate**, **Minimal**, **Creative**, **Bold**, **Classic**, **Modern** or **Seasonal**. Every design keeps the same legal fields and the same totals, so changing it never loses anything. From mid-November to early January the seasonal designs are shown first.",
+          "text": "Under **Design**, press **Choose a design** to see every design drawn with your own details. **Best for you** comes first: about six that suit your business and the document. Or filter: **Modern**, **Simple**, **Bold**, **Business**, **Elegant**, **Creative**, **Classic** or **Holidays**. Tap a design to see it beside the one you have, then press **Use** and its name. On a phone, swipe from one design to the next and press **Show mine** to compare. Every design keeps the same legal fields and the same totals, so changing it never loses anything. From mid-November to early January the holiday designs come right after Best for you.",
           "shot": {
             "name": "docs-gallery",
             "alt": "The Choose a design gallery with filter chips along the top and a grid of invoice designs drawn with the bakery details.",
@@ -163,10 +162,10 @@
         },
         {
           "title": "Save a draft and come back",
-          "text": "Press **Save draft** to keep the document in this browser. Drafts also save by themselves a moment after you stop typing. Go back with the arrow at the top left; the saved ones are listed in the Documents panel under **Saved on this device**. Click one to open it, or use its bin button to delete it. Drafts, clients and your business details stay on this device only.",
+          "text": "Press **Save draft** to keep the document in this browser. Drafts also save by themselves a moment after you stop typing. Go back with the arrow at the top left; the saved ones are listed in the Documents panel under **My documents**, newest first, with the customer, the number, the date and the amount. Click one to open it, or press **Delete** under it. With more than five, a search box finds one by name or number. Drafts, clients and your business details stay on this device only.",
           "shot": {
             "name": "docs-drafts",
-            "alt": "The bottom of the Documents panel with the Saved on this device list ringed, showing one invoice.",
+            "alt": "The bottom of the Documents panel with the My documents list ringed, showing one invoice.",
             "caption": "Saved drafts, at the end of the panel."
           }
         },
@@ -462,7 +461,7 @@
         },
         {
           "title": "Guided questions",
-          "text": "If you prefer questions, choose **Answer quick questions** on the start screen. The quotation asks about your business, the client, what you are quoting for, the dates (including how long the prices stay valid), how to pay you, and the design. Each question is optional."
+          "text": "If you prefer questions, pick a design on the start screen and press **Fill it in**. The quotation asks about your business, the client, what you are quoting for, the dates (including how long the prices stay valid) and how to pay you. Each question is optional."
         }
       ],
       "tips": [
@@ -772,7 +771,7 @@
         },
         {
           "title": "Next month, and other employees",
-          "text": "Press **Save draft**, then next month open the draft from **Saved on this device** in the Documents panel and change the month and the amounts. For another employee, change the **Employee** details and the amounts. To send each person only their own payslip from one long PDF, use [split a PDF by text](help:split-a-pdf-by-text)."
+          "text": "Press **Save draft**, then next month open the draft from **My documents** in the Documents panel and change the month and the amounts. For another employee, change the **Employee** details and the amounts. To send each person only their own payslip from one long PDF, use [split a PDF by text](help:split-a-pdf-by-text)."
         }
       ],
       "tips": [
@@ -814,11 +813,11 @@
       "steps": [
         {
           "title": "Open the rent receipt",
-          "text": "Use the button above. Rent receipts are for India, so **Country** is India. You see a sample marked **SAMPLE** and three choices. Press **Start** to answer the three quick questions.",
+          "text": "Use the button above. Rent receipts are for India, so **Country** is India. You see a sample marked **SAMPLE** in several designs. Tap the one you like, then press **Fill it in** to answer two short questions.",
           "shot": {
             "name": "rent-intro",
-            "alt": "The start screen of a new rent receipt with Answer 3 quick questions, Show all fields and It looks right, finish. The Start button is ringed.",
-            "caption": "Three quick questions."
+            "alt": "The start screen of a new rent receipt with large pictures of several designs. The Fill it in button is ringed.",
+            "caption": "Pick a design, then two short questions."
           }
         },
         {
@@ -826,7 +825,7 @@
           "text": "Type the **Tenant (you)**, the **Landlord** and the **Landlord PAN**, and the **Address of the rented home**. The landlord's name is also used for the name at the top of the receipt and for the signature line.",
           "shot": {
             "name": "rent-people",
-            "alt": "Step 1 of 3, Who pays rent to whom, with the Tenant, Landlord and Landlord PAN boxes ringed.",
+            "alt": "Step 1 of 2, Who pays rent to whom, with the Tenant, Landlord and Landlord PAN boxes ringed.",
             "caption": "Step 1: who pays rent to whom."
           }
         },
@@ -835,13 +834,13 @@
           "text": "Type the **Monthly rent**, pick the **First month**, then choose how many months (1, 3, 6 or 12). Under **Paid by** pick **Bank transfer**, **UPI**, **Cash** or **Cheque**. Every month gets its own page.",
           "shot": {
             "name": "rent-how-much",
-            "alt": "Step 2 of 3, How much and for which months, with the Monthly rent and First month boxes ringed, the month buttons 1, 3, 6 and 12 and the Paid by buttons.",
+            "alt": "Step 2 of 2, How much and for which months, with the Monthly rent and First month boxes ringed, the month buttons 1, 3, 6 and 12 and the Paid by buttons.",
             "caption": "Step 2: the rent, the first month and how many months."
           }
         },
         {
           "title": "Check the page",
-          "text": "The preview shows the first receipt. The amount is written in figures and in words, with the period, the mode of payment and the address of the rented home. Choose the third step to pick a design, then press **Download PDF**.",
+          "text": "The preview shows the first receipt. The amount is written in figures and in words, with the period, the mode of payment and the address of the rented home. Press **Change the design** if you want another look, then **Download PDF**.",
           "shot": {
             "name": "rent-page",
             "alt": "A finished rent receipt for November 2026 with the amount in figures and words, the tenant, landlord, landlord PAN and date, and a signature line.",
@@ -997,7 +996,7 @@
         },
         {
           "title": "Questions instead of the form",
-          "text": "The guided mode asks five things for a purchase order: your business, the supplier, what you are ordering, the dates, and the design. It does not ask about payment, because a purchase order is a request to the supplier, not a bill."
+          "text": "The guided mode starts with the design, then asks four things for a purchase order: your business, the supplier, what you are ordering and the dates. It does not ask about payment, because a purchase order is a request to the supplier, not a bill."
         },
         {
           "title": "When the goods arrive",

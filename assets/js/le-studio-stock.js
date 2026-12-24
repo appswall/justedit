@@ -1940,10 +1940,12 @@
             var mem = c.mem[meta.id];
             var p = { src: meta.id, crop: c.coverCrop(mem.canvas.width, mem.canvas.height, null, l.w, l.h, null), name: String(meta.name || 'Photo').replace(/\.[^.]+$/, '').slice(0, 40) };
             if (hasLook) { p.filter = look.filter; p.adjust = look.adjust; }
+            var cut = !!(c.isCutPicture && c.isCutPicture(l));
+            if (l.cutout) p.cutout = null;   /* cut for the old picture */
             c.batch(function () { c.patch(l.id, p); });
             enhanceId = l.id;
             if (l.id === c.S.baseId && c.studio) c.studio().baseRegion = { x: 0, y: 0, w: 1, h: 1 };
-            toast('Photo replaced, edits kept');
+            if (cut) c.replacedToast(l.id, cut, 'Photo replaced, edits kept'); else toast('Photo replaced, edits kept');
           } else if (kind === 'background') {
             var prev = (c.doc() && c.doc().background) || {};
             var bg = { type: 'image', src: meta.id, fit: 'cover', color: prev.color && prev.type === 'color' ? prev.color : (prev.color || '#ffffff') };

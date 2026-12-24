@@ -91,8 +91,8 @@
       <input type="file" aria-label="Choose a PDF file">
     </div>
 
-    <div class="tl-work tl-split" id="work" hidden>
-      <div style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="work" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum"></p>
           <button class="btn btn-quiet" id="reset" type="button" hidden>Undo all</button>
@@ -100,7 +100,6 @@
         </div>
         <div class="tl-progress" id="prog" hidden><i></i></div>
         <div id="note" hidden></div>
-        <ul class="tl-pages tl-pages-2" id="grid" aria-label="Pages"></ul>
       </div>
       <div class="tl-side">
         <fieldset class="tl-set">
@@ -115,6 +114,9 @@
           <p class="tl-help">Tap a page to turn it right. Its arrows turn it either way.</p>
         </fieldset>
         <p class="tl-private">Read and saved on this device.</p>
+      </div>
+      <div class="tl-list">
+        <ul class="tl-pages tl-pages-2" id="grid" aria-label="Pages"></ul>
       </div>
     </div>
   </section>
@@ -271,33 +273,40 @@ function lazyThumbs(pdf, root, maxW, onDraw) {
 
 var ui = LETool.app($('#tool'));
 var buf = null, rot = [], land = [], base = 'document', fileName = '', thumbs = null, pdfDoc = null, lastOut = null;
-LETool.drop($('#drop'), { accept: 'application/pdf,.pdf', onFiles: function (f) { load(f[0]); } });
+var input = LETool.drop($('#drop'), { accept: 'application/pdf,.pdf', onFiles: function (f) { load(f[0]); } });
 function fail(title, text, actions) { ui.state('error').progress(false); LETool.notice($('#note'), { kind: 'error', title: title, text: text, actions: actions }); }
-var LOCKED_ACT = [{ label: 'Unlock a PDF', href: '../password-protect-pdf/' }];
+/* "Choose another PDF" on the password card: the page goes back to the start with the file picker open. */
+function startOver() {
+  $('#work').hidden = true; $('#drop').classList.remove('is-compact'); ui.state('empty').step(1);
+  input.value = ''; input.click();
+}
+var gen = 0, openNote = '';
 
 function load(file) {
   if (!file) return;
   if (!isPdf(file)) { IT.say('That file is not a PDF'); return; }
   if (thumbs) thumbs.stop();
+  var mine = ++gen; openNote = '';
   if (pdfDoc) { pdfDoc.destroy(); pdfDoc = null; }
   buf = null; rot = []; land = []; lastOut = null; fileName = file.name; base = IT.baseName(file.name);
   $('#grid').innerHTML = ''; LETool.notice($('#note'), null);
   $('#work').hidden = false; $('#drop').classList.add('is-compact');
   $('#sum').textContent = 'Reading ' + file.name + '…'; $('#saveBtn').disabled = true;
   ui.state('working').progress(null);
-  readBuf(file).then(function (b) {
-    buf = b;
-    return pdfjsLib.getDocument({ data: new Uint8Array(b.slice(0)), isEvalSupported: false }).promise.catch(function (e) { throw /password/i.test(e && (e.name + ' ' + e.message)) ? { locked: 'open' } : { bad: true }; });
+  LETool.readPdf(readBuf(file), { name: file.name, host: $('#note'), pages: true, ui: ui, sum: $('#sum'), onOther: startOver }).then(function (r) {
+    if (mine !== gen) return null;
+    buf = r.bytes; openNote = r.note;
+    return pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
   }).then(function (pdf) {
-    return PDFLib.PDFDocument.load(buf, { updateMetadata: false }).then(function () { return pdf; }, function (e) { pdf.destroy(); throw /encrypt/i.test(e && e.message) ? { locked: 'edit' } : { bad: true }; });
-  }).then(function (pdf) {
+    if (!pdf) return;
+    if (mine !== gen) { pdf.destroy(); return; }
     pdfDoc = pdf; ui.progress(false);
     var G = $('#grid'), frag = document.createDocumentFragment(), sizes = [];
     for (var n = 1; n <= pdf.numPages; n++) {
       rot.push(0); land.push(false);
       var li = document.createElement('li'); li.className = 'tl-pg rp-pg'; li.dataset.n = n;
       li.innerHTML = '<button type="button" class="tl-pg-pick" aria-label="Page ' + n + ', turn right"><span class="tl-pg-view"><span class="tl-doc-ph">' + ICON.doc + '</span></span></button><span class="tl-pg-badge" hidden></span>' +
-        '<div class="tl-pg-tools"><button class="tl-ibtn" type="button" data-r="270" aria-label="Turn page ' + n + ' left">' + ICON.left + '</button><span class="tl-pg-cap">Page ' + n + '</span><button class="tl-ibtn" type="button" data-r="90" aria-label="Turn page ' + n + ' right">' + ICON.right + '</button></div>';
+        '<div class="tl-pg-tools"><button class="tl-ibtn tl-ibtn-w" type="button" data-r="270" aria-label="Turn page ' + n + ' left">' + ICON.left + '<span>Left</span></button><span class="tl-pg-cap">Page ' + n + '</span><button class="tl-ibtn tl-ibtn-w" type="button" data-r="90" aria-label="Turn page ' + n + ' right">' + ICON.right + '<span>Right</span></button></div>';
       frag.appendChild(li);
     }
     G.appendChild(frag);
@@ -310,10 +319,9 @@ function load(file) {
     chain.then(update);
     update();
   }).catch(function (e) {
+    if (mine !== gen) return;
     $('#sum').textContent = fileName;
-    if (e && e.locked === 'open') fail('This PDF needs a password', 'It is protected with a password, so its pages cannot be read here. Unlock it with Password-protect PDF if you know the password, then add the unlocked copy.', LOCKED_ACT);
-    else if (e && e.locked === 'edit') fail('This PDF is locked against changes', 'It opens, but its author blocked changes, so its pages cannot be turned. If you know its password, unlock it first, then add the unlocked copy.', LOCKED_ACT);
-    else fail('Could not read this PDF', 'The file may be damaged or not a real PDF. Try opening it in another app and saving it again as PDF.');
+    var p = LETool.pdfProblem(e); if (p) fail(p.title, p.text);
   });
 }
 function apply(i) {
@@ -367,10 +375,10 @@ $('#saveBtn').onclick = function () {
     IT.download(lastOut.blob, lastOut.name, { quiet: true });
     var cnt = rot.filter(Boolean).length;
     ui.state('done').progress(false);
-    LETool.notice($('#note'), { kind: 'done', title: lastOut.name, text: cnt + ' page' + (cnt > 1 ? 's' : '') + ' turned · ' + IT.formatBytes(bytes.length) + '. Your download has started.', actions: [{ label: 'Download again', onClick: function () { IT.download(lastOut.blob, lastOut.name, { quiet: true }); } }] });
+    LETool.notice($('#note'), { kind: 'done', title: lastOut.name, text: cnt + ' page' + (cnt > 1 ? 's' : '') + ' turned · ' + IT.formatBytes(bytes.length) + '. Your download has started.' + (openNote ? ' ' + openNote : ''), actions: [{ label: 'Download again', onClick: function () { IT.download(lastOut.blob, lastOut.name, { quiet: true }); } }] });
     IT.celebrate('Rotated PDF ready');
   }).catch(function (e) {
-    fail('Could not save', (e && e.message || String(e)) + '. Try again, or save the PDF again from the app that made it.');
+    fail('Could not save', 'Nothing was saved. Try again, or save the PDF again from the app that made it.');
   }).then(function () { btn.removeAttribute('aria-busy'); btn.disabled = !rot.some(Boolean); });
 };
 ui.state('empty').step(1);

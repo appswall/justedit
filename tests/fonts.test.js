@@ -25,6 +25,9 @@ async function studioText(h, browser, base, vp, layer) {
   return { page, id };
 }
 
+/* Two lists or values, compared as text. */
+function same(h, a, b, msg) { h.assert.equal(JSON.stringify(a), JSON.stringify(b), msg); }
+
 module.exports = {
   'manifest: 200+ families, files present, allowed licences, originals resolve': async ({ h }) => {
     const idx = INDEX();
@@ -397,5 +400,74 @@ module.exports = {
     h.assert(r.text.replace(/\s/g, '').length > 20, 'real text: ' + r.text);
     h.assert(r.fonts.some((n) => /Jakarta|Lora|JetBrains|Manrope/i.test(n)), 'set in the library faces: ' + JSON.stringify(r.fonts) + ' ' + JSON.stringify(r.warnings));
     await page.context().close();
+  },
+
+  'whole letters: Hindi, Tamil, Arabic and emoji are never cut, spaced, curved, bent or broken over lines': async ({ browser, base, h }) => {
+    const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+    const r = await page.evaluate(async () => {
+      const hi = 'दिवाली की शुभकामनाएँ', ar = 'مرحبا بكم', em = '👨‍👩‍👧‍👦🇮🇳👍🏽', ta = 'க்ஷமா ஸ்ரீ';
+      const sc = window.LEStudio.scene, P = CanvasRenderingContext2D.prototype, fill = P.fillText;
+      const L = (o) => Object.assign({ id: 'w', type: 'text', x: 40, y: 40, w: 1000, h: 400, size: 60, color: '#111111' }, o);
+      const draw = async (o) => {
+        sc.load({ v: 1, width: 1080, height: 600, background: { type: 'color', color: '#ffffff' }, layers: [L(o)] });
+        await sc.render(1);
+        const said = []; P.fillText = function (t) { said.push(t); return fill.apply(this, arguments); };
+        let c; try { sc._tfxCache = {}; c = await sc.render(1); } finally { P.fillText = fill; }
+        return { said, px: c.getContext('2d').getImageData(0, 0, c.width, c.height).data };
+      };
+      const same = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
+      const out = { cut: [], drawn: {} };
+      const kinds = { spaced: { letterSpacing: 4 }, tight: { letterSpacing: -4 }, curved: { curve: 60 }, 'curved, spaced': { curve: -60, letterSpacing: 4 }, narrow: { w: 70, letterSpacing: 4 }, ring: { tfx: { ring: true } }, stack: { tfx: { stack: true }, letterSpacing: 4 }, repeat: { tfx: { repeat: { sep: ' ', rows: 2 } }, letterSpacing: 4 } };
+      ['flag', 'wave', 'arch', 'valley', 'bulge', 'rise'].forEach((k) => { kinds[k] = { letterSpacing: 4, tfx: { warp: { kind: k, amount: 0.4 } } }; });
+      for (const [name, o] of Object.entries(kinds)) for (const t of [hi, ta, em]) {
+        const d = await draw(Object.assign({ text: t }, o));
+        if (!d.said.length) out.cut.push(name + ': nothing drawn');
+        /* a piece that starts with a mark, a joiner or half a character is a cut letter */
+        d.said.forEach((x) => { if (/^[\p{M}\u200d\ufe0f\udc00-\udfff\u{1f3fb}-\u{1f3ff}]/u.test(x) || /[\ud800-\udbff\u200d]$/.test(x) || /^[\u{1f1e6}-\u{1f1ff}]$/u.test(x)) out.cut.push(name + ': ' + x); });
+        if (name === 'spaced') out.drawn[t] = d.said;
+      }
+      const a0 = await draw({ text: ar }), a4 = await draw({ text: ar, letterSpacing: 4 }), h0 = await draw({ text: hi }), hm = await draw({ text: hi, letterSpacing: -4 });
+      out.arabic = same(a0.px, a4.px); out.hindiTight = same(h0.px, hm.px); out.ink = a0.px.some((v, i) => i % 4 === 0 && v < 100);
+      out.arabicCurve = (await draw({ text: ar, curve: 60, letterSpacing: 4 })).said;
+      out.hebrew = (await draw({ text: 'שלום 12', letterSpacing: 4 })).said.join('');
+      /* both lines together: ink above the middle line and under it */
+      const plain = await draw({ text: 'iiii', w: 300 }), row = (d) => { const s = new Set(); for (let y = 40; y < 140; y++) { let n = 0; for (let x = 40; x < 100; x++) if (d.px[(y * 1080 + x) * 4] < 120) n++; if (n > 40) s.add(y); } return [...s]; };
+      out.lines = { none: row(plain).length, under: row(await draw({ text: 'iiii', underline: true })), strike: row(await draw({ text: 'iiii', strike: true })), both: row(await draw({ text: 'iiii', underline: true, strike: true })) };
+      out.plain = window.LE.textClusters('Plain words, ÅÄÖ é 漢字') === 'Plain words, ÅÄÖ é 漢字';
+      /* the makers measure and break it as the page does */
+      if (!window.LE.makers) await window.LE.lazy('/assets/js/le-makers.js');
+      const m = window.LE.makers.layout({ text: hi, font: 'Inter', weight: 400, size: 60, lineHeight: 1.2, letterSpacing: 4, w: 70 });
+      const x = document.createElement('canvas').getContext('2d'); x.font = 'normal 400 60px ' + window.LE.Scene.fontFamily('Inter');
+      out.maker = JSON.stringify(m.lines) === JSON.stringify(window.LE.Scene.wrapText(x, hi, 70, 4)) && m.broke === true;
+      return { ...out, hi, ta, em };
+    });
+    same(h, r.cut, [], 'no letter is cut');
+    same(h, r.drawn[r.hi], ['दि', 'वा', 'ली', ' ', 'की', ' ', 'शु', 'भ', 'का', 'म', 'ना', 'एँ'], 'Hindi letter by letter');
+    same(h, r.drawn[r.ta], ['க்ஷ', 'மா', ' ', 'ஸ்ரீ'], 'Tamil letter by letter');
+    same(h, r.drawn[r.em], ['👨‍👩‍👧‍👦', '🇮🇳', '👍🏽'], 'a family, a flag and a skin tone are one picture each');
+    h.assert(r.ink && r.arabic === 0, 'spaced Arabic is the same pixels as unspaced: ' + r.arabic);
+    h.assert.equal(r.hindiTight, 0, 'tight Hindi keeps its letters from running together');
+    same(h, r.arabicCurve, ['بكم', ' ', 'مرحبا'], 'on a curve each word stays joined, the first one on the right');
+    h.assert.equal(r.hebrew, '12 םולש', 'spaced Hebrew runs right to left, its number left to right');
+    h.assert(r.lines.none === 0 && r.lines.under.length && r.lines.strike.length, 'the lines are found ' + JSON.stringify(r.lines));
+    same(h, r.lines.both, r.lines.strike.concat(r.lines.under), 'underline and strike-through show together');
+    h.assert(r.plain, 'plain text takes the quick way');
+    h.assert(r.maker, 'makers break the words at the same letters');
+    h.assert.noErrors(page);
+  },
+
+  'whole letters without Intl.Segmenter: the same letters': async ({ browser, base, h }) => {
+    const texts = ['दिवाली की शुभकामनाएँ', 'क्षत्रिय ज्ञान', 'প্রিয় বন্ধু', 'ਸ਼੍ਰੀ', 'க்ஷமா ஸ்ரீ', 'ಕ್ಷೇತ್ರ', 'สวัสดี', '👨‍👩‍👧‍👦🇮🇳👍🏽❤️1️⃣', 'cafe\u0301', 'שָׁלוֹם'];
+    const got = [];
+    for (const off of [false, true]) {
+      const page = await h.open(browser, base, '/studio/', 'desktop');
+      await page.waitForFunction(() => window.LE && window.LE.textClusters);
+      got.push(await page.evaluate(([t, gone]) => { if (gone) delete Intl.Segmenter; return { seg: !!Intl.Segmenter, out: t.map((x) => [].concat(window.LE.textClusters(x))) }; }, [texts, off]));
+      h.assert.noErrors(page);
+      await page.context().close();
+    }
+    h.assert(got[0].seg && !got[1].seg, 'the second page has no Segmenter');
+    same(h, got[1].out, got[0].out, 'the same letters both ways');
+    same(h, got[0].out[1], ['क्ष', 'त्रि', 'य', ' ', 'ज्ञा', 'न'], 'a conjunct is one letter');
   }
 };

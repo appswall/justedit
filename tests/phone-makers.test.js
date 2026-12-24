@@ -130,7 +130,7 @@ cases['390x844 what scrolls under the sticky preview stays under it (help marks,
       const r = pv.getBoundingClientRect();
       for (let px = r.left + 8; px < r.right; px += 24) for (let py = r.top + 8; py < r.bottom; py += 24) {
         const e = document.elementFromPoint(px, py);
-        if (e && !pv.contains(e)) { out.push((e.className || e.tagName) + '@' + y); if (out.length > 3) return out; }
+        if (e && !pv.contains(e) && !e.closest('.mk-larger')) {   /* See it larger is meant to be there */ out.push((e.className || e.tagName) + '@' + y); if (out.length > 3) return out; }
       }
     }
     return out;
@@ -218,7 +218,8 @@ cases['390x844 a message while the maker sheet is open shows above it'] = async 
   await page.waitForTimeout(450);
   const t = await toastOnTop(page);
   h.assert(t.onTop && /Could not read/.test(t.text), 'the message is on top of the sheet: ' + JSON.stringify(t));
-  for (const sel of ['.mk-make', '.mk-cancel']) { const r = await reach(page, sel); h.assert(r.hit && r.seen, 'the message does not cover ' + sel + ': ' + JSON.stringify(r)); }
+  const r = await reach(page, '.mk-make');
+  h.assert(r.hit && r.seen, 'the message does not cover Make it: ' + JSON.stringify(r));
 };
 
 ['phone', 'desktop'].forEach((vp) => {
@@ -275,6 +276,7 @@ cases['Menu: a long word is never cut in the middle (Art Deco) and a long name c
     await document.fonts.ready;
     for (const st of ['deco', 'swiss']) {
       F.values.items = items; F.values.business = 'The Old Harbour Lane Bakery and Roasters';
+      const all = document.querySelector('.mk-all-looks'); if (all) all.click();
       document.querySelector('.mk-style[data-style="' + st + '"]').click();
       await new Promise((r) => setTimeout(r, 300));
       for (let i = 0; i < 100 && !document.querySelector('.mk-busy').hidden; i++) await new Promise((r) => setTimeout(r, 100));
@@ -335,19 +337,96 @@ cases['Menu: a long word is never cut in the middle (Art Deco) and a long name c
   };
 });
 
-cases['320x568 (a small iPhone): the form has room under the preview, Cancel sits beside Make it, a message does not block taps'] = async ({ browser, base, h }) => {
+cases['320x568 (a small iPhone): the form has room under the preview, Make it has the last row to itself, a message does not block taps'] = async ({ browser, base, h }) => {
   const page = await maker(h, browser, base, 'catalogue', 'phone');
   await page.setViewportSize({ width: 320, height: 568 });
   await page.waitForTimeout(500);
-  const s = await page.evaluate(() => { const pv = document.querySelector('.mk-preview').getBoundingClientRect(), ft = document.querySelector('.mk-foot').getBoundingClientRect(), cv = document.querySelector('.mk-canvas canvas').getBoundingClientRect(), mk = document.querySelector('.mk-make').getBoundingClientRect(), cc = document.querySelector('.mk-cancel').getBoundingClientRect(); return { room: Math.round(ft.top - pv.bottom), canvasH: Math.round(cv.height), sameRow: Math.abs(mk.top - cc.top) < 4, makeH: Math.round(mk.height), makeW: Math.round(mk.width) }; });
+  const s = await page.evaluate(() => { const pv = document.querySelector('.mk-preview').getBoundingClientRect(), ft = document.querySelector('.mk-foot').getBoundingClientRect(), cv = document.querySelector('.mk-canvas canvas').getBoundingClientRect(), mk = document.querySelector('.mk-make').getBoundingClientRect(), cc = document.querySelector('.mk-cancel').getBoundingClientRect(); return { room: Math.round(ft.top - pv.bottom), canvasH: Math.round(cv.height), cancel: cc.height, makeH: Math.round(mk.height), makeW: Math.round(mk.width) }; });
   h.assert(s.room >= 150, 'at least 150px of form shows between the preview and the buttons: ' + JSON.stringify(s));
   h.assert(s.canvasH >= 90, 'the preview is still readable: ' + JSON.stringify(s));
-  h.assert(s.sameRow && s.makeH >= 44 && s.makeW >= 150, 'Cancel and Make it share one row with a full-size target: ' + JSON.stringify(s));
+  h.assert(!s.cancel && s.makeH >= 44 && s.makeW >= 280, 'Make it runs the full width, Close in the header does what Cancel did: ' + JSON.stringify(s));
   await page.evaluate(() => { LEStudio.toast('Saved on this device'); });
   await page.waitForTimeout(450);
   const through = await page.evaluate(() => { const t = document.getElementById('sx-toast'), r = t.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!top && top !== t && !t.contains(top); });
   h.assert(through, 'a tap where the message shows reaches the form under it');
   h.assert(await h.noOverflow(page), 'no sideways scroll');
+};
+
+/* The keyboard up on a phone held sideways (screens-13): about 170 px are left, and the form gets all of them. */
+const tightField = (page) => page.evaluate(() => {
+  const vis = (s) => { const n = document.querySelector(s); return !!n && n.getBoundingClientRect().height > 0; }, a = document.activeElement, r = a.getBoundingClientRect(), H = window.visualViewport.height;
+  const hit = document.elementFromPoint(r.left + r.width / 2, (r.top + r.bottom) / 2);
+  return { key: (a.closest('.mk-field') || a).getAttribute('data-key'), t: Math.round(r.top), b: Math.round(r.bottom), H, hit: hit === a, head: vis('.mk-head'), pv: vis('.mk-preview'), foot: vis('.mk-foot'), done: vis('.mk-kbdone'), room: Math.round(document.querySelector('.mk-body').getBoundingClientRect().height) };
+});
+cases['667x170 (a sideways phone with its keyboard, Android): the field is wholly in view, Done is beside it, and all returns with the height'] = async ({ browser, base, h }) => {
+  const page = await maker(h, browser, base, 'flyer', 'phoneland');
+  await page.setViewportSize({ width: 667, height: 375 });
+  for (const n of [0, 3]) {
+    await page.evaluate((i) => { const f = [...document.querySelectorAll('.mk-form > .mk-field[data-key] .sx-input')][i]; f.scrollIntoView({ block: 'center' }); f.focus(); }, n);
+    await page.setViewportSize({ width: 667, height: 170 });
+    await page.waitForSelector('.mk-sheet.is-tight');
+    await page.waitForTimeout(800);
+    const s = await tightField(page);
+    h.assert(s.t >= 0 && s.b <= 170 && s.hit && s.done && !s.head && !s.pv && !s.foot && s.room >= 165, 'field ' + n + ': ' + JSON.stringify(s));
+    const d = await reach(page, '.mk-kbdone');
+    h.assert(d.hit && d.seen, 'Done can be tapped: ' + JSON.stringify(d));
+    /* the keyboard goes: the next frame has the whole sheet back */
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.waitForFunction(() => window.innerHeight === 375);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const back = await tightField(page);
+    h.assert(back.head && back.pv && back.foot && !back.done && back.b <= 375 && back.t >= 0, 'back: ' + JSON.stringify(back));
+  }
+  /* Done leaves the field */
+  await page.setViewportSize({ width: 667, height: 170 });
+  await page.waitForSelector('.mk-sheet.is-tight');
+  await page.click('.mk-kbdone');
+  await page.waitForFunction(() => !document.querySelector('.mk-sheet.is-tight') && document.activeElement === document.body);
+  h.assert.noErrors(page);
+};
+cases['667x375 with an iPhone keyboard (visualViewport 170): the field is wholly in view, and upright at 390x508 and 360x440 nothing is hidden'] = async ({ browser, base, h }) => {
+  const page = await maker(h, browser, base, 'flyer', 'phoneland');
+  const vv = (v) => page.evaluate((x) => { const w = window.visualViewport; if (x) { Object.defineProperty(w, 'height', { configurable: true, get: () => x }); Object.defineProperty(w, 'offsetTop', { configurable: true, get: () => 0 }); } else { delete w.height; delete w.offsetTop; } w.dispatchEvent(new Event('resize')); }, v);
+  await page.evaluate(() => { document.querySelectorAll('.mk-form > .mk-field[data-key] .sx-input')[2].focus(); });
+  await vv(170);
+  await page.waitForSelector('.mk-sheet.is-tight');
+  await page.waitForTimeout(800);
+  const s = await tightField(page);
+  h.assert(s.t >= 0 && s.b <= 170 && s.hit && s.done && !s.head && !s.foot, 'in view: ' + JSON.stringify(s));
+  await vv(0);
+  await page.waitForFunction(() => !document.querySelector('.mk-sheet.is-tight'));
+  for (const [w, ht] of [[390, 508], [360, 440]]) {
+    await page.setViewportSize({ width: w, height: ht });
+    await page.waitForSelector('.mk-sheet.is-kbd');
+    await page.waitForTimeout(800);
+    const u = await tightField(page);
+    h.assert(u.head && u.pv && u.foot && !u.done && u.hit, w + 'x' + ht + ': ' + JSON.stringify(u));
+  }
+  h.assert.noErrors(page);
+};
+
+cases['a printable maker on a phone: Back closes the menu, the full page and the wizard (its answers stay), then leaves'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/404.html', 'phone');
+  await page.goto(base + '/calendar-maker/');
+  await page.waitForFunction(() => window.LEMiniLab && window.LE && LE.back, null, { timeout: 30000 });
+  await page.evaluate(() => LEMiniLab.ready);
+  const url = page.url(), back = async () => { await page.waitForFunction(() => LE.back.state().armed, null, { timeout: 5000 }); await page.evaluate(() => { history.back(); }); await page.waitForTimeout(900); };
+  await page.evaluate(() => LEMiniLab.wizard());
+  await page.evaluate(() => LEMiniLab.set({ title: 'Our year' }));
+  await page.evaluate(() => LE.back.sync());
+  await back();
+  const s = await page.evaluate(() => { const st = LEMiniLab.state(); return { w: st.wizard, t: st.spec.title }; });
+  h.assert(!s.w && s.t === 'Our year', 'the wizard closed and kept its answers: ' + JSON.stringify(s));
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.ms button')].filter((x) => x.textContent === 'Full page')[0]; b.click(); });
+  await back();
+  h.assert(!(await page.evaluate(() => document.querySelector('.ms.is-full, #ms .is-full'))), 'the settings are back');
+  await page.evaluate(() => { const m = document.querySelector('.ms-menu-close'); m.closest('[hidden]').previousElementSibling.click(); });
+  await back();
+  h.assert(await page.evaluate(() => [...document.querySelectorAll('.ms-menu-close')].every((c) => c.closest('[hidden]'))), 'the menu closed');
+  h.assert.equal(page.url(), url);
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { history.back(); });
+  await page.waitForURL(/404/);
 };
 
 module.exports = cases;

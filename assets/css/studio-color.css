@@ -28,7 +28,8 @@
 .sx-cp-a { display: flex; align-items: center; gap: 2px; flex: none; }
 .sx-cp-a input { width: 48px; height: 36px; padding: 0 4px; text-align: right; font: 600 13px ui-monospace, "SF Mono", Menlo, monospace; }
 .sx-cp-a span { font-size: 12px; color: var(--muted); }
-.sx-cp-sec { display: grid; gap: 6px; }
+.sx-cp-sec { display: grid; gap: 8px; }
+.sx-cp-sec + .sx-cp-sec { margin-top: 8px; }   /* a heading stands with its own row, not with the one above */
 .sx-cp-sec-h { display: flex; justify-content: space-between; font-size: 11px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .sx-cp-none { width: 36px; height: 36px; border: 1px solid var(--hair); }
 .sx-cp-pals { display: grid; gap: 10px; }

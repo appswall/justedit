@@ -114,8 +114,8 @@
         },
         {
           "title": "See every case at once",
-          "text": "Scroll down to **Every case at once**. Each of the 11 styles is shown on its own line with a small copy button, so you can copy the one you want without choosing it first.",
-          "shot": { "name": "case-all", "alt": "The Every case at once list showing UPPERCASE, lowercase, Title Case, Sentence case, camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE and aLtErNaTiNg, each with a copy icon." }
+          "text": "Scroll down to **Every case at once**. Each of the 11 styles is shown on its own line with a **Copy** button, so you can copy the one you want without choosing it first.",
+          "shot": { "name": "case-all", "alt": "The Every case at once list showing UPPERCASE, lowercase, Title Case, Sentence case, camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE and aLtErNaTiNg, each with a Copy button." }
         },
         {
           "title": "Use as input, download, clear, sample",
@@ -155,7 +155,7 @@
         },
         {
           "title": "Step through the changes",
-          "text": "Use the up and down arrows beside **3 changes** to jump from one change to the next."
+          "text": "Use **Previous** and **Next** beside **3 changes** to jump from one change to the next."
         }
       ],
       "sections": [
@@ -171,9 +171,9 @@
           "shot": { "name": "diff-words", "alt": "The Words button is ringed. The summary counts words (+8 added, -1 removed, 22 words unchanged, 83% similar) and the changed words are highlighted.", "caption": "Word by word comparison of the same two texts." }
         },
         {
-          "title": "Ignore case, ignore spaces and the swap arrows",
-          "text": "Turn on **Ignore case** so that capital and small letters count as the same. Turn on **Ignore spaces** so that extra spaces are not counted as changes. The arrows between the two boxes swap the original and the changed text.",
-          "shot": { "name": "diff-swap", "alt": "The swap arrows between the two boxes and the Ignore case and Ignore spaces buttons are ringed." }
+          "title": "Ignore case, ignore spaces and Swap",
+          "text": "Turn on **Ignore case** so that capital and small letters count as the same. Turn on **Ignore spaces** so that extra spaces are not counted as changes. **Swap** between the two boxes exchanges the original and the changed text.",
+          "shot": { "name": "diff-swap", "alt": "The Swap button between the two boxes and the Ignore case and Ignore spaces buttons are ringed." }
         },
         {
           "title": "Show only the changes",
@@ -216,8 +216,8 @@
         },
         {
           "title": "Copy it",
-          "text": "Press **Copy text** and paste it into your design. Use the round arrow beside the text to make a fresh set. **Download .txt** saves it as a file.",
-          "shot": { "name": "lorem-copy", "alt": "The Copy text button, the Download .txt button and the round make new text arrow are each ringed.", "caption": "Copy, download or make new text." }
+          "text": "Press **Copy text** and paste it into your design. Press **New text** to make a fresh set. **Download .txt** saves it as a file.",
+          "shot": { "name": "lorem-copy", "alt": "The Copy text button, the Download .txt button and the New text button are each ringed.", "caption": "Copy, download or make new text." }
         }
       ],
       "sections": [
@@ -266,7 +266,7 @@
       "launch": { "href": "password-generator/", "label": "Open the password generator" },
       "video": {
         "name": "password",
-        "alt": "Screen recording: the Length slider is dragged to a longer password, the symbols button is switched off and on, a new password is made with the round arrow, the Passphrase tab is picked and Copy is pressed.",
+        "alt": "Screen recording: the Length slider is dragged to a longer password, the symbols button is switched off and on, a new password is made with New password, the Passphrase tab is picked and Copy is pressed.",
         "caption": "Set the length, check the meter, copy."
       },
       "steps": [
@@ -287,7 +287,7 @@
         },
         {
           "title": "Make a new one and copy it",
-          "text": "Press the round arrow beside the password to make another. When you like it, press **Copy** and paste it where you need it."
+          "text": "Press **New password** to make another. When you like it, press **Copy** and paste it where you need it."
         }
       ],
       "sections": [
@@ -303,8 +303,8 @@
         },
         {
           "title": "Make several at once",
-          "text": "Under **Need several?**, press **Make 5**, **Make 10** or **Make 25**. The passwords appear in a list. Each has its own copy button, and **Copy all** copies the whole list.",
-          "shot": { "name": "pw-bulk", "alt": "The Make 10 button and the Copy all button are ringed above a list of ten random passwords, each with a copy icon." }
+          "text": "Under **Need several?**, press **Make 5**, **Make 10** or **Make 25**. The passwords appear in a list. Each has its own **Copy** button, and **Copy all** copies the whole list.",
+          "shot": { "name": "pw-bulk", "alt": "The Make 10 button and the Copy all button are ringed above a list of ten random passwords, each with a Copy button." }
         },
         {
           "title": "The strength meter",
@@ -420,8 +420,8 @@
         },
         {
           "title": "Decode it back",
-          "text": "Press the swap arrows between the boxes to send the result back as the input and decode it. The page changes to **Decode** and shows the original text in the right hand box. You can also choose **Decode** at the top and paste your own Base64.",
-          "shot": { "name": "b64-decode", "alt": "The Decode button and the swap arrows are ringed. The Base64 is in the left box and the decoded text Maple Street Bakery: fresh bread at 7am is on the right." }
+          "text": "Press **Swap** between the boxes to send the result back as the input and decode it. The page changes to **Decode** and shows the original text in the right hand box. You can also choose **Decode** at the top and paste your own Base64.",
+          "shot": { "name": "b64-decode", "alt": "The Decode button and the Swap button are ringed. The Base64 is in the left box and the decoded text Maple Street Bakery: fresh bread at 7am is on the right." }
         },
         {
           "title": "Copy the result",
@@ -485,8 +485,8 @@
         },
         {
           "title": "Read the hashes",
-          "text": "Five hashes appear as you type: **SHA-256** (marked Recommended), **SHA-384**, **SHA-512**, **SHA-1** and **MD5** (both marked Legacy). A small copy button beside each copies that one.",
-          "shot": { "name": "hash-text", "alt": "The word hello in the text box and its five hashes below. The Copy SHA-256 button and the copy icon beside SHA-384 are ringed.", "caption": "The hashes of the word hello." }
+          "text": "Five hashes appear as you type: **SHA-256** (marked Recommended), **SHA-384**, **SHA-512**, **SHA-1** and **MD5** (both marked Legacy). **Copy** beside each copies that one.",
+          "shot": { "name": "hash-text", "alt": "The word hello in the text box and its five hashes below. The Copy SHA-256 button and the Copy button beside SHA-384 are ringed.", "caption": "The hashes of the word hello." }
         },
         {
           "title": "Check against a published checksum",
@@ -539,7 +539,7 @@
       "launch": { "href": "unit-converter/", "label": "Open the unit converter" },
       "video": {
         "name": "unit",
-        "alt": "Screen recording: 5 km to mi is typed into the search box and the answer appears, then the Weight and Temperature groups are opened and the swap arrows are pressed.",
+        "alt": "Screen recording: 5 km to mi is typed into the search box and the answer appears, then the Weight and Temperature groups are opened and Swap is pressed.",
         "caption": "Type a question, then try other groups."
       },
       "steps": [
@@ -560,8 +560,8 @@
         },
         {
           "title": "Swap and copy",
-          "text": "Press the swap arrows between the two boxes to turn the conversion around. Press **Copy result** to copy the answer line.",
-          "shot": { "name": "unit-swap", "alt": "The swap arrows and the Copy result button are ringed. The conversion now runs from Pound to Kilogram." }
+          "text": "Press **Swap** between the two boxes to turn the conversion around. Press **Copy result** to copy the answer line.",
+          "shot": { "name": "unit-swap", "alt": "The Swap button and the Copy result button are ringed. The conversion now runs from Pound to Kilogram." }
         }
       ],
       "sections": [
@@ -572,8 +572,8 @@
         },
         {
           "title": "All the units at once",
-          "text": "Under the converter, a list shows your value in every unit of the group, for example all data storage units for 1 GB. Each tile has a copy button, and the tile for the unit you chose is highlighted. On the right, the common conversions of the group are one press shortcuts.",
-          "shot": { "name": "unit-all", "alt": "A grid of data storage units for 1 GB: bit, byte, kilobyte, megabyte, gigabyte, terabyte and more, each with its value and a copy icon. A list of common data storage conversions is on the right." }
+          "text": "Under the converter, a list shows your value in every unit of the group, for example all data storage units for 1 GB. Each tile has a **Copy** button, and the tile for the unit you chose is highlighted. On the right, the common conversions of the group are one press shortcuts.",
+          "shot": { "name": "unit-all", "alt": "A grid of data storage units for 1 GB: bit, byte, kilobyte, megabyte, gigabyte, terabyte and more, each with its value and a Copy button. A list of common data storage conversions is on the right." }
         }
       ],
       "tips": [
@@ -611,7 +611,7 @@
         },
         {
           "title": "Copy the one you need",
-          "text": "Press **Copy HEX** to copy the HEX code, or use the small copy icon on any tile to copy that format.",
+          "text": "Press **Copy HEX** to copy the HEX code, or use **Copy** on any tile to copy that format.",
           "shot": { "name": "colour-copy", "alt": "The Copy HEX button is ringed under the format tiles." }
         }
       ],
@@ -666,8 +666,8 @@
       "steps": [
         {
           "title": "Open the page: a UUID is ready",
-          "text": "A random UUID is made as soon as the page opens. Press the round arrow beside it for a new one, or **Copy UUID** to copy it.",
-          "shot": { "name": "uuid-open", "alt": "The UUID Generator with a UUID in the large box. The round arrow and the Copy UUID button are ringed.", "caption": "UUIDs on screen are random and are not kept." }
+          "text": "A random UUID is made as soon as the page opens. Press **New ID** for a new one, or **Copy UUID** to copy it.",
+          "shot": { "name": "uuid-open", "alt": "The UUID Generator with a UUID in the large box. The New ID button and the Copy UUID button are ringed.", "caption": "UUIDs on screen are random and are not kept." }
         },
         {
           "title": "Pick the version",

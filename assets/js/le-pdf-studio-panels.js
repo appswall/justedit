@@ -415,7 +415,7 @@
 
   /* ---------- context bar ---------- */
 
-  var ctxKey = '';
+  var ctxKey = '', toolsAt = 0;
   var QUICK = [
     ['select', 'pointer', 'Select'],
     ['text', 'text', 'Text'],
@@ -450,16 +450,119 @@
     var box = PS.E && PS.E.ctx;
     if (!box) return;
     if (!S.pages.length) { box.innerHTML = ''; ctxKey = ''; return; }
+    if (TY && !TY.sc._editing) typingEnd();   /* its text was taken away (Undo) */
     var s = /^(pen|marker|highlighter|eraser)$/.test(S.tool) ? null : selLayers();
     var editing = s && s.sc._editing;
     var key = s ? 'sel:' + s.ids.join(',') + ':' + s.layers.map(function (l) { return l.type; }).join(',') + (editing ? ':e' : '') : 'tool:' + S.tool + ':' + (PS.isPhone() ? 'p' : 'd');
     if (key === ctxKey && box.contains(d.activeElement)) { syncCtxValues(s); return; }
     ctxKey = key;
+    var was = $('.ps-ctx-row', box), at = was && !box.classList.contains('is-sel') ? was.scrollLeft : toolsAt;
+    toolsAt = at;
     box.innerHTML = '';
     box.classList.toggle('is-sel', !!s);
     if (s) buildSelCtx(box, s);
-    else buildToolCtx(box);
+    else {
+      buildToolCtx(box);
+      /* the row stays where it was, with the tool in use and its Done in view */
+      var row = $('.ps-ctx-row', box), on = $('.is-on', row), more = 64;
+      row.scrollLeft = at;
+      if (on && S.tool !== 'select') {
+        var l = on.offsetLeft - row.offsetLeft, w = row.clientWidth;
+        if (l < row.scrollLeft + 8) row.scrollLeft = l - 24;
+        else if (l + on.offsetWidth > row.scrollLeft + w - more) row.scrollLeft = l + on.offsetWidth - w + more;
+      }
+    }
   };
+
+  /* Typing on a phone (added text, notes, dates): the view goes to the text in one step so it is read at 16 px or more, the
+     handles step aside, and one bar with words sits on the keyboard. Done, or a tap outside, brings the view back; a pinch
+     while typing says the person chose their own view, so that stays. */
+  var TY = null;
+  function typingSize() { return TY.sc.layer(TY.id).size * S.zoom; }
+  function typingCaret() {
+    var ed = TY.sc._editor, box = ed.getBoundingClientRect(), sel = global.getSelection(), r = null;
+    if (sel && sel.rangeCount && ed.contains(sel.focusNode)) {
+      r = d.createRange();
+      r.setStart(sel.focusNode, sel.focusOffset);
+      r.collapse(true);
+      r = r.getClientRects()[0];
+      if (r && !r.height) r = null;
+    }
+    if (r) return r;
+    var line = parseFloat(global.getComputedStyle(ed).lineHeight) || 20;   /* an empty line has no box: the last line is where the words go */
+    return { left: box.left, right: box.left + 2, top: Math.max(box.top, box.bottom - line), bottom: box.bottom };
+  }
+  function typingView(ms) {
+    var L = TY.sc.layer(TY.id), i = PS.refIndex(TY.uid), z = Math.max(S.zoom, Math.min(2.5, Math.ceil(1600 / L.size) / 100));
+    var lay = PS.pageLayout(z), v = PS.E.viewer, vv = global.visualViewport;
+    var free = Math.min(v.clientHeight, (vv ? vv.height : global.innerHeight) - v.getBoundingClientRect().top);
+    PS.glide(z, lay.lefts[i] + L.x * z - 16, lay.tops[i] + L.y * z - clamp(free * 0.25, 12, 110), i, ms);
+  }
+  PS.onPinch = function () { if (TY) TY.pinched = true; };
+  PS.onTyping = function (sc, uid, e) {
+    if (!e.editing) { if (TY && TY.sc === sc && TY.id === e.id) typingEnd(); return; }
+    if (!PS.isPhone() || !global.matchMedia('(pointer: coarse)').matches) return;
+    if (TY) typingEnd(true);
+    PS.flushZoom();
+    var ms = global.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200, bar = el('div', 'ps-typebar'), inks = el('div', 'ps-typebar-inks');
+    TY = { sc: sc, id: e.id, uid: uid, was: PS.view(), pad: PS.E.viewer.style.paddingBottom, ms: ms, bar: bar };
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Text');
+    /* the words keep the keyboard: a press on the bar never takes the focus from them */
+    ['mousedown', 'pointerdown'].forEach(function (n) { bar.addEventListener(n, function (ev) { ev.preventDefault(); ev.stopPropagation(); }); });
+    inks.hidden = true;
+    inks.setAttribute('role', 'group');
+    inks.setAttribute('aria-label', 'Text colour');
+    [['#17131F', 'Black'], ['#1D4ED8', 'Blue'], ['#E5484D', 'Red'], ['#17A37A', 'Green'], ['#7457F0', 'Violet'], ['#D07A45', 'Copper']].forEach(function (k) {
+      var b = btn('ps-typebar-ink', '<i style="background:' + k[0] + '"></i>', { 'aria-label': k[1], title: k[1], 'aria-pressed': String((sc.layer(e.id).color || '').toUpperCase() === k[0]) });
+      b.addEventListener('click', function () {
+        STYLE.textColor = k[0];
+        sc.update(e.id, { color: k[0] }, { coalesce: 'ctx-color' });
+        [].forEach.call(inks.children, function (n) { n.setAttribute('aria-pressed', String(n === b)); });
+      });
+      inks.appendChild(b);
+    });
+    var row = el('div', 'ps-typebar-row');
+    function resize(by) {
+      var l = sc.layer(e.id), v = clamp(Math.round(by > 0 ? Math.max(l.size + 1, l.size * 1.15) : Math.min(l.size - 1, l.size / 1.15)), 4, 400);
+      if (l.name !== 'Note') STYLE.size = v;
+      sc.update(e.id, { size: v, h: Math.max(l.h, v * 1.3) }, { coalesce: 'ctx-size' });
+      if (typingSize() < 16 && !TY.pinched) typingView(TY.ms);
+      TY.dock.follow();
+    }
+    [['Smaller', function () { resize(-1); }], ['Bigger', function () { resize(1); }], ['Colour', function (b) {
+      inks.hidden = !inks.hidden;
+      b.setAttribute('aria-expanded', String(!inks.hidden));
+      TY.dock.follow();
+    }], ['Done', function () { sc._commitEdit(true); }]].forEach(function (a) {
+      var b = btn('btn' + (a[0] === 'Done' ? ' btn-gold' : ''), a[0], a[0] === 'Colour' ? { 'aria-expanded': 'false' } : {});
+      b.addEventListener('click', function () { a[1](b); });
+      row.appendChild(b);
+    });
+    bar.appendChild(inks);
+    bar.appendChild(row);
+    d.body.appendChild(bar);
+    d.body.classList.add('ps-typing');
+    PS.E.viewer.style.paddingBottom = PS.E.viewer.clientHeight + 'px';   /* the last line of the last page can rise too */
+    typingView(ms);
+    TY.dock = PS.keyDock({ bar: bar, sideways: true, short: true, alive: function () { return !!TY && TY.bar === bar; }, rect: typingCaret });
+    TY.input = TY.dock.follow;
+    sc._editor.addEventListener('input', TY.input);
+  };
+  function typingEnd(now) {
+    var t = TY, i = PS.refIndex(t.uid);
+    TY = null;
+    t.dock.stop();
+    t.sc._editor.removeEventListener('input', t.input);
+    t.bar.remove();
+    d.body.classList.remove('ps-typing');
+    if (t.pinched || i < 0) { PS.E.viewer.style.paddingBottom = t.pad; return; }
+    var ms = now ? 0 : t.ms;
+    PS.glide(t.was.zoom, t.was.left, t.was.top, i, ms);
+    S.fit = t.was.fit;
+    if (!ms) PS.E.viewer.style.paddingBottom = t.pad;
+    else setTimeout(function () { if (!TY) PS.E.viewer.style.paddingBottom = t.pad; }, ms + 40);
+  }
 
   function buildToolCtx(box) {
     var row = el('div', 'ps-ctx-row');
@@ -493,6 +596,7 @@
   }
   PS.ui.colorBtn = colorBtn;
 
+  function isRedaction(l) { return /^Redaction/.test(l.name || ''); }
   function buildSelCtx(box, s) {
     var row = el('div', 'ps-ctx-row');
     var L = s.layers[0];
@@ -539,6 +643,8 @@
       if (L.background) {
         row.appendChild(colorBtn('Note color', L.background.color, function (c) { patchSel({ background: { color: c } }, 'bg'); }));
       }
+    } else if (s.layers.every(isRedaction)) {
+      /* the saved file always blacks the box out: no colour, outline or opacity to choose */
     } else if (same && L.type === 'shape') {
       var isLine = /line|arc|curve|polyline/.test(L.shape);
       if (!isLine) {
@@ -574,13 +680,15 @@
       inkSw.classList.add('is-compact');
       row.appendChild(inkSw);
     }
-    var op = el('label', 'ps-ctx-op');
+    var op = s.layers.some(isRedaction) ? null : el('label', 'ps-ctx-op');
+    if (op) {
     op.innerHTML = '<span>Opacity</span>';
     var r = inputEl('range', Math.round((L.opacity == null ? 1 : L.opacity) * 100), { min: 5, max: 100, step: 1, 'aria-label': 'Opacity', 'data-k': 'opacity' });
     r.addEventListener('input', function () { patchSel({ opacity: +r.value / 100 }, 'opacity'); });
     op.appendChild(r);
     row.appendChild(op);
     row.appendChild(el('span', 'ps-ctx-sep'));
+    }
     var acts = [
       ['copy', 'Duplicate', function (cur) { cur.sc.duplicate(cur.ids); }],
       ['front', 'Bring to front', function (cur) { cur.ids.forEach(function (id) { cur.sc.order(id, 'front'); }); }],
@@ -594,8 +702,7 @@
       b.addEventListener('click', function () { var cur = selLayers(); if (cur) a[2](cur); });
       row.appendChild(b);
     });
-    var name = L.name || '';
-    if (/^Redaction/.test(name)) {
+    if (isRedaction(L)) {
       var warn = el('span', 'ps-ctx-warn', icon('alert') + '<span>Redacted page saves as an image</span>');
       row.appendChild(warn);
     }
@@ -740,9 +847,12 @@
 
   async function extractPages(refs, suffix) {
     if (!refs.length) return;
+    var seal = await PS.sealFor(refs);
+    if (!seal) return;
     var pr = PS.progress('Extracting ' + refs.length + ' page' + (refs.length === 1 ? '' : 's'), true);
     try {
       var bytes = await pr.race(PS.buildPdf({ pages: refs, progress: pr }));
+      bytes = await pr.race(seal(bytes));
       pr.end();
       IT.download(new Blob([bytes], { type: 'application/pdf' }), PS.outName(suffix));
     } catch (e) {
@@ -763,13 +873,17 @@
   async function splitRanges(spec) {
     var r = LE.pdf.parseRanges(spec, S.pages.length);
     if (r.bad || !r.groups.length) { say('Type ranges like 1-3, 5, 8-'); return; }
+    var seal = await PS.sealFor(S.pages);
+    if (!seal) return;
+    if (!await PS.unlockFor('to split it', null, { save: true })) return;      /* once, not for every file */
     var pr = PS.progress('Splitting into ' + r.groups.length + ' files', true);
     try {
       var files = [];
       for (var i = 0; i < r.groups.length; i++) {
         var g = r.groups[i];
         pr.set(i, r.groups.length, 'File ' + (i + 1) + ' of ' + r.groups.length);
-        var bytes = await pr.race(PS.buildPdf({ pages: g.map(function (n) { return S.pages[n - 1]; }) }));
+        var bytes = await pr.race(PS.buildPdf({ ask: true, unlockAsked: true, pages: g.map(function (n) { return S.pages[n - 1]; }) }));
+        bytes = await pr.race(seal(bytes));
         var label = g.length === 1 ? 'page-' + padPage(g[0]) : 'pages-' + padPage(g[0]) + '-' + padPage(g[g.length - 1]);
         files.push({ name: PS.baseName(PS.outName()) + '-' + label + '.pdf', data: bytes });
         await PS.frame();
@@ -1097,7 +1211,7 @@
     S.docTools._sigBase[key] = key;
     if (ink) { S.docTools._sigInk = S.docTools._sigInk || {}; S.docTools._sigInk[key] = ink; }
     PS.setTool('sign', { canvas: canvas, key: key, name: name || (initials ? 'Initials' : 'Signature'), width: initials ? 70 : 150 });
-    if (PS.isPhone()) PS.setSheet('closed');
+    if (PS.panelCovers()) PS.setSheet('closed');
   }
   PS.placeSignature = placeSignature;
   function dataUrlCanvas(url) {
@@ -1129,29 +1243,49 @@
     var ctx = canvas.getContext('2d');
     var cur = null;
     var dpr = Math.min(2, global.devicePixelRatio || 1);
+    /* Strokes stay in the units of the pad they were drawn on (sig.padBox). When the pad changes shape (a phone turned
+       round) only the view changes: the drawing is centred, and made smaller if it would not fit. Turned back, it is
+       exactly where it was, and what is placed on the page never depends on the turn. */
+    var view = { k: 1, x: 0, y: 0 }, pw = 0, ph = 0;
+    function look() {
+      if (!sig.strokes.length) { sig.padBox = [0, 0, pw, ph]; view = { k: 1, x: 0, y: 0 }; return; }
+      var ink = [Infinity, Infinity, -Infinity, -Infinity];
+      sig.strokes.forEach(function (st) { st.forEach(function (p) { ink[0] = Math.min(ink[0], p[0]); ink[1] = Math.min(ink[1], p[1]); ink[2] = Math.max(ink[2], p[0]); ink[3] = Math.max(ink[3], p[1]); }); });
+      var b = sig.padBox || [0, 0, pw, ph];
+      b = [Math.min(b[0], ink[0]), Math.min(b[1], ink[1]), Math.max(b[2], ink[2]), Math.max(b[3], ink[3])];
+      if (b[2] - b[0] > pw + 1 || b[3] - b[1] > ph + 1) b = [ink[0] - 12, ink[1] - 12, ink[2] + 12, ink[3] + 12];
+      var bw = b[2] - b[0], bh = b[3] - b[1], k = Math.min(1, pw / bw, ph / bh);
+      view = { k: k, x: (pw - bw * k) / 2 - b[0] * k, y: (ph - bh * k) / 2 - b[1] * k };
+    }
     function size() {
-      var r = pad.getBoundingClientRect();
-      if (r.width < 10) return;
-      canvas.width = Math.round(r.width * dpr);
-      canvas.height = Math.round(r.height * dpr);
+      var w = canvas.clientWidth, hgt = canvas.clientHeight;
+      if (w < 10 || hgt < 10) return;
+      if (w !== pw || hgt !== ph) {
+        end();   /* turned in the middle of a stroke: what is drawn so far is kept */
+        pw = w; ph = hgt;
+        look();
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(hgt * dpr);
+      }
       redraw();
     }
     function redraw() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      var all = sig.strokes.slice();
+      var all = sig.strokes.slice(), sc = dpr * view.k;
+      if (!all.length && !cur) look();   /* an empty pad starts again at its own size */
       if (all.length) {
-        var c = strokesCanvas(all, dpr, sig);
+        var c = strokesCanvas(all, sc, sig);
         var x0 = Infinity, y0 = Infinity;
         all.forEach(function (st) { st.forEach(function (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); }); });
-        var padPx = (sig.width || penOf(sig.pen).w) * dpr * 2 + 8;
-        if (c) ctx.drawImage(c, x0 * dpr - padPx, y0 * dpr - padPx);
+        var padPx = (sig.width || penOf(sig.pen).w) * sc * 2 + 8;
+        if (c) { ctx.drawImage(c, x0 * sc - padPx + view.x * dpr, y0 * sc - padPx + view.y * dpr); c.width = c.height = 0; }
       }
       hint.hidden = sig.strokes.length > 0 || !!cur;
     }
     function pos(e) {
       var r = canvas.getBoundingClientRect();
-      return [e.clientX - r.left, e.clientY - r.top, e.pressure && e.pointerType === 'pen' ? e.pressure : 0.6, performance.now()];
+      return [(e.clientX - r.left - view.x) / view.k, (e.clientY - r.top - view.y) / view.k, e.pressure && e.pointerType === 'pen' ? e.pressure : 0.6, performance.now()];
     }
     canvas.addEventListener('pointerdown', function (e) {
       e.preventDefault();
@@ -1167,7 +1301,7 @@
       evs.forEach(function (ev) {
         var p = pos(ev);
         var last = cur[cur.length - 1];
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * view.x, dpr * view.y);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = sig.color;
@@ -1352,6 +1486,7 @@
         activeTab = b.getAttribute('data-tab');
         $$('[data-tab]', tabs).forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
         Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== activeTab; });
+        pane.parentNode.scrollTop = 0;   /* a tab opens at its top (from the inks below the pad, Draw leads back up) */
         if (activeTab === 'draw') padApi.size();
         if (activeTab === 'type') typedPreview();
         if (activeTab === 'saved') refreshSaved();
@@ -1377,6 +1512,10 @@
       undoS.addEventListener('click', function () { sig.strokes.pop(); padApi.redraw(); });
       var clear = btn('ps-ib has-label', icon('trash') + '<span>Clear</span>', { 'aria-label': 'Clear', title: 'Clear' });
       clear.addEventListener('click', function () { sig.strokes = []; padApi.redraw(); });
+      /* A phone on its side: the pad fills the panel, so the inks and pens under it have a button (pdf-studio.css shows it there). */
+      var toInk = btn('ps-ib has-label ps-ink-go', icon('drop') + '<span>Ink</span>', { 'aria-label': 'Ink colours and pen style', title: 'Ink colours and pen style' });
+      toInk.addEventListener('click', function () { var b = pane.parentNode; b.scrollTop += ink.getBoundingClientRect().top - b.getBoundingClientRect().top; });
+      tools.appendChild(toInk);
       tools.appendChild(undoS);
       tools.appendChild(clear);
       padTools.appendChild(tools);
@@ -1599,7 +1738,7 @@
             PS.placers.__name = function (pt, ref) { var spec = base(pt, ref); spec.layer.text = nameIn.value.trim(); spec.edit = false; return spec; };
             PS.setTool('__name');
           }
-          if (PS.isPhone()) PS.setSheet('closed');
+          if (PS.panelCovers()) PS.setSheet('closed');
         });
         qc.appendChild(b);
       });
@@ -1656,6 +1795,7 @@
       });
       foot.appendChild(place);
       var after = el('p', 'ps-note ps-placed');
+      after.setAttribute('role', 'status');
       after.hidden = true;
       foot.appendChild(after);
       pane.appendChild(foot);
@@ -1668,7 +1808,7 @@
             var what = sig.kind === 'initials' ? 'Initials' : 'Signature';
             after.hidden = false;
             after.textContent = what + (item.again ? ' is already saved' : ' saved') + ' on this device. It is picked in Saved.';
-            say(item.again ? what + ' is already saved' : what + ' saved');
+            if (!PS.panelCovers()) say(item.again ? what + ' is already saved' : what + ' saved');   /* on a phone the note is enough: a second one would cover the tabs */
           });
         });
       });
@@ -1683,13 +1823,14 @@
           return Promise.resolve(PS.applyEveryPage(after)).then(function () {
             after.hidden = false;
             d.body.classList.add('ps-signed');
-            if (PS.isPhone()) PS.setSheet('closed');
+            if (PS.panelCovers()) PS.setSheet('closed');
           });
         });
       });
       self._place = place;
       self._placed = after;
-      tabs.addEventListener('click', function () { saveB.hidden = activeTab === 'saved'; drawExtra.hidden = activeTab !== 'draw'; });
+      dp._onStroke = function () { after.hidden = true; };   /* the note was about the signature before this stroke */
+      tabs.addEventListener('click', function () { after.hidden = true; saveB.hidden = activeTab === 'saved'; drawExtra.hidden = activeTab !== 'draw'; });
     },
     show: function () {
       d.body.classList.remove('ps-signed');
@@ -1726,7 +1867,7 @@
   }
   /* "2 of 3 filled": counted again on every answer, typed in the panel or on the page. */
   function filledCount(fields) {
-    return fields.filter(function (f) { if (f.type === 'signature' || f.type === 'button') return false; var v = fieldValue(f); return v !== '' && v != null && v !== false; }).length;
+    return fields.filter(function (f) { if (f.type === 'signature' || f.type === 'button') return false; var v = fieldValue(f); return v !== '' && v != null && v !== false && !(Array.isArray(v) && !v.length); }).length;
   }
   function formMeterHTML(fields) {
     var all = fields.filter(function (f) { return f.type !== 'signature' && f.type !== 'button'; }).length || fields.length;
@@ -1766,7 +1907,8 @@
       c.addEventListener('click', function () { PS.openPanel('sign'); });
       return c;
     } else {
-      c = inputEl('text', v == null ? '' : v, { autocomplete: 'off' });
+      if (f.multiline) { c = el('textarea', 'input'); c.rows = 3; c.value = v == null ? '' : v; c.autocomplete = 'off'; }
+      else c = inputEl('text', v == null ? '' : v, { autocomplete: 'off' });
       c.addEventListener('input', function () { setFieldValue(f, c.value); PS.refreshOverlays(); });
     }
     if (f.readOnly) c.disabled = true;
@@ -1778,6 +1920,18 @@
     for (var i = 0; i < S.pages.length; i++) if (S.pages[i].docId === f.docId && S.pages[i].pageIndex === f.page) return i;
     return -1;
   }
+  /* The panel is drawn again when the form tools arrive or a file is read: the answer being typed keeps its place, or the
+     words would go nowhere and a phone's keyboard would close. */
+  PS.keepTyping = function (pane, draw) {
+    var a = d.activeElement, key = a && pane && pane.contains(a) && a.getAttribute('data-fkey'), from = null, to = null;
+    if (key) { try { from = a.selectionStart; to = a.selectionEnd; } catch (e) {} }
+    draw();
+    if (!key || a.isConnected) return;
+    var n = $('[data-fkey="' + cssEsc(key) + '"]', pane);
+    if (!n) return;
+    n.focus({ preventScroll: true });
+    if (from != null) { try { n.setSelectionRange(from, to); } catch (e) {} }
+  };
   PS.panels.forms = {
     title: 'Fill', icon: 'forms', tone: 'jade', snap: 'half',
     build: function (pane) {
@@ -1838,7 +1992,7 @@
     show: function () { this.render(); }
   };
   PS.onFields = function () {
-    if (S.panel === 'forms') PS.panels.forms.render();
+    if (S.panel === 'forms') PS.keepTyping(PS.panels.forms.pane, function () { PS.panels.forms.render(); });
     $$('.ps-rail [data-panel="fill"]').forEach(function (b) { b.classList.toggle('has-dot', fieldsOnDoc().length > 0); });
   };
 
@@ -1909,12 +2063,12 @@
         n = btn('pv-field pv-radio', '', { 'aria-label': f.name + ' (choose in the Forms panel)' });
         n.addEventListener('click', function () { PS.openPanel('forms'); });
       } else {
-        n = d.createElement(f.rect.h > 40 ? 'textarea' : 'input');
+        n = d.createElement((f.multiline == null ? f.rect.h > 40 : f.multiline) ? 'textarea' : 'input');
         n.className = 'pv-field pv-text';
         n.value = fieldValue(f) == null ? '' : fieldValue(f);
         n.setAttribute('aria-label', f.name);
         n.autocomplete = 'off';
-        n.style.setProperty('--fs', Math.max(6, Math.min(14, f.rect.h * 0.62)).toFixed(1));
+        n.style.setProperty('--fs', Math.max(6, Math.min(f.multiline ? 12 : 14, f.rect.h * 0.62)).toFixed(1));
         n.addEventListener('input', function () { setFieldValue(f, n.value); });
       }
       if (f.readOnly) n.disabled = true;
@@ -2129,9 +2283,12 @@
     comp.setAttribute('data-le-help', 'pdf.tools.compress');
     comp.innerHTML = '<div class="ps-card-head"><span class="ps-card-ic">' + icon('layers') + '</span><strong>Compress</strong></div>';
     var cb = el('div', 'ps-card-body');
-    var cseg = seg([['none', 'Original'], ['balanced', 'Balanced'], ['small', 'Smallest']], S.docTools.compress || 'none', function (v) { S.docTools.compress = v; est.textContent = ''; PS.markDirty(); });
+    var cseg = seg([['none', 'Original'], ['balanced', 'Balanced'], ['small', 'Smallest']], S.docTools.compress || 'none', function (v) { S.docTools.compress = v; est.textContent = ''; flatPages.hidden = v === 'none'; PS.markDirty(); });
     cb.appendChild(cseg);
-    cb.appendChild(el('p', 'ps-note', 'Compress turns heavy pages into JPEG images. Pages that are already small stay sharp vector text.'));
+    cb.appendChild(el('p', 'ps-note', 'Makes the photos inside lighter. Text stays sharp and can still be selected.'));
+    var flatPages = toggle('Also turn pages into pictures', S.docTools.compressPictures, function (v) { S.docTools.compressPictures = v; est.textContent = ''; PS.markDirty(); }, 'Much smaller for scans, but the text can no longer be selected.');
+    flatPages.hidden = (S.docTools.compress || 'none') === 'none';
+    cb.appendChild(flatPages);
     var estBtn = btn('btn btn-sm', icon('gauge') + 'Estimate size', { 'data-le-help': 'pdf.tools.estimate', 'data-le-help-at': 'inline' });
     var est = el('p', 'ps-note ps-est');
     estBtn.addEventListener('click', function () { estimate(est); });
@@ -2144,25 +2301,28 @@
 
   async function estimate(out) {
     var mode = S.docTools.compress === 'none' ? 'balanced' : S.docTools.compress;
-    var pr = PS.progress('Estimating compressed size', true);
+    var pr = PS.progress('Estimating compressed size', true), at = PS.editCount();
     try {
-      var original = await PS.buildPdf({ progress: pr, noTools: true });
-      var opts = PS.docToolOpts();
-      opts.compress = mode;
-      var refs = S.pages;
-      pr.set(0, 1, 'Compressing');
-      var small = await LE.pdf.compress(original, mode, { onProgress: function (dn, t) { pr.set(dn, t, 'Page ' + dn + ' of ' + t); } });
+      var original = await PS.buildPdf({ progress: pr, noCompress: true });
+      pr.set(0, 1, 'Making the photos lighter');
+      var small = await LE.pdf.compress(original, mode, { compressPictures: S.docTools.compress !== 'none' && !!S.docTools.compressPictures, isCancelled: pr.cancelled, onProgress: function (dn, t, label) { pr.set(dn, t, label); } });
       pr.end();
-      var rep = small.report || LE.pdf.lastReport || {};
+      var rep = (small.report && small.report.compress) || {}, pics = rep.images || {}, left = Object.keys(pics.skipped || {}).length;
       var saved = original.length ? Math.round((1 - small.length / original.length) * 100) : 0;
       out.innerHTML = '';
-      out.appendChild(d.createTextNode(IT.formatBytes(original.length) + ' → ' + IT.formatBytes(small.length) + (saved > 0 ? ' (' + saved + '% smaller)' : ' (already compact)') + '. ' + (rep.compressedPages ? rep.compressedPages.length : 0) + ' of ' + refs.length + ' pages turned into images. '));
+      if (small.length >= original.length) {
+        out.textContent = 'This PDF is already as small as it gets without losing quality.' + (left && !S.docTools.compressPictures ? ' Its pictures are of a kind that cannot be made lighter. “Also turn pages into pictures” may still help.' : '');
+        return;
+      }
+      var how = rep.rasterized ? 'The pages were turned into pictures.' : pics.recompressed ? pics.recompressed + (pics.recompressed === 1 ? ' picture' : ' pictures') + ' made lighter.' : 'Only the file was tidied.';
+      if (left && !rep.rasterized) how += ' Some pictures could not be made lighter. “Also turn pages into pictures” can make this smaller.';
+      out.appendChild(d.createTextNode(IT.formatBytes(original.length) + ' → ' + IT.formatBytes(small.length) + (saved > 0 ? ' (' + saved + '% smaller)' : '') + '. ' + how + ' '));
       var dl = btn('btn btn-sm btn-gold', icon('download') + 'Download compressed');
-      dl.addEventListener('click', function () { IT.download(new Blob([small], { type: 'application/pdf' }), PS.outName('-compressed.pdf')); });
+      dl.addEventListener('click', async function () { var seal = await PS.sealFor(S.pages); if (!seal) return; IT.download(new Blob([await seal(small)], { type: 'application/pdf' }), PS.outName('-compressed.pdf')); PS.markDownloaded(at); });
       out.appendChild(dl);
     } catch (e) {
       pr.end();
-      if (!e.cancelled) out.textContent = 'Could not estimate: ' + e.message;
+      if (!e.cancelled) { if (global.console) console.warn('[pdf-studio] estimate', e); out.textContent = 'The size could not be worked out. Close other tabs and try again.'; }
     }
   }
 
@@ -2513,7 +2673,7 @@
       var summary = el('div', 'ps-summary');
       this._summary = summary;
       s1.appendChild(summary);
-      var saveB = btn('btn btn-lg btn-block', icon('download') + 'Save PDF', { 'data-act': 'save' });
+      var saveB = btn('btn btn-gold btn-lg btn-block', icon('download') + 'Save PDF', { 'data-act': 'save' });
       s1.appendChild(saveB);
       var saveAs = btn('btn btn-sm btn-ghost', 'Save as…', { 'data-act': 'save-as', 'data-le-help': 'pdf.export.saveas', 'data-le-help-at': 'inline' });
       s1.appendChild(saveAs);
@@ -2563,9 +2723,10 @@
       var s5 = section('Start over');
       var closeB = btn('btn btn-sm btn-ghost', icon('close') + 'Close document', { 'data-le-help': 'pdf.export.close', 'data-le-help-at': 'inline' });
       closeB.addEventListener('click', function () {
-        PS.dialog({ title: 'Close this document?', text: 'Your edits are cleared from this device. Save first if you want to keep them.', ok: 'Close' }).then(function (ok) { if (ok) PS.closeAll(); });
+        PS.closeDoc();
       });
       s5.appendChild(closeB);
+      s5.appendChild(el('p', 'ps-note', 'It stays under Recent PDFs on the start screen, on this device only.'));
       pane.appendChild(s5);
     },
     show: function () {
@@ -2615,7 +2776,7 @@
       else IT.download(LE.zip(files), PS.outName('-images.zip'));
     } catch (e) {
       pr.end();
-      if (!e.cancelled) say('Could not export images: ' + e.message, 4200);
+      if (!(e && e.cancelled)) PS.saveFailed(e, 'Could not make the images');
     }
   }
 

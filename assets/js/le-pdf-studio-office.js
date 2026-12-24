@@ -193,7 +193,7 @@
           b.addEventListener('click', function () { PS.goTo(idx); if (PS.isPhone()) PS.setSheet('closed'); });
           list.appendChild(b);
         });
-        list.appendChild(el('p', 'ps-note ps-ol-note', 'Bookmarks help you move around here. The saved copy does not keep them yet.'));
+        list.appendChild(el('p', 'ps-note ps-ol-note', 'Bookmarks are kept in the saved copy.'));
       });
     }
   });

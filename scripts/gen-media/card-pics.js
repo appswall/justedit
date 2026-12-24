@@ -236,6 +236,9 @@ const NEW_SPECS = {
   fonts: { k: 'paper', bg: 'linear-gradient(135deg,#FBF4E8,#EDE6F7)', extra: `<div class="orig">${ORIG.map((f, i) => `<span style="font-family:'o-${f[0]}'${i % 2 ? ';font-weight:700' : ''}${f[2] ? ';font-size:' + f[2] + 'px' : ''}">${f[1]}</span>`).join('')}</div><span class="pill br">20 originals · free to use</span>` },
   'svg-shape-generator': { k: 'paper', bg: 'linear-gradient(135deg,#F7F3EC,#ECEFF8)', extra: `<div class="shapes">${SHAPE_TILES.join('')}</div><span class="pill bc">SVG · squircles, spirals, waves, Bauhaus</span>` },
   'svg-shape-generator-studio': { k: 'paper', bg: 'linear-gradient(135deg,#141A33,#2B2160)', extra: `<svg class="bigshape" viewBox="0 0 100 100"><path d="${rose(5)}" fill="#FF7A59" opacity=".9"/><path d="${squircle(3, 18)}" fill="#FFD166"/></svg><div class="glass panel r dark">${[['Family', 'Rose', 70], ['Petals', '5', 42], ['Layers', '2', 30], ['Grain', '12%', 18]].map((s) => slider(...s)).join('')}</div>` },
+  /* Four of the maker's own ready-made patterns; the studio's card has its controls beside one of them. */
+  'pattern-maker': { k: 'paper', bg: 'linear-gradient(135deg,#F7F3EC,#EAF0FF)', extra: `<div class="pats">${['bauhaus-blue', 'leaf-weave', 'coral', 'sorbet-tiles', 'pebbles', 'night-cuts'].map((x) => img('assets/img/previews/patterntiles/' + x + '.webp')).join('')}</div><span class="pill bc">Seamless · PNG, SVG and CSS</span>` },
+  'pattern-maker-studio': { k: 'paper', bg: 'linear-gradient(135deg,#16245C,#0B1033)', extra: `<div class="pats one">${img('assets/img/previews/patterns/g-moonlight.webp')}${img('assets/img/previews/patterntiles/bauhaus-blue.webp')}</div><div class="glass panel r dark">${[['Columns', '4', 60], ['Rows', '4', 60], ['Size', '100%', 45], ['Spacing', '12%', 24]].map((s) => slider(...s)).join('')}</div>` },
   'recipes-studio': { k: 'split', p: S('wellness-fitness-001'), a: 'none', b: 'sepia(.25) saturate(1.3) contrast(1.08) brightness(1.04)', l: 'Original', r: 'Warm film', at: 38, extra: `<div class="glass steps"><p class="ph">Recipe steps</p>${[['Warmth', '+12', true], ['Fade', '20%', true], ['Grain', '8%', false], ['Vignette', '−15', true]].map((s) => `<div class="${s[2] ? 'on' : ''}"><i></i><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>` },
   terms: { k: 'paper', bg: 'linear-gradient(135deg,#EEF1F5,#F3EEE6)', extra: `${page({ title: 'Terms of Use', cls: 'c', n: 9 })}<span class="pill bl">Plain English · free for personal and commercial work</span>` },
 };
@@ -250,6 +253,9 @@ const CSS2 = ORIG.map((f) => `@font-face{font-family:'o-${f[0]}';src:url(${BASE}
 .cv.alpha img,.cv.white img{object-fit:contain}.cv.white{background:#fff}
 .cv b{position:absolute;left:8px;top:8px;font-size:11px;font-weight:800;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.94);color:#1A1C22}
 .cv b.to{background:#1FA971;color:#fff}
+.pats{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) rotate(-3deg);display:grid;grid-template-columns:repeat(3,132px);gap:12px}
+.pats img{width:132px;height:99px;object-fit:cover;border-radius:14px;border:4px solid #fff;box-shadow:0 16px 30px -14px rgba(20,24,40,.45);display:block}
+.pats.one{left:34px;top:50%;transform:translateY(-50%);grid-template-columns:200px;gap:0}.pats.one img{width:220px;height:165px}.pats.one img:first-child{transform:rotate(-5deg)}.pats.one img:last-child{margin:-62px 0 0 46px;transform:rotate(4deg)}
 .doc.faint{opacity:.55}
 .slides{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:150px}.slides i{height:44px;border-radius:6px;background:#fff;box-shadow:0 8px 18px -8px rgba(0,0,0,.3);border-top:6px solid #E5322D}
 .tb.xs{width:150px;font-size:9px}

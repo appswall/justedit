@@ -189,6 +189,10 @@
 .ms-private { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .ms-about-link { justify-self: start; font-size: 12.5px; font-weight: 600; color: var(--primary); }
 .ms.is-working .ms-stage { cursor: progress; }
+/* "Getting it ready to share": a small box, a sheet from the bottom on a phone */
+.ms-prep-t { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; }
+.msd-box.ms-prep { width: min(420px, 100%); height: auto; }
+@media (max-width: 979px) { .msd:has(> .ms-prep) { place-items: end stretch; } .msd-box.ms-prep { width: 100%; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); } }
 
 /* ====================================================================================================================
    The studio's shared features (le-mini-studio.js): the wizard and Add buttons, the offer on a first visit, the short
@@ -350,7 +354,7 @@
 @media (max-width: 979px) {
   .ms { display: flex; flex-direction: column; height: 100vh; height: var(--ms-vh, 100dvh); min-height: 0; overflow: visible; }
   .ms-top { position: sticky; top: 0; flex: none; flex-wrap: wrap; gap: 4px 8px; min-height: 56px; padding: 6px 12px; box-sizing: border-box; }
-  .ms-brand { order: 1; width: 36px; height: 36px; } .ms-name { order: 2; flex: 1 1 0; min-width: 48px; } .ms-acts { order: 3; } .ms-addto { order: 4; } .ms-pop-dl { order: 5; }
+  .ms-brand { order: 1; width: 44px; height: 44px; margin: 0 -4px 0 -6px; } .ms-name { order: 2; flex: 1 1 0; min-width: 48px; } .ms-acts { order: 3; } .ms-addto { order: 4; } .ms-pop-dl { order: 5; }
   .ms-status { order: 8; flex: 1 1 100%; max-width: none; text-align: left; padding: 0 0 2px; }
   .ms-grow, .ms-more, .ms-wiz, .ms-addel { display: none; }
   .ms-tools, .ms-pop-more { display: contents; }
@@ -366,16 +370,16 @@
   .ms-menu-close { min-height: 44px; }
   .ms-menu-h { display: none; }
   .ms-centre { position: relative; flex: 0 0 44%; display: block; min-height: 0; }
-  .ms-stage { height: 100%; box-sizing: border-box; padding: 12px 12px 52px; }
+  .ms-stage { height: 100%; box-sizing: border-box; padding: 12px 12px 64px; }
   .ms-pages { gap: 12px; }
   .ms-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; min-height: 0; padding: 0; gap: 8px; flex-wrap: nowrap; border: 0; background: none; pointer-events: none; }
   .ms-bar > * { pointer-events: auto; }
-  .ms-bar-info { flex: 0 1 auto; padding: 0 12px; min-height: 36px; align-items: center; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); }
+  .ms-bar-info { flex: 0 1 auto; padding: 0 12px; min-height: 44px; align-items: center; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); }
   .ms-pageno { font-size: 12.5px; }
   .ms-paper, .ms-zoom-v, .ms-zb[data-zoom="1"] { display: none; }
-  .ms-trunc { position: absolute; left: 0; right: 0; bottom: 44px; box-shadow: var(--shadow-sm); background: var(--surface); }
-  .ms-zoom { margin-left: auto; background: var(--surface); box-shadow: var(--shadow-sm); border-radius: 999px; }
-  .ms-zb { min-height: 36px; border-radius: 999px; } .ms-zb-i { width: 40px; }
+  .ms-trunc { position: absolute; left: 0; right: 0; bottom: 52px; box-shadow: var(--shadow-sm); background: var(--surface); }
+  .ms-zoom { padding: 0; margin-left: auto; background: var(--surface); box-shadow: var(--shadow-sm); border-radius: 999px; }
+  .ms-zb { min-height: 44px; border-radius: 999px; } .ms-zb-i { width: 44px; }
   .ms-fullb { display: block; flex: none; padding: 0 14px; background: var(--surface); box-shadow: var(--shadow-sm); color: var(--ink); }
   .ms-fullb[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
   .ms-offer { margin-bottom: 12px; padding: 8px; gap: 8px; border-radius: 16px; }
@@ -408,9 +412,50 @@
 @media (max-width: 979px) and (min-width: 600px) { .ms-lib { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ms-fold-b { max-width: 560px; } }
 @media (max-width: 420px) { .ms-top .ms-btn { padding: 0 12px; } .ms-acts .ms-btn { padding: 0 8px; } .ms-name { font-size: 14px; } .ms-zb-w { display: none; } }
 @media (max-width: 374px) {
-  .ms-top { gap: 4px 6px; padding: 6px 8px; } .ms-brand { width: 32px; height: 32px; } .ms-dl .ms-ico-down { display: none; } .ms-top .ms-dl { padding: 0 10px; } .ms-acts .ms-btn { padding: 0 6px; font-size: 13px; }
+  .ms-top { gap: 4px 6px; padding: 6px 8px; } .ms-dl .ms-ico-down { display: none; } .ms-top .ms-dl { padding: 0 10px; } .ms-acts .ms-btn { padding: 0 6px; font-size: 13px; }
   .ms-tabs { padding: 6px 4px; gap: 0; } .ms-tabs button, .ms-tabs [data-go] { font-size: 12.5px; }
-  .ms-bar { gap: 4px; left: 6px; right: 6px; } .ms-bar-info { padding: 0 10px; } .ms-zb { padding: 0 10px; } .ms-zb-i { width: 36px; padding: 0; } .ms-fullb { padding: 0 10px; }
+  .ms-bar { gap: 4px; left: 6px; right: 6px; } .ms-bar-info { padding: 0 8px; } .ms-pageno { font-size: 12px; } .ms-zb { padding: 0 8px; } .ms-zb-i { width: 44px; padding: 0; } .ms-fullb { padding: 0 8px; font-size: 12.5px; }
+}
+/* the narrowest phones: one row at the top, with Undo and Redo once there is something to undo */
+@media (max-width: 319px) {
+  .ms-acts .ms-btn:disabled { display: none; }
+  .ms-top:has(.ms-acts .ms-btn:not(:disabled):not(.ms-theme)) .ms-name { display: none; }
+  .ms-top .ms-acts { margin-left: auto; }
+  .ms-top .ms-status { position: absolute; left: 0; right: 0; top: 100%; padding: 6px 12px; background: var(--surface); border-bottom: var(--hair-w, 1px) solid var(--line); }
+  .ms-top .ms-status:empty { display: none; }
+  .ms-offer-acts { flex-wrap: wrap; } .ms-offer-acts .btn { flex: 1 1 100%; }
+  .ms-bar-info { display: none; }
+  .ms-zoom { margin-left: 0; } .ms-fullb { margin-left: auto; }
+}
+@media (pointer: coarse) { .ms-brand { width: 44px; height: 44px; } .ms-zb { min-height: 44px; } .ms-zb-i { width: 44px; } }
+/* A phone on its side (SIDEWAYS in le-mini-studio.js): one 48 px line at the top, the page on the left, the panel or the
+   wizard on the right with its own scroll. Before this the page and the panel were strips under each other. */
+@media (min-width: 560px) and (max-width: 979px) and (max-height: 500px) and (orientation: landscape) {
+  .ms { display: grid; grid-template-columns: minmax(0, 52fr) minmax(0, 48fr); grid-template-rows: 48px auto auto minmax(0, 1fr); grid-template-areas: "top top" "centre tabs" "centre offer" "centre panel"; overflow: hidden; }
+  .ms.is-embed { grid-template-rows: 48px auto auto minmax(0, 1fr); }
+  .ms-top { flex-wrap: nowrap; min-height: 0; height: 48px; padding: 0 calc(8px + env(safe-area-inset-right, 0px)) 0 calc(12px + env(safe-area-inset-left, 0px)); }
+  .ms-name { flex: 0 1 auto; }
+  .ms-status { order: 2; flex: 1 1 0; padding: 0; text-align: right; -webkit-line-clamp: 1; }
+  .ms-acts { margin-left: auto; }
+  .ms-centre { grid-area: centre; height: 100%; }
+  .ms-stage { padding: 8px 8px 60px calc(8px + env(safe-area-inset-left, 0px)); }
+  .ms-tabs { grid-area: tabs; padding: 2px 4px; border-top: 0; border-left: var(--hair-w, 1px) solid var(--line); gap: 0; }
+  .ms-tabs button, .ms-tabs [data-go] { min-height: 44px; font-size: 12.5px; }
+  .ms-offer { grid-area: offer; width: auto; margin: 0; padding: 6px 8px; border-width: 0 0 var(--hair-w, 1px); border-radius: 0; box-shadow: none; border-left: var(--hair-w, 1px) solid var(--line); }
+  .ms-offer-t { display: none; }
+  .ms-zb-w { display: none; }
+  .ms-panel { grid-column: 2; grid-row: 4; border-left: var(--hair-w, 1px) solid var(--line); padding-right: env(safe-area-inset-right, 0px); }
+  .ms-lib { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+  .ms-lib-box { padding: 12px 12px 20px; }
+  .ms-menu, .ms-menu-add, .ms-pm.is-sheet .ms-pm-box { max-height: calc(100dvh - 12px); }
+  .ms-menu-dl, .ms-menu-more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ms-menu-dl:not([hidden]), .ms-menu-more:not([hidden]) { display: grid; }
+  .ms-menu-dl > :is(.ms-menu-top, .ms-menu-sep), .ms-menu-more > :is(.ms-menu-top, .ms-menu-sep) { grid-column: 1 / -1; }
+  .ms.is-full .ms-centre { grid-column: 1 / -1; grid-row: 2 / -1; }
+  .ms.is-full .ms-offer { display: none; }
+  /* the keyboard is up: all that is left goes to the page and the field */
+  .ms.is-kb { grid-template-rows: 0 auto auto minmax(0, 1fr); }
+  .ms.is-kb .ms-top, .ms.is-kb .ms-offer { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ms-menu, .ms-pm, .ms-pm-box, .ms-pm.is-sheet .ms-pm-box { animation: none; }

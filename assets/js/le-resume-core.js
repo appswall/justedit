@@ -149,7 +149,101 @@
       section('certifications', { items: [item('cert', { name: 'Certified Usability Analyst', org: 'Human Factors International', end: '2020-09' })] }),
       section('languages', { items: [item('language', { name: 'English', level: 4 }), item('language', { name: 'Tamil', level: 5 }), item('language', { name: 'Hindi', level: 3 })] })
     ];
+    doc.smp = true;
+    doc.sections.forEach(function (s) { s.items.forEach(function (it) { it.smp = true; }); });
     return doc;
+  }
+
+  /* =====================================================================
+     Sample details, part by part (the same idea as in the business documents, le-docs-core.js). A new résumé opens as an
+     invented person's. Each part counts as "sample" until it is replaced or cleared; a part is known by its value, so
+     résumés saved by an older version are read the same way. doc.smp and item.smp: it began as the sample, so ordinary
+     values (a headline, a city, English) count too. doc.mine and item.own: typed from the first letter, or said to be
+     theirs: never questioned.
+     ===================================================================== */
+  var KNOWN = null;
+  function same(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function linesOf(t) { return String(t || '').split('\n'); }
+  function sentences(t) { return String(t || '').split(/(\. |\n)/).reduce(function (a, x, i) { if (i % 2) a[a.length - 1] += x; else a.push(x); return a; }, []); }
+  function bare(t) { return same(plain(t)).replace(/^• |\.$/g, ''); }
+  function known() {
+    if (KNOWN) return KNOWN;
+    var s = sample(), B = s.basics;
+    KNOWN = { basics: { name: same(B.name), title: same(B.title), email: same(B.email), phone: same(B.phone), location: same(B.location) }, links: B.links.map(function (l) { return same(l.url); }), summary: {}, items: {} };
+    sentences(s.summary).forEach(function (x) { KNOWN.summary[bare(x)] = 1; });
+    s.sections.forEach(function (x) { KNOWN.items[x.type] = x.items.map(function (it) { var o = { bullets: {} }; Object.keys(it).forEach(function (k) { if (k === 'text') linesOf(it.text).forEach(function (l) { if (l) o.bullets[bare(l)] = 1; }); else if (!/^(id|smp|current)$/.test(k) && it[k] !== '') o[k] = same(it[k]); }); return o; }); });
+    return KNOWN;
+  }
+  /* what an entry still has of a sample entry: { keys, bullets } or null */
+  function itemLeft(type, it, began) {
+    var best = null, own1 = it.own || {};
+    (known().items[type] || []).forEach(function (s) {
+      var keys = Object.keys(s).filter(function (k) { return k !== 'bullets' && same(it[k]) === s[k] && !own1[k]; }), has = function (k) { return keys.indexOf(k) >= 0; };
+      var bullets = linesOf(it.text).filter(function (l) { return l && s.bullets[bare(l)]; }).length;
+      var sure = bullets || (has('role') && has('org')) || (has('degree') && has('org')) || has('items') || (has('name') && has('org'));
+      var weak = began && it.smp && (['role', 'org', 'degree', 'score', 'name'].some(has) || (has('start') && has('end')));
+      if ((sure || weak) && (!best || keys.length + bullets > best.n)) best = { keys: keys, bullets: bullets, n: keys.length + bullets };
+    });
+    return best;
+  }
+  /* sampleParts(doc) → [{ id, name, text }] in the order of the page; [] when nothing is left */
+  function sampleParts(doc) {
+    var K = known(), B = doc.basics, mine = doc.mine || {}, out = [], began = !!doc.smp;
+    var is = function (k) { return same(B[k]) === K.basics[k] && !mine[k]; };
+    if (is('name')) out.push({ id: 'name', name: 'Name', text: B.name });
+    if (is('title') && began) out.push({ id: 'title', name: 'Headline', text: B.title });
+    var c = ['email', 'phone'].filter(is).concat(began && is('location') ? ['location'] : []).map(function (k) { return B[k]; }).concat(B.links.filter(function (l) { return K.links.indexOf(same(l.url)) >= 0; }).map(function (l) { return l.label || l.url; }));
+    if (c.length) out.push({ id: 'contact', name: 'Contact details', text: c.join(', ') });
+    if (!mine.summary && sentences(doc.summary).some(function (x) { return K.summary[bare(x)]; })) out.push({ id: 'summary', name: 'Summary', text: 'the example text' });
+    doc.sections.forEach(function (s) {
+      if (s.hidden) return;
+      var names = s.items.filter(function (it) { return !it.hidden && itemLeft(s.type, it, began); }).map(function (it) { return it.role || it.degree || it.name || it.org || 'an entry'; });
+      if (names.length) out.push({ id: s.id, name: s.title, text: names.join(', ') });
+    });
+    return out;
+  }
+  /* Empty the sample details of these parts (all when ids is left out); what the person typed stays. */
+  function clearParts(doc, ids) {
+    var o = clone(doc), K = known(), began = !!o.smp;
+    sampleParts(o).forEach(function (p) {
+      if (ids && ids.indexOf(p.id) < 0) return;
+      var mine = o.mine || {}, wipe = function (k) { if (same(o.basics[k]) === K.basics[k] && !mine[k]) o.basics[k] = ''; };
+      if (p.id === 'name' || p.id === 'title') wipe(p.id);
+      else if (p.id === 'contact') { ['email', 'phone', 'location'].forEach(wipe); o.basics.links = o.basics.links.filter(function (l) { return K.links.indexOf(same(l.url)) < 0; }); }
+      else if (p.id === 'summary') o.summary = sentences(o.summary).filter(function (x) { return !K.summary[bare(x)]; }).join('').trim();
+      else {
+        var s = o.sections.filter(function (x) { return x.id === p.id; })[0], had = s.items.length;
+        s.items = s.items.filter(function (it) {
+          var hit = !it.hidden && itemLeft(s.type, it, began);
+          if (!hit) return true;
+          hit.keys.forEach(function (k) { if (k === 'level') it.level = 0; else it[k] = ''; });
+          if (hit.keys.indexOf('start') >= 0 && it.current) it.current = false;
+          if (it.text) it.text = linesOf(it.text).filter(function (l) { return !K.items[s.type].some(function (x) { return x.bullets[bare(l)]; }); }).join('\n');
+          return !!itemText(it);
+        });
+        if (had && !s.items.length && !/^(experience|education|skills)$/.test(s.type)) o.sections.splice(o.sections.indexOf(s), 1);
+      }
+    });
+    return markSample(sanitize(o));
+  }
+  /* "It is mine": the person says a part is right as it is */
+  function keepPart(doc, id) {
+    var m = doc.mine = doc.mine || {};
+    if (id === 'contact') m.email = m.phone = m.location = true;
+    else if (id === 'name' || id === 'title' || id === 'summary') m[id] = true;
+    doc.sections.forEach(function (s) { if (s.id === id) s.items.forEach(function (it) { it.own = { role: true, org: true, degree: true, score: true, name: true, items: true, start: true, end: true, text: true }; }); });
+    return markSample(doc);
+  }
+  /* a field typed from its first letter is the person's own, even when it ends as the same words */
+  function typed(o, map, key, v) { if (String(v == null ? '' : v).trim().length < 3) (o[map] = o[map] || {})[key] = true; }
+  function markSample(doc) { doc.sampleMark = sampleParts(doc).length > 0; return doc; }
+  /* a résumé from the store, or from an older version that took the mark off at the first typed letter */
+  function adopt(doc) {
+    if (!doc.smp && (doc.sampleMark || sampleParts(doc).length)) {
+      doc.smp = true;
+      doc.sections.forEach(function (s) { s.items.forEach(function (it) { if (doc.sampleMark || itemLeft(s.type, it, false)) it.smp = true; }); });
+    }
+    return markSample(doc);
   }
 
   function sanText(v, n) { return str(v, n || MAX.long); }
@@ -160,6 +254,8 @@
     if (it.text != null) o.text = sanText(it.text);
     if (it.current != null) o.current = bool(it.current);
     if (it.hidden != null) o.hidden = bool(it.hidden);
+    if (it.smp) o.smp = true;
+    if (it.own && typeof it.own === 'object') { o.own = {}; Object.keys(it.own).slice(0, 12).forEach(function (k) { if (/^[a-z]{1,12}$/.test(k)) o.own[k] = true; }); }
     if (it.level != null) { var l = parseInt(it.level, 10); o.level = isFinite(l) ? Math.max(0, Math.min(5, l)) : 0; }
     return o;
   }
@@ -188,6 +284,8 @@
     var bs = doc.basics || {};
     o.basics = { name: str(bs.name, 120), title: str(bs.title, 160), email: str(bs.email, 160), phone: str(bs.phone, 60), location: str(bs.location, 160), links: [] };
     (Array.isArray(bs.links) ? bs.links : []).slice(0, MAX.links).forEach(function (l) { if (l && (l.url || l.label)) o.basics.links.push({ label: str(l.label, 40), url: str(l.url, 300) }); });
+    if (doc.smp) o.smp = true;
+    if (doc.mine && typeof doc.mine === 'object') { o.mine = {}; Object.keys(doc.mine).slice(0, 12).forEach(function (k) { if (/^[a-z]{1,12}$/.test(k)) o.mine[k] = true; }); }
     o.sections = [];
     (Array.isArray(doc.sections) ? doc.sections : b.sections).slice(0, MAX.sections).forEach(function (s) {
       if (!s || typeof s !== 'object') return;
@@ -274,11 +372,13 @@
   }
 
   /* ---------- the ATS check ---------- */
-  /* check(doc, design) -> [{ id, level: 'ok' | 'warn' | 'fix', text }] (design: the render design, for its ATS rating) */
+  /* check(doc, design, pictures) -> [{ id, level: 'ok' | 'warn' | 'fix', text }] (design: the render design, for its ATS
+     rating; pictures: some lines are drawn by the browser, for a script a PDF font cannot join) */
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  function check(doc, design) {
+  function check(doc, design, pictures) {
     var out = [], B = doc.basics;
     var add = function (id, level, text) { out.push({ id: id, level: level, text: text }); };
+    sampleParts(doc).forEach(function (p) { add('sample-' + p.id, 'fix', p.name + ': still the example person’s (' + p.text + '). Type yours, or clear it.'); });
     if (!B.name.trim()) add('name', 'fix', 'Add your full name at the top.');
     if (!B.email.trim()) add('email', 'fix', 'Add an email address: recruiters and tracking systems look for one first.');
     else if (!EMAIL.test(B.email.trim())) add('email', 'fix', 'The email address does not look complete.');
@@ -323,7 +423,8 @@
       else add('layout', 'ok', 'One column, real text and standard headings: the safest layout for tracking systems.');
     }
     if (doc.photo.src && doc.photo.show) add('photo', 'ok', 'A photo is fine in India, Europe and much of Asia; leave it out for the US, UK, Canada and Australia, where employers ask for none.');
-    add('text', 'ok', 'Every word in the PDF is real, selectable text in embedded fonts; nothing is a picture.');
+    if (pictures) add('text', 'ok', 'Words in scripts whose letters join, such as Hindi, Tamil or Arabic, are drawn as sharp pictures with the real words under them, so they can be searched and copied. All other text is real text in embedded fonts.');
+    else add('text', 'ok', 'Every word in the PDF is real, selectable text in embedded fonts; nothing is a picture.');
     var order = { fix: 0, warn: 1, ok: 2 };
     return out.sort(function (a, b) { return order[a.level] - order[b.level]; });
   }
@@ -425,7 +526,7 @@
 
   LE.resume = {
     TYPES: TYPES, ORDER: ORDER, FIELDS: FIELDS, LEVELS: LEVELS, LANG_LEVELS: LANG_LEVELS, STANDARD: STANDARD, MAX: MAX,
-    blank: blank, sample: sample, sanitize: sanitize, section: section, item: item, uid: uid, clone: clone,
+    blank: blank, sample: sample, sampleParts: sampleParts, clearParts: clearParts, keepPart: keepPart, markSample: markSample, adoptSample: adopt, typed: typed, sanitize: sanitize, section: section, item: item, uid: uid, clone: clone,
     parse: parse, plain: plain, inline: inline, fmtDate: fmtDate, range: range, visible: visible, itemText: itemText,
     text: allText, words: words, check: check, score: score, keywords: keywords, terms: terms,
     toJsonResume: toJsonResume, fromJsonResume: fromJsonResume, store: store, fileBase: fileBase

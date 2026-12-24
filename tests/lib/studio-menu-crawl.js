@@ -530,6 +530,8 @@ Crawler.prototype.reset = async function (ctxFull, hard) {
     await this.page.evaluate(() => { const C = window.LEStudio; try { C.closePop(); C.closeModal(); if (C.S.panel) C.closePanel(); } catch (e) {} });
     await this.settle(300);
   }
+  /* the sample photo selects itself a moment after it is loaded: put it down again, so 'none' is none */
+  if (ctxName === 'none') { await this.page.evaluate(() => window.LEStudio.scene.select([])).catch(() => {}); await this.settle(300); }
   if (ctxJs) { await this.page.evaluate(ctxJs).catch(() => {}); await this.settle(700); }
   this.baseline = await this.ev('keys').catch(() => []);
   return ok;

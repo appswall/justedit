@@ -112,7 +112,7 @@ body:not(.sx-body):not(.ps-body) :is(.hc-search, .hc-nav-search) input:focus-vis
 .hc-sec > h2, .hc-article h2 { margin: 0 0 var(--s-3); font: var(--h2-weight, 600) clamp(23px, 2.3vw, 28px)/1.2 var(--font-display, inherit); letter-spacing: var(--h2-tracking, -0.02em); color: var(--ink); scroll-margin-top: var(--hc-top); text-wrap: balance; }
 .hc-article h3 { margin: 0 0 var(--s-1); font-size: 18px; font-weight: 600; line-height: 1.35; color: var(--ink); }
 .hc-article p { margin: 0 0 var(--s-3); text-wrap: pretty; }
-.hc-article a:not(.btn):not(.hc-card):not([class^="hc-pager"]) { color: var(--primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.hc-article a:not(.btn):not(.hc-card):not([class^="hc-pager"]) { color: var(--accent, var(--primary)); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .hc-article strong { font-weight: 600; color: var(--ink); }
 .hc-list { margin: 0 0 var(--s-3); padding-left: var(--s-5); }
 .hc-list li { margin-bottom: var(--s-2); padding-left: var(--s-1); }

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/* Records the home page's screen clips from the real app, and makes the hero's cut-out, so every moving picture on
+/* (pattern: the pattern maker page's clip, written to assets/media/pages and assets/photos/pages/clips.)
+   Records the home page's screen clips from the real app, and makes the hero's cut-out, so every moving picture on
    index.html is our own render (no stock footage, nothing to license).
      node scripts/record-home-clips.js            all three clips: studio, pdf, makers
      node scripts/record-home-clips.js pdf        one clip
@@ -159,8 +160,25 @@ const CLIPS = {
       await p.waitForTimeout(1300);
     }
     mark('end');
+  } },
+  /* The pattern studio (/pattern-maker/): colours change, two more patterns, then an icon pattern is shuffled. */
+  pattern: { vw: 1280, vh: 800, w: 960, h: 600, page: true, async run(p, base, mark) {
+    await p.goto(base + '/pattern-maker/studio/', { waitUntil: 'networkidle' });
+    await p.waitForFunction(() => document.getElementById('pst').dataset.icons === 'ready', null, { timeout: 30000 });
+    await p.waitForTimeout(800);
+    await p.mouse.move(900, 420);
+    mark('start');
+    const tap = async (sel, wait) => { const l = p.locator(sel).first(); await l.scrollIntoViewIfNeeded(); const bb = await l.boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 16 }); await p.waitForTimeout(150); await l.click(); await p.waitForTimeout(wait || 1000); };
+    await p.waitForTimeout(700);
+    await tap('.sxpm-pal:has-text("Clay")'); await tap('.sxpm-pal:has-text("Ultraviolet")', 1100);
+    await tap('[data-key="pebbles"]', 1200); await tap('[data-g="geo"]', 600); await tap('[data-key="gingham"]', 1200);
+    await tap('[data-g="looks"]', 900); await tap('[data-key="g-moonlight"]', 1500);
+    await tap('#gst-rand', 1300); await tap('#gst-rand', 1500);
+    mark('end');
   } }
 };
+const PAGES = path.join(h.ROOT, 'assets', 'media', 'pages'), PAGE_STILLS = path.join(h.ROOT, 'assets', 'photos', 'pages', 'clips');
+const mediaDir = (n) => (CLIPS[n].page ? PAGES : MEDIA), stillDir = (n) => (CLIPS[n].page ? PAGE_STILLS : STILLS);
 
 function ffmpeg(args) {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-y'].concat(args), { stdio: 'inherit' });
@@ -185,11 +203,11 @@ async function record(browser, base, name) {
   const lag = Math.max(0, closedAt - dur);
   const ss = Math.max(0, marks.start - lag - 0.2), to = Math.min(dur, marks.end - lag + 0.2), d = to - ss;
   const vf = `scale=${c.w}:${c.h}:flags=lanczos,fps=24,fade=t=in:st=0:d=0.35:color=0xF2F2F2,fade=t=out:st=${(d - 0.5).toFixed(2)}:d=0.5:color=0xF2F2F2`;
-  fs.mkdirSync(MEDIA, { recursive: true });
-  const out = path.join(MEDIA, 'clip-' + name);
+  fs.mkdirSync(mediaDir(name), { recursive: true });
+  const out = path.join(mediaDir(name), 'clip-' + name);
   ffmpeg(['-ss', ss.toFixed(2), '-to', to.toFixed(2), '-i', raw, '-vf', vf, '-an', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '33', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '1', '-pix_fmt', 'yuv420p', out + '.webm']);
   ffmpeg(['-ss', ss.toFixed(2), '-to', to.toFixed(2), '-i', raw, '-vf', vf, '-an', '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '25', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-movflags', '+faststart', out + '.mp4']);
-  ffmpeg(['-ss', Math.max(0, to - 1.2).toFixed(2), '-i', raw, '-frames:v', '1', '-vf', `scale=${c.w}:${c.h}:flags=lanczos`, '-c:v', 'libwebp', '-quality', '72', path.join(STILLS, 'clip-' + name + '.webp')]);
+  ffmpeg(['-ss', Math.max(0, to - 1.2).toFixed(2), '-i', raw, '-frames:v', '1', '-vf', `scale=${c.w}:${c.h}:flags=lanczos`, '-c:v', 'libwebp', '-quality', '72', path.join(stillDir(name), 'clip-' + name + '.webp')]);
   fs.rmSync(dir, { recursive: true, force: true });
   ['webm', 'mp4'].forEach((x) => console.log('clip-' + name + '.' + x, Math.round(fs.statSync(out + '.' + x).size / 1024) + ' KB', d.toFixed(1) + ' s'));
 }
@@ -197,13 +215,13 @@ async function record(browser, base, name) {
 /* Phone cuts: a 960 x 600 screen shown 330 px wide has 4 px text, so phones get the canvas (or the page) cropped from
    the desktop clip at 480 x 600, shown at the same size: about twice as large. Derived from the files written above,
    so run it after a recording: node scripts/record-home-clips.js phone */
-const PHONE = { studio: { x: 398, y: 0 }, pdf: { x: 430, y: 0 } };
+const PHONE = { studio: { x: 398, y: 0 }, pdf: { x: 430, y: 0 }, pattern: { x: 200, y: 0 } };
 function phone(name) {
-  const c = PHONE[name], src = path.join(MEDIA, 'clip-' + name + '.mp4'), out = path.join(MEDIA, 'clip-' + name + '-m');
+  const c = PHONE[name], src = path.join(mediaDir(name), 'clip-' + name + '.mp4'), out = path.join(mediaDir(name), 'clip-' + name + '-m');
   const vf = `crop=480:600:${c.x}:${c.y}`;
   ffmpeg(['-i', src, '-vf', vf, '-an', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '33', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '1', '-pix_fmt', 'yuv420p', out + '.webm']);
   ffmpeg(['-i', src, '-vf', vf, '-an', '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '25', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-movflags', '+faststart', out + '.mp4']);
-  ffmpeg(['-i', path.join(STILLS, 'clip-' + name + '.webp'), '-vf', vf, '-c:v', 'libwebp', '-quality', '72', path.join(STILLS, 'clip-' + name + '-m.webp')]);
+  ffmpeg(['-i', path.join(stillDir(name), 'clip-' + name + '.webp'), '-vf', vf, '-c:v', 'libwebp', '-quality', '72', path.join(stillDir(name), 'clip-' + name + '-m.webp')]);
   ['webm', 'mp4'].forEach((x) => console.log('clip-' + name + '-m.' + x, Math.round(fs.statSync(out + '.' + x).size / 1024) + ' KB'));
 }
 
@@ -233,7 +251,7 @@ async function cutout(browser, base) {
   const browser = await h.chromium.launch();
   try {
     if (want.includes('cutout')) await cutout(browser, base);
-    for (const name of (want.filter((w) => CLIPS[w]).length ? want.filter((w) => CLIPS[w]) : want.includes('cutout') ? [] : Object.keys(CLIPS))) { await record(browser, base, name); if (PHONE[name]) phone(name); }
+    for (const name of (want.filter((w) => CLIPS[w]).length ? want.filter((w) => CLIPS[w]) : want.includes('cutout') ? [] : Object.keys(CLIPS).filter((n) => !CLIPS[n].page))) { await record(browser, base, name); if (PHONE[name]) phone(name); }
   } finally {
     await browser.close();
     server.close();

@@ -37,6 +37,24 @@ async function etPage(h, browser, base, viewport) {
 }
 
 module.exports = {
+  'text added in Hindi or Arabic is drawn and can be read back': async ({ browser, base, h }) => {
+    const page = await etPage(h, browser, base);
+    const got = await page.evaluate(async () => {
+      const d = await PDFLib.PDFDocument.create();
+      d.addPage([400, 300]).drawText('Name of the shop', { x: 40, y: 250, size: 16 });
+      let out = await d.save();
+      const list = [['नमस्ते दुकान', 80], ['مرحبا بالعالم', 140], ['₹500 paid', 200]], warn = [];
+      for (const [text, y] of list) { out = await LE.pdfEditText.addText(out, { page: 0, x: 40, y, text, size: 20 }); warn.push(...out.report.warnings); }
+      const p = await (await pdfjsLib.getDocument({ data: out.slice(0), isEvalSupported: false }).promise).getPage(1);
+      const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+      await p.render({ canvasContext: c.getContext('2d'), viewport: p.getViewport({ scale: 1 }) }).promise;
+      const inks = list.map(([, y]) => { const a = c.getContext('2d').getImageData(38, y, 200, 28).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] < 140) n++; return n; });
+      return { warn, inks, text: (await p.getTextContent()).items.map((i) => i.str).join('') };
+    });
+    h.assert.equal(JSON.stringify(got.warn), JSON.stringify([]));
+    got.inks.forEach((n) => h.assert(n > 60, 'every added line is drawn: ' + got.inks));
+    ['नमस्ते', 'दुकान', 'مرحبا', 'بالعالم', '₹500'].forEach((t) => h.assert(got.text.includes(t), t + ' in ' + got.text));
+  },
   'pdf.js runs with isEvalSupported false in the engine': async ({ h }) => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'js', 'le-pdf-edittext.js'), 'utf8');
     const calls = src.match(/getDocument\(\{[^}]*\}/g) || [];
@@ -166,6 +184,43 @@ module.exports = {
     h.assert(res.right === 'Right column echo line one right column foxtrot two right column golf line three right column hotel four.', 'right column changed: ' + res.right);
     h.assert(res.leftRect.x + res.leftRect.w < res.rightRect.x, 'left text runs into the right column: ' + JSON.stringify([res.leftRect, res.rightRect]));
     h.assert(res.n >= 4, 'reflowed lines ' + res.n);
+    h.assert.noErrors(page);
+  },
+
+  'an edit leaves the lines it does not touch where they are; running text wraps again only when the line is full': async ({ browser, base, h }) => {
+    const page = await etPage(h, browser, base);
+    const r = await page.evaluate(async () => {
+      await LE.pdf.ready();
+      const doc = await PDFLib.PDFDocument.create(), f = await doc.embedFont('Helvetica'), pg = doc.addPage([420, 500]);
+      const put = (y, lines) => lines.forEach((l, i) => pg.drawText(l, { x: 50, y: y - i * 14, size: 11, font: f }));
+      put(450, ['Account holder: Meera Kulkarni', 'Account number: 4021 7788 9001 2345', 'PAN: ABCDE1234F  Phone: +91 98765 43210']);
+      put(350, ['The provider delivers the monthly report within thirty', 'days, and the client pays each invoice on time. When a', 'payment is late the provider may stop the service until', 'the full amount is paid.']);
+      const src = await doc.save(), out = {};
+      const lines = async (b) => { const pr = await LE.pdfEditText.paragraphs(b, 0); return pr.paragraphs.map((p) => p.lines.map((l) => l.text)); };
+      const go = async (k, needle, a, b, extra) => { const e = await ET_T.edit(src, 0, needle, (t) => t.replace(a, b), extra); out[k] = (await lines(e.out)).concat([[e.rep.method, e.rep.warnings.join()]]); };
+      out.src = await lines(src);
+      await go('short', 'Meera', 'Meera', 'Mira');
+      await go('long', 'Meera', 'Kulkarni', 'Kulkarni Deshpande and Sons');
+      await go('bold', 'Meera', 'Meera', 'Mira', { weight: 700 });
+      await go('retype', 'Meera', 'Meera', '\u0141ira');
+      await go('run', 'provider', 'monthly', 'weekly');
+      await go('full', 'provider', 'may stop', 'may at any moment stop');
+      const e = await ET_T.edit(src, 0, 'Meera', (t) => t);
+      out.method = e.rep.method;
+      const p = await ET_T.para(src, 0, 'Meera');
+      const flat = await LE.pdfEditText.apply(src, [{ page: 0, rects: p.rects, text: p.text.replace('Meera', 'Mira') }]);
+      out.flat = await lines(flat);
+      return out;
+    });
+    const [a, b] = r.src, tail = a.slice(1);
+    for (const k of ['short', 'flat', 'bold', 'retype', 'long']) h.assert.equal(r[k][0].slice(1).join('|'), tail.join('|'), k + ': the other lines ' + JSON.stringify(r[k]));
+    h.assert.equal(r.short[0][0], 'Account holder: Mira Kulkarni', 'the changed line');
+    h.assert.equal(r.long[0][0], 'Account holder: Meera Kulkarni Deshpande and Sons', 'a line on its own grows into the empty space');
+    h.assert.equal(r.method, 'unchanged', 'the same text changes nothing');
+    h.assert.equal(r.run[1].slice(1).join('|'), b.slice(1).join('|'), 'one shorter word in running text');
+    h.assert.equal(r.full[1].slice(0, 2).join('|'), b.slice(0, 2).join('|'), 'the lines above stay: ' + JSON.stringify(r.full));
+    h.assert.equal(r.full[1].join(' '), b.join(' ').replace('may stop', 'may at any moment stop'), 'every word is there');
+    h.assert(r.full[1][2] !== b[2] && r.full[1].slice(2).every((l) => l.length < 64), 'the full line wraps: ' + JSON.stringify(r.full));
     h.assert.noErrors(page);
   },
 

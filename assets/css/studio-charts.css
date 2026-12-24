@@ -46,6 +46,7 @@
 .cx-chip { min-height: 44px; max-width: 100%; padding: 0 14px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: 550 13.5px var(--font); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cx-chip:hover { border-color: var(--border-hover); }
 .cx-chip[aria-pressed="true"] { border-color: var(--selected-edge); background: var(--selected-bg); color: var(--accent); }
+.cx .sx-sec:not(:first-child) { margin-top: 20px; }
 .cx-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .cx-theme { display: grid; gap: 6px; padding: 6px; min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: 550 12.5px var(--font); cursor: pointer; text-align: center; min-width: 0; }
 .cx-theme[aria-pressed="true"] { border-color: var(--selected-edge); background: var(--selected-bg); color: var(--accent); }

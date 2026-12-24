@@ -2,11 +2,7 @@
    (compress-image-to-<n>kb, <a>-to-<b> converters, resize-signature, passport-size-photo-maker).
    Load after app.js and le-tool-ui.js. Exposes window.LESize. ES2018, no dependencies.
 
-   LESize.encodeUnder(src, o) -> Promise<{ blob, q, w, h, under, scaled }>
-       Saves src (an <img>, ImageBitmap or canvas) as JPEG (o.type) at most o.bytes bytes: the highest quality that fits
-       (binary search, 8 steps), and when even quality o.minQ does not fit and the size is free, a smaller picture.
-       o: { bytes, w, h (exact output size, cover-cropped unless o.crop), crop {x,y,w,h} in source pixels, maxEdge,
-            type ('image/jpeg'), bg ('#FFFFFF'), minQ (0.5), draw(ctx, w, h) (custom painter) }
+   LESize.encodeUnder, LESize.fill and LESize.paint live in le-size-encode.js, which the pages load first.
    LESize.kb(bytes) -> "19.6 KB" in decimal kilobytes (1 KB = 1,000 bytes), the way the size targets are counted.
    LESize.mount(kind, el, cfg) -> mounts one tool: 'target' | 'convert' | 'signature' | 'passport'. */
 (function (global) {
@@ -27,45 +23,8 @@
   };
   S.mmToPx = function (mm, dpi) { return Math.round(mm / 25.4 * (dpi || 300)); };
 
-  /* ---------- Canvas helpers ---------- */
-  function dims(src) { return { w: src.naturalWidth || src.videoWidth || src.width || 1, h: src.naturalHeight || src.videoHeight || src.height || 1 }; }
-  function canvas(w, h) { var c = doc.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
-  /* an OffscreenCanvas where there is one: its convertToBlob is not deferred to idle time like toBlob, which matters for
-     the dozen quick saves a size search makes */
-  function work(w, h) {
-    if (typeof OffscreenCanvas === 'function') { try { var o = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); if (o.getContext('2d') && o.convertToBlob) return o; } catch (e) {} }
-    return canvas(w, h);
-  }
-  function toBlob(c, type, q) {
-    if (c.convertToBlob) return c.convertToBlob(q == null ? { type: type } : { type: type, quality: q }).catch(function () { return null; });
-    return new Promise(function (res) {
-      if (c.toBlob) c.toBlob(function (b) { res(b); }, type, q);
-      else res(null);
-    });
-  }
-  /* the part of the source that fills a w × h box: o.crop, else a centred cover crop */
-  function coverRect(sw, sh, w, h) {
-    var r = w / h, cw = sw, ch = sw / r;
-    if (ch > sh) { ch = sh; cw = sh * r; }
-    return { x: (sw - cw) / 2, y: (sh - ch) / 2, w: cw, h: ch };
-  }
-  function paint(src, w, h, o) {
-    var c = o.dom ? canvas(w, h) : work(w, h), ctx = c.getContext('2d');
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    ctx.fillStyle = o.bg || '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
-    if (o.draw) { o.draw(ctx, c.width, c.height); return c; }
-    var d = dims(src), r = o.crop || (o.fixed ? coverRect(d.w, d.h, w, h) : { x: 0, y: 0, w: d.w, h: d.h });
-    /* big reductions in two halving steps keep thin lines (signatures, text) from breaking up */
-    var from = src, fx = r.x, fy = r.y, fw = r.w, fh = r.h;
-    while (fw > c.width * 2.5 && fh > c.height * 2.5) {
-      var mid = work(fw / 2, fh / 2), m = mid.getContext('2d');
-      m.imageSmoothingQuality = 'high'; m.drawImage(from, fx, fy, fw, fh, 0, 0, mid.width, mid.height);
-      from = mid; fx = 0; fy = 0; fw = mid.width; fh = mid.height;
-    }
-    ctx.drawImage(from, fx, fy, fw, fh, 0, 0, c.width, c.height);
-    return c;
-  }
-  S.paint = paint;
+  /* ---------- Canvas helpers (le-size-encode.js, loaded before this file) ---------- */
+  var K = S.kit, dims = K.dims, canvas = K.canvas, work = K.work, toBlob = K.toBlob, paint = S.paint;
   /* Draws the part r {x,y,w,h} of src into ctx at dx, dy, dw × dh, shrinking in steps. A GPU canvas (most phones and
      desktops) reads four source pixels for each one it writes, whatever imageSmoothingQuality says, so one big shrink turns
      thin pen strokes into dashes. The uneven part of the shrink comes first, on a grid 2, 4, 8... times finer than ctx's own
@@ -86,65 +45,10 @@
     ctx.drawImage(from, x, y, w, h);
   }
 
-  S.encodeUnder = async function (src, o) {
-    o = Object.assign({ type: 'image/jpeg', bg: '#FFFFFF', minQ: 0.5 }, o || {});
-    var target = Math.max(1000, o.bytes || 100000);
-    var d = o.crop ? { w: o.crop.w, h: o.crop.h } : dims(src);
-    var fixed = !!(o.w && o.h);
-    var w = fixed ? o.w : d.w, h = fixed ? o.h : d.h;
-    var edge = o.maxEdge || 2400;
-    if (!fixed && Math.max(w, h) > edge) { var f0 = edge / Math.max(w, h); w = Math.round(w * f0); h = Math.round(h * f0); }
-    var oo = Object.assign({}, o, { fixed: fixed });
-    var last = null;
-    for (var round = 0; round < 14; round++) {
-      var c = paint(src, w, h, oo);
-      var best = null, lo = 0.05, hi = 0.95, low = null;
-      /* one probe at 70%: far too big means fewer pixels first (one save per step, not a whole search) */
-      var probe = await toBlob(c, o.type, 0.7);
-      if (!probe) throw new Error('encode');
-      if (!fixed && probe.size > target * 2.4 && Math.max(w, h) > 64) {
-        var fp = Math.max(0.3, Math.min(0.92, Math.sqrt(target * 1.25 / probe.size)));
-        w = Math.max(16, Math.round(w * fp)); h = Math.max(16, Math.round(h * fp));
-        continue;
-      }
-      if (probe.size <= target) { best = { blob: probe, q: 0.7 }; lo = 0.7; } else hi = 0.7;
-      var top = best ? await toBlob(c, o.type, 0.95) : null;
-      if (top && top.size <= target) best = { blob: top, q: 0.95 };
-      else {
-        if (top) hi = 0.95;
-        for (var i = 0; i < 6; i++) {
-          var mid = (lo + hi) / 2, b = await toBlob(c, o.type, mid);
-          if (b.size <= target) { best = { blob: b, q: mid }; lo = mid; } else { hi = mid; low = b; }
-        }
-      }
-      if (best && (best.q >= o.minQ - 1e-6 || fixed || Math.max(w, h) <= 64)) {
-        return { blob: best.blob, q: best.q, w: c.width, h: c.height, under: true, scaled: !fixed && (c.width !== d.w || c.height !== d.h) };
-      }
-      if (!best) {
-        var floor = await toBlob(c, o.type, 0.05);
-        last = { blob: floor, q: 0.05, w: c.width, h: c.height };
-        if (fixed || Math.max(w, h) <= 32) return Object.assign(last, { under: floor.size <= target, scaled: false });
-        var f = Math.max(0.35, Math.min(0.9, Math.sqrt(target / floor.size) * 0.9));
-        w = Math.max(16, Math.round(w * f)); h = Math.max(16, Math.round(h * f));
-      } else {
-        /* fits only below minQ: a slightly smaller picture usually looks better than a blocky one */
-        last = { blob: best.blob, q: best.q, w: c.width, h: c.height };
-        w = Math.max(16, Math.round(w * 0.85)); h = Math.max(16, Math.round(h * 0.85));
-      }
-    }
-    return Object.assign(last, { under: last.blob.size <= target, scaled: true });
-  };
-
   /* ---------- Shared bits for the apps ---------- */
-  var ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
-  var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   var EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   function isImage(f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name); }
-  function why(f, e) {
-    if (/\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type)) return e && e.code === 'declined' ? 'This browser needs a small HEIC reader (1.4 MB) to open iPhone photos. Add the photo again and choose Download, or open this page in Safari.' : 'This HEIC photo could not be opened. It may be damaged, or not fully downloaded from iCloud.';
-    if (/\.avif$/i.test(f.name) || /avif/i.test(f.type)) return 'This browser cannot open AVIF pictures. Try a current Chrome, Edge, Firefox or Safari.';
-    return 'This file could not be opened. It may be damaged or in a format this browser cannot read.';
-  }
+  var why = T.why;
   /* IT.loadPixels hands an iPhone photo over as pixels, so it is only ever compressed once. */
   function load(file) { var f = IT.loadPixels || IT.loadImage; return f ? f(file) : new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = rej; i.src = URL.createObjectURL(file); }); }
   function base(name) { return IT.baseName ? IT.baseName(name) : String(name).replace(/\.[^.]+$/, ''); }
@@ -192,6 +96,48 @@
   function num(el, def) { var v = parseFloat(String(el.value).replace(',', '.')); return isFinite(v) && v > 0 ? v : def; }
   function chipsOf(el, cb) { return T.chips ? T.chips(el, cb) : { get: function () { return ''; }, set: function () {} }; }
 
+  /* The size limit of a page: the buttons (one limit, or a range such as "10-20"), the At least and At most boxes and the
+     message when they cannot be used. What the boxes show is what is checked: a number out of range or crossed limits set
+     bad, and the page then offers no download. o: { kb, min, low, high (what At most may be), none (no limit is a choice), changed() }. */
+  function limits(root, o) {
+    var maxIn = $('#kb', root), minIn = $('#kbmin', root), err = $('#kb-err', root);
+    var me = { kb: o.kb || 0, min: minIn ? o.min || 0 : 0, bad: false };
+    var chips = chipsOf($('#kbs', root), function (v) {
+      var r = /^([\d.]+)-([\d.]+)$/.exec(v);
+      me.min = r ? +r[1] : 0; me.kb = r ? +r[2] : +v; fill(); read();
+    });
+    function fill() { if (maxIn) maxIn.value = me.kb || ''; if (minIn) minIn.value = me.min || ''; }
+    /* A box as a number: 0 when it is empty, NaN when it holds something else. */
+    function typed(el) { return el.value.trim() ? parseFloat(el.value.replace(',', '.')) : el.validity && el.validity.badInput ? NaN : 0; }
+    var slow = 0;
+    function read() {
+      var max = maxIn ? typed(maxIn) : me.kb, min = minIn ? typed(minIn) : 0;
+      var none = !max && !(maxIn && maxIn.value.trim()), any = o.none ? ', or leave it empty' : '';   /* an empty At most */
+      var badMax = none ? !o.none || max !== 0 : !(max >= o.low && max <= o.high), badMin = !(min >= 0 && min <= o.high), cross = max > 0 && min > max;
+      me.kb = max || 0; me.min = min || 0; me.bad = badMax || badMin || cross;
+      var text = cross ? 'The At least number cannot be bigger than the At most number.' : badMax ? 'At most: use a number from ' + o.low + ' to ' + o.high + any + '.' :
+        badMin ? 'At least: use a number from 1 to ' + o.high + ', or leave it empty.' : '';
+      chips.set(me.bad ? '' : me.min ? me.min + '-' + me.kb : String(me.kb), true);
+      if (minIn) minIn.setAttribute('aria-invalid', String(badMin || cross));
+      if (maxIn) maxIn.setAttribute('aria-invalid', String(badMax));
+      clearTimeout(slow);
+      /* Too small may be the "2" of a "200" still being typed: Download is off at once, the words wait a moment. */
+      if (text && !cross && !badMin && !(max > o.high)) slow = setTimeout(tell, 500, text); else tell(text);
+      o.changed();
+    }
+    function tell(text) { if (err) { err.hidden = !text; err.textContent = text; } }
+    if (maxIn) maxIn.addEventListener('input', read);
+    if (minIn) minIn.addEventListener('input', read);
+    me.bytes = function () { return Math.floor(me.kb * 1000); };
+    /* at least 1 KB = 1,024 bytes where that fits, so a form that counts either way accepts the file */
+    me.least = function () { var b = Math.ceil(me.min * 1024); return me.kb && b > me.bytes() ? Math.ceil(me.min * 1000) : b; };
+    me.words = function () { return !me.min ? 'under ' + me.kb + ' KB' : me.kb ? 'between ' + me.min + ' and ' + me.kb + ' KB' : 'at least ' + me.min + ' KB'; };
+    me.set = function (kb, min) { me.kb = kb; me.min = min || 0; fill(); read(); };
+    me.filler = function () { return 'The picture was already at its best quality, so harmless filler was added to reach ' + me.min + ' KB.'; };
+    fill(); var c = o.changed; o.changed = function () {}; read(); o.changed = c;
+    return me;
+  }
+
   /* =====================================================================
      1. Target size: compress-image-to-<n>kb
      ===================================================================== */
@@ -199,13 +145,9 @@
     var ui = T.app(root);
     var prefs = T.prefs('size-target', { size: 'keep', w: 0, h: 0 });
     var P = prefs.get();
-    var drop = $('#drop', root), app = $('#app', root), list = $('#list', root), kbIn = $('#kb', root);
+    var drop = $('#drop', root), app = $('#app', root), list = $('#list', root);
     var items = [], ver = 0, running = false, timer = 0, pending = false;
-    var target = cfg.kb || 100;
-    kbIn.value = String(target);
-    var tchips = chipsOf($('#kbs', root), function (v) { kbIn.value = v; target = +v; schedule(); });
-    tchips.set(String(target), true);
-    kbIn.addEventListener('input', function () { var v = num(kbIn, 0); if (v >= 5 && v <= 5000) { target = v; tchips.set(String(v), true); schedule(); } });
+    var lim = limits(root, { kb: cfg.kb || 100, low: 5, high: 5000, changed: function () { schedule(); } });
     var size = P.size, wIn = $('#pw', root), hIn = $('#ph', root), custom = $('#custom', root);
     if (P.w) wIn.value = P.w; if (P.h) hIn.value = P.h;
     var schips = chipsOf($('#sizes', root), function (v) { size = v; custom.hidden = v !== 'custom'; prefs.set({ size: v }); schedule(); });
@@ -220,8 +162,21 @@
     }
     function schedule() {
       if (!items.length) return;
-      pending = true; items.forEach(function (it) { it.dl.disabled = true; it.li.classList.add('is-busy'); });
-      stats(); clearTimeout(timer); timer = setTimeout(function () { timer = 0; run(true); }, 260);
+      pending = true; clearTimeout(timer);
+      if (lim.bad) { hold(); return; }
+      items.forEach(function (it) { it.dl.disabled = true; it.li.classList.add('is-busy'); });
+      stats();
+      timer = setTimeout(function () { timer = 0; run(true); }, 260);
+    }
+    /* The limits cannot be used: nothing runs, nothing can be saved, and no card keeps an answer to the old limits. */
+    function hold() {
+      ver++; timer = 0; pending = true;
+      items.forEach(function (it) {
+        it.dl.disabled = true; it.li.classList.remove('is-busy');
+        if (it.li.classList.contains('is-error')) return;
+        it.badge.textContent = '…'; it.badge.classList.add('is-flat'); it.meta.textContent = S.kb(it.file.size) + ' · check the size limit';
+      });
+      stats();
     }
     function add(files) {
       var imgs = files.filter(isImage);
@@ -229,26 +184,27 @@
       if (imgs.length < files.length) say('Skipped ' + (files.length - imgs.length) + ' file(s) that are not pictures');
       imgs.forEach(function (f) { var it = card(f); items.push(it); list.appendChild(it.li); });
       drop.classList.add('is-compact'); app.hidden = false; ui.state('working').step(2); T.notice($('#note', root), null);
-      run();
+      if (lim.bad) { hold(); return; }
+      run(); stats();
     }
     function card(file) {
       var it = { file: file, ver: -1 };
       var li = doc.createElement('li'); li.className = 'tl-card is-busy'; li.style.setProperty('--i', String(items.length % 12));
       it.url0 = URL.createObjectURL(file);
       li.innerHTML = '<div class="tl-card-media"><img alt="" class="tl-sz-pic"><span class="tl-save is-flat">…</span></div>' +
-        '<div class="tl-card-body"><div class="tl-card-top"><p class="tl-card-name"></p><div class="tl-card-actions"><button type="button" class="tl-ibtn" data-a="dl" disabled>' + ICON_DL + '</button><button type="button" class="tl-ibtn tl-danger" data-a="rm">' + ICON_X + '</button></div></div><p class="tl-card-meta"></p></div>';
+        T.cardBody('');
       it.li = li; it.pic = $('img', li); it.pic.src = it.url0; it.badge = $('.tl-save', li); it.meta = $('.tl-card-meta', li);
       $('.tl-card-name', li).textContent = file.name; $('.tl-card-name', li).title = file.name;
       it.meta.textContent = S.kb(file.size) + ' · waiting…';
       it.dl = $('[data-a="dl"]', li); it.rm = $('[data-a="rm"]', li);
-      it.dl.setAttribute('aria-label', 'Download ' + file.name); it.rm.setAttribute('aria-label', 'Remove ' + file.name);
-      it.dl.addEventListener('click', function () { if (it.blob && !pending) { dl(it.blob, outName(it)); say('Saved ' + outName(it)); } });
+      T.cardActions(li, file.name);
+      it.dl.addEventListener('click', function () { if (it.blob && !pending && !lim.bad) { dl(it.blob, outName(it)); say('Saved ' + outName(it)); } });
       it.rm.addEventListener('click', function () { remove(it); });
       return it;
     }
     function outName(it) {
       if (it.r && it.r.kept) return it.file.name;
-      return base(it.file.name) + '-' + String(target).replace('.', '_') + 'kb.jpg';
+      return base(it.file.name) + '-' + String(lim.kb).replace('.', '_') + 'kb.jpg';
     }
     function remove(it) {
       URL.revokeObjectURL(it.url0); if (it.url1) URL.revokeObjectURL(it.url1);
@@ -267,69 +223,72 @@
         for (;;) {
           var my = ver, todo = items.filter(function (it) { return it.ver !== my; });
           for (var i = 0; i < todo.length; i++) { if (ver !== my) break; ui.progress(items.length - todo.length + i, items.length); await one(todo[i], my); }
-          if (ver === my) break;
+          if (ver === my || lim.bad) break;
         }
       } finally { running = false; if (!timer) pending = false; stats(); }
     }
     async function one(it, my) {
       it.li.classList.add('is-busy'); it.li.classList.remove('is-error');
-      it.meta.textContent = S.kb(it.file.size) + ' · fitting under ' + target + ' KB…';
+      it.meta.textContent = S.kb(it.file.size) + ' · fitting ' + lim.words() + '…';
       try {
         if (!it.img) it.img = await load(it.file);
-        var b = box(), bytes = Math.floor(target * 1000);
-        var same = !b && it.file.size <= bytes;
-        var r = same ? { blob: it.file, q: 1, w: it.img.naturalWidth || it.img.width, h: it.img.naturalHeight || it.img.height, under: true, scaled: false, kept: true } : await S.encodeUnder(it.img, { bytes: bytes, w: b && b.w, h: b && b.h });
+        var b = box(), bytes = lim.bytes(), least = lim.least();
+        var same = !b && it.file.size <= bytes && it.file.size >= least;
+        var r = same ? { blob: it.file, q: 1, w: it.img.naturalWidth || it.img.width, h: it.img.naturalHeight || it.img.height, under: true, scaled: false, kept: true } : await S.encodeUnder(it.img, { bytes: bytes, minBytes: least, w: b && b.w, h: b && b.h });
+        r.ok = r.under && r.blob.size >= least;
         if (items.indexOf(it) < 0 || ver !== my) return;
         it.blob = r.blob; it.ver = my; it.r = r;
         if (it.url1) URL.revokeObjectURL(it.url1);
         it.url1 = URL.createObjectURL(r.blob); it.pic.src = it.url1; it.pic.alt = 'Result: ' + it.file.name;
-        it.badge.textContent = r.under ? 'Under ' + target + ' KB' : 'Over ' + target + ' KB';
-        it.badge.classList.toggle('is-flat', !r.under);
+        it.badge.textContent = !r.under ? 'Over ' + lim.kb + ' KB' : !r.ok ? 'Below ' + lim.min + ' KB' : lim.min ? lim.min + ' to ' + lim.kb + ' KB' : 'Under ' + lim.kb + ' KB';
+        it.badge.classList.toggle('is-flat', !r.ok);
         it.meta.innerHTML = '';
         var a = doc.createElement('s'); a.textContent = S.kb(it.file.size);
         var bb = doc.createElement('b'); bb.textContent = S.kb(r.blob.size);
-        if (r.kept) it.meta.append(a, ' · ' + r.w + ' × ' + r.h + ' px', doc.createElement('br'), 'Already under ' + target + ' KB, left as it was.');
-        else it.meta.append(a, ' → ', bb, ' · ' + r.w + ' × ' + r.h + ' px · quality ' + Math.round(r.q * 100) + '%');
+        if (r.kept) it.meta.append(a, ' · ' + r.w + ' × ' + r.h + ' px', doc.createElement('br'), 'Already ' + lim.words() + ', left as it was.');
+        else it.meta.append(a, ' → ', bb, (lim.min && r.ok ? ', ' + lim.words() : '') + ' · ' + r.w + ' × ' + r.h + ' px · quality ' + Math.round(r.q * 100) + '%');
         if (r.kept) {}
-        else if (!r.under) it.meta.append(doc.createElement('br'), 'This pixel size cannot get under ' + target + ' KB. Pick “Keep shape” or a smaller size.');
+        else if (!r.under) it.meta.append(doc.createElement('br'), 'This pixel size cannot get under ' + lim.kb + ' KB. Pick “Keep shape” or a smaller size.');
+        else if (r.filler) it.meta.append(doc.createElement('br'), lim.filler());
         else if (r.scaled) it.meta.append(doc.createElement('br'), 'Made smaller in pixels so it stays sharp.');
         it.dl.disabled = false;
       } catch (e) {
         it.ver = my; it.blob = null; it.dl.disabled = true; it.li.classList.add('is-error');
-        it.badge.textContent = 'Can’t open'; it.badge.classList.add('is-flat'); it.meta.textContent = why(it.file);
+        it.badge.textContent = 'Can’t open'; it.badge.classList.add('is-flat'); it.meta.textContent = why(it.file, e);
       }
       it.li.classList.remove('is-busy');
     }
     function stats() {
       var done = items.filter(function (it) { return it.blob && it.ver === ver; });
       var busy = pending || (running && items.some(function (it) { return it.ver !== ver; }));
-      var btn = $('#dl-all', root); btn.disabled = busy || !done.length;
+      var btn = $('#dl-all', root); btn.disabled = busy || lim.bad || !done.length;
       btn.textContent = done.length > 1 ? 'Download ' + done.length + ' photos (ZIP)' : 'Download';
       var tp = studioButton(root, function () { return items.filter(function (it) { return it.blob && it.ver === ver; }).map(function (it) { return { blob: it.blob, name: outName(it), type: it.blob.type || 'image/jpeg' }; }); });
       if (tp) tp.disabled = btn.disabled;
       var sum = $('#sum', root), n = items.length;
       if (!n) { sum.textContent = ''; $('#res', root).hidden = true; return; }
-      if (busy) { sum.innerHTML = '<span>Fitting <b>' + n + ' photo' + (n > 1 ? 's' : '') + '</b> under ' + target + ' KB…</span>'; ui.state('working'); return; }
+      if (lim.bad) { ui.progress(false).state('ready'); sum.textContent = 'Check the size limit'; $('#res', root).hidden = true; return; }
+      if (busy) { sum.innerHTML = '<span>Fitting <b>' + n + ' photo' + (n > 1 ? 's' : '') + '</b> ' + lim.words() + '…</span>'; ui.state('working'); return; }
       ui.progress(false);
-      var ok = done.filter(function (it) { return it.r && it.r.under; }).length;
-      sum.innerHTML = '<span><b>' + ok + ' of ' + n + '</b> under ' + target + ' KB</span>';
+      var ok = done.filter(function (it) { return it.r && it.r.ok; }).length;
+      sum.innerHTML = '<span><b>' + ok + ' of ' + n + '</b> ' + lim.words() + '</span>';
       var big = done.reduce(function (m, it) { return Math.max(m, it.blob.size); }, 0);
       $('#res', root).hidden = !done.length;
       if (T.countUp) T.countUp($('#res-v', root), big, function (v) { return S.kb(v); });
-      $('#res-d', root).textContent = ok === n ? '✓ Every file fits' : (n - ok) + ' file(s) too big';
-      $('#res-m', root).style.setProperty('--v', String(Math.min(1, big / (target * 1000))));
-      $('#res-f', root).textContent = 'Largest file of ' + n + ' · limit ' + target + ' KB (' + T.num(target * 1000) + ' bytes)';
-      if (root.getAttribute('data-state') === 'working') { ui.state('ready'); T.announce(ok + ' of ' + n + ' under ' + target + ' KB'); }
+      $('#res-d', root).textContent = ok === n ? '✓ Every file fits' : (n - ok) + (lim.min ? ' file(s) do not fit' : ' file(s) too big');
+      $('#res-m', root).style.setProperty('--v', String(Math.min(1, big / lim.bytes())));
+      $('#res-f', root).textContent = 'Largest file of ' + n + ' · limit ' + lim.kb + ' KB (' + T.num(lim.bytes()) + ' bytes)';
+      if (root.getAttribute('data-state') === 'working') { ui.state('ready'); T.announce(ok + ' of ' + n + ' ' + lim.words()); }
     }
     $('#dl-all', root).addEventListener('click', function () {
       var ready = items.filter(function (it) { return it.blob && it.ver === ver; });
-      T.saveAll(ready.map(function (it) { return { blob: it.blob, name: outName(it) }; }), 'justedit-under-' + target + 'kb.zip');
+      T.saveAll(ready.map(function (it) { return { blob: it.blob, name: outName(it) }; }), 'justedit-under-' + lim.kb + 'kb.zip');
       ui.state('done').step(3);
-      T.notice($('#note', root), { kind: 'done', title: 'Saved ' + ready.length + ' photo' + (ready.length > 1 ? 's' : ''), text: 'Each one is under ' + target + ' KB, counted as ' + T.num(target * 1000) + ' bytes. ' + T.where(ready.length), actions: [{ label: 'Add more photos', onClick: function () { input.click(); } }] });
+      T.notice($('#note', root), { kind: 'done', title: 'Saved ' + ready.length + ' photo' + (ready.length > 1 ? 's' : ''), text: 'Each one is ' + lim.words() + '. ' + T.where(ready.length), actions: [{ label: 'Add more photos', onClick: function () { input.click(); } }] });
       if (IT.celebrate) IT.celebrate(ready.length > 1 ? 'Downloading ' + ready.length + ' photos' : 'Downloaded');
     });
     $('#clear', root).addEventListener('click', reset);
-    S._target = { items: function () { return items; }, set: function (kb) { kbIn.value = kb; target = kb; tchips.set(String(kb), true); schedule(); } };
+    S._target = { items: function () { return items; }, set: function (kb, min) { lim.set(kb, min); } };
   }
 
   /* =====================================================================
@@ -363,18 +322,18 @@
       if (!imgs.length) { say('Please choose picture files'); return; }
       imgs.forEach(function (f) { var it = card(f); items.push(it); list.appendChild(it.li); });
       drop.classList.add('is-compact'); app.hidden = false; ui.state('working').step(2); T.notice($('#note', root), null);
-      run();
+      run(); stats();
     }
     function card(file) {
       var it = { file: file, ver: -1 };
       var li = doc.createElement('li'); li.className = 'tl-card tl-rows-card is-busy'; li.style.setProperty('--i', String(items.length % 12));
       li.innerHTML = '<div class="tl-card-media tl-sz-check"><img alt=""><span class="tl-save is-flat">…</span></div>' +
-        '<div class="tl-card-body"><div class="tl-card-top"><p class="tl-card-name"></p><div class="tl-card-actions"><button type="button" class="tl-ibtn" data-a="dl" disabled>' + ICON_DL + '</button><button type="button" class="tl-ibtn tl-danger" data-a="rm">' + ICON_X + '</button></div></div><p class="tl-card-meta"></p></div>';
+        T.cardBody('');
       it.li = li; it.pic = $('img', li); it.badge = $('.tl-save', li); it.meta = $('.tl-card-meta', li);
       $('.tl-card-name', li).textContent = file.name; $('.tl-card-name', li).title = file.name;
       it.meta.textContent = S.kb(file.size) + ' · waiting…';
       it.dl = $('[data-a="dl"]', li); it.rm = $('[data-a="rm"]', li);
-      it.dl.setAttribute('aria-label', 'Download ' + file.name); it.rm.setAttribute('aria-label', 'Remove ' + file.name);
+      T.cardActions(li, file.name);
       it.dl.addEventListener('click', function () { if (it.blob && !pending) { dl(it.blob, outName(it)); say('Saved ' + outName(it)); } });
       it.rm.addEventListener('click', function () { if (it.url) URL.revokeObjectURL(it.url); it.li.remove(); items.splice(items.indexOf(it), 1); if (!items.length) reset(); else stats(); });
       return it;
@@ -503,17 +462,14 @@
   }
   function mountSignature(root) {
     var ui = T.app(root);
-    var prefs = T.prefs('resize-signature', { size: '140x60', kb: 20, ink: 'keep' });
+    var prefs = T.prefs('resize-signature', { size: '140x60', kb: 20, min: 0, ink: 'keep' });
     var P = prefs.get();
     var drop = $('#drop', root), app = $('#app', root), stage = $('#stage', root), out = $('#out', root);
-    var thrIn = $('#thr', root), thrV = $('#thrv', root), kbIn = $('#kb', root);
-    var size = P.size, kb = P.kb, ink = P.ink, file = null, img = null, clean = null, result = null, timer = 0, busy = false, again = false;
-    kbIn.value = kb;
+    var thrIn = $('#thr', root), thrV = $('#thrv', root);
+    var size = P.size, ink = P.ink, file = null, img = null, clean = null, result = null, timer = 0, busy = false, again = false;
     var sc = chipsOf($('#sizes', root), function (v) { size = v; $('#custom', root).hidden = v !== 'custom'; prefs.set({ size: v }); schedule(); });
     sc.set(size, true); $('#custom', root).hidden = size !== 'custom';
-    var kc = chipsOf($('#kbs', root), function (v) { kb = +v; kbIn.value = v; prefs.set({ kb: kb }); schedule(); });
-    kc.set(String(kb), true);
-    kbIn.addEventListener('input', function () { var v = num(kbIn, 0); if (v >= 2 && v <= 2000) { kb = v; kc.set(String(v), true); prefs.set({ kb: v }); schedule(); } });
+    var lim = limits(root, { kb: P.kb, min: P.min, low: 2, high: 2000, changed: function () { if (!lim.bad) prefs.set({ kb: lim.kb, min: lim.min }); schedule(); } });
     var ic = chipsOf($('#inks', root), function (v) { ink = v; prefs.set({ ink: v }); schedule(true); });
     ic.set(ink, true);
     thrIn.addEventListener('input', function () { thrV.textContent = thrIn.value; schedule(true); });
@@ -521,7 +477,7 @@
     var input = T.drop(drop, { accept: 'image/*', multiple: false, paste: true, onFiles: function (fs) { var f = fs.filter(isImage)[0]; if (!f) { say('Please choose a photo of your signature'); return; } open(f); } });
     async function open(f) {
       file = f; clean = null;
-      try { img = await load(f); } catch (e) { T.notice($('#note', root), { kind: 'error', title: 'Could not open the photo', text: why(f) }); return; }
+      try { img = await load(f); } catch (e) { T.notice($('#note', root), { kind: 'error', title: 'Could not open the photo', text: why(f, e) }); return; }
       drop.classList.add('is-compact'); app.hidden = false; ui.state('working').step(2); T.notice($('#note', root), null);
       thrIn.dataset.auto = ''; schedule(true);
     }
@@ -534,7 +490,9 @@
       if (!img) return;
       if (reclean) clean = null;
       $('#dl', root).disabled = true; stage.classList.add('is-busy');
-      clearTimeout(timer); timer = setTimeout(go, 200);
+      clearTimeout(timer);
+      if (lim.bad) { $('#meta', root).textContent = 'Check the size limit'; $('#res', root).hidden = true; return; }
+      timer = setTimeout(go, 200);
     }
     async function go() {
       if (busy) { again = true; return; }
@@ -545,20 +503,22 @@
           clean = S.cleanSignature(img, { threshold: auto ? null : +thrIn.value, ink: ink === 'keep' ? null : ink });
           if (auto) { thrIn.value = clean.threshold; thrV.textContent = clean.threshold; thrIn.dataset.auto = '1'; }
         }
-        var b = box(), bytes = Math.floor(kb * 1000);
+        var b = box(), bytes = lim.bytes(), least = lim.least();
         var tw = b ? b.w : clean.box.w, th = b ? b.h : clean.box.h;
-        result = await S.encodeUnder(clean.canvas, { bytes: bytes, w: tw, h: th, draw: containDraw(clean.canvas, clean.box) });
+        result = await S.encodeUnder(clean.canvas, { bytes: bytes, minBytes: least, w: tw, h: th, draw: containDraw(clean.canvas, clean.box) });
+        if (lim.bad) return;   /* the limits were changed while this one was being made */
         var u = URL.createObjectURL(result.blob);
         if (out.dataset.url) URL.revokeObjectURL(out.dataset.url);
         out.dataset.url = u; out.src = u; out.alt = 'Cleaned signature, ' + result.w + ' × ' + result.h + ' pixels';
         $('#meta', root).innerHTML = '';
         var bb = doc.createElement('b'); bb.textContent = S.kb(result.blob.size);
-        $('#meta', root).append(bb, ' · ' + result.w + ' × ' + result.h + ' px · JPG');
+        var ok = result.under && result.blob.size >= least;
+        $('#meta', root).append(bb, (lim.min && ok ? ', ' + lim.words() : '') + ' · ' + result.w + ' × ' + result.h + ' px · JPG');
         $('#res', root).hidden = false;
         if (T.countUp) T.countUp($('#res-v', root), result.blob.size, function (v) { return S.kb(v); });
-        $('#res-d', root).textContent = result.under ? '✓ Under ' + kb + ' KB' : 'Over ' + kb + ' KB';
+        $('#res-d', root).textContent = ok ? '✓ ' + lim.words().replace(/^./, function (c) { return c.toUpperCase(); }) : (result.under ? 'Below ' + lim.min : 'Over ' + lim.kb) + ' KB';
         $('#res-m', root).style.setProperty('--v', String(Math.min(1, result.blob.size / bytes)));
-        $('#res-f', root).textContent = clean.empty ? 'No ink was found: try moving the paper slider to the right.' : 'Limit ' + kb + ' KB (' + T.num(bytes) + ' bytes)';
+        $('#res-f', root).textContent = clean.empty ? 'No ink was found: try moving the paper slider to the right.' : result.filler ? lim.filler() : 'Limit ' + lim.kb + ' KB (' + T.num(bytes) + ' bytes)';
         $('#dl', root).disabled = false; stage.classList.remove('is-busy');
         ui.state('ready');
         T.announce('Signature ready, ' + S.kb(result.blob.size));
@@ -589,19 +549,25 @@
     '33x48': { w: 33, h: 48, label: '33 × 48 mm', head: 0.66, top: 0.09 }
   };
   S.PRESETS = PRESETS;
-  /* the print sheet: as many copies as fit (or n), 2 mm apart, with thin cut lines, centred */
+  /* the print sheet: as many copies as fit (or n), 2 mm apart, with thin cut lines, centred. The paper is used upright or
+     on its side, whichever holds more (4 × 6 in: 8 photos of 35 × 45 mm on its side, 3 mm from the edge). */
+  function grid(p, w, h, margin) {
+    var c = Math.max(1, Math.floor((w - margin * 2 + 2) / (p.w + 2) + 1e-6)), r = Math.max(1, Math.floor((h - margin * 2 + 2) / (p.h + 2) + 1e-6));
+    return { cols: c, rows: r, max: c * r, w: w, h: h };
+  }
   S.sheet = function (photo, preset, paper, n, dpi) {
     dpi = dpi || 300;
     var mm = function (v) { return v / 25.4 * dpi; };
-    var P = paper === 'a4' ? { w: 210, h: 297 } : { w: 101.6, h: 152.4 };
-    var W = Math.round(mm(P.w)), H = Math.round(mm(P.h)), gap = mm(2), margin = mm(paper === 'a4' ? 8 : 4);
-    var pw = mm(preset.w), ph = mm(preset.h);
-    var cols = Math.max(1, Math.floor((W - margin * 2 + gap) / (pw + gap))), rows = Math.max(1, Math.floor((H - margin * 2 + gap) / (ph + gap)));
-    var max = cols * rows, count = Math.max(1, Math.min(max, n || max));
+    var P = paper === 'a4' ? { w: 210, h: 297, m: 8 } : { w: 101.6, h: 152.4, m: 3 };
+    var up = grid(preset, P.w, P.h, P.m), side = grid(preset, P.h, P.w, P.m), g = side.max > up.max ? side : up;
+    var W = Math.round(mm(g.w)), H = Math.round(mm(g.h)), gap = mm(2), margin = mm(P.m);
+    var pw = mm(preset.w), ph = mm(preset.h), cols = g.cols, max = g.max, count = Math.max(1, Math.min(max, n || max));
     var usedRows = Math.ceil(count / cols), usedCols = Math.min(cols, count);
     var c = canvas(W, H), ctx = c.getContext('2d');
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
-    var x0 = (W - (usedCols * pw + (usedCols - 1) * gap)) / 2, y0 = margin;
+    var x0 = (W - (usedCols * pw + (usedCols - 1) * gap)) / 2;
+    /* a full sheet sits in the middle; a part-filled one starts at the top, so the rest of the paper can be used again */
+    var y0 = usedRows === g.rows ? (H - (usedRows * ph + (usedRows - 1) * gap)) / 2 : margin;
     ctx.imageSmoothingQuality = 'high';
     for (var i = 0; i < count; i++) {
       var cx = x0 + (i % cols) * (pw + gap), cy = y0 + Math.floor(i / cols) * (ph + gap);
@@ -609,27 +575,46 @@
       ctx.strokeStyle = '#B8B8B8'; ctx.lineWidth = Math.max(1, dpi / 300);
       ctx.strokeRect(Math.round(cx) - 0.5, Math.round(cy) - 0.5, Math.round(pw) + 1, Math.round(ph) + 1);
     }
-    return { canvas: c, count: count, max: max, cols: cols, rows: usedRows };
+    return { canvas: c, count: count, max: max, cols: cols, rows: usedRows, mm: { w: g.w, h: g.h } };
+  };
+  /* one JPG as a one-page PDF of exactly mm.w × mm.h, so 100% in any print app is the real size */
+  S.jpegPdf = function (blob, px, mm) {
+    return blob.arrayBuffer().then(function (buf) {
+      var parts = [], at = 0, offs = [], enc = new TextEncoder();
+      var pt = function (v) { return String(Math.round(v / 25.4 * 72 * 1000) / 1000); }, w = pt(mm.w), h = pt(mm.h), draw = 'q ' + w + ' 0 0 ' + h + ' 0 0 cm /P Do Q';
+      var add = function (x) { var b = typeof x === 'string' ? enc.encode(x) : new Uint8Array(x); parts.push(b); at += b.length; };
+      var obj = function (head, body) { offs.push(at); add(offs.length + ' 0 obj\n' + head + '\n'); if (body) { add('stream\n'); add(body); add('\nendstream\n'); } add('endobj\n'); };
+      add('%PDF-1.4\n%\u00e2\u00e3\n');
+      obj('<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>');
+      obj('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+      obj('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + w + ' ' + h + '] /Resources << /XObject << /P 4 0 R >> >> /Contents 5 0 R >>');
+      obj('<< /Type /XObject /Subtype /Image /Width ' + px.w + ' /Height ' + px.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + buf.byteLength + ' >>', buf);
+      obj('<< /Length ' + draw.length + ' >>', draw);
+      var xref = at;
+      add('xref\n0 ' + (offs.length + 1) + '\n0000000000 65535 f \n' + offs.map(function (o) { return ('000000000' + o).slice(-10) + ' 00000 n \n'; }).join(''));
+      add('trailer\n<< /Size ' + (offs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+      return new Blob(parts, { type: 'application/pdf' });
+    });
   };
   function mountPassport(root) {
     var ui = T.app(root);
-    var prefs = T.prefs('passport-photo', { preset: '35x45', bg: '#FFFFFF', paper: '4x6', kb: 0 });
+    var prefs = T.prefs('passport-photo', { preset: '35x45', bg: '#FFFFFF', paper: '4x6', kb: 0, min: 0 });
     var P = prefs.get();
     var drop = $('#drop', root), app = $('#app', root), frame = $('#frame', root), pic = $('#pic', root), zoom = $('#zoom', root);
-    var preset = PRESETS[P.preset] ? P.preset : '35x45', bgc = P.bg, paper = P.paper, kb = P.kb;
+    var preset = PRESETS[P.preset] ? P.preset : '35x45', bgc = P.bg, paper = P.paper;
     var file = null, img = null, cut = null, st = { x: 0, y: 0, s: 1 }, fit = 1, rendered = null;
     var pc = chipsOf($('#presets', root), function (v) { preset = v; prefs.set({ preset: v }); layout(true); });
     pc.set(preset, true);
     var bc = chipsOf($('#bgs', root), function (v) { bgc = v; prefs.set({ bg: v }); paintPic(); });
     bc.set(bgc, true);
     var sc = chipsOf($('#papers', root), function (v) { paper = v; prefs.set({ paper: v }); sheetInfo(); });
+    var many = $('#sheet-many', root);
     sc.set(paper, true);
-    var kc = chipsOf($('#kbs', root), function (v) { kb = +v; prefs.set({ kb: kb }); });
-    kc.set(String(kb), true);
+    var lim = limits(root, { kb: P.kb, min: P.min, low: 5, high: 5000, none: true, changed: function () { if (!lim.bad) prefs.set({ kb: lim.kb, min: lim.min }); $('#dl', root).disabled = lim.bad; } });
     var input = T.drop(drop, { accept: 'image/*', multiple: false, paste: true, onFiles: function (fs) { var f = fs.filter(isImage)[0]; if (!f) { say('Please choose a photo'); return; } open(f); } });
     async function open(f) {
       file = f; cut = null; $('#cut-state', root).textContent = '';
-      try { img = await load(f); } catch (e) { T.notice($('#note', root), { kind: 'error', title: 'Could not open the photo', text: why(f) }); return; }
+      try { img = await load(f); } catch (e) { T.notice($('#note', root), { kind: 'error', title: 'Could not open the photo', text: why(f, e) }); return; }
       drop.classList.add('is-compact'); app.hidden = false; ui.state('ready').step(2); T.notice($('#note', root), null);
       $('#bg-cut', root).disabled = false;
       layout(true); paintPic();
@@ -644,8 +629,9 @@
       $('#size-l', root).textContent = p.label + ' · ' + S.mmToPx(p.w) + ' × ' + S.mmToPx(p.h) + ' px at 300 dpi';
       if (!img) return;
       requestAnimationFrame(function () {
-        var fw = frame.clientWidth, fh = frame.clientHeight, d = dims(img);
+        var fw = frame.clientWidth, fh = frame.clientHeight, d = dims(img), was = fit;
         fit = Math.max(fw / d.w, fh / d.h);
+        if (!reset) { st.x *= fit / was; st.y *= fit / was; }   /* a phone turned on its side: the same crop in a frame of another size */
         if (reset) { st.s = 1; zoom.value = 1; st.x = 0; st.y = 0; }
         clamp(); place(); sheetInfo();
       });
@@ -674,11 +660,35 @@
       if (fit) { clamp(); place(); }
     }
     zoom.addEventListener('input', function () { st.s = +zoom.value; clamp(); place(); });
-    /* drag to move, wheel or pinch-free zoom slider; keyboard arrows on the frame */
-    var drag = null;
-    frame.addEventListener('pointerdown', function (e) { if (!img) return; drag = { x: e.clientX, y: e.clientY, sx: st.x, sy: st.y }; frame.setPointerCapture(e.pointerId); frame.classList.add('is-drag'); });
-    frame.addEventListener('pointermove', function (e) { if (!drag) return; st.x = drag.sx + e.clientX - drag.x; st.y = drag.sy + e.clientY - drag.y; clamp(); place(); });
-    var end = function () { drag = null; frame.classList.remove('is-drag'); };
+    /* one finger or the mouse moves the photo; two fingers zoom it around the point between them and move it; the wheel and
+       the slider zoom; the arrow keys move it */
+    var pts = {}, drag = null;
+    function grab() {
+      var l = Object.keys(pts).map(function (k) { return pts[k]; });
+      drag = !l.length ? null : { n: l.length, x: l.length > 1 ? (l[0].x + l[1].x) / 2 : l[0].x, y: l.length > 1 ? (l[0].y + l[1].y) / 2 : l[0].y, d: l.length > 1 ? Math.max(1, Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y)) : 0, sx: st.x, sy: st.y, s: st.s };
+      if (drag && drag.n > 1) { var r = frame.getBoundingClientRect(); drag.ox = drag.x - r.left - r.width / 2; drag.oy = drag.y - r.top - r.height / 2; }
+      frame.classList.toggle('is-drag', !!drag);
+    }
+    frame.addEventListener('pointerdown', function (e) {
+      if (!img || Object.keys(pts).length > 1) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { frame.setPointerCapture(e.pointerId); } catch (x) { /* the finger is gone already */ }
+      grab();
+    });
+    frame.addEventListener('pointermove', function (e) {
+      if (!drag || !pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var l = Object.keys(pts).map(function (k) { return pts[k]; });
+      if (drag.n < 2) { st.x = drag.sx + e.clientX - drag.x; st.y = drag.sy + e.clientY - drag.y; }
+      else {
+        st.s = Math.max(minZoom(), Math.min(4, drag.s * Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) / drag.d));
+        var k = st.s / drag.s, mx = (l[0].x + l[1].x) / 2, my = (l[0].y + l[1].y) / 2;
+        st.x = drag.ox - (drag.ox - drag.sx) * k + mx - drag.x; st.y = drag.oy - (drag.oy - drag.sy) * k + my - drag.y;
+        zoom.value = st.s;
+      }
+      clamp(); place();
+    });
+    var end = function (e) { delete pts[e.pointerId]; grab(); };
     frame.addEventListener('pointerup', end); frame.addEventListener('pointercancel', end);
     frame.addEventListener('wheel', function (e) { if (!img) return; e.preventDefault(); st.s = Math.max(minZoom(), Math.min(4, st.s * (e.deltaY < 0 ? 1.06 : 1 / 1.06))); zoom.value = st.s; clamp(); place(); }, { passive: false });
     frame.addEventListener('keydown', function (e) {
@@ -705,9 +715,15 @@
     S._passportPhoto = photo;
     function sheetInfo() {
       if (!img) return;
-      var s = S.sheet(canvas(1, 1), pr(), paper, 0, 30);
-      $('#sheet-n', root).textContent = s.max + ' photos fit on ' + (paper === 'a4' ? 'A4' : '4 × 6 in') + ' paper';
+      var s = S.sheet(canvas(1, 1), pr(), paper, 0, 30), was = +many.value || 0;
+      $('#sheet-n', root).textContent = s.max + ' photos fit on ' + paperName() + ' paper';
+      if (many.options.length !== s.max) {
+        many.textContent = '';
+        for (var i = 0; i < s.max; i++) { var o = doc.createElement('option'); o.value = i; o.textContent = i ? String(i) : 'As many as fit (' + s.max + ')'; many.appendChild(o); }
+        many.value = was < s.max ? was : 0;
+      }
     }
+    function paperName() { return paper === 'a4' ? 'A4' : '4 × 6 in'; }
     $('#bg-cut', root).addEventListener('click', async function () {
       var btn = this; if (!img) return;
       btn.disabled = true; btn.setAttribute('aria-busy', 'true');
@@ -732,21 +748,31 @@
     $('#bg-keep', root).addEventListener('click', function () { cut = null; $('#cut-state', root).textContent = 'Original background kept.'; paintPic(); });
     $('#dl', root).addEventListener('click', async function () {
       if (!img) return;
-      var c = photo(), name = base(file.name) + '-photo-' + preset + '.jpg', blob;
-      if (kb > 0) { var r = await S.encodeUnder(c, { bytes: kb * 1000, w: c.width, h: c.height, crop: { x: 0, y: 0, w: c.width, h: c.height } }); blob = r.blob; if (!r.under) say('It could not get under ' + kb + ' KB at this size'); }
+      var c = photo(), name = base(file.name) + '-photo-' + preset + '.jpg', blob, r = null, W = c.width, H = c.height;
+      if (lim.kb || lim.min) { r = await S.encodeUnder(c, { bytes: (lim.bytes() || 2e7) - 18, minBytes: lim.least(), w: c.width, h: c.height, crop: { x: 0, y: 0, w: c.width, h: c.height } }); blob = r.blob; if (!r.under) say('It could not get under ' + lim.kb + ' KB at this size'); }
       else blob = await toBlob(c, 'image/jpeg', 0.92);
+      blob = await LE.dpi.withDpi(blob, 300);   /* at most 18 bytes more, left free above */
       dl(blob, name); ui.state('done').step(3);
-      T.notice($('#note', root), { kind: 'done', title: 'Saved your photo', text: name + ', ' + c.width + ' × ' + c.height + ' px, ' + S.kb(blob.size) + '.' });
+      T.notice($('#note', root), { kind: 'done', title: 'Saved your photo', text: name + ', ' + W + ' × ' + H + ' px, ' + S.kb(blob.size) + (r && r.under && lim.min ? ', ' + lim.words() : '') + '.' + (r && r.filler ? ' ' + lim.filler() : '') });
       if (IT.celebrate) IT.celebrate('Downloaded');
     });
-    $('#dl-sheet', root).addEventListener('click', async function () {
-      if (!img) return;
-      var s = S.sheet(photo(), pr(), paper, 0, 300);
-      var blob = await toBlob(s.canvas, 'image/jpeg', 0.94);
-      var name = base(file.name) + '-print-' + (paper === 'a4' ? 'a4' : '4x6') + '-' + s.count + 'up.jpg';
-      dl(blob, name); ui.state('done').step(3);
-      T.notice($('#note', root), { kind: 'done', title: 'Saved the print sheet', text: s.count + ' photos on ' + (paper === 'a4' ? 'A4' : '4 × 6 in') + ' paper at 300 dpi. Print at 100% (actual size), not “fit to page”.' });
-    });
+    async function sheet(btn, pdf) {
+      if (!img || btn.getAttribute('aria-busy') === 'true') return;
+      btn.setAttribute('aria-busy', 'true');
+      try {
+        var s = S.sheet(photo(), pr(), paper, +many.value || 0, 300), px = { w: s.canvas.width, h: s.canvas.height };
+        var blob = await LE.dpi.withDpi(await toBlob(s.canvas, 'image/jpeg', 0.94), 300);
+        s.canvas.width = s.canvas.height = 0;
+        if (pdf) blob = await S.jpegPdf(blob, px, s.mm);
+        var name = base(file.name) + '-print-' + (paper === 'a4' ? 'a4' : '4x6') + '-' + s.count + 'up.' + (pdf ? 'pdf' : 'jpg');
+        dl(blob, name); ui.state('done').step(3);
+        T.notice($('#note', root), { kind: 'done', title: 'Saved the print sheet', text: s.count + (s.count === 1 ? ' photo' : ' photos') + ' on ' + paperName() + ' paper' + (pdf ? '.' : ' at 300 dpi.') + ' Print at 100% (actual size), not “fit to page”.' });
+      } catch (e) {
+        T.notice($('#note', root), { kind: 'error', title: 'Could not make the print sheet', text: 'This browser ran out of memory. Close other tabs and try again.' });
+      } finally { btn.removeAttribute('aria-busy'); }
+    }
+    $('#dl-sheet', root).addEventListener('click', function () { sheet(this, false); });
+    $('#dl-sheet-pdf', root).addEventListener('click', function () { sheet(this, true); });
     $('#clear', root).addEventListener('click', function () { img = null; cut = null; app.hidden = true; drop.classList.remove('is-compact'); ui.state('empty').step(1); T.notice($('#note', root), null); });
   }
 

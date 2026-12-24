@@ -8,10 +8,14 @@
  * the next source is tried. Nothing is requested until the person starts the download (the "no third-party requests"
  * rule). The verified file is kept in Cache Storage 'le-models-v1' under this site's own URL for the file (entry.key), so
  * it then works offline and the storage manager lists it (x-le-model). Requests carry no referrer, and third-party
- * requests no cookies.
+ * requests no cookies. In a private window (LE.safe.forgets, app.js) a file over 50 MB is used without being stored:
+ * there Cache Storage is held in the phone's memory and lost when the window closes, so keeping it only doubled the
+ * memory a big model takes (iPhone, Dec 2026). Download offers add LE.safe.forgetNote(bytes) to say so.
  *
  *   entry: { id, key (site-relative path of the file on this site), bytes, sha256, label, sources: [{ url, host }] }
  *          host: 'huggingface' | 'github' | 'site'; a site-relative url is this site's copy.
+ *          { url, host, gz: bytes }: a gzip copy of the same file, that many bytes to transfer. It is unpacked while it arrives
+ *          and checked like any other (size and SHA-256 of the unpacked file); a browser that cannot unpack skips it.
  *          An entry without a 64-hex sha256 or a positive byte size is refused before any request.
  *   LE.modelFetch.get(entry, { onProgress, signal, root }) -> Promise<{ buf: ArrayBuffer, cached, source, shared }>
  *        onProgress({ stage: 'download', loaded, total, fraction, cached, host })
@@ -20,6 +24,14 @@
  *   LE.modelFetch.isCached(entry, root) / remove(entry, root)
  *   LE.modelFetch.hostName(host) -> 'Hugging Face' | 'GitHub' | 'this site'
  *   LE.modelFetch.verify(buf, entry) -> Promise<bool>
+ *
+ * Running a model within a phone's memory (docs/AI-MEMORY.md):
+ *   LE.modelFetch.tryBest(key, best, lighter) -> Promise   best() first; when it fails for memory or the engine (not a
+ *        cancel, a download or a bad file), lighter() once. A tab that was ended during best() (Safari ends a page that holds
+ *        too much, and no code sees that) is noticed on the next run: this device then starts with lighter() for 30 days.
+ *        Either result says r.lighter = true when lighter() made it.
+ *   LE.modelFetch.keepMs() -> ms a model stays loaded after its last use: 3 s on a device with 6 GB or less (an iPhone
+ *        counts as 6 GB, Safari never says), 60 s elsewhere. window.LE_MODEL_KEEP_MS overrides it (tests).
  */
 (function (global) {
   'use strict';
@@ -67,7 +79,15 @@
     try {
       var res = await fetch(url, init);
       if (!res.ok) throw coded(hostName(src.host) + ' answered ' + res.status + '.', res.status === 404 ? 'missing' : 'download');
-      var rd = res.body && res.body.getReader ? res.body.getReader() : null;
+      var came = 0, body = res.body;
+      if (src.gz && body) {   /* counted as it arrives, so the progress follows the real transfer */
+        body = body.pipeThrough(new TransformStream({ transform: function (c, q) {
+          came += c.length;
+          if (came > src.gz) { q.error(coded(hostName(src.host) + ' sent more than the recorded size', 'integrity')); return; }
+          q.enqueue(c);
+        } })).pipeThrough(new DecompressionStream('gzip'));
+      }
+      var rd = body && body.getReader ? body.getReader() : null;
       if (!rd) throw coded(hostName(src.host) + ': this browser cannot stream downloads.', 'download');
       var total = entry.bytes, loaded = 0, out = new Uint8Array(total), told = 0;
       for (;;) {
@@ -87,6 +107,12 @@
       if (loaded !== total) throw coded(hostName(src.host) + ' sent less than the recorded size', 'integrity');
       return out.buffer;
     } finally { unlink(); }
+  }
+
+  /* A private window (LE.safe.forgets, app.js): never waits long, and a page without app.js counts as a normal window. */
+  function forgets() {
+    try { return LE.safe && typeof LE.safe.forgets === 'function' ? LE.safe.forgets().catch(function () { return false; }) : Promise.resolve(false); }
+    catch (e) { return Promise.resolve(false); }
   }
 
   /* Ask once per page for persistent storage before keeping a big file, so the browser does not evict it first. */
@@ -123,10 +149,15 @@
     var errors = [], bad = false, sources = await sourcesFor(entry, root);
     for (var i = 0; i < sources.length; i++) {
       var src = sources[i];
+      if (src.gz && !(global.DecompressionStream && global.TransformStream)) continue;
       if (o.signal && o.signal.aborted) throw cancelled();
       try {
         var buf = await fromSource(src, entry, root, o.onProgress, o.signal);
         if (!(await verify(buf, entry))) { bad = true; errors.push(hostName(src.host) + ': the file did not match its recorded checksum'); continue; }
+        /* A private window keeps Cache Storage in memory and loses it when the window closes (or when Safari ends its
+           storage process for memory, after which the model was gone anyway): a big model stored there is a second copy in
+           the phone's memory, next to the one the AI engine is about to make, for nothing kept. It is used without storing. */
+        if (cache && buf.byteLength > BIG && (await forgets())) cache = null;
         if (cache) {
           await persistOnce(buf.byteLength);
           /* No copy: no caller has the buffer (so none can move it to a worker) until this put has finished. */
@@ -208,7 +239,56 @@
     return pins.then(function (m) { return m[key] || null; }, function () { return null; });
   }
 
+  /* ---------- running within the device's memory ---------- */
+  function ls(op, k, v) {
+    try { var S = global.localStorage; return op === 'get' ? S.getItem(k) : op === 'set' ? S.setItem(k, v) : S.removeItem(k); } catch (e) { return null; }
+  }
+  function memoryGB() {
+    try {
+      if (LE.device && typeof LE.device.memoryGB === 'function') return LE.device.memoryGB();
+      var m = navigator.deviceMemory, u = navigator.userAgent || '';
+      if (typeof m === 'number' && m > 0) return m;
+      return /iPad|iPhone|iPod/.test(u) || (/Macintosh/.test(u) && (navigator.maxTouchPoints || 0) > 1) ? 6 : null;
+    } catch (e) { return null; }
+  }
+  function keepMs() {
+    if (typeof global.LE_MODEL_KEEP_MS === 'number') return global.LE_MODEL_KEEP_MS;
+    var gb = memoryGB();
+    return gb != null && gb <= 6 ? 3000 : 60000;
+  }
+  /* Worth one lighter try: ran out of memory, the engine or its worker stopped, the graphics card went away. */
+  function retryable(e) {
+    if (!e || isAbort(e)) return false;
+    if (/^(download|offline|integrity|missing|declined|empty|all|unsupported|cancelled|too-big|needs-download)$/.test(e.code || '')) return false;
+    return true;
+  }
+  var RUN = 'le-ai-run:', LIGHT = 'le-ai-light:', MONTH = 30 * 864e5, running = {};
+  /* a run that the person ended by closing the tab is not a crash */
+  try { global.addEventListener('pagehide', function () { Object.keys(running).forEach(function (k) { ls('del', RUN + k); }); }); } catch (e) { /* no window */ }
+  function lightFirst(key) {
+    if (ls('get', RUN + key) && !running[key]) { ls('del', RUN + key); ls('set', LIGHT + key, String(Date.now())); }   /* the tab ended mid-run */
+    var at = +ls('get', LIGHT + key) || 0;
+    if (at && Date.now() - at > MONTH) { ls('del', LIGHT + key); at = 0; }
+    return !!at;
+  }
+  function tryBest(key, best, lighter) {
+    var light = function () { return lighter().then(function (r) { if (r && typeof r === 'object') r.lighter = true; return r; }); };
+    if (!lighter) return best();
+    if (lightFirst(key)) return light();
+    running[key] = true; ls('set', RUN + key, '1');
+    var end = function () { delete running[key]; ls('del', RUN + key); };
+    return best().then(function (r) { end(); return r; }, function (e) {
+      end();
+      if (!retryable(e)) throw e;
+      return light();
+    });
+  }
+
   LE.modelFetch = {
+    tryBest: tryBest,
+    keepMs: keepMs,
+    memoryGB: memoryGB,
+    retryable: retryable,
     pinned: pinned,
     CACHE: CACHE,
     get: get,

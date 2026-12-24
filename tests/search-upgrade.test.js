@@ -237,13 +237,13 @@ cases['home on a phone: the Search button opens a search box that can be seen an
   h.assert.noErrors(page);
 };
 
-cases['phone: quick search and the header search keep the pin, no Expert features, nothing wider than the screen'] = async ({ browser, base, h }) => {
+cases['phone: quick search and the header search keep the pin, offer the Expert features, nothing wider than the screen'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base, h, 'phone');
   await quickOpen(page);
   const r = await ask(page, 'gradient', 'pin:gradient');
   h.assert.equal(r[0].key, 'pin:gradient', 'the pin first on a phone: ' + show(r));
   const c = await ask(page, 'curves');
-  h.assert(!c.some((x) => /^x:/.test(x.key)), 'Expert is not offered on a phone: ' + show(c));
+  h.assert(c.some((x) => /^x:/.test(x.key)), 'Expert features are offered on a phone too: ' + show(c));
   await ask(page, 'remove background');
   const wide = await page.evaluate(() => [...document.querySelectorAll('dialog.le-qs .qs-row')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length);
   h.assert.equal(wide, 0, 'no row wider than the screen');
@@ -377,7 +377,7 @@ cases['studio quick search: ranking for everyday searches, and the site\'s own t
   await quickOpen(page);
   const T = [
     ['remove background', 'Remove background'], ['remvoe backgorund', 'Remove background'], ['curves', 'Curves'], ['levls', 'Levels'],
-    ['white balance', 'White balance'], ['raw', 'Open a camera RAW photo'], ['qr code', 'QR code'], ['pattern', 'Pattern maker'],
+    ['white balance', 'White balance'], ['raw', 'Open a camera RAW photo'], ['qr code', 'QR code'], ['pattern', 'Open Pattern maker'],
     ['shape generator', 'Shape generator'], ['background', 'Background']
   ];
   for (const [q, first] of T) {

@@ -1,8 +1,8 @@
 {
  "maker-style-picker": {
   "title": "Styles",
-  "short": "Each card is your own design drawn in that style.",
-  "long": "Every thumbnail is the maker drawing your current words and photos in that style, so what you see is what you get. Luxury looks come first: foil-like gradients, engraved borders and refined type. The maker’s everyday styles and the well-known looks (Swiss grid, Art Deco, editorial and more) sit in the folds below. Changing a style keeps everything you typed.",
+  "short": "Each card is the whole design in that look.",
+  "long": "The cards show sample words; the preview beside them shows yours. The best picks come first, and Show all looks opens the rest. Changing the look keeps everything you typed.",
   "where": [
    "Trying looks before you make the design",
    "Matching a style to an occasion or a brand"
@@ -2619,5 +2619,1065 @@
    "Seasonal or themed runs"
   ],
   "demo": "maker:ticket?style=neon"
+ },
+ "mk-style-businesscard-billboard": {
+  "title": "Billboard business card",
+  "short": "Your name as large as the card allows, standing on the bottom edge.",
+  "long": "Your name as large as the card allows, standing on the bottom edge. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:businesscard?style=billboard"
+ },
+ "mk-style-businesscard-initial": {
+  "title": "Giant letter business card",
+  "short": "The first letter of your business, taller than the card.",
+  "long": "The first letter of your business, taller than the card. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:businesscard?style=initial"
+ },
+ "mk-style-businesscard-spine": {
+  "title": "Spine business card",
+  "short": "Your name turned on its side, like the spine of a book.",
+  "long": "Your name turned on its side, like the spine of a book. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:businesscard?style=spine"
+ },
+ "mk-style-businesscard-exhibit": {
+  "title": "Exhibit business card",
+  "short": "A photo to every edge with a small caption, like a print on a gallery wall.",
+  "long": "A photo to every edge with a small caption, like a print on a gallery wall. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you have one good photo",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:businesscard?style=exhibit"
+ },
+ "mk-style-businesscard-blocks": {
+  "title": "Colour blocks business card",
+  "short": "Three flat colours in uneven blocks, one job each.",
+  "long": "Three flat colours in uneven blocks, one job each. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:businesscard?style=blocks"
+ },
+ "mk-style-businesscard-ledger": {
+  "title": "Index business card",
+  "short": "Every detail in its own labelled cell on a fine grid.",
+  "long": "Every detail in its own labelled cell on a fine grid. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:businesscard?style=ledger"
+ },
+ "mk-style-businesscard-footnote": {
+  "title": "Footnote business card",
+  "short": "One oversized star, and you are the footnote it points to.",
+  "long": "One oversized star, and you are the footnote it points to. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:businesscard?style=footnote"
+ },
+ "mk-style-businesscard-horizon": {
+  "title": "Horizon business card",
+  "short": "A single round of colour rising from the bottom edge.",
+  "long": "A single round of colour rising from the bottom edge. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:businesscard?style=horizon"
+ },
+ "mk-style-businesscard-repeat": {
+  "title": "Repeat business card",
+  "short": "Your name printed again and again, once in the light.",
+  "long": "Your name printed again and again, once in the light. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:businesscard?style=repeat"
+ },
+ "mk-style-businesscard-echo": {
+  "title": "Echo business card",
+  "short": "Fine lines that ripple out from your first letter.",
+  "long": "Fine lines that ripple out from your first letter. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:businesscard?style=echo"
+ },
+ "mk-style-businesscard-haze": {
+  "title": "Haze business card",
+  "short": "Soft pools of colour behind crisp type.",
+  "long": "Soft pools of colour behind crisp type. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:businesscard?style=haze"
+ },
+ "mk-style-businesscard-wordmark": {
+  "title": "Wordmark business card",
+  "short": "Your business name in lower case, edge to edge.",
+  "long": "Your business name in lower case, edge to edge. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:businesscard?style=wordmark"
+ },
+ "mk-style-businesscard-admit": {
+  "title": "Admit one business card",
+  "short": "A ticket with a tear-off stub and two punched edges.",
+  "long": "A ticket with a tear-off stub and two punched edges. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:businesscard?style=admit"
+ },
+ "mk-style-businesscard-codefirst": {
+  "title": "Code first business card",
+  "short": "The code fills one side of the card, ready to scan.",
+  "long": "The code fills one side of the card, ready to scan. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:businesscard?style=codefirst"
+ },
+ "mk-style-businesscard-slant": {
+  "title": "Slant business card",
+  "short": "Two colours cut on a slope, with the name riding the edge.",
+  "long": "Two colours cut on a slope, with the name riding the edge. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:businesscard?style=slant"
+ },
+ "mk-style-businesscard-accordion": {
+  "title": "Accordion business card",
+  "short": "Folds of one colour from light to deep, a detail on each.",
+  "long": "Folds of one colour from light to deep, a detail on each. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Families, cafés and clubs"
+  ],
+  "demo": "maker:businesscard?style=accordion"
+ },
+ "mk-style-businesscard-contour": {
+  "title": "Contour business card",
+  "short": "Height lines from a map, drawn from your business name.",
+  "long": "Height lines from a map, drawn from your business name. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:businesscard?style=contour"
+ },
+ "mk-style-businesscard-tiles": {
+  "title": "Tiles business card",
+  "short": "A pattern of cut shapes that is different for every business name.",
+  "long": "A pattern of cut shapes that is different for every business name. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:businesscard?style=tiles"
+ },
+ "mk-style-businesscard-rollcall": {
+  "title": "Roll call business card",
+  "short": "Every detail at the same large size, line under line.",
+  "long": "Every detail at the same large size, line under line. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:businesscard?style=rollcall"
+ },
+ "mk-style-businesscard-corners": {
+  "title": "Four corners business card",
+  "short": "One small word in each corner and a lot of quiet between.",
+  "long": "One small word in each corner and a lot of quiet between. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:businesscard?style=corners"
+ },
+ "mk-style-businesscard-overprint": {
+  "title": "Overprint business card",
+  "short": "Two giant initials in two inks, darker where they cross.",
+  "long": "Two giant initials in two inks, darker where they cross. The back is drawn to match, and all five card sizes are laid out separately. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Families, cafés and clubs"
+  ],
+  "demo": "maker:businesscard?style=overprint"
+ },
+ "mk-style-letterhead-billboard": {
+  "title": "Billboard letterhead",
+  "short": "Your name across the full width, high on the page.",
+  "long": "Your name across the full width, high on the page. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:letterhead?style=billboard"
+ },
+ "mk-style-letterhead-wordmark": {
+  "title": "Wordmark letterhead",
+  "short": "Your name standing in a band of colour at the foot.",
+  "long": "Your name standing in a band of colour at the foot. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:letterhead?style=wordmark"
+ },
+ "mk-style-letterhead-spine": {
+  "title": "Spine letterhead",
+  "short": "Your name reads up a tall column on the left.",
+  "long": "Your name reads up a tall column on the left. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:letterhead?style=spine"
+ },
+ "mk-style-letterhead-initial": {
+  "title": "Giant letter letterhead",
+  "short": "Your first letter, too big for the top corner.",
+  "long": "Your first letter, too big for the top corner. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:letterhead?style=initial"
+ },
+ "mk-style-letterhead-ledger": {
+  "title": "Index letterhead",
+  "short": "Fine lines, with every detail in its own labelled cell.",
+  "long": "Fine lines, with every detail in its own labelled cell. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:letterhead?style=ledger"
+ },
+ "mk-style-letterhead-blocks": {
+  "title": "Colour blocks letterhead",
+  "short": "Three flat colours in uneven blocks across the top.",
+  "long": "Three flat colours in uneven blocks across the top. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:letterhead?style=blocks"
+ },
+ "mk-style-letterhead-footnote": {
+  "title": "Footnote letterhead",
+  "short": "A star by your name, and your details as the footnote.",
+  "long": "A star by your name, and your details as the footnote. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:letterhead?style=footnote"
+ },
+ "mk-style-letterhead-horizon": {
+  "title": "Horizon letterhead",
+  "short": "A round of colour rising from the foot of the page.",
+  "long": "A round of colour rising from the foot of the page. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:letterhead?style=horizon"
+ },
+ "mk-style-letterhead-echo": {
+  "title": "Echo letterhead",
+  "short": "Fine lines ripple out from your first letter on a dark band.",
+  "long": "Fine lines ripple out from your first letter on a dark band. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:letterhead?style=echo"
+ },
+ "mk-style-letterhead-haze": {
+  "title": "Haze letterhead",
+  "short": "Soft colour at the top that melts into white paper.",
+  "long": "Soft colour at the top that melts into white paper. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:letterhead?style=haze"
+ },
+ "mk-style-letterhead-contour": {
+  "title": "Contour letterhead",
+  "short": "A strip of map lines down the right edge.",
+  "long": "A strip of map lines down the right edge. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:letterhead?style=contour"
+ },
+ "mk-style-letterhead-tiles": {
+  "title": "Tiles letterhead",
+  "short": "One row of cut shapes, dealt from your business name.",
+  "long": "One row of cut shapes, dealt from your business name. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:letterhead?style=tiles"
+ },
+ "mk-style-letterhead-accordion": {
+  "title": "Accordion letterhead",
+  "short": "Folds of one colour at the foot, a detail on each.",
+  "long": "Folds of one colour at the foot, a detail on each. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Families, cafés and clubs"
+  ],
+  "demo": "maker:letterhead?style=accordion"
+ },
+ "mk-style-letterhead-slant": {
+  "title": "Slant letterhead",
+  "short": "A sloping block of colour with your name on the edge.",
+  "long": "A sloping block of colour with your name on the edge. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:letterhead?style=slant"
+ },
+ "mk-style-letterhead-corners": {
+  "title": "Four corners letterhead",
+  "short": "One small detail in each corner and a quiet page.",
+  "long": "One small detail in each corner and a quiet page. The body of the page stays clear for the letter, and long details shrink to fit. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:letterhead?style=corners"
+ },
+ "mk-style-loyaltycard-bigdots": {
+  "title": "Big dots loyalty card",
+  "short": "Stamps as large as the card allows, nearly touching.",
+  "long": "Stamps as large as the card allows, nearly touching. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:loyaltycard?style=bigdots"
+ },
+ "mk-style-loyaltycard-checks": {
+  "title": "Checks loyalty card",
+  "short": "Black and white squares to every edge, one red.",
+  "long": "Black and white squares to every edge, one red. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Families, cafés and clubs"
+  ],
+  "demo": "maker:loyaltycard?style=checks"
+ },
+ "mk-style-loyaltycard-numerals": {
+  "title": "Big numbers loyalty card",
+  "short": "Tall numbers to stamp on, counting up to the reward.",
+  "long": "Tall numbers to stamp on, counting up to the reward. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:loyaltycard?style=numerals"
+ },
+ "mk-style-loyaltycard-path": {
+  "title": "Winding path loyalty card",
+  "short": "One line winds from the first stamp to the reward.",
+  "long": "One line winds from the first stamp to the reward. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:loyaltycard?style=path"
+ },
+ "mk-style-loyaltycard-punch": {
+  "title": "Punch card",
+  "short": "Holes along the edges and the reward big in the middle.",
+  "long": "Holes along the edges and the reward big in the middle. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:loyaltycard?style=punch"
+ },
+ "mk-style-loyaltycard-sunrise": {
+  "title": "Sunrise loyalty card",
+  "short": "The stamps climb in an arc over a rising sun.",
+  "long": "The stamps climb in an arc over a rising sun. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:loyaltycard?style=sunrise"
+ },
+ "mk-style-loyaltycard-wordmark": {
+  "title": "Wordmark loyalty card",
+  "short": "Your name edge to edge, and stamps in two long pills.",
+  "long": "Your name edge to edge, and stamps in two long pills. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:loyaltycard?style=wordmark"
+ },
+ "mk-style-loyaltycard-haze": {
+  "title": "Haze loyalty card",
+  "short": "Linked rings over soft pools of colour.",
+  "long": "Linked rings over soft pools of colour. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:loyaltycard?style=haze"
+ },
+ "mk-style-loyaltycard-flower": {
+  "title": "Flower loyalty card",
+  "short": "Each stamp is a petal; the last one finishes the flower.",
+  "long": "Each stamp is a petal; the last one finishes the flower. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:loyaltycard?style=flower"
+ },
+ "mk-style-loyaltycard-ledger": {
+  "title": "Index loyalty card",
+  "short": "Fine lines and small numbers, nothing else.",
+  "long": "Fine lines and small numbers, nothing else. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:loyaltycard?style=ledger"
+ },
+ "mk-style-loyaltycard-spine": {
+  "title": "Spine loyalty card",
+  "short": "Name and reward turned on their side beside the stamps.",
+  "long": "Name and reward turned on their side beside the stamps. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:loyaltycard?style=spine"
+ },
+ "mk-style-loyaltycard-marks": {
+  "title": "Outlines loyalty card",
+  "short": "The chosen symbol drawn large, over and over, ready to stamp.",
+  "long": "The chosen symbol drawn large, over and over, ready to stamp. The front carries your name and the back the stamps, with the reward easy to spot. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:loyaltycard?style=marks"
+ },
+ "mk-style-voucher-billboard": {
+  "title": "Billboard gift voucher",
+  "short": "The value as large as the paper, standing on the bottom edge.",
+  "long": "The value as large as the paper, standing on the bottom edge. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:voucher?style=billboard"
+ },
+ "mk-style-voucher-ribbon": {
+  "title": "Ribbon gift voucher",
+  "short": "Two bands and a bow, like a wrapped present.",
+  "long": "Two bands and a bow, like a wrapped present. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:voucher?style=ribbon"
+ },
+ "mk-style-voucher-envelope": {
+  "title": "Envelope gift voucher",
+  "short": "A folded flap and a wax seal with your first letter.",
+  "long": "A folded flap and a wax seal with your first letter. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:voucher?style=envelope"
+ },
+ "mk-style-voucher-stub": {
+  "title": "Tear-off gift voucher",
+  "short": "A coupon with punched edges and a stub for the code.",
+  "long": "A coupon with punched edges and a stub for the code. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:voucher?style=stub"
+ },
+ "mk-style-voucher-burst": {
+  "title": "Burst gift voucher",
+  "short": "The value inside a big spiky star.",
+  "long": "The value inside a big spiky star. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Families, cafés and clubs"
+  ],
+  "demo": "maker:voucher?style=burst"
+ },
+ "mk-style-voucher-horizon": {
+  "title": "Horizon gift voucher",
+  "short": "The value resting in a round of colour.",
+  "long": "The value resting in a round of colour. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:voucher?style=horizon"
+ },
+ "mk-style-voucher-spine": {
+  "title": "Spine gift voucher",
+  "short": "The value turned on its side in tall letters.",
+  "long": "The value turned on its side in tall letters. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:voucher?style=spine"
+ },
+ "mk-style-voucher-haze": {
+  "title": "Haze gift voucher",
+  "short": "Soft pools of colour under a light, large value.",
+  "long": "Soft pools of colour under a light, large value. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:voucher?style=haze"
+ },
+ "mk-style-voucher-blocks": {
+  "title": "Colour blocks gift voucher",
+  "short": "Four flat colours, one for each thing to know.",
+  "long": "Four flat colours, one for each thing to know. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:voucher?style=blocks"
+ },
+ "mk-style-voucher-tiles": {
+  "title": "Tiles gift voucher",
+  "short": "A wall of cut shapes with the code on a card.",
+  "long": "A wall of cut shapes with the code on a card. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:voucher?style=tiles"
+ },
+ "mk-style-voucher-repeat": {
+  "title": "Repeat gift voucher",
+  "short": "The value printed over and over, once in the light.",
+  "long": "The value printed over and over, once in the light. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:voucher?style=repeat"
+ },
+ "mk-style-voucher-ledger": {
+  "title": "Index gift voucher",
+  "short": "Fine lines, each detail in its own labelled cell.",
+  "long": "Fine lines, each detail in its own labelled cell. The value, the code and the last date stay easy to find. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:voucher?style=ledger"
+ },
+ "mk-style-certificate-monument": {
+  "title": "Large name certificate",
+  "short": "The recipient’s name as wide as the page, everything else small.",
+  "long": "The recipient’s name as wide as the page, everything else small. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:certificate?style=monument"
+ },
+ "mk-style-certificate-rays": {
+  "title": "Rays certificate",
+  "short": "Quiet rays spread from the seal across a deep blue page.",
+  "long": "Quiet rays spread from the seal across a deep blue page. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Evening events and dark brand colours",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:certificate?style=rays"
+ },
+ "mk-style-certificate-arch": {
+  "title": "Arch certificate",
+  "short": "Everything stands inside one tall arch of colour.",
+  "long": "Everything stands inside one tall arch of colour. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:certificate?style=arch"
+ },
+ "mk-style-certificate-medal": {
+  "title": "Medal certificate",
+  "short": "A large medal hangs from the top edge on its ribbon.",
+  "long": "A large medal hangs from the top edge on its ribbon. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Families, cafés and clubs"
+  ],
+  "demo": "maker:certificate?style=medal"
+ },
+ "mk-style-certificate-waves": {
+  "title": "Waves certificate",
+  "short": "Fine lines run down one side like the edge of a banknote.",
+  "long": "Fine lines run down one side like the edge of a banknote. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:certificate?style=waves"
+ },
+ "mk-style-certificate-spine": {
+  "title": "Spine certificate",
+  "short": "The word Certificate reads up a deep green column.",
+  "long": "The word Certificate reads up a deep green column. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:certificate?style=spine"
+ },
+ "mk-style-certificate-horizon": {
+  "title": "Horizon certificate",
+  "short": "The signatures rest in a round of warm colour.",
+  "long": "The signatures rest in a round of warm colour. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:certificate?style=horizon"
+ },
+ "mk-style-certificate-initial": {
+  "title": "Giant letter certificate",
+  "short": "The first letter of your organisation, pale and very large.",
+  "long": "The first letter of your organisation, pale and very large. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:certificate?style=initial"
+ },
+ "mk-style-certificate-ripple": {
+  "title": "Ripple certificate",
+  "short": "Fine circles spread out from the seal in the corner.",
+  "long": "Fine circles spread out from the seal in the corner. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Evening events and dark brand colours",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:certificate?style=ripple"
+ },
+ "mk-style-certificate-ledger": {
+  "title": "Index certificate",
+  "short": "Fine lines, with each part in its own labelled cell.",
+  "long": "Fine lines, with each part in its own labelled cell. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:certificate?style=ledger"
+ },
+ "mk-style-certificate-tiles": {
+  "title": "Tiles certificate",
+  "short": "Two bands of cut shapes hold the page like bookends.",
+  "long": "Two bands of cut shapes hold the page like bookends. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:certificate?style=tiles"
+ },
+ "mk-style-certificate-haze": {
+  "title": "Haze certificate",
+  "short": "Soft pools of colour and one calm centred column.",
+  "long": "Soft pools of colour and one calm centred column. The recipient stays the largest name on the page, and the signatures keep their lines. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:certificate?style=haze"
+ },
+ "mk-style-idbadge-portrait": {
+  "title": "Portrait ID badge",
+  "short": "The photo runs to the edges, the name sits on solid colour.",
+  "long": "The photo runs to the edges, the name sits on solid colour. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you have one good photo",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:idbadge?style=portrait"
+ },
+ "mk-style-idbadge-bigname": {
+  "title": "Big name ID badge",
+  "short": "The name fills the badge. No photo needed.",
+  "long": "The name fills the badge. No photo needed. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:idbadge?style=bigname"
+ },
+ "mk-style-idbadge-arch": {
+  "title": "Arch ID badge",
+  "short": "The photo stands in an arch on the bottom edge.",
+  "long": "The photo stands in an arch on the bottom edge. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you have one good photo",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:idbadge?style=arch"
+ },
+ "mk-style-idbadge-repeat": {
+  "title": "Repeat ID badge",
+  "short": "What the holder is, repeated right across the badge.",
+  "long": "What the holder is, repeated right across the badge. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:idbadge?style=repeat"
+ },
+ "mk-style-idbadge-tiles": {
+  "title": "Tiles ID badge",
+  "short": "Cut shapes in flat colours, with the photo as one of the tiles.",
+  "long": "Cut shapes in flat colours, with the photo as one of the tiles. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:idbadge?style=tiles"
+ },
+ "mk-style-idbadge-haze": {
+  "title": "Haze ID badge",
+  "short": "Soft pools of colour under a light, large name.",
+  "long": "Soft pools of colour under a light, large name. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:idbadge?style=haze"
+ },
+ "mk-style-idbadge-round": {
+  "title": "Round ID badge",
+  "short": "A very large round photo leaves the badge at one edge.",
+  "long": "A very large round photo leaves the badge at one edge. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you have one good photo",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:idbadge?style=round"
+ },
+ "mk-style-idbadge-spine": {
+  "title": "Spine ID badge",
+  "short": "What the holder is reads up one side in tall letters.",
+  "long": "What the holder is reads up one side in tall letters. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you have one good photo"
+  ],
+  "demo": "maker:idbadge?style=spine"
+ },
+ "mk-style-idbadge-codefirst": {
+  "title": "Code first ID badge",
+  "short": "A large code for quick check-in, the name right under it.",
+  "long": "A large code for quick check-in, the name right under it. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:idbadge?style=codefirst"
+ },
+ "mk-style-idbadge-contour": {
+  "title": "Contour ID badge",
+  "short": "Fine map lines on a dark badge.",
+  "long": "Fine map lines on a dark badge. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Evening events and dark brand colours",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:idbadge?style=contour"
+ },
+ "mk-style-idbadge-initial": {
+  "title": "Giant letter ID badge",
+  "short": "The first letter of your organisation, far larger than the badge.",
+  "long": "The first letter of your organisation, far larger than the badge. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Quiet, refined businesses and occasions",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:idbadge?style=initial"
+ },
+ "mk-style-idbadge-ledger": {
+  "title": "Index ID badge",
+  "short": "Fine lines, with each detail in its own labelled cell.",
+  "long": "Fine lines, with each detail in its own labelled cell. The name is set as large as the badge allows, so it reads across a room. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "When you have one good photo"
+  ],
+  "demo": "maker:idbadge?style=ledger"
+ },
+ "mk-style-flyer-billboard": {
+  "title": "Billboard flyer",
+  "short": "The headline as tall as the page allows. No photo needed.",
+  "long": "The headline as tall as the page allows. No photo needed. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:flyer?style=billboard"
+ },
+ "mk-style-flyer-burst": {
+  "title": "Burst flyer",
+  "short": "A big photo with your call to action on a spiky star.",
+  "long": "A big photo with your call to action on a spiky star. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "When you have one good photo"
+  ],
+  "demo": "maker:flyer?style=burst"
+ },
+ "mk-style-flyer-arch": {
+  "title": "Arch flyer",
+  "short": "A tall photo in an arch, standing on the bottom edge.",
+  "long": "A tall photo in an arch, standing on the bottom edge. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you have one good photo",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:flyer?style=arch"
+ },
+ "mk-style-flyer-round": {
+  "title": "Round flyer",
+  "short": "A huge round photo leaves the page at one corner.",
+  "long": "A huge round photo leaves the page at one corner. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you have one good photo",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:flyer?style=round"
+ },
+ "mk-style-flyer-repeat": {
+  "title": "Repeat flyer",
+  "short": "The headline printed over and over, once in the light.",
+  "long": "The headline printed over and over, once in the light. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:flyer?style=repeat"
+ },
+ "mk-style-flyer-horizon": {
+  "title": "Horizon flyer",
+  "short": "The headline inside a rising round of colour.",
+  "long": "The headline inside a rising round of colour. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:flyer?style=horizon"
+ },
+ "mk-style-flyer-blocks": {
+  "title": "Colour blocks flyer",
+  "short": "Flat blocks of colour, one for each thing to know.",
+  "long": "Flat blocks of colour, one for each thing to know. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "When you have one good photo"
+  ],
+  "demo": "maker:flyer?style=blocks"
+ },
+ "mk-style-flyer-spine": {
+  "title": "Spine flyer",
+  "short": "The headline climbs one side in tall letters.",
+  "long": "The headline climbs one side in tall letters. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you have one good photo"
+  ],
+  "demo": "maker:flyer?style=spine"
+ },
+ "mk-style-flyer-slant": {
+  "title": "Slant flyer",
+  "short": "A photo cut on a slope, with the headline on the same slope.",
+  "long": "A photo cut on a slope, with the headline on the same slope. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Evening events and dark brand colours",
+   "When you have one good photo"
+  ],
+  "demo": "maker:flyer?style=slant"
+ },
+ "mk-style-flyer-dateline": {
+  "title": "Date first flyer",
+  "short": "When it happens is the largest thing on the page.",
+  "long": "When it happens is the largest thing on the page. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:flyer?style=dateline"
+ },
+ "mk-style-flyer-ledger": {
+  "title": "Index flyer",
+  "short": "Fine lines, with each fact in its own labelled cell.",
+  "long": "Fine lines, with each fact in its own labelled cell. Every size is laid out separately, so the headline stays large on paper and on screen. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:flyer?style=ledger"
+ },
+ "mk-style-ticket-billboard": {
+  "title": "Billboard ticket",
+  "short": "The event’s name as tall as the ticket allows.",
+  "long": "The event’s name as tall as the ticket allows. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "When you want few colours and plenty of space"
+  ],
+  "demo": "maker:ticket?style=billboard"
+ },
+ "mk-style-ticket-disc": {
+  "title": "Disc ticket",
+  "short": "A record that the tear line cuts in two.",
+  "long": "A record that the tear line cuts in two. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Evening events and dark brand colours",
+   "Families, cafés and clubs"
+  ],
+  "demo": "maker:ticket?style=disc"
+ },
+ "mk-style-ticket-daynumber": {
+  "title": "Big date ticket",
+  "short": "The day of the month fills one side like a calendar leaf.",
+  "long": "The day of the month fills one side like a calendar leaf. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:ticket?style=daynumber"
+ },
+ "mk-style-ticket-horizon": {
+  "title": "Horizon ticket",
+  "short": "A low sun over a dark strip that carries the facts.",
+  "long": "A low sun over a dark strip that carries the facts. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:ticket?style=horizon"
+ },
+ "mk-style-ticket-tiles": {
+  "title": "Tiles ticket",
+  "short": "A wall of cut shapes at the start of the ticket.",
+  "long": "A wall of cut shapes at the start of the ticket. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Families, cafés and clubs",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:ticket?style=tiles"
+ },
+ "mk-style-ticket-repeat": {
+  "title": "Repeat ticket",
+  "short": "The event’s name printed over and over, once in the light.",
+  "long": "The event’s name printed over and over, once in the light. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Evening events and dark brand colours"
+  ],
+  "demo": "maker:ticket?style=repeat"
+ },
+ "mk-style-ticket-seatfirst": {
+  "title": "Seat first ticket",
+  "short": "The seat is the largest thing, so nobody hunts for it.",
+  "long": "The seat is the largest thing, so nobody hunts for it. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:ticket?style=seatfirst"
+ },
+ "mk-style-ticket-haze": {
+  "title": "Haze ticket",
+  "short": "Soft pools of colour from edge to edge.",
+  "long": "Soft pools of colour from edge to edge. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "Bright brands and friendly events",
+   "Quiet, refined businesses and occasions"
+  ],
+  "demo": "maker:ticket?style=haze"
+ },
+ "mk-style-ticket-slant": {
+  "title": "Slant ticket",
+  "short": "Two flat colours meet on a slope.",
+  "long": "Two flat colours meet on a slope. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When it has to be read from a distance",
+   "Bright brands and friendly events"
+  ],
+  "demo": "maker:ticket?style=slant"
+ },
+ "mk-style-ticket-spine": {
+  "title": "Spine ticket",
+  "short": "The ticket number climbs the stub in tall letters.",
+  "long": "The ticket number climbs the stub in tall letters. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "When it has to be read from a distance"
+  ],
+  "demo": "maker:ticket?style=spine"
+ },
+ "mk-style-ticket-ledger": {
+  "title": "Index ticket",
+  "short": "Fine lines, with each fact in its own labelled cell.",
+  "long": "Fine lines, with each fact in its own labelled cell. The number is on both parts, and the stub keeps the code the door scans. Choose Colour in the form to change the main colour.",
+  "where": [
+   "When you want few colours and plenty of space",
+   "Offices, schools and formal use"
+  ],
+  "demo": "maker:ticket?style=ledger"
  }
 }

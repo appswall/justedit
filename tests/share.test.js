@@ -216,6 +216,7 @@ cases['Documents and the PDF Studio share a named PDF (and pages as images)'] = 
   await page.waitForSelector('[data-act="docs-share"]');
   h.assert.equal(await page.getAttribute('[data-act="docs-share"]', 'data-le-help'), 'share.documents');
   await page.click('[data-act="docs-share"]');
+  await page.click('.pdm-ask [data-act="sample-anyway"]');
   await page.waitForFunction(() => window.__shared.length === 1);
   const d = await page.evaluate(() => ({ s: window.__shared[0], doc: PS.docs3.state().doc }));
   const f = d.s.files[0];
@@ -373,6 +374,37 @@ cases['print shop: any design page → finished size, added bleed, 2-up sheet wi
   h.assert(sheetPx[0].min < 740 && sheetPx[1].min < 740, 'both copies on the sheet: ' + JSON.stringify(sheetPx.slice(0, 2)));
   h.assert(sheetPx[2].min > 740, 'margin is clean');
   h.assert(sheetPx[3].min < 560, 'cut mark in the margin on the trim line: ' + JSON.stringify(sheetPx[3]));
+  h.assert.noErrors(page);
+};
+
+cases['send() reports what really happened through the "Your file is ready" sheet: closed, shared, and shared after our sheet was closed'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base);
+  const go = () => page.evaluate(() => {
+    window.__r = null; window.__n = 0;
+    navigator.canShare = (d) => !!(d && d.files && d.files.length);
+    /* the first call has no fresh tap; the second is the person's tap in the sheet and is answered by hand */
+    navigator.share = () => (window.__n++ ? new Promise((ok, no) => { window.__ok = ok; window.__no = () => no(Object.assign(new Error('x'), { name: 'AbortError' })); }) : Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })));
+    LE.share.send([{ blob: new Blob(['%PDF-1.4'], { type: 'application/pdf' }), name: 'Bill.pdf' }], {}).then((r) => { window.__r = r; });
+  });
+  const ready = 'dialog.lsh-sheet[open][data-lsh-mode="ready"]', result = async () => { await page.waitForFunction(() => window.__r); return page.evaluate(() => window.__r); };
+  await go(); await page.waitForSelector(ready);
+  await page.click(ready + ' [data-lsh-close]');
+  h.assert.equal(await result(), 'cancelled', 'closed without sharing');
+  await go(); await page.waitForSelector(ready);
+  await page.click(ready + ' [data-lsh-act="share"]');
+  await page.evaluate(() => window.__ok());
+  h.assert.equal(await result(), 'shared', 'shared from the sheet');
+  await go(); await page.waitForSelector(ready);
+  await page.click(ready + ' [data-lsh-act="share"]');
+  await page.click(ready + ' [data-lsh-close]');
+  h.assert.equal(await page.evaluate(() => window.__r), null, 'the system sheet is still open: no answer yet');
+  await page.evaluate(() => window.__ok());
+  h.assert.equal(await result(), 'shared', 'the answer of the system sheet counts');
+  await go(); await page.waitForSelector(ready);
+  await page.click(ready + ' [data-lsh-act="share"]');
+  await page.click(ready + ' [data-lsh-close]');
+  await page.evaluate(() => window.__no());
+  h.assert.equal(await result(), 'cancelled', 'and so does its cancel');
   h.assert.noErrors(page);
 };
 

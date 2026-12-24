@@ -42,7 +42,7 @@
 .og-pg .tl-pg-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; }
 .og-pg.is-dragging { opacity: 0.35; }
 .og-ghost { position: fixed; z-index: 1000; pointer-events: none; margin: 0; opacity: 0.94; box-shadow: var(--shadow-lg); transform: rotate(2deg) scale(1.02); }
-.og-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.og-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .og-actions .btn { min-height: var(--target); }
 @media (prefers-reduced-motion: reduce) { .og-pg .tl-pg-view img, .og-blank { transition: none; } .og-ghost { transform: none; } }
 </style>
@@ -102,8 +102,8 @@
       <input type="file" aria-label="Choose a PDF file">
     </div>
 
-    <div class="tl-work tl-split" id="work" hidden>
-      <div style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="work" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="count"></p>
           <button class="btn btn-quiet" id="undo" type="button" disabled>Undo</button>
@@ -111,7 +111,6 @@
         </div>
         <div class="tl-progress" id="prog" hidden><i></i></div>
         <div id="note" hidden></div>
-        <ul class="tl-pages" id="grid" aria-label="PDF pages"></ul>
       </div>
       <div class="tl-side">
         <fieldset class="tl-set">
@@ -125,6 +124,9 @@
           <p class="tl-help">Drag a page by its handle, or use its arrows. With a keyboard, focus the handle and press the arrow keys.</p>
         </fieldset>
         <p class="tl-private">Read and saved on this device.</p>
+      </div>
+      <div class="tl-list">
+        <ul class="tl-pages" id="grid" aria-label="PDF pages"></ul>
       </div>
     </div>
   </section>
@@ -269,9 +271,15 @@ var ui = LETool.app($('#tool'));
 var grid = $('#grid');
 var file = null, bytes = null, srcDoc = null, pdfjsDoc = null;
 var items = [], thumbs = [], sizes = [], uid = 0, history = [], lastOut = null;
-LETool.drop($('#drop'), { accept: 'application/pdf,.pdf', onFiles: function (fs) { onFile(fs[0]); } });
+var input = LETool.drop($('#drop'), { accept: 'application/pdf,.pdf', onFiles: function (fs) { onFile(fs[0]); } });
 function fail(title, text, actions) { ui.state('error').progress(false); LETool.notice($('#note'), { kind: 'error', title: title, text: text, actions: actions }); }
 
+/* "Choose another PDF" on the password card: the page goes back to the start with the file picker open. */
+function startOver() {
+  $('#work').hidden = true; $('#drop').classList.remove('is-compact'); ui.state('empty').step(1);
+  input.value = ''; input.click();
+}
+var openNote = '';
 function initItems() { items = sizes.map(function (s, i) { return { id: ++uid, src: i, rot: 0 }; }); }
 function snapshot() { history.push(items.map(function (x) { return Object.assign({}, x); })); if (history.length > 60) history.shift(); }
 function onFile(f) {
@@ -284,12 +292,11 @@ function onFile(f) {
   $('#work').hidden = false; $('#drop').classList.add('is-compact');
   $('#count').textContent = 'Reading ' + f.name + '…'; $('#go').disabled = true;
   ui.state('working').progress(null);
-  f.arrayBuffer().then(function (b) {
-    bytes = new Uint8Array(b);
-    return PDFDocument.load(bytes, { updateMetadata: false }).catch(function (e) { throw /encrypt/i.test(e && e.message) ? { locked: true } : { bad: true }; });
-  }).then(function (doc) {
+  openNote = '';
+  LETool.readPdf(f.arrayBuffer().then(function (b) { return new Uint8Array(b); }), { name: f.name, host: $('#note'), pages: true, ui: ui, sum: $('#count'), onOther: startOver }).then(function (r) {
     if (onFile.gen !== gen) return;
-    srcDoc = doc; ui.progress(false);
+    bytes = r.bytes; openNote = r.note;
+    srcDoc = r.doc; ui.progress(false);
     sizes = srcDoc.getPages().map(function (p) { var r = p.getRotation().angle % 180 !== 0, s = p.getSize(); return r ? [s.height, s.width] : [s.width, s.height]; });
     thumbs = new Array(sizes.length).fill(null); initItems(); render();
     return pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise.then(function (doc2) {
@@ -312,13 +319,14 @@ function onFile(f) {
       return chain;
     });
   }).catch(function (e) {
+    if (onFile.gen !== gen) return;
     $('#count').textContent = f.name;
-    if (e && e.locked) fail('This PDF is protected', 'It needs a password or is locked against changes, so its pages cannot be rearranged. If you know the password, unlock it first, then add the unlocked copy.', [{ label: 'Unlock a PDF', href: '../password-protect-pdf/' }]);
-    else fail('Could not read this PDF', 'The file may be damaged or not a real PDF. Try opening it in another app and saving it again as PDF.');
+    var p = LETool.pdfProblem(e); if (p) fail(p.title, p.text);
   });
 }
 function label(it) { return it.src === 'blank' ? 'Blank page' : 'Page ' + (it.src + 1); }
-function btn(a, text, dis, cls) { return '<button type="button" class="tl-ibtn' + (cls ? ' ' + cls : '') + '" data-a="' + a + '" aria-label="' + text + '" title="' + text + '"' + (dis ? ' disabled' : '') + '>' + ICON[a] + '</button>'; }
+var WORD = { left: 'Earlier', rot: 'Turn', right: 'Later', dup: 'Copy', blank: 'Add blank', del: 'Delete' };
+function btn(a, text, dis, cls) { return '<button type="button" class="tl-ibtn tl-ibtn-w' + (cls ? ' ' + cls : '') + '" data-a="' + a + '" aria-label="' + text + '" title="' + text + '"' + (dis ? ' disabled' : '') + '>' + ICON[a] + '<span>' + WORD[a] + '</span></button>'; }
 function render() {
   var html = '';
   items.forEach(function (it, i) {
@@ -438,10 +446,10 @@ $('#go').onclick = function () {
     lastOut = { blob: new Blob([data], { type: 'application/pdf' }), name: IT.baseName(file.name) + '-organized.pdf' };
     IT.download(lastOut.blob, lastOut.name, { quiet: true });
     ui.state('done').progress(false);
-    LETool.notice($('#note'), { kind: 'done', title: lastOut.name, text: sizes.length + ' → ' + items.length + ' page' + (items.length === 1 ? '' : 's') + ' · ' + IT.formatBytes(lastOut.blob.size) + '. Your download has started.', actions: [{ label: 'Download again', onClick: function () { IT.download(lastOut.blob, lastOut.name, { quiet: true }); } }] });
+    LETool.notice($('#note'), { kind: 'done', title: lastOut.name, text: sizes.length + ' → ' + items.length + ' page' + (items.length === 1 ? '' : 's') + ' · ' + IT.formatBytes(lastOut.blob.size) + '. Your download has started.' + (openNote ? ' ' + openNote : ''), actions: [{ label: 'Download again', onClick: function () { IT.download(lastOut.blob, lastOut.name, { quiet: true }); } }] });
     IT.celebrate('Organized PDF ready');
   }).catch(function (e) {
-    fail('Could not save', (e && e.message || String(e)) + '. Undo the last change and try again.');
+    fail('Could not save', 'Nothing was saved. Undo the last change and try again.');
   }).then(function () { b.removeAttribute('aria-busy'); b.disabled = !items.length; });
 };
 ui.state('empty').step(1);

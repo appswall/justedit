@@ -29,13 +29,7 @@
     c.width = w; c.height = h;
     return c;
   }
-  function measure(ctx, text, spacing) {
-    if (!text) return 0;
-    if (!spacing) return ctx.measureText(text).width;
-    var w = 0;
-    for (var i = 0; i < text.length; i++) w += ctx.measureText(text.charAt(i)).width + spacing;
-    return Math.max(0, w - spacing);
-  }
+  function measure(ctx, text, spacing) { return LE.Scene.textWidth(ctx, text, spacing); }
   function wrap(ctx, text, maxW, spacing) {
     var out = [];
     String(text).split('\n').forEach(function (para) {
@@ -49,21 +43,7 @@
     });
     return out;
   }
-  function drawLine(ctx, line, x, y, spacing, fill, stroke, outlineOnly) {
-    ctx.textAlign = 'left';
-    function glyph(ch, gx) {
-      if (stroke && stroke.width) {
-        ctx.lineWidth = stroke.width;
-        ctx.strokeStyle = stroke.color || '#17131F';
-        ctx.lineJoin = 'round';
-        ctx.strokeText(ch, gx, y);
-      }
-      if (fill && !outlineOnly) { ctx.fillStyle = fill; ctx.fillText(ch, gx, y); }
-    }
-    if (!spacing) { glyph(line, x); return; }
-    var cx = x;
-    for (var i = 0; i < line.length; i++) { glyph(line.charAt(i), cx); cx += ctx.measureText(line.charAt(i)).width + spacing; }
-  }
+  function drawLine(ctx, line, x, y, spacing, fill, stroke, outlineOnly) { LE.Scene.paintLine(ctx, line, x, y, spacing, outlineOnly ? null : fill, stroke); }
   function alignX(align, box, tw) { return align === 'center' ? (box - tw) / 2 : align === 'right' ? box - tw : 0; }
 
   /* Lines to draw, in box units: [{ text, x, y (middle), size, width }]. */
@@ -76,7 +56,7 @@
     if (fx.repeat) {
       var r = fx.repeat, base = text.replace(/\s*\n\s*/g, ' ').trim() || ' ';
       var unit = base + (r.sep || '  ');
-      var uw = Math.max(1, measure(ctx, unit, spacing) + spacing);
+      var uw = Math.max(1, measure(ctx, unit, spacing) + LE.textSpacing(unit, spacing));
       var n = Math.min(400, Math.ceil(W / uw) + 2);
       var rowH = size * lh * (1 + (r.gap || 0));
       for (var row = 0; row < r.rows; row++) {
@@ -121,12 +101,14 @@
   function ring(x, layer, text, spacing, style, fontCss, dx, dy, f, stroke, outlineOnly) {
     var t = text.replace(/\s*\n\s*/g, ' ').trim();
     if (!t) return;
+    spacing = LE.textSpacing(t, spacing);
+    t = LE.textPieces(t);
     var size = layer.size || 32;
     x.font = style + size + 'px ' + fontCss;
     var R = Math.max(4, Math.min(layer.w, layer.h) / 2 - size * 0.55);
     var C = Math.PI * 2 * R;
     var ws = [], tw = 0, i;
-    for (i = 0; i < t.length; i++) { ws.push(x.measureText(t.charAt(i)).width); tw += ws[i]; }
+    for (i = 0; i < t.length; i++) { ws.push(x.measureText(t[i]).width); tw += ws[i]; }
     var k = tw + spacing * t.length > C * 0.98 ? C * 0.98 / (tw + spacing * t.length) : 1;
     if (k < 1) { size *= k; x.font = style + size + 'px ' + fontCss; R = Math.max(4, Math.min(layer.w, layer.h) / 2 - size * 0.55); C = Math.PI * 2 * R; ws = ws.map(function (w) { return w * k; }); tw *= k; }
     var gap = (C - tw) / t.length;
@@ -137,8 +119,8 @@
       x.save();
       x.translate(cx + Math.cos(mid) * R, cy + Math.sin(mid) * R);
       x.rotate(mid + Math.PI / 2);
-      if (stroke && stroke.width) { x.lineWidth = stroke.width; x.strokeStyle = stroke.color || '#17131F'; x.lineJoin = 'round'; x.strokeText(t.charAt(i), 0, 0); }
-      if (f && !outlineOnly) { x.fillStyle = f; x.fillText(t.charAt(i), 0, 0); }
+      if (stroke && stroke.width) { x.lineWidth = stroke.width; x.strokeStyle = stroke.color || '#17131F'; x.lineJoin = 'round'; x.strokeText(t[i], 0, 0); }
+      if (f && !outlineOnly) { x.fillStyle = f; x.fillText(t[i], 0, 0); }
       x.restore();
       a += step / R;
     }

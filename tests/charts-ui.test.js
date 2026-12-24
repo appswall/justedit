@@ -23,6 +23,28 @@ const chartOf = (page) => page.evaluate(() => { const L = window.LEStudio.scene.
 const openChart = async (page) => { await page.evaluate(() => window.LEStudio.openPanel('chart')); await page.waitForSelector('.cx-drop'); };
 const pick = (page, file) => page.setInputFiles('.cx-drop input[type=file]', file);
 
+cases['a table is as tall as its rows: when added, after a drag of its handle, and after undo'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base);
+  await openChart(page);
+  await page.evaluate(() => window.LEStudioCharts.add(window.LEStudioCharts.sample('table', 'clean')));
+  await page.waitForFunction(() => window.LEStudio.scene.layers().some((l) => l.chart));
+  /* the last rule closes the last row; the card adds only its padding below it */
+  const gap = () => page.evaluate(() => { const L = window.LEStudio.scene.layers(), g = L.find((l) => l.chart); const rules = L.filter((l) => l.groupId === g.id && l.name === 'Rule'); return { h: g.h, gap: (g.y + g.h - Math.max(...rules.map((l) => l.y + l.h))) / g.h }; });
+  const a = await gap();
+  h.assert(a.gap < 0.1, 'no empty card under the rows: ' + JSON.stringify(a));
+  await page.evaluate(() => window.LEStudio.scene.select([window.LEStudio.scene.layers().find((l) => l.chart).id]));
+  const at = await page.locator('[data-h="s"]').first().boundingBox().then((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }));
+  await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x, at.y + 150, { steps: 8 }); await page.mouse.up();
+  await page.waitForFunction((was) => window.LEStudio.scene.layers().find((l) => l.chart).h > was + 40, a.h);
+  await page.waitForTimeout(400);
+  const b = await gap();
+  h.assert(b.gap < 0.1, 'still as tall as its rows after resizing: ' + JSON.stringify(b));
+  await page.evaluate(() => window.LEStudio.scene.undo());
+  await page.waitForTimeout(400);
+  const c = await gap();
+  h.assert(Math.abs(c.h - a.h) < 1 && c.gap < 0.1, 'one undo brings the old box back: ' + JSON.stringify([a, c]));
+};
+
 cases['nothing is fetched before the panel opens; a design with a chart draws and exports without the chart code'] = async ({ browser, base, h }) => {
   /* make a chart in one studio… */
   const a = await studio(h, browser, base);
@@ -205,7 +227,64 @@ cases['ways in: Elements, Apps and ?tool=chart open the Chart panel; every type 
   const deep = await h.open(browser, base, '/studio/?tool=chart', 'desktop');
   await deep.waitForFunction(() => window.LEStudio && window.LEStudio.S.panel === 'chart');
   await deep.waitForSelector('.cx-drop');
+  /* no design yet: an example makes its own page */
+  await deep.locator('.cx-grid .cx-card[data-type="column"]').click();
+  await deep.waitForFunction(() => window.LEStudio.S.project && window.LEStudio.scene.layers().some((l) => l.chart) && window.LEStudio.scene.selection().length, null, { timeout: 10000 });
+  h.assert.equal(await deep.evaluate(() => window.LEStudio.S.project.pages.length + ' ' + window.LEStudio.S.project.name + ' ' + window.LEStudio.doc().width), '1 Chart 1080');
   h.assert.noErrors(page); h.assert.noErrors(deep);
+};
+
+cases['a table: words typed on the page are in its rows, stay after a new row, and one Undo takes both back; it is called a table; a copied table works too'] = async ({ browser, base, h }) => {
+  const page = await h.studioWithSample(browser, base, 'phone');
+  await page.evaluate(() => { localStorage.setItem('le-business-profile', JSON.stringify({ currency: 'INR' })); window.LEStudio.openPanel('elements', { tab: 'tables', sheet: 'full' }); });
+  await page.locator('#sx-panel-body [data-table]').first().click();
+  /* its rows come first on a phone, a price list in the person's own money */
+  await page.waitForSelector('.cx-table .cx-cell');
+  const cells = () => page.evaluate(() => [...document.querySelectorAll('.cx-table input')].map((i) => i.value));
+  const first = await cells();
+  h.assert(first.slice(0, 4).join() === 'Service,Time,Price,Haircut' && first[5] === '₹500', 'a price list: ' + first.join());
+  h.assert(await page.evaluate(() => { const b = document.querySelector('.cx-actions [data-a=done]').getBoundingClientRect(); return b.bottom <= innerHeight && b.height >= 44; }), 'Done is in reach');
+  h.assert(!(await page.isVisible('#sx-panel .sx-sheet-done')), 'one Done, the form\'s own');
+  h.assert(/^Table/.test((await page.textContent('#sx-panel h2')).trim()) && /Change the words, then choose Done\./.test(await page.textContent('.cx-lead')), 'called a table');
+  await page.click('.cx-actions [data-a=done]');
+  await page.waitForTimeout(500);
+  const texts = () => page.evaluate(() => window.LEStudio.scene.layers().filter((l) => l.type === 'text' && l.groupId).map((l) => l.text));
+  const type = (from, to) => page.evaluate(([a, b]) => { const s = window.LEStudio.scene, l = s.layers().find((x) => x.type === 'text' && x.groupId && x.text === a); s.update(l.id, { text: b }); }, [from, to]);
+  await type('Haircut', 'Bridal make-up'); await type('Time', 'How long');
+  const rows = async () => { await page.evaluate(() => { const g = window.LEStudio.scene.layers().filter((l) => l.chart).pop(); window.LEStudio.scene.select([g.id]); window.LEStudio.cmd('chart:edit'); }); await page.locator('.cx-tabs button', { hasText: 'Data' }).click(); await page.click('.cx [data-a=edit]'); await page.waitForSelector('.cx-table .cx-cell'); };
+  await rows();
+  let v = await cells();
+  h.assert(v[1] === 'How long' && v[3] === 'Bridal make-up', 'the form has the typed words: ' + v.join());
+  await page.click('.cx [data-a=row]');
+  await page.locator('.cx-table tbody tr').last().locator('input').first().fill('Facial');
+  await page.click('.cx-actions [data-a=done]');
+  await page.waitForFunction(() => window.LEStudio.scene.layers().some((l) => l.text === 'Facial'));
+  let t = await texts();
+  h.assert(t.includes('Bridal make-up') && t.includes('How long') && !t.includes('Haircut'), 'still there: ' + t.join());
+  /* Undo the row, the heading, the word: the form says what the page says */
+  await page.evaluate(() => { const s = window.LEStudio.scene; s.undo(); s.undo(); s.undo(); });
+  await rows();
+  v = await cells();
+  h.assert(v[1] === 'Time' && v[3] === 'Haircut' && (await texts()).includes('Haircut'), 'undo takes both back: ' + v.join());
+  await page.click('.cx-actions [data-a=cancel]');
+  /* a table with other ids (copied, or from an older design): paired by place */
+  const old = await page.evaluate(() => {
+    const d = window.LEStudio.scene.toJSON(), g = d.layers.find((l) => l.chart);
+    d.layers.forEach((l, i) => { if (l.groupId === g.id) { l.id = 'old' + i; if (l.text === 'Colour') l.text = 'Highlights'; } });
+    const r = window.LE.charts.adopt(d, g.id, {});
+    return [r.n, r.chart.data.rows[2][0]].join();
+  });
+  h.assert.equal(old, '1,Highlights');
+  /* a worked-out number keeps the typed words until it is let go of */
+  const own = await page.evaluate(() => {
+    const C = window.LE.charts, d = { width: 1080, height: 1080, layers: [] };
+    const doc = C.ops.apply(d, Object.assign({ op: 'chart.add', id: 'pie' }, C.sample('donut'))).doc, l = doc.layers.find((x) => x.name === 'Total'), was = l.text;
+    l.text = 'So many';
+    const a = C.ops.apply(doc, { op: 'chart.update', theme: 'dark' }).doc, b = C.ops.apply(a, { op: 'chart.update', options: { words: null } }).doc, find = (x) => x.layers.find((y) => y.name === 'Total').text;
+    return [find(a), find(b) === was].join();
+  });
+  h.assert.equal(own, 'So many,true');
+  h.assert.noErrors(page);
 };
 
 const POSTERS = {

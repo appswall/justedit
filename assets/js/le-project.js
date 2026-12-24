@@ -442,9 +442,11 @@
     ['blob', 'thumb'].forEach(function (k) { var known = isBlob(o[k]) && twins.get(o[k]); if (known) o[k] = known; });
     return o;
   }
-  function write(store, value) { return run(store, 'readwrite', function (s) { return s.put(value); }); }
+  function writeRec(store, value) { return run(store, 'readwrite', function (s) { return s.put(value); }); }
   function get(store, key) { return run(store, 'readonly', function (s) { return s.get(key); }).then(un); }
-  function put(store, value) {
+  /* how: writes the record its own way (saveOver); the rule for pictures the browser refuses is the same. */
+  function put(store, value, how) {
+    var write = how || writeRec;
     if (!SAFE || !holdsBlob(value)) return write(store, value);
     if (refuse) return packRec(value).then(function (v) { return write(store, v); });
     return write(store, value).catch(function (err) {
@@ -520,6 +522,35 @@
       return get('projects', id).then(function (old) { return old ? old.thumb || null : null; });
     }).catch(function () { return null; });
   }
+  /* ---------- One design in two tabs ----------
+     Every page load has its own writer id; a record keeps the id of the one that wrote it last (rec.by). seenAt: the date
+     each design had when this page last read or wrote it. A save looks at the stored record in the same transaction that
+     writes: when another page wrote it since, nothing is written and the save fails with err.clash (the studio keeps this
+     tab's work as a copy). A rename, a list picture and a restored version never count: they keep the date or mean to
+     replace. A reload is the same tab: the page that just left says who it was (sessionStorage), so a last save that
+     lands late is not a stranger's. */
+  var WRITER = uid('w'), PREV = 'le-writer-was', before = null, seenAt = {};
+  try { before = sessionStorage.getItem(PREV); sessionStorage.removeItem(PREV); } catch (e) { /* storage refused */ }
+  window.addEventListener('pagehide', function () { try { sessionStorage.setItem(PREV, WRITER); } catch (e) { /* storage refused */ } });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) try { sessionStorage.removeItem(PREV); } catch (x) { /* storage refused */ } });
+  function strange(old, id) { return !!old && seenAt[id] != null && old.updatedAt !== seenAt[id] && old.by !== WRITER && !(before && old.by === before); }
+  function saveOver(store, rec) {
+    return txn(store, 'readwrite', function (t, out) {
+      var s = t.objectStore(store);
+      s.get(rec.id).onsuccess = function (e) {
+        var old = e.target.result;
+        if (strange(old, rec.id) && JSON.stringify(old.doc.pages) !== JSON.stringify(rec.doc.pages)) { out.v = 'clash'; return; }
+        s.put(rec);
+      };
+    });
+  }
+  /* Has another tab saved this design since this page read or wrote it? */
+  function newer(id) { return run('projects', 'readonly', function (s) { return s.get(id); }).then(function (r) { return !removed[id] && strange(r, id); }); }
+  /* Tabs tell each other about saves and what they have open: window event "le-tabs", detail { type, id }. */
+  var tabs = null;
+  try { tabs = new BroadcastChannel('le-designs'); tabs.onmessage = function (e) { var m = e.data; if (m && m.type && m.from !== WRITER) window.dispatchEvent(new CustomEvent('le-tabs', { detail: m })); }; } catch (e) { tabs = null; }
+  function tell(type, id) { try { if (tabs) tabs.postMessage({ type: type, id: id, from: WRITER }); } catch (e) { /* the check at save time still holds */ } }
+
   function save(project, opts) {
     opts = opts || {};
     if (!project || !project.id) return Promise.reject(new Error('No project to save.'));
@@ -532,14 +563,17 @@
     var rec = {
       id: id, name: project.name, kind: project.kind, createdAt: project.createdAt, updatedAt: project.updatedAt,
       pages: (project.pages || []).length, width: page ? page.width : 0, height: page ? page.height : 0,
-      bytes: json.length, doc: JSON.parse(json), thumb: null
+      bytes: json.length, doc: JSON.parse(json), thumb: null, by: WRITER
     };
     var keep = opts.thumb ? Promise.resolve(opts.thumb) : thumbOf(id);
     return keep.then(function (thumb) {
       if (removed[id]) return null;
       rec.thumb = thumb || null;
       /* The design first. Its card after: if that write fails the design is still saved, and its card is made again. */
-      return put('projects', rec).then(function () {
+      return put('projects', rec, opts.revive || opts.over ? null : saveOver).then(function (r) {
+        if (r === 'clash') { var err = new Error('This design was also changed in another tab.'); err.clash = true; throw err; }
+        seenAt[id] = rec.updatedAt;
+        tell('saved', id);
         if (removed[id]) return rec;
         delete pending.cards[id];   /* a card still waiting to be written is older than this one */
         return put('cards', cardOf(rec, rec.thumb)).catch(function (err) { try { console.warn('Design card not written', err); } catch (e) {} }).then(function () { return rec; });
@@ -550,7 +584,7 @@
       changed(opts.created ? 'created' : 'saved', id);
       keepHeld();
       return rec;
-    }, function (err) { notKept(err); throw err; });
+    }, function (err) { if (!err || !err.clash) notKept(err); throw err; });
   }
   /* Every design as a small card, newest first. Reads the cards store only: no design and no photo is opened. */
   function list() {
@@ -590,6 +624,7 @@
   function open(id) {
     return get('projects', id).then(function (rec) {
       if (!rec) { var err = new Error('That design is no longer on this device.'); err.gone = true; throw err; }
+      seenAt[id] = rec.updatedAt;
       log('opened', id);
       touchAssets(assetIds(rec.doc));
       heal(rec);
@@ -879,6 +914,35 @@
     keepOverride = Math.max(1, Math.min(200, v));
     return keepOverride;
   }
+  /* Hide for good: every version of a design goes, one still on its way to the store too, and so do the named photos unless
+     another design, a version of one or the brand kit uses them. What the design itself uses is read from the store, so the
+     design is saved first. Resolves with the ids of the photos that stay because something else uses them. */
+  var forgot = {};
+  function forget(id, assetsGone) {
+    forgot[id] = now();
+    Object.keys(pending.vcards).forEach(function (k) { if (pending.vcards[k].projectId === id) delete pending.vcards[k]; });
+    var drop = function (t) {
+      [].forEach.call(t.objectStoreNames || [], function (n) {
+        var s = t.objectStore(n);
+        s.index('projectId').getAllKeys(id).onsuccess = function (e) { (e.target.result || []).forEach(function (k) { s.delete(k); }); };
+      });
+    };
+    var one = function (n) { return txn(n, 'readwrite', function (t) { drop({ objectStoreNames: [n], objectStore: function (x) { return t.objectStore(x); } }); }); };
+    return one('versions').then(function () { return one('vcards').catch(function () {}); }).then(function () {
+      if (!assetsGone || !assetsGone.length) return [];
+      return Promise.all([all('projects'), all('versions'), brandKit()]).then(function (r) {
+        var used = {};
+        r[0].concat(r[1]).forEach(function (p) { assetIds(p.doc).forEach(function (a) { used[a] = 1; }); });
+        r[2].logos.forEach(function (a) { used[a] = 1; });
+        var go = assetsGone.filter(function (a) { return !used[a]; });
+        go.forEach(function (a) { delete held[a]; });
+        return (go.length ? dropAll('assets', go) : Promise.resolve()).then(function () {
+          if (go.length) photosTold({ removed: go.length });
+          return assetsGone.filter(function (a) { return used[a]; });
+        });
+      });
+    }).then(function (kept) { changed('version', id); return kept; });
+  }
   function snapshot(id, label, opts) {
     opts = opts || {};
     if (removed[id]) return Promise.resolve(null);
@@ -897,6 +961,7 @@
       vc.thumb = rec.thumb || null;
       /* The version first, its card after (a version whose card is missing gets one, without a picture, from the list). */
       return put('versions', v).then(function () {
+        if (forgot[id] >= v.at) return dropAll('versions', [v.id]);   /* made before Hide for good, written after it */
         return removed[id] ? null : put('vcards', vc).catch(function () {});
       }).then(function () {
         log(label ? 'checkpoint' : 'autosaved', id, label ? { label: v.label } : null);
@@ -940,7 +1005,7 @@
       if (!v || v.projectId !== id) throw new Error('That version is gone.');
       var doc = clone(v.doc);
       doc.id = id;
-      return save(doc, { thumb: v.thumb }).then(function () {
+      return save(doc, { thumb: v.thumb, over: true }).then(function () {
         log('restored', id, { version: versionId, at: v.at });
         return doc;
       });
@@ -1299,7 +1364,7 @@
     if (fxh) l.fxHidden = fxh;
     /* Expert fields (fx, layerMask, transform, retouch, maps, raw): the same shape check LE.Scene applies; LE.fx validates entries before they run. */
     if (LE.Scene && LE.Scene.expertOf) LE.Scene.expertOf(src, l);
-    if (LE.Scene && LE.Scene.bindOf) LE.Scene.bindOf(src, l);   /* template fields: bind, overflow, minSize (docs/VARIABLES.md) */
+    if (LE.Scene && LE.Scene.bindOf) LE.Scene.bindOf(src, l);   /* template fields: bind, overflow, minSize, maxSize (docs/VARIABLES.md) */
     return l;
   }
   /* Photo background framing and look (see le-objects.js "Photo backgrounds"); only fields that are present are kept. */
@@ -1454,7 +1519,10 @@
       anchor: m.anchor ? sanitizeDoc(m.anchor, errors) : null
     };
     if (m.originalSize) out.originalSize = { w: clamp(Math.round(num(m.originalSize.w, 1080)), 1, 20000), h: clamp(Math.round(num(m.originalSize.h, 1080)), 1, 20000) };
+    if (m.download && /^(png|jpeg|webp|pdf)$/.test(m.download.format)) out.download = { format: m.download.format };   /* the file type picked for this design */
     if (Array.isArray(m.docColors)) out.docColors = m.docColors.slice(0, 24).map(safeColor).filter(Boolean);
+    var cropped = sideMap(m.cropped, function (v) { return Array.isArray(v) && v.length === 4 ? v.map(function (n) { return clamp(Math.round(num(n, 0)), 0, 10000); }) : null; });   /* the crops a person made */
+    if (cropped) out.cropped = cropped;
     var icons = sideMap(m.icons, function (v) {
       var o = { style: str(v.style, 40), name: nameStr(v.name, 80), palette: str(v.palette, 60), color: safeColor(v.color) || null };
       if (Array.isArray(v.colors)) o.colors = v.colors.slice(0, 12).map(safeColor).filter(Boolean);
@@ -1732,12 +1800,12 @@
   LE.project = {
     gate: gate, SCHEMA: SCHEMA, VERSION: VERSION, LIMITS: LIMITS,
     create: create, blankPage: blankPage, hash: hash, fingerprint: fingerprint, assetIds: assetIds,
-    list: list, search: search, card: cardById, setThumb: setThumb, knownCount: knownCount, open: open, save: save, rename: rename, duplicate: duplicate, remove: remove,
+    list: list, search: search, card: cardById, setThumb: setThumb, knownCount: knownCount, open: open, save: save, newer: newer, tell: tell, rename: rename, duplicate: duplicate, remove: remove,
     DB_NAME: DB_NAME, CARDS_DB: CARDS_DB, upgrade: upgrade, migrate: migrate,
     /* For the storage manager (le-pwa-more.js): every card of a store ('cards' or 'vcards'), and dropping some. */
     cardRows: function (store) { return CARD_STORES[store] ? all(store) : Promise.reject(new Error('Not a card store.')); },
     dropCards: function (store, keys) { return CARD_STORES[store] && keys.length ? dropAll(store, keys) : Promise.resolve(); },
-    snapshot: snapshot, versions: versions, versionList: versionList, version: version, keepCount: keepCount, setKeepCount: setKeepCount, restore: restore, ledger: ledger, log: log, usage: usage, gc: gc, brandKit: brandKit, saveBrandKit: saveBrandKit,
+    snapshot: snapshot, forget: forget, versions: versions, versionList: versionList, version: version, keepCount: keepCount, setKeepCount: setKeepCount, restore: restore, ledger: ledger, log: log, usage: usage, gc: gc, brandKit: brandKit, saveBrandKit: saveBrandKit,
     putAsset: putAsset, getAsset: getAsset, assetRecord: assetRecord, assets: assets,
     /* 'device' normally; 'memory' when the browser keeps nothing (work lives until the tab closes). */
     storage: function () { return memAll ? 'memory' : 'device'; },

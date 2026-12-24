@@ -29,7 +29,7 @@
 
   /* ---------- Context ---------- */
   function dropAll() {
-    S.programs = {}; S.vs = null; S.free = {}; S.bytes = 0; S.uploads = []; S.luts = {}; S.lutCount = 0; S.cache = {}; S.cacheBytes = 0; S.white = null; S.gl = null;
+    S.programs = {}; S.early = null; S.vs = null; S.free = {}; S.bytes = 0; S.uploads = []; S.luts = {}; S.lutCount = 0; S.cache = {}; S.cacheBytes = 0; S.white = null; S.gl = null;
   }
   function emit(what) { S.listeners.slice().forEach(function (fn) { try { fn(what); } catch (e) { /* host listener */ } }); }
   function init() {
@@ -275,7 +275,7 @@
   function program(body, label) {
     var p = S.programs[body];
     if (p) return p;
-    var gl = S.gl;
+    var gl = S.gl, early = S.early && S.early[body];
     function sh(type, text) {
       var s = gl.createShader(type);
       gl.shaderSource(s, text); gl.compileShader(s);
@@ -287,10 +287,16 @@
       return s;
     }
     if (!S.vs) S.vs = sh(gl.VERTEX_SHADER, VERT);
-    var fs = sh(gl.FRAGMENT_SHADER, HEADER + body + MAIN);
-    var prog = gl.createProgram();
-    gl.attachShader(prog, S.vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-    gl.deleteShader(fs);
+    var fs, prog;
+    if (early) { prog = early.prog; delete S.early[body]; }   /* started by FX.warm */
+    else {
+      fs = S.warming ? gl.createShader(gl.FRAGMENT_SHADER) : sh(gl.FRAGMENT_SHADER, HEADER + body + MAIN);
+      if (S.warming) { gl.shaderSource(fs, HEADER + body + MAIN); gl.compileShader(fs); }
+      prog = gl.createProgram();
+      gl.attachShader(prog, S.vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+      gl.deleteShader(fs);
+      if (S.warming) { (S.early = S.early || {})[body] = { prog: prog, label: label }; return null; }   /* asking for its state now would wait for it */
+    }
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { var l2 = String(gl.getProgramInfoLog(prog) || ''); gl.deleteProgram(prog); throw new Error('LE.fx shader "' + (label || '?') + '" link: ' + l2); }
     var u = {}, n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
     for (var i = 0; i < n; i++) {
@@ -313,6 +319,7 @@
   }
   /* One full-screen pass. target: a pool texture, or null for the output canvas (opt.vw × opt.vh at its top-left). */
   function draw(body, target, values, opt) {
+    if (S.warming) { if (!S.programs[body] && !(S.early && S.early[body])) program(body, opt && opt.label); return; }
     var gl = S.gl, p = program(body, opt && opt.label), u = p.u, unit = 0, name;
     gl.useProgram(p.prog);
     if (target) { fbo(target); gl.viewport(0, 0, target.w, target.h); }
@@ -441,6 +448,7 @@
   RP.free = function (hd) {
     if (!hd || hd.borrowed || hd.cached || hd.hold || hd === this.cur || hd === this.alpha) return;
     if (hd.memo) { hd.users = Math.max(0, (hd.users || 0) - 1); return; }   /* shared (see RP.share): freed when it leaves the memo */
+    if (hd.users > 1) { hd.users--; return; }   /* left the memo while two places still read it: the last one frees it */
     for (var mi = this.memo ? this.memo.length - 1 : -1; mi >= 0; mi--) if (this.memo[mi] && this.memo[mi].src === hd) { this.unshare(mi); mi = this.memo.length; }
     var i = this.temps.indexOf(hd);
     if (i >= 0) this.temps.splice(i, 1);
@@ -698,25 +706,27 @@
   }
   /* g.map(kind): a map of the layer as a handle over the working rectangle, at full precision, computed once per run.
      depth: r = the stored depth (near 1), edge-extended. subject: r = the cut-out. face ({ part }): r = that area.
-     segments: r person, g hair, b skin, a clothes. `missing` is true on the handle when the layer has no such map; it is then
+     segments: r person, g hair, b skin, a clothes. areas ({ set: 'a' | 'b' | 'c' }): a = person, sky, plants; b = ground, water,
+     building; c = mountain, lamp, object; d, e = up to six figures, one to a channel; edge-extended (LE.maps.pack.areas); 0 when missing. `missing` is true on the handle when the layer has no such map; it is then
      a constant (depth 0, the others 1) and no warning is raised. */
   var MAP_BODY = {
     depth: 'vec4 fx(){ vec2 w = clamp(warpUV(), 0.0, 1.0); float d = texture(u_map, u_crop.xy + w * u_crop.zw).r; return vec4(d, d, d, 1.0); }',
     subject: 'vec4 fx(){ float v = texture(u_map, srcUV()).a * in01(warpUV()); return vec4(v, v, v, 1.0); }',
     face: 'vec4 fx(){ float v = texture(u_map, srcUV()).a * in01(warpUV()); return vec4(v, v, v, 1.0); }',
+    areas: 'vec4 fx(){ vec2 w = clamp(warpUV(), 0.0, 1.0); return vec4(texture(u_map, u_crop.xy + w * u_crop.zw).rgb, 1.0); }',
     segments: 'uniform sampler2D u_map2; uniform float u_has2;\nvec4 fx(){ vec2 u = srcUV(); float k = in01(warpUV()); vec3 m = texture(u_map, u).rgb; return vec4(m * k, (u_has2 > 0.5 ? texture(u_map2, u).r : 0.0) * k); }'
   };
   /* An env whose working rectangle is the whole layer box at w × h: there v_uv and boxUV() are the same thing. */
   function wholeEnv(env, w, h) {
     var e = {};
     Object.keys(env).forEach(function (q) { e[q] = env[q]; });
-    e.rw = w; e.rh = h; e.sx = w / env.box[0]; e.sy = h / env.box[1]; e.dm = [env.box[0] / w, 0, 0, env.box[1] / h]; e.dt = [0, 0]; e.abs = [0, 0]; e.img = [0, 0, 1, 1];
+    e.rw = w; e.rh = h; e.sx = w / env.box[0]; e.sy = h / env.box[1]; e.dm = [env.box[0] / w, 0, 0, env.box[1] / h]; e.dt = [0, 0]; e.abs = [0, 0]; e.img = [0, 0, 1, 1]; e.far = w + 'x' + h;
     return e;
   }
   RP.mapHandle = function (kind, o) {
     if (!Object.prototype.hasOwnProperty.call(MAP_BODY, kind)) return null;
     o = o || {};
-    var env = this.env, layer = env.layer || {}, part = kind === 'face' ? String(o.part || 'skin').replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }) : '';
+    var env = this.env, layer = env.layer || {}, part = kind === 'face' ? String(o.part || 'skin').replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }) : kind === 'areas' ? (/^[b-e]$/.test(o.set || '') ? o.set : 'a') : '';
     /* o.whole: the map over the whole layer box (sample it with boxUV()), reduced to o.maxSide (default 512) and the same for
        every tile, for effects that follow the map further than a tile reaches. */
     var whole = null;
@@ -724,7 +734,7 @@
       var side = Math.max(16, Math.min(2048, o.maxSide || 512)), wk = side / Math.max(1, env.box[0], env.box[1]);
       whole = wholeEnv(env, Math.max(1, Math.round(env.box[0] * wk)), Math.max(1, Math.round(env.box[1] * wk)));
     }
-    var key = kind + ':' + part + (whole ? '|whole' + whole.rw + 'x' + whole.rh : ''), hit = this.shared('map', this, key);
+    var key = kind + ':' + part + (whole ? '|whole' + whole.rw + 'x' + whole.rh : env.far ? '|far' + env.far : ''), hit = this.shared('map', this, key);
     if (hit) { hit.users = (hit.users || 0) + 1; return hit; }
     if (whole) this.env = whole;
     try { return this.mapMake(kind, part, key, env, layer); } finally { this.env = env; }
@@ -732,9 +742,10 @@
   RP.mapMake = function (kind, part, key, env, layer) {
     var map = null, map2 = null, sg = layer.maps && layer.maps.segments;
     if (kind === 'segments') { map = sg && sg.asset && env.assets ? env.assets(sg.asset) : null; map2 = map && sg.clothes && sg.clothes.asset ? env.assets(sg.clothes.asset) : null; }
+    else if (kind === 'areas') { var ar = layer.maps && layer.maps.areas, ad = ar && (part === 'a' ? ar.asset : ar[part] && ar[part].asset); map = ad && env.assets ? env.assets(ad) : null; }
     else map = this.mapFor({ kind: kind, part: part });
     var out = this.handle(1, 'display', S.caps.float ? 'f16' : '8');
-    if (!map) { this.pass('uniform float u_v; vec4 fx(){ return vec4(u_v); }', { u_v: kind === 'depth' ? 0 : 1 }, out, 'map:none'); out.missing = true; }
+    if (!map) { this.pass('uniform float u_v; vec4 fx(){ return vec4(u_v); }', { u_v: kind === 'depth' || kind === 'areas' ? 0 : 1 }, out, 'map:none'); out.missing = true; }
     else this.pass(MASK_HEAD.replace('DISP(c)', 'c') + MAP_BODY[kind], { u_map: { t: upload(map) }, u_map2: map2 ? { t: upload(map2) } : null, u_has2: map2 ? 1 : 0, u_hinv: env.hinv || [1, 0, 0, 0, 1, 0, 0, 0, 1], u_crop: env.crop || [0, 0, 1, 1], m_p: new Float32Array(8) }, out, 'map:' + kind);
     out.users = 1;
     if (this.env !== env) out.whole = true;
@@ -830,6 +841,13 @@
          opts: { maxSide (default 512) } or { scale }. Returns a handle (8-bit, display-referred, premultiplied) to sample with
          boxUV(), or null for float sources. In the silhouette stage it is the layer as it enters that stage, alpha included. */
       whole: function (opts) { return env.whole ? env.whole(entry, opts || {}) : null; },
+      /* The photo as a place, worked out from its scene and depth maps (FX.sceneGeometry, le-fx-lighting.js): horizon, camera, depth
+         scale and where each figure stands. Null without the maps. */
+      sceneGeometry: function () {
+        var l = env.layer || {}, ar = l.maps && l.maps.areas, dp = l.maps && l.maps.depth, get = function (a) { return a && a.asset && env.assets ? env.assets(a.asset) : null; };
+        if (!ar || !dp || !FX.sceneGeometry) return null;
+        return FX.sceneGeometry({ a: get(ar), b: get(ar.b), d: get(ar.d), e: get(ar.e), depth: get(dp) }, env.crop || [0, 0, 1, 1], [env.box[0], env.box[1]]);
+      },
       /* g.far({ maxSide: 512 }, function (w) { … return handle; }): builds passes over the whole layer box instead of the
          working rectangle. w is a builder like g (w.pass, w.blur, w.downsample, w.scale, w.width …) whose target is the box
          reduced to maxSide and whose w.source is g.whole() at that size, in the effect's space. What it returns is the same
@@ -911,6 +929,7 @@
     return h;
   };
   var MIX = 'uniform sampler2D u_base, u_mask; uniform float u_amt, u_useMask;\nvec4 fx(){ vec4 a = texture(u_base, v_uv), r = texture(u_src, v_uv); float t = u_amt * (u_useMask > 0.5 ? texture(u_mask, v_uv).r : 1.0); BLEND return mix(a, r, t); }';
+  function plainEntry(en) { return !(en.amount < 1) && (!en.blend || en.blend === 'normal') && !en.mask; }
   /* Runs entries [from, to) of a resolved stack. Returns nothing; the result is run.cur plus whatever is still pending. */
   RP.entries = function (list, cacheKey) {
     var self = this, env = this.env, key = cacheKey || null, start = 0, i;
@@ -928,7 +947,12 @@
       var en = list[i], def = en.def;
       var p = env.draft && def.draft ? (def.draft(en.p) || en.p) : en.p;
       var g = builder(this, en);
-      var result = def.passes(g, p);
+      /* def.fuse(g, [p…]): a run of plain entries of one effect (full amount, normal blend, no mask) drawn together, so a
+         geometry stack resamples the picture once (Shape warp). The stage cache keys the run's output to its last entry. */
+      var run1 = [p];
+      if (def.fuse && plainEntry(en)) while (i + run1.length < list.length && list[i + run1.length].def === def && plainEntry(list[i + run1.length])) { var nx = list[i + run1.length]; run1.push(env.draft && def.draft ? (def.draft(nx.p) || nx.p) : nx.p); }
+      var result = run1.length > 1 ? def.fuse(g, run1) : def.passes(g, p);
+      i += run1.length - 1;
       if (g._ops.length) {
         if (result) throw new Error('LE.fx: "' + def.id + '" mixes g.color with passes; an effect does one or the other.');
         var mh = en.mask ? this.maskFor(en.mask) : null;
@@ -1271,7 +1295,8 @@
           }
         } else {
           run.flush('display', { uvr: t.uvr, w: t.cw, h: t.ch, p3: p3 });
-          if (p3) {
+          if (S.warming) { /* nothing was drawn, and reading back would wait for the programs */ }
+          else if (p3) {
             var pb = new Uint8Array(t.cw * t.ch * 4), pid = octx.createImageData(t.cw, t.ch), pd = pid.data, py, pi, pa, row = t.cw * 4;
             gl.readPixels(0, S.canvas.height - t.ch, t.cw, t.ch, gl.RGBA, gl.UNSIGNED_BYTE, pb);
             for (py = 0; py < t.ch; py++) pd.set(pb.subarray((t.ch - 1 - py) * row, (t.ch - py) * row), py * row);
@@ -1381,6 +1406,7 @@
       var small;
       if (isData(source)) small = dataCanvas(source, Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k)));
       else { small = makeCanvas(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))); small.getContext('2d').drawImage(source, 0, 0, small.width, small.height); }
+      if (S.warming) return (memo[idx] = FX._stats(source, {}));   /* any numbers do: only the programs matter */
       var before = list.slice(0, idx).map(function (e) { return { id: e.id, type: e.type, p: e.p, amount: e.amount, blend: e.blend, mask: e.mask }; });
       var img = before.length ? renderImage({ source: small, box: job.box, fx: before, assets: job.assets, layer: job.layer, nested: true }) : small;
       return (memo[idx] = FX._stats(img, {}));
@@ -1423,6 +1449,29 @@
         assets: opts.assets || null, layer: opts.layer || null, preview: !!opts.preview, key: opts.key || null, colorSpace: opts.colorSpace, pad: opts.pad || 0
       });
     } finally { S.cfg.tile = keep; }
+  };
+
+  /* Gets the programs a stack needs ready ahead of time: the browser builds them beside the page, so the first real picture
+     does not freeze it. source: a small picture that is used for nothing else. Resolves with the number started; 0 where the
+     browser cannot build beside the page (nothing is started then, and the first picture builds them as before). */
+  FX.warm = function (source, opts) {
+    var gl = init(), ext = gl && gl.getExtension('KHR_parallel_shader_compile');
+    if (!ext) return Promise.resolve(0);
+    S.warming = true;
+    try { FX.apply(source, opts); } catch (e) { /* what was started still counts */ } finally { S.warming = false; }
+    var mine = Object.keys(S.early || {}), n = mine.length;
+    return new Promise(function (done) {
+      (function look() {
+        if (S.gl !== gl || S.lost) return done(n);
+        /* One finished program each time: reading its inputs is short, all of them together is not. */
+        var at = -1;
+        mine = mine.filter(function (b) { return S.early && S.early[b]; });
+        mine.some(function (b, i) { if (gl.getProgramParameter(S.early[b].prog, ext.COMPLETION_STATUS_KHR)) at = i; return at >= 0; });
+        if (at >= 0) { try { program(mine[at], S.early[mine[at]].label); } catch (e) { /* the picture that needs it reports it */ } }
+        if (!mine.length) return done(n);
+        setTimeout(look, at >= 0 ? 4 : 40);
+      })();
+    });
   };
 
   /* The seam in LE.Scene._processImage: the layer's processed bitmap when it carries expert data. */
@@ -1851,6 +1900,7 @@
     if (layer.cutout && layer.cutout.asset) ids.push(layer.cutout.asset);
     var mp = layer.maps || {};
     ['depth', 'normals'].forEach(function (k) { if (mp[k] && mp[k].asset) ids.push(mp[k].asset); });
+    if (mp.areas) [mp.areas, mp.areas.b, mp.areas.c, mp.areas.d, mp.areas.e].forEach(function (a) { if (a && a.asset) ids.push(a.asset); });
     if (mp.face && mp.face.parts && mp.face.parts.asset) ids.push(mp.face.parts.asset);
     return ids;
   };
@@ -1858,7 +1908,7 @@
   FX.prepare = function (scene) {
     var jobs = [];
     (scene._doc.layers || []).forEach(function (l) {
-      if (!FX._stats && FX.needsStats(l.fx)) jobs.push(FX.needs(l.fx).catch(function () { return null; }));
+      if (FX.needsCode(l.fx).length) jobs.push(FX.needs(l.fx).catch(function () { return null; }));
       FX.assetsOf(l).forEach(function (id) { var rec = scene._assets[id]; if (rec && rec.ready) jobs.push(Promise.resolve(rec.ready).catch(function () { return null; })); });
       /* Data assets (LUT text): from the scene when it holds the blob, else from the project store. */
       (Array.isArray(l.fx) ? l.fx : []).forEach(function (e) {

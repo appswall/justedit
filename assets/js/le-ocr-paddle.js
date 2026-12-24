@@ -1208,7 +1208,13 @@
   }
 
   /* ---------- worker client ---------- */
-  var worker = null, wReady = null, wEp = null, seq = 0, pending = {}, sessions = {}, dicts = {}, idleT = null, IDLE_MS = 60000;
+  var worker = null, wReady = null, wEp = null, seq = 0, pending = {}, sessions = {}, dicts = {}, idleT = null;
+  function keepMs() {   /* how long a model stays loaded after its last use: le-model-fetch.js keepMs (3 s on a phone, 60 s elsewhere) */
+    if (global.LE && LE.modelFetch && LE.modelFetch.keepMs) return LE.modelFetch.keepMs();
+    if (typeof global.LE_MODEL_KEEP_MS === 'number') return global.LE_MODEL_KEEP_MS;
+    var m = navigator.deviceMemory, u = navigator.userAgent || '', ios = /iPad|iPhone|iPod/.test(u) || (/Macintosh/.test(u) && (navigator.maxTouchPoints || 0) > 1);
+    return (m ? m <= 6 : ios) ? 3000 : 60000;
+  }
   function call(type, payload, transfer) {
     return new Promise(function (resolve, reject) {
       if (!worker) return reject(coded('The text reader stopped.', 'engine'));
@@ -1224,7 +1230,7 @@
     worker = null; wReady = null; wEp = null; sessions = {};
     Object.keys(pending).forEach(function (k) { pending[k].reject(err || abortErr()); delete pending[k]; });
   }
-  function idle() { if (idleT) clearTimeout(idleT); idleT = setTimeout(function () { idleT = null; if (!Object.keys(pending).length) kill(); }, IDLE_MS); }
+  function idle() { if (idleT) clearTimeout(idleT); idleT = setTimeout(function () { idleT = null; if (!Object.keys(pending).length) kill(); }, keepMs()); }
   function startWorker(ep) {
     if (worker && wEp === ep) return wReady;
     if (worker) kill();

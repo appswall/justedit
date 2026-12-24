@@ -15,6 +15,7 @@
 (function () {
   'use strict';
   try { importScripts('le-ai-engine.js'); } catch (e) { /* the engine then comes from its full file */ }
+  try { importScripts('le-ai-lean.js'); } catch (e) { /* the model then starts the plain way */ }
   importScripts('le-inpaint-core.js');
   var C = self.LEInpaintCore, SIDE = 512;
   var ort = null, session = null, kind = 'migan', ep = 'wasm';
@@ -44,8 +45,11 @@
     var opts = { executionProviders: [ep], graphOptimizationLevel: 'all', logSeverityLevel: 3 };
     if (kind === 'lama') opts.freeDimensionOverrides = { batch: 1, batch_size: 1 };
     if (self.LEAiEngine) await self.LEAiEngine.ready(ort.env.wasm.wasmPaths.wasm);
-    session = await ort.InferenceSession.create(new Uint8Array(m.bytes), opts);
-    return { ep: ep, threads: ort.env.wasm.numThreads, ms: performance.now() - t0, inputs: session.inputNames, outputs: session.outputNames };
+    /* le-ai-lean.js: the weights are read from this buffer where they are, not copied (518 MB became 83 MB for Best) */
+    var bytes = m.bytes; m.bytes = null;
+    session = self.LEAiLean ? await self.LEAiLean.create(ort, bytes, opts) : await ort.InferenceSession.create(new Uint8Array(bytes), opts);
+    bytes = null;
+    return { ep: ep, threads: ort.env.wasm.numThreads, ms: performance.now() - t0, inputs: session.inputNames, outputs: session.outputNames, lean: self.LEAiLean ? self.LEAiLean.last : null };
   }
 
   /* rgb: Float32 RGB 0..255 (SIDE x SIDE), hole: Uint8 (255 = fill). Returns Float32 RGB 0..255. */

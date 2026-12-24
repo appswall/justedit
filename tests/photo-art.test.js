@@ -781,6 +781,7 @@ cases['studio: ?tool=sketch, ?tool=painting and ?tool=cartoon open the panel on 
 
 cases['studio: on a phone the panel is a bottom drawer, its buttons are reachable and Use this works'] = async ({ browser, base, h }) => {
   const { page, layer } = await studioWith(browser, base, h, 'phone');
+  await page.waitForFunction(() => !document.getElementById('sx-panel').classList.contains('le-moving'), null, { timeout: 5000 });   /* the drawer is still sliding up when the pictures are quick */
   const r = await page.evaluate(() => {
     const p = document.getElementById('sx-panel'), pr = p.getBoundingClientRect(), box = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
     return { cls: p.className, pr: { t: pr.top, b: pr.bottom, w: pr.width }, vw: innerWidth, vh: innerHeight, use: box('.sart-use'), dl: box('.sart-dl'), cv: box('.sart canvas'), tabs: box('.art-tabs'), sheet: LEStudio.S.sheet };

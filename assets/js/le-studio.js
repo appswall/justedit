@@ -65,6 +65,7 @@
     flip: '<path d="M12 3v18"/><path d="M8.5 7.5L3.5 12l5 4.5zM15.5 7.5l5 4.5-5 4.5z"/>',
     flipV: '<path d="M3 12h18"/><path d="M7.5 8.5L12 3.5l4.5 5zM7.5 15.5l4.5 5 4.5-5z"/>',
     rotate: '<path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1L20.5 8"/><path d="M20.5 3.5V8H16"/>',
+    rotateL: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8"/><path d="M3.5 3.5V8H8"/>',
     opacity: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 7h5.6M12 11h8.4M12 15h7.7M12 19h3.5"/>',
     position: '<rect x="3.5" y="3.5" width="11" height="11" rx="2.5"/><path d="M9.5 20.5h9a2 2 0 0 0 2-2v-9"/>',
     group: '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 3"/><rect x="7" y="7" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/>',
@@ -90,6 +91,8 @@
     right: '<path d="M9.5 6l6 6-6 6"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    fitw: '<path d="M4 5v14M20 5v14M7.5 12h9M10 9.5 7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/>',
+    fith: '<path d="M5 4h14M5 20h14M12 7.5v9M9.5 10 12 7.5l2.5 2.5M9.5 14l2.5 2.5 2.5-2.5"/>',
     fit: '<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>',
     gauge: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.2"/>',
     moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',
@@ -171,6 +174,11 @@
   function mq(q) { return window.matchMedia ? window.matchMedia(q).matches : false; }
   function isPhone() { return mq('(max-width: 767px)'); }
   function isTablet() { return mq('(min-width: 768px) and (max-width: 1023px)'); }
+  /* A phone on its side, or a laptop at 200 % zoom: short and wide, so the panel is a column beside the canvas, not a sheet
+     over it (studio.css "The panel beside the canvas" has the same query). Not on the start screen (no canvas to keep) and
+     not in Expert (expert.css has its own). From 480 px: an upright phone does not turn into one when its keyboard opens. */
+  var SIDE_MQ = '(min-width: 480px) and (max-width: 767px) and (max-height: 540px) and (orientation: landscape)';
+  function sideSheet() { return mq(SIDE_MQ) && !root.classList.contains('is-start') && !xpOn(); }
   function reduced() { return mq('(prefers-reduced-motion: reduce)'); }
   /* Info tips: the small "i" beside options (le-panelux.js). On unless the person turns them off (app menu or Settings).
      One attribute on <html> (data-le-tips="off") hides every "i" by CSS, so panels drawn later follow on their own.
@@ -286,11 +294,12 @@
     tool: 'select', editing: false, dirty: false, silent: false, preview: null, pointer: false, autoFit: true, fitting: false,
     gesture: 0, known: {}, draw: lsGet('le-studio-draw', { mode: 'pen', color: '#17131F', width: 6, smoothing: 0.55 }),
     exportOpts: lsGet('le-studio-export', { format: 'png', quality: 0.92, scale: 1, transparent: false, pages: 'current' }),
-    recentColors: lsGet('le-studio-colors', []), layerCount: 0, tbOverflow: [], railHidden: [], lastSnap: 0, saveTimer: 0, thumbs: {}, thumbKept: {}, pageThumbs: {}, chain: false, sheet: 'half', canUndo: false, canRedo: false
+    recentColors: lsGet('le-studio-colors', []), layerCount: 0, tbOverflow: [], lastSnap: 0, saveTimer: 0, thumbs: {}, thumbKept: {}, pageThumbs: {}, chain: false, sheet: 'half', canUndo: false, canRedo: false
   };
 
   var scene = new LE.Scene({ el: E.sceneEl, width: 1080, height: 1080, background: { type: 'color', color: '#ffffff' } });
   scene.baseResolver = function () { return S.baseId || null; };
+  scene.fitHost = function () { fit(); };
   /* A cut-out photo on the plain page downloads see-through (le-studio-export.js, cutoutPage). The canvas shows the
      white page with a line that says so and offers a background (le-studio-lazy.js, the cut-out bar). The checkerboard
      is for a page that is itself see-through ("Keep see-through" there sets the page colour to transparent, which is
@@ -320,10 +329,27 @@
   }
   function firstImage() { var ls = scene.layers(); for (var i = ls.length - 1; i >= 0; i--) if (ls[i].type === 'image') return ls[i]; return null; }
   function gesture() { return 'g' + (++S.gesture); }
+  /* The pieces that carry a page photo's background on to the edges (made by le-resize.js, which uses the same names):
+     the same picture, mirrored. */
+  var SIDE = /^Background (left|right|above|below)$/;
+  function sidesOf(layers, l) {
+    return l && l.type === 'image' && l.src && !SIDE.test(l.name || '') ? layers.filter(function (q) { return q !== l && q.type === 'image' && q.src === l.src && (q.flipX || q.flipY) && SIDE.test(q.name || ''); }) : [];
+  }
   function patch(ids, p, key) {
     if (!ids) return;
     if (typeof ids === 'string') ids = [ids];
     var opts = key ? { coalesce: key } : null;
+    var old = p && p.src && ids.length === 1 && L(ids[0]), sides = old && old.src !== p.src ? sidesOf(scene.layers(), old) : [], m = sides.length && S.mem[p.src];
+    if (sides.length && !p.crop) {   /* the same photo, worked on: the pieces beside it follow */
+      batch(function () { [old].concat(sides).forEach(function (l) { scene.update(l.id, l === old ? p : { src: p.src }); }); });
+      return;
+    }
+    if (m && m.canvas) {   /* a new photo in a page whose background was carried on beside the old one: it covers the page */
+      var W = doc().width, H = doc().height, cw = m.canvas.width, ch = m.canvas.height;
+      var fit = LE.resize ? LE.resize.recrop(null, cw, ch, W, H, LE.resize.look(m.canvas)) : coverCrop(cw, ch, null, W, H, null);
+      batch(function () { scene.update(old.id, Object.assign({}, p, { x: 0, y: 0, w: W, h: H, crop: fit })); scene.remove(sides.map(function (l) { return l.id; })); });
+      return;
+    }
     ids.forEach(function (id) { scene.update(id, p, opts); });
   }
   function batch(fn) {
@@ -347,6 +373,7 @@
     S.fitting = true;
     var el = E.sceneEl, cw = el.clientWidth, ch = el.clientHeight;
     var d = scene._doc || null;
+    if (d) LONG.size = d.width + 'x' + d.height;
     if (scene.setView && d && cw > 8 && ch > 8) {
       var pad = isPhone() ? 24 : Math.max(16, Math.min(48, cw * 0.04));
       var top = pad, bottom = pad;
@@ -363,12 +390,111 @@
       if (isPhone() && S.fitLeft > 0) left = Math.max(left, S.fitLeft);
       if (isPhone() && S.fitTop > 0) top = Math.max(top, S.fitTop);
       var aw = Math.max(8, cw - left - pad), ah = Math.max(8, ch - top - bottom);
-      var z = clamp(Math.min(aw / d.width, ah / d.height), 0.05, 8);
-      scene.setView(z, left + (aw - d.width * z) / 2, top + (ah - d.height * z) / 2);
+      var v = pageView(d, left, top, aw, ah);
+      LONG.start = v.start; LONG.cross = v.cross; LONG.zoom = v.zoom;
+      scene.setView(v.zoom, v.panX, v.panY);
     } else scene.fit();
     S.fitting = false;
     S.autoFit = true;
     if (E.chips) paintChips();
+    longPaint();
+  }
+  /* ---------- Long and wide pages ----------
+     A page more than three times as long as it is wide (an infographic), or as wide as it is high (a banner), is a thread
+     when all of it is in view. Such a page opens at Fit width (Fit height for a banner), from its start, and stays there
+     while panels come and go: scrolling along the page is part of that view (LONG.at, page units), not a zoom of the
+     person's own. "Whole page" is one tap away, and the choice is kept for the design. A banner that still shows well as
+     a whole on this screen (its short side LONG_THIN px or more) opens whole, with Fit height one tap away. */
+  var LONG_THIN = 240;
+  var LONG = { pick: null, thin: null, at: 0, zoom: 0, cross: 0, start: 0 };
+  function longPage(d) {
+    d = d || (S.project && scene._doc);
+    if (!d || !(d.width > 0) || !(d.height > 0)) return '';
+    return d.height > d.width * 3 ? 'width' : d.width > d.height * 3 ? 'height' : '';
+  }
+  /* The long view is the one to fit to (longOn), and it is on screen (longOn and S.autoFit). */
+  function longOn() {
+    var way = longPage(), d = scene._doc;
+    if (!way) return false;
+    if (LONG.pick && LONG.pick.id === S.project.id) return LONG.pick.on;
+    if (xpOn()) return false;   /* Expert opens the whole page, as it always did (it has no page map) */
+    /* decided once for a page, so a panel that opens does not change it (and a scroll along the page reads no layout) */
+    var key = d.width + 'x' + d.height;
+    if (LONG.thin && LONG.thin.key === key) return LONG.thin.on;
+    var w = E.sceneEl.clientWidth, hh = E.sceneEl.clientHeight;
+    if (root.classList.contains('is-start') || w < 80 || hh < 80) return true;   /* no canvas to judge by yet */
+    if (S.panel && !E.panel.hidden && !isPhone() && !isTablet()) w += E.panel.offsetWidth;   /* as wide as with no panel */
+    LONG.thin = { key: key, on: Math.min(d.width, d.height) * Math.min((w - 48) / d.width, (hh - 48) / d.height) < LONG_THIN };
+    return LONG.thin.on;
+  }
+  /* The page got another size without a fit: undo, redo, an agent or a maker that replaces the design. A fitted page is fitted
+     again; after the person's own zoom only the footer, the chips and the page map follow the new shape. */
+  function sizeSync() {
+    var d = scene._doc;
+    if (!d || !S.project || S.silent || S.preview || LONG.size === d.width + 'x' + d.height) return;
+    LONG.size = d.width + 'x' + d.height;
+    if (CM.moving) canvasStop();   /* the frame was on its way to where the old page went */
+    if (S.autoFit) { fit(); return; }
+    if (E.chips) paintChips();
+    longPaint();
+  }
+  function longPick(on) { if (longPage()) LONG.pick = { id: S.project.id, on: on }; }
+  /* Where the page goes in the free box (left, top, aw x ah): all of it, or for a long page its short side. */
+  function pageView(d, left, top, aw, ah) {
+    var lowest = scene.zoomMin ? scene.zoomMin() : 0.05;
+    var z = clamp(Math.min(aw / d.width, ah / d.height), lowest, 8), way = longOn() ? longPage(d) : '';
+    var tall = way === 'width';
+    if (way && !tall && isPhone()) ah = Math.max(8, ah - 20);   /* the page map lies under a banner, not on it */
+    if (way) z = clamp(Math.min(1, tall ? aw / d.width : ah / d.height), z, 8);
+    var len = tall ? d.height : d.width, room = tall ? ah : aw, start = tall ? top : left;
+    var x = left + (aw - d.width * z) / 2, y = top + (ah - d.height * z) / 2;
+    if (way && len * z > room) {
+      LONG.at = clamp(LONG.at, 0, len - room / z);
+      if (tall) y = top - LONG.at * z; else x = left - LONG.at * z;
+    }
+    return { zoom: z, panX: x, panY: y, start: start, cross: tall ? x : y };
+  }
+  /* The view moved: along the page only (a wheel, two fingers, the page map) and it is still the long view. */
+  function longScrolled(v) {
+    if (!S.autoFit || !longOn() || Math.abs(v.zoom - LONG.zoom) > 1e-4) return false;
+    var tall = longPage() === 'width';
+    if (Math.abs((tall ? v.panX : v.panY) - LONG.cross) > 24) return false;   /* moved sideways on purpose */
+    LONG.at = (LONG.start - (tall ? v.panY : v.panX)) / v.zoom;
+    return true;
+  }
+  /* The part of the page in view along its length, in page units. */
+  function longSpan(v) {
+    var tall = longPage() === 'width', room = tall ? scene._vh : scene._vw, len = tall ? scene._doc.height : scene._doc.width;
+    var a = -(tall ? v.panY : v.panX) / v.zoom;
+    return { tall: tall, len: len, room: room, from: a, to: a + room / v.zoom };
+  }
+  /* Goes to a place along the page (page units, the start of the view). */
+  function longGo(at) {
+    var v = scene.view(), s = longSpan(v), pad = LONG.start || 24;
+    at = clamp(at, -pad / v.zoom, Math.max(-pad / v.zoom, s.len - (s.room - 24) / v.zoom));
+    scene.setView(v.zoom, s.tall ? v.panX : -at * v.zoom, s.tall ? -at * v.zoom : v.panY);
+  }
+  /* A box of the page (page units) comes into view on a long page. True when the page moved. */
+  function longShow(b) {
+    if (!b || !S.autoFit || !longOn() || S.pointer) return false;
+    var s = longSpan(scene.view()), a = s.tall ? b.y : b.x, l = s.tall ? b.h : b.w;
+    if (a >= s.from && a + l <= s.to) return false;
+    if (a < s.to && a + l > s.from && l > (s.to - s.from) * 0.8) return false;   /* about as long as the view: it shows already */
+    longGo(a + l / 2 - (s.to - s.from) / 2);
+    return true;
+  }
+  function longPaint() {
+    var way = longPage();
+    if (E.foot && (E.foot.getAttribute('data-long') || '') !== way && E.foot.firstChild) renderFoot();
+    if (E.map) mapSync();
+  }
+  function longPress() {
+    var way = longPage(), on = way && S.autoFit;
+    [['fit', on && !longOn()], ['fitLong', on && longOn()]].forEach(function (p) {
+      var b = E.foot.querySelector('[data-cmd="' + p[0] + '"]');
+      if (!b) return;
+      if (way) { if (b.getAttribute('aria-pressed') !== String(!!p[1])) b.setAttribute('aria-pressed', String(!!p[1])); } else b.removeAttribute('aria-pressed');
+    });
   }
   function startCrop(id) {
     var layer = scene._find ? scene._find(id) : null;
@@ -407,7 +533,8 @@
     var vh = innerHeight;
     var lowest = vh;
     var phone = isPhone();
-    (phone ? [E.tabs, E.panel, E.tool, E.bar, E.strip] : [E.foot, E.bar, E.strip]).forEach(function (n) {
+    var side = phone && !!S.panel && sideSheet();   /* the panel is beside the canvas: the toast sits on the canvas, not above the panel */
+    (phone ? [E.tabs, side ? null : E.panel, E.tool, E.bar, E.strip, E.chips, xpOn() ? root.querySelector('.xp-tabs') : null] : [E.foot, E.bar, E.strip]).forEach(function (n) {
       /* the phone sheet is position: fixed (no offsetParent), so visibility is read from its boxes */
       if (!n || n.hidden || !n.getClientRects().length || getComputedStyle(n).visibility === 'hidden') return;
       var r = n.getBoundingClientRect();
@@ -420,8 +547,8 @@
     if (t.hidden) return;
     t.style.bottom = free + 'px';
     var sr = E.stage.getBoundingClientRect();
-    t.style.left = !phone && sr.width > 0 ? Math.round(sr.left + 12) + 'px' : '';
-    t.style.right = !phone && sr.width > 0 ? Math.round(innerWidth - sr.right + 12) + 'px' : '';
+    t.style.left = (!phone || side) && sr.width > 0 ? Math.round(sr.left + 12) + 'px' : '';
+    t.style.right = (!phone || side) && sr.width > 0 ? Math.round(innerWidth - sr.right + 12) + 'px' : '';
   }
   /* Inline confirmation (docs/UI-CRAFT.md rule 18): a minor "done" message (Downloaded, Saved, Copied, or opts.at) shows
      as a small pill next to the control the person just pressed, not in a corner toast. Toasts with an action (Undo) stay
@@ -476,7 +603,7 @@
     requestAnimationFrame(function () { if (t._n === turn) t.classList.add('is-on'); });
     if (opts.action) t.querySelector('button').onclick = function (e) { e.stopPropagation(); hideToast(); opts.action.fn(); };
     t.onclick = function (e) { if (!e.target.closest('button')) hideToast(); };
-    t._passing = !!opts.passing;
+    t._passing = !!opts.passing; t._at = Date.now();
     clearTimeout(t._t);
     t._t = setTimeout(hideToast, opts.ms || (opts.action ? 6500 : 2600));
   }
@@ -484,6 +611,9 @@
   /* A word about how the page opened ("Restored your last design") goes with the first press anywhere else: it stayed for its
      six seconds over whatever menu or dialog that press opened. */
   document.addEventListener('click', function (e) { var t = E.toast; if (t && t._passing && !t.hidden && !t.contains(e.target)) { t._passing = false; hideToast(); } }, true);
+  /* Undo or Redo: what the message says happened no longer holds ("Resized to 600 × 3600"), so it goes at once. (A message
+     that this very step put up stays.) */
+  function toastUndone() { var t = E.toast; if (t && !t.hidden && Date.now() - (t._at || 0) > 60) hideToast(); }
   function hideToast() { E.toast._n = (E.toast._n || 0) + 1; E.toast.classList.remove('is-on'); setTimeout(function () { if (!E.toast.classList.contains('is-on')) { E.toast.hidden = true; document.body.classList.remove('sx-toasting'); } }, 240); }
 
   /* Popovers: menus are keyboard menus (focus moves in, arrows move, Esc or Tab returns to the button that opened them). */
@@ -654,12 +784,30 @@
   /* An iPhone's keyboard covers the foot of the screen and changes nothing but visualViewport: the box that rises from the
      bottom edge (Rename, the colours) lay under it, its field with it. While the keyboard is up, dialogs and popover sheets
      end where it starts (studio.css html.sx-kb), and the field typed in is scrolled into what is left. */
+  var lowKb = function () {};   /* see below */
   (function () {
     var vv = window.visualViewport, de = document.documentElement, t = 0;
+    /* A phone on its side with the keyboard up has about 170 px left, a large one (844 x 390, the computer's layout) no more.
+       While words are typed there, on the canvas or in the panel, the header and the tab bar or the footer step aside
+       (studio.css, .is-low; Done stays in the text bar) and the words get the room. An iPhone says it by visualViewport,
+       Android by the window's own size; both come here at once, so the header is back in the frame the keyboard goes. */
+    lowKb = function () {
+      var f = document.activeElement, seen = Math.min(innerHeight, vv && (vv.scale || 1) < 1.05 ? vv.height : innerHeight);
+      var typing = seen < 260 && coarse() && !xpOn() && !root.classList.contains('is-start') &&
+        (!!scene._editing || !!(f && f.closest && f.closest('#sx-panel, #sx-tool') && (/^TEXTAREA$/.test(f.tagName) || (f.tagName === 'INPUT' && !/^(range|checkbox|radio|color|file|button|submit)$/.test(f.type)))));
+      var cls = root.className, was = root.classList.contains('is-low');
+      if (was !== typing) root.classList.toggle('is-low', typing);
+      if (!isPhone()) { textLow(typing && !!scene._editing); if (root.className !== cls) fitToolbar(); }
+      if (was === typing) return;
+      if (typing) { clearTimeout(t); t = setTimeout(reveal, 60); }
+    };
+    window.addEventListener('resize', lowKb);
+    document.addEventListener('focusin', lowKb);
+    document.addEventListener('focusout', function () { setTimeout(lowKb, 0); });
     if (!vv || !vv.addEventListener) return;
     function reveal() {
       var f = document.activeElement;
-      if (!f || !f.closest || !f.closest('.sx-modal, .sx-pop, .pk-pop') || !/INPUT|TEXTAREA|SELECT/.test(f.tagName)) return;
+      if (!f || !f.closest || !f.closest('.sx-modal, .sx-pop, .pk-pop' + (root.classList.contains('is-low') ? ', #sx-panel' : '')) || !/INPUT|TEXTAREA|SELECT/.test(f.tagName)) return;
       var pp = f.closest('.pk-pop');   /* a small popover beside its control (Width): it moves up above the keyboard */
       if (pp) { var q0 = f.getBoundingClientRect(), lo = vv.offsetTop + vv.height - 12; if (q0.bottom > lo) { pp.style.transform = 'translateY(' + Math.round(lo - q0.bottom) + 'px)'; pp.setAttribute('data-kb-moved', ''); } return; }
       for (var n = f.parentElement; n && n !== document.body; n = n.parentElement) {
@@ -672,6 +820,7 @@
     function fitKb() {
       var h0 = de.clientHeight || innerHeight, on = coarse() && (vv.scale || 1) < 1.05 && h0 - vv.height > 120;
       de.classList.toggle('sx-kb', on);
+      lowKb();
       if (!on) { [].forEach.call(document.querySelectorAll('[data-kb-moved]'), function (n) { n.style.transform = ''; n.removeAttribute('data-kb-moved'); }); return; }
       de.style.setProperty('--vv-top', Math.round(vv.offsetTop) + 'px');
       de.style.setProperty('--vv-h', Math.round(vv.height) + 'px');
@@ -1032,7 +1181,7 @@
     var st = S.dirty ? 'dirty' : 'saved';
     E.head.innerHTML =
       '<span class="sx-logo"><a class="sx-logo-home" href="../" data-home aria-label="JustEdit home" title="JustEdit home"><span class="sx-mark">' + MARK + '</span></a>' +
-      '<button type="button" class="sx-logo-btn sx-file-btn has-label" data-cmd="fileMenu" aria-haspopup="dialog" aria-expanded="false" aria-label="Menu: file, save, edit, view and help" title="Menu" data-le-help="shell.menu" data-le-help-at="none">' + ic('more', 'sx-logo-more') + '<span class="sx-lbl">Menu</span></button></span>' +
+      '<button type="button" class="sx-logo-btn sx-file-btn has-label" data-cmd="fileMenu" aria-haspopup="dialog" aria-expanded="false" aria-label="Menu: file, save, edit, view and help" title="Menu" data-le-help="shell.menu" data-le-help-at="none">' + ic('more', 'sx-logo-more') + '<span class="sx-lbl">Menu</span><span class="sx-lbl-bad">Not saved</span></button></span>' +
       '<div class="sx-title">' +
         '<span class="sx-home-t le-wordmark" aria-hidden="true">justedit<span></span></span>' +
         '<label class="sx-name"><span class="sr">Design name</span><input id="sx-name" value="' + esc(name) + '" maxlength="120" spellcheck="false" aria-label="Design name"></label>' +
@@ -1046,6 +1195,8 @@
       '<button type="button" class="sx-iconbtn sx-head-act has-label" data-cmd="undo" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"' + (S.canUndo ? '' : ' disabled') + '>' + ic('undo') + '<span>Undo</span></button>' +
       '<button type="button" class="sx-iconbtn sx-head-act sx-redo has-label" data-cmd="redo" aria-label="Redo (Ctrl+Shift+Z)" title="Redo (Ctrl+Shift+Z)"' + (S.canRedo ? '' : ' disabled') + '>' + ic('redo') + '<span>Redo</span></button>' +
       modeSeg() +
+      /* A phone's switch (the Simple | Expert pair above needs 1280 px): one labelled toggle. */
+      '<button type="button" class="sx-iconbtn sx-head-act sx-mode-ph has-label" data-cmd="mode:toggle" aria-pressed="' + xpOn() + '" aria-label="Expert mode" title="Expert mode: curves, masks and pro tools">' + ic('adjust') + '<span>Expert</span></button>' +
       '<button type="button" class="btn sx-share sx-head-act" data-cmd="share" aria-label="Share" title="Share" data-le-help="shell.share" data-le-help-at="none">' + ic('share') + '<span>Share</span></button>' +
       '<button type="button" class="btn btn-gold sx-download sx-head-act" data-cmd="export" aria-label="Download" title="Download (Ctrl+E)">' + ic('download') + '<span>Download</span></button>';
     var input = byId('sx-name');
@@ -1057,8 +1208,20 @@
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === 'Escape') input.blur(); });
     paintSave(st);
   }
+  /* A small phone's header has no room for the design's name and its save status: they are at the top of the Menu
+     (menuName), and only work that could not be saved shows in the header, under the Menu button. */
+  function savedWhen(state) {
+    if (state === 'error') return 'Not saved: storage full. Tap to see why';
+    if (state !== 'saved' || !S.savedAt || !S.project || S.savedAt.id !== S.project.id) return saveText(state);
+    var min = Math.floor((Date.now() - S.savedAt.t) / 60000);
+    return min < 1 ? 'Saved on this device, just now' : min < 60 ? 'Saved on this device, ' + min + ' min ago' : saveText(state);
+  }
   function paintSave(state) {
-    var n = byId('sx-save');
+    var n = byId('sx-save'), line = E.pop.querySelector('.sx-mm-save');
+    root.classList.toggle('is-unsaved', state === 'error');
+    var mb = E.head.querySelector('.sx-file-btn');
+    if (mb) mb.setAttribute('aria-label', (state === 'error' ? 'Not saved. ' : '') + 'Menu: file, save, edit, view and help');
+    if (line) { line.setAttribute('data-state', state); line.querySelector('span').textContent = savedWhen(state); }
     if (!n) return;
     if (n._st === state) return;   /* the same state again (every change of a drag says "dirty"): nothing to write */
     n._st = state;
@@ -1108,7 +1271,7 @@
   }
   function renderRail() {
     var items = railItems();
-    /* groups are separated by a hairline; the pinned item (Layers) sits at the foot, after the overflow "More" */
+    /* groups are separated by a hairline; the pinned item (Layers) sits at the foot */
     var html = '', last = null, pinned = '';
     items.forEach(function (it) {
       if (it.group === 'pin') { pinned += railBtn(it, 'sx-rail-pin'); return; }
@@ -1116,8 +1279,7 @@
       html += railBtn(it);
       last = it.group;
     });
-    var railHtml = html +
-      '<button type="button" class="sx-rail-btn sx-rail-more" data-cmd="railMore" aria-label="More tools" title="More tools" aria-haspopup="menu" aria-expanded="false" hidden><span class="sx-rail-ic">' + ic('more') + '</span><span class="sx-rail-lb">More</span></button>' + pinned;
+    var railHtml = html + pinned;
     var tabsHtml = PRIMARY.map(function (id) { return items.filter(function (it) { return it.id === id; })[0]; }).filter(Boolean).map(function (it) { return railBtn(it); }).join('') +
       railBtn({ id: 'more', label: 'More', icon: 'grid' }, 'sx-tab-more');
     /* same buttons as last time: keep the nodes, so a tap that is half way through (pointerdown, then click) still lands */
@@ -1134,36 +1296,41 @@
       var on = !!S.panel && (id === S.panel || id === home) || (id === 'more' && secondary && b.parentNode === E.tabs);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    var rm = E.rail.querySelector('.sx-rail-more');
-    if (rm) rm.setAttribute('aria-pressed', S.railHidden && S.railHidden.indexOf(home) >= 0 ? 'true' : 'false');
+    railShow();
   }
-  /* Short laptop screens: smaller rail rhythm first, then icons only, then the rest under "More" (never a hidden scrollbar).
-     The pinned Layers stays; the last group goes first. */
+  /* A rail that scrolls keeps the open panel's button in view, and shows a soft fade at each end that has more. */
+  function railShow() {
+    var r = E.rail;
+    if (!r.classList.contains('is-scroll')) return;
+    var b = r.querySelector('[aria-pressed="true"]');
+    if (b && b !== railShow.last) {
+      var br = b.getBoundingClientRect(), rr = r.getBoundingClientRect(), m = 44;   /* the fade's height */
+      if (br.top - m < rr.top) r.scrollTop += br.top - m - rr.top; else if (br.bottom + m > rr.bottom) r.scrollTop += br.bottom + m - rr.bottom;
+    }
+    railShow.last = b;
+    railEnds();
+  }
+  function railEnds() { scrollEnds(E.rail, E.rail.scrollTop, E.rail.clientHeight, E.rail.scrollHeight); }
+  function scrollEnds(n, at, room, all) {
+    var on = n.classList.contains('is-scroll');
+    n.classList.toggle('is-more-before', on && at > 2);
+    n.classList.toggle('is-more-after', on && at + room < all - 2);
+  }
+  E.rail.addEventListener('scroll', railEnds, { passive: true });
+  /* Short screens (a laptop at 1280 x 560, a large phone on its side): smaller rail rhythm first, then the rail scrolls.
+     Every tool keeps its word and its place; nothing goes under a "More". */
   function fitRail() {
     var r = E.rail;
-    S.railHidden = [];
     /* Under the start screen the rail is covered: measuring it then cost a forced layout of the whole studio at boot.
        hideStart() fits it once the studio shows. */
     if (root.classList.contains('is-start')) { S.fitDue = true; return; }
     if (!r.offsetParent) return;
-    var btns = [].slice.call(r.querySelectorAll('[data-panel-btn]:not(.sx-rail-pin)'));
-    var more = r.querySelector('.sx-rail-more');
-    r.classList.remove('is-compact', 'is-tight');
-    btns.forEach(function (b) { b.hidden = false; });
-    if (more) more.hidden = true;
+    var at = r.scrollTop;
+    r.classList.remove('is-compact', 'is-scroll', 'is-more-before', 'is-more-after');
     function over() { return r.scrollHeight > r.clientHeight + 1; }
-    if (!over()) return markRail();
-    r.classList.add('is-compact');
-    if (!over()) return markRail();
-    r.classList.add('is-tight');
-    if (!over() || !more) return markRail();
-    more.hidden = false;
-    for (var i = btns.length - 1; i >= 0 && over(); i--) { btns[i].hidden = true; S.railHidden.unshift(btns[i].getAttribute('data-panel-btn')); }
+    if (over()) { r.classList.add('is-compact'); if (over()) { r.classList.add('is-scroll'); r.scrollTop = at; } }
+    railShow.last = null;
     markRail();
-  }
-  function railMoreMenu(el) {
-    var items = railItems().filter(function (it) { return S.railHidden.indexOf(it.id) >= 0; });
-    openPop(el, '<div class="sx-menu">' + items.map(function (it) { return '<button type="button" data-cmd="openPanel:' + esc(it.id) + '">' + iconHtml(it.icon) + esc(it.label) + '</button>'; }).join('') + '</div>', { cls: 'sx-pop-menu' });
   }
   /* The phone "More" sheet (spec §10): every rail item that is not a tab, then Your designs and Download. */
   function moreItems() {
@@ -1246,6 +1413,7 @@
      by hidePanelFrame once it has left), the attributes the stylesheet reads, and the highlights. Safe to call at any time. */
   function panelSync() {
     var id = S.panel || '';
+    if (!id) root.classList.remove('is-halftype');
     if ((root.getAttribute('data-panel') || '') !== id) root.setAttribute('data-panel', id);
     var home = id ? homeOf(id, S.panelOpts) || '' : '';
     if ((root.getAttribute('data-home') || '') !== home) root.setAttribute('data-home', home);
@@ -1253,6 +1421,7 @@
     if (id && E.panel.hidden) E.panel.hidden = false;
     guard('highlights', markRail);
     guard('handles', panelClear);
+    if (LE.objRail && isPhone() && sideSheet()) guard('object toolbar', function () { LE.objRail.update(); });   /* it folds beside the column at once, so the page is fitted once */
     backSoon();
   }
   function panelUrl(id) {
@@ -1393,6 +1562,12 @@
     }
     if (root.classList.contains('sheet-drag')) out.push('the sheet is still marked as dragged');
     if (root.classList.contains('is-scrubbing')) out.push('the sheet is still marked as shrunk to a slider');
+    if (sideSheet()) {   /* a column beside the canvas: no room kept for a sheet, and the whole column in the window */
+      if (room) out.push('the panel is a column but the page keeps ' + room + 'px for a sheet');
+      var c = p.getBoundingClientRect();
+      if (id && !p.hidden && !root.classList.contains('is-texting') && (c.width < 200 || c.left < 0 || c.right > innerWidth + 1 || c.bottom > innerHeight + 1)) out.push('the column is not in the window (' + [c.left, c.top, c.right, c.bottom].map(Math.round).join(', ') + ')');
+      return out;
+    }
     if (p.classList.contains('le-moving') || p.style.transform || p.style.willChange) out.push('the sheet still carries a motion (' + (p.style.transform || 'marked moving') + ')');
     [p, E.main].forEach(function (n) { if (n && (parseFloat(n.style.getPropertyValue('--sheet-h')) || 0) !== room) out.push('the room on ' + n.id + ' is ' + n.style.getPropertyValue('--sheet-h') + ', the sheet has ' + room + 'px'); });
     if (!id) { if (room) out.push('nothing is open but the page keeps ' + room + 'px for a sheet'); return out; }
@@ -1426,7 +1601,8 @@
         if (SNAPS.indexOf(S.sheet) < 0) S.sheet = 'half';
         root.classList.add('sheet-open');
         root.setAttribute('data-sheet', S.sheet);
-        var px = sheetSnaps()[S.sheet];
+        var side = sideSheet(), px = side ? 0 : sheetSnaps()[S.sheet];
+        if (side && sheetDrv) guard('sheet', function () { sheetDrv.jump(0); });
         if (sheetOn()) guard('sheet', function () { sheetDrv.jump(px); });
         sheetRoomSet(px);
       }
@@ -1636,7 +1812,7 @@
   function glideMark() {
     GLIDE = null;
     glideStop();
-    if (isPhone() || isTablet() || reduced() || !S.project || !S.autoFit || !scene.view || !scene._doc || xpOn()) return;
+    if ((isPhone() && !sideSheet()) || isTablet() || reduced() || !S.project || !S.autoFit || !scene.view || !scene._doc || xpOn()) return;
     if (LE.motion && LE.motion.keyboard && LE.motion.keyboard()) return;   /* opened or closed from the keyboard: the page goes there at once, as the panel does */
     var r = E.sceneEl.getBoundingClientRect(), v = scene.view();
     GLIDE = { x: r.left + v.panX, y: r.top + v.panY, z: v.zoom, at: Date.now() };
@@ -1739,6 +1915,25 @@
     }
     return null;
   }
+  /* A panel drawn again because more of its code arrived (reuse 'code', le-load.js): what a person typed in its search
+     boxes in that moment, and the cursor, come back. Other redraws may clear the search on purpose. */
+  function typedKeep() {
+    return [].map.call(E.panelBody.querySelectorAll('input[type="search"]'), function (n) {
+      return { label: n.getAttribute('aria-label'), v: n.value, on: document.activeElement === n, a: n.selectionStart, b: n.selectionEnd };
+    });
+  }
+  function typedBack(was) {
+    var now = [].slice.call(E.panelBody.querySelectorAll('input[type="search"]'));
+    was.forEach(function (w) {
+      if (!w.v && !w.on) return;
+      var n = now.filter(function (x) { return x.getAttribute('aria-label') === w.label; })[0];
+      if (!n) return;
+      var differs = n.value !== w.v;
+      if (differs) n.value = w.v;
+      if (w.on) { n.focus({ preventScroll: true }); try { n.setSelectionRange(w.a, w.b); } catch (e) { /* no cursor to place */ } }
+      if (differs) n.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
   function renderPanel(keepScroll, reuse) {
     var spec = PANELS[S.panel];
     if (!spec) return;
@@ -1757,9 +1952,11 @@
     E.panelHead.innerHTML = (S.panelOpts.back ? '<button type="button" class="sx-iconbtn has-label" data-cmd="panelBack" aria-label="Back" title="Back">' + ic('back') + '<span>Back</span></button>' : '') +
       '<div class="sx-panel-title"><span class="sx-eyebrow">' + esc(spec.eyebrow || 'Studio') + '</span><h2>' + esc(title) + '</h2></div>' +
       '<button type="button" class="sx-iconbtn sx-pin has-label" data-cmd="pinPanel" aria-pressed="' + (S.pinned === S.panel) + '" aria-label="Pin this panel" title="Pin: this panel stays here when you pick something in your design">' + ic('pin') + '<span>' + (S.pinned === S.panel ? 'Pinned' : 'Pin') + '</span></button>' +
+      '<button type="button" class="sx-iconbtn sx-sheet-done has-label" data-cmd="objDone:sheet" aria-label="Done: let go of the selected item and close this" title="Done">' + ic('check') + '<span>Done</span></button>' +   /* phones, something selected (le-studio-objrail.js, sheetDone) */
       '<button type="button" class="sx-iconbtn has-label" data-cmd="closePanel" aria-label="Close panel" title="Close panel">' + ic('x') + '<span>Close</span></button>';
     E.panel.setAttribute('aria-label', String(title || 'Tool panel'));
     var same = KEEP.built && KEEP.built.id === S.panel && KEEP.built.opts === S.panelOpts;   /* drawn again in place: nothing to keep */
+    var typed = reuse === 'code' ? guard('typed', typedKeep) : null;
     if (same) KEEP.built = null; else guard('keep', keepStash);
     var kept = reuse === true && !keepScroll ? guard('kept panel', function () { return keepTake(S.panel, S.panelOpts, spec); }) || null : null;
     E.panelBody.innerHTML = '';
@@ -1806,6 +2003,7 @@
     E.panelBody.scrollTop = top;
     if (kept) { if (typeof spec.reopen === 'function') { try { spec.reopen(ctx, E.panelBody, S.panelOpts); } catch (err) { console.error(err); } } fire('panel-reopen', S.panel); }
     if (PM.gen !== builtGen || S.panel !== built) return;
+    if (typed) guard('typed', function () { typedBack(typed); });
     markRail();
     guard('scrollers', markScrollers);
     setTimeout(markScrollers, 400);
@@ -1890,9 +2088,27 @@
      or at peek is. The sheet goes to full, so the field and what it finds are above the keys. */
   E.panelBody.addEventListener('focusin', function (e) {
     var t = e.target;
-    if (!t || !isPhone() || !coarse() || !S.panel || S.sheet === 'full') return;
+    if (!t || !isPhone() || !coarse() || !S.panel || sideSheet()) return;
+    /* A panel that writes on the page as you type (typing: 'half') keeps the page in view: half of what the keyboard leaves. */
+    if (S.panelSpec && S.panelSpec.typing === 'half' && t.tagName === 'TEXTAREA') { halfType(true); return; }
+    if (S.sheet === 'full') return;
     var typed = t.tagName === 'TEXTAREA' || t.isContentEditable || (t.tagName === 'INPUT' && !/^(range|checkbox|radio|file|color|button|submit|image|reset|hidden)$/.test(t.type));
     if (typed) guard('sheet for typing', function () { openSheet('full'); });
+  });
+  function halfType(on) {
+    if (root.classList.contains('is-halftype') === on) return;
+    root.classList.toggle('is-halftype', on);
+    if (S.panel && isPhone() && !sideSheet() && (on || S.sheet === 'half')) guard('sheet for typing', function () { openSheet('half'); });
+  }
+  E.panelBody.addEventListener('focusout', function () {
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (!a || a.tagName !== 'TEXTAREA' || !E.panelBody.contains(a)) halfType(false);
+    }, 120);
+  });
+  /* An iPhone's window stays as tall under its keyboard: only visualViewport says the room got smaller. */
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () {
+    if (root.classList.contains('is-halftype') && S.panel && isPhone() && !sideSheet()) openSheet(S.sheet);
   });
   /* ... and a field far down the list is brought into the upper half of the sheet (the keyboard has the lower half). Only
      the list moves, never the page. */
@@ -1904,7 +2120,9 @@
       if (document.activeElement !== t || !E.panelBody.contains(t)) return;
       var r = t.getBoundingClientRect(), b = E.panelBody.getBoundingClientRect(), vh = window.visualViewport ? window.visualViewport.height : innerHeight;
       var limit = Math.min(b.bottom, vh, b.top + innerHeight * 0.42);
-      if (r.bottom > limit) E.panelBody.scrollTop += r.top - (b.top + 96);
+      /* half height for typing: there is little room, so the label and its field go to the top of the list */
+      if (root.classList.contains('is-halftype')) E.panelBody.scrollTop += t.parentNode.getBoundingClientRect().top - b.top - 8;
+      else if (r.bottom > limit) E.panelBody.scrollTop += r.top - (b.top + 96);
     }, 380);
   });
   var refreshPanelSoon = debounce(function () {
@@ -1917,7 +2135,7 @@
 
   /* ---------- Phone sheet: peek / half / full ---------- */
   function sheetSnaps() {
-    var tabsH = E.tabs.offsetHeight || 64, headH = E.head.offsetHeight || 52;
+    var tabsH = root.classList.contains('is-halftype') ? 0 : E.tabs.offsetHeight || 64, headH = E.head.offsetHeight || 52;
     tabsRow = E.tabs.offsetHeight;   /* the tab bar's row, for the tool strip that rides on the sheet (sheetTabsH) */
     var avail = innerHeight - tabsH - headH;
     /* spec §6.17: half is 56 % (add panels show their first row of tiles), full 92 %. Half never takes the canvas below 40 %
@@ -1925,7 +2143,12 @@
        behind the tab bar, which stays in view at peek and half (one tap moves to another panel; at full it steps aside), so
        each size adds the tab bar's height.
        With no design open yet (the start screen) full means the whole screen under the header: a page of its own. */
-    return { peek: peekRows(Math.round(Math.min(avail * 0.3, 148)), Math.round(avail * 0.36)) + tabsH, half: halfSnap(Math.round(avail * (lowPhone() ? 0.75 : 0.56)) + tabsH, headH), full: S.project ? innerHeight - 8 : innerHeight - headH };
+    /* A panel made of one short block (Expert on a phone: chips, one slider, a line of help) may ask for a taller peek so the
+       block is whole: spec.peekMax, a share of the room (0.36 otherwise). The peek is still the first height that cuts nothing. */
+    var peekMax = (S.panelSpec && S.panelSpec.peekMax) || 0.36;
+    var vv = window.visualViewport, seen = Math.min(innerHeight, vv && (vv.scale || 1) < 1.05 ? vv.height : innerHeight);
+    if (root.classList.contains('is-halftype')) return { peek: Math.round(seen * 0.5), half: Math.round(seen * 0.5), full: S.project ? innerHeight - 8 : innerHeight - headH };
+    return { peek: peekRows(Math.round(Math.min(avail * 0.3, 148)), Math.round(avail * peekMax)) + tabsH, half: halfSnap(Math.round(avail * (lowPhone() ? 0.75 : 0.56)) + tabsH, headH), full: S.project ? innerHeight - 8 : innerHeight - headH };
   }
   /* A small phone on its side (an iPhone SE is 667 x 331 there): the canvas keeps a quarter, so half still shows a few rows. */
   function lowPhone() { return innerHeight < 480; }
@@ -1940,7 +2163,7 @@
     if (!isPhone() || !S.panel || !E.panel || E.panel.hidden) return base;
     var chrome = E.grip.offsetHeight + E.panelHead.offsetHeight, top = E.panelBody.getBoundingClientRect().top;
     if (!chrome || E.panelBody.scrollTop > 4) return base;
-    var edges = [], rows = [].slice.call(E.panelBody.querySelectorAll('button, input, select, textarea, label, h3, h4, a, canvas, img'), 0, 60);
+    var edges = [], rows = [].slice.call(E.panelBody.querySelectorAll('button, input, select, textarea, label, h3, h4, a, canvas, img, [data-sheet-row]'), 0, 60);
     rows.forEach(function (n) {
       var r = n.getBoundingClientRect();
       if (r.height > 4 && r.width > 4 && r.top - top < max) edges.push([r.top - top, r.bottom - top]);
@@ -2051,8 +2274,7 @@
     }
     if (MODE.bar && !MODE.bar.hidden && MODE.bar.offsetHeight) top = Math.max(top, MODE.bar.offsetTop + MODE.bar.offsetHeight + 12);
     var aw = Math.max(8, cw - pad * 2), ah = Math.max(8, ch - top - bottom);
-    var z = clamp(Math.min(aw / d.width, ah / d.height), 0.05, 8);
-    return { zoom: z, panX: pad + (aw - d.width * z) / 2, panY: top + (ah - d.height * z) / 2 };
+    return pageView(d, pad, top, aw, ah);
   }
   function canvasTarget(cw, ch) { return ((CM.moving ? CM.fit : S.autoFit) && fitViewFor(cw, ch)) || { width: cw, height: ch }; }
   /* phone: the sheet settles at px; the canvas area will be shorter (or taller) by what the sheet keeps more (or less) */
@@ -2064,7 +2286,29 @@
     if (S.sheet === 'peek' && scene.selection && scene.selection().length) return;
     canvasTo(canvasTarget(el.clientWidth, Math.max(1, el.clientHeight - grow)), ms, ease);
   }
-  function sheetOn() { return !!sheetDrv && isPhone(); }
+  function sheetOn() { return !!sheetDrv && isPhone() && !sideSheet(); }
+  /* The column beside the canvas (sideSheet) has its place from the stylesheet: nothing moves and no room is kept. S.sheet
+     goes on saying which size the sheet has when the phone is turned upright again. */
+  function sideRest() {
+    root.classList.remove('sheet-drag');
+    if (sheetDrv) sheetDrv.jump(0);
+    sheetRoomSet(0);
+    sheetFree();
+  }
+  /* The phone was turned (or a design opened, or Expert was left) with a panel open: sheet to column or back, at once and
+     without motion; the panel, its scroll place and the selection stay. */
+  function sideSync() {
+    if (!S.panel || !isPhone()) return;
+    var at = E.panelBody.scrollTop;
+    S.sheet = S.sheet || 'half';
+    root.classList.add('sheet-open');
+    root.setAttribute('data-sheet', S.sheet);
+    if (sideSheet()) sideRest(); else if (sheetOn()) sheetDrv.jump(sheetSnaps()[S.sheet]); else openSheet(S.sheet);
+    if (at && E.panelBody.scrollTop !== at) E.panelBody.scrollTop = at;
+    if (LE.objRail) guard('object toolbar', function () { LE.objRail.update(); });
+    refitSoon(0);
+  }
+  try { window.matchMedia(SIDE_MQ).addEventListener('change', function () { guard('turned', sideSync); }); } catch (e) {}
   function setSheet(px, animate, opt) {
     if (!sheetOn()) { root.classList.toggle('sheet-drag', !animate); sheetRoomSet(px); return; }
     root.classList.toggle('sheet-drag', !animate);
@@ -2082,6 +2326,13 @@
     panelSettleSoon(PM_REST);
     root.classList.add('sheet-open');
     root.setAttribute('data-sheet', name);
+    if (sideSheet()) {
+      var gen = PM.gen;
+      sideRest();
+      setTimeout(function () { if (PM.gen === gen) pmRested(); }, 220);
+      refitSoon();
+      return;
+    }
     setSheet(sheetSnaps()[name], true, opt);
     if (sheetOn()) return;
     refitSoon(320);
@@ -2110,7 +2361,7 @@
     if (name && isPhone() && S.panel) openSheet(name);
     return isPhone() && S.panel ? S.sheet : null;
   }
-  function peekSheet() { if (isPhone() && S.panel && S.sheet !== 'peek' && !(S.panelSpec && S.panelSpec.keepSheet)) openSheet('peek'); }
+  function peekSheet() { if (isPhone() && !sideSheet() && S.panel && S.sheet !== 'peek' && !(S.panelSpec && S.panelSpec.keepSheet)) openSheet('peek'); }
   /* Dragging the sheet (LE.motion.grab, le-motion.js): from the grip and the header always; from the content by the iOS and
      Android sheet rules (below full, a drag up raises the sheet before the content scrolls; a drag down moves it once the
      content is at its top). Peek, half and full; a hard flick down closes it. Without le-motion.js the grip and the header
@@ -2123,7 +2374,7 @@
     if (LE.motion && LE.motion.grab) {
       sheetGrab = LE.motion.grab({
         sheet: sheetDrv, handles: [E.grip, E.panelHead], host: E.panel, body: E.panelBody,
-        on: function () { return isPhone() && !!S.panel && !S.scrub && !S.panelDrag && root.classList.contains('sheet-open'); },
+        on: function () { return isPhone() && !sideSheet() && !!S.panel && !S.scrub && !S.panelDrag && root.classList.contains('sheet-open'); },
         sizes: sheetSnaps,
         at: function () { return S.sheet; },
         /* (with the driver the box can be taller than what shows; the tallest size is read once per drag, not per move) */
@@ -2143,7 +2394,7 @@
          and back to where it was when it closes. */
       var back = null;
       E.panelBody.addEventListener('sx-lab-expand', function (e) {
-        if (!isPhone() || !S.panel) return;
+        if (!isPhone() || !S.panel || sideSheet()) return;
         if (e.detail && e.detail.open) { if (S.sheet !== 'full') { back = S.sheet; openSheet('full'); } }
         else if (back) { var b = back; back = null; if (S.sheet === 'full') openSheet(b); }
       });
@@ -2258,7 +2509,7 @@
     }
     E.panelBody.addEventListener('pointerdown', function (e) {
       var inp = e.target.closest && e.target.closest('input[type="range"]');
-      if (!inp || !isPhone() || !S.panel || !root.classList.contains('sheet-open') || e.pointerType === 'mouse') return;
+      if (!inp || !isPhone() || sideSheet() || !S.panel || !root.classList.contains('sheet-open') || e.pointerType === 'mouse') return;
       var row = inp.closest('.sx-slider') || inp.parentElement || inp;
       var r0 = row.getBoundingClientRect();
       var pr = E.panel.getBoundingClientRect();
@@ -2289,6 +2540,10 @@
   function holdView() {
     var hgt = E.sceneEl.clientHeight, prev = S.stageH || hgt;
     S.stageH = hgt;
+    /* another width (the phone was turned, the panel's column came or went): the page is fitted again */
+    var wid = E.sceneEl.clientWidth, was = S.stageW || wid;
+    S.stageW = wid;
+    if (wid !== was || (S.panel && isPhone() && sideSheet())) return (S.held = false);
     /* phone: the tab bar just stepped aside for a selection (le-studio-objrail.js): the canvas grew, nothing is covered, so
        the page stays put under the finger */
     if (isPhone() && hgt > prev && S.selGrow && Date.now() - S.selGrow < 1000) return (S.held = true);
@@ -2307,7 +2562,7 @@
      The top toolbar holds PROPERTIES of the selection only; object actions (Duplicate, Delete, Lock, Order, Copy style) live in
      the on-canvas mini bar, its More menu and right-click, so no command appears twice. Every button carries a priority
      (data-pri: 0 never hides, 1 always shown with its label, 2 common, 3 first to go). When the row does not fit, priority 3
-     moves into More, then priority 2, and only then do priority-1 buttons drop their labels, one at a time from the right.
+     moves into More, then priority 2, then priority-1 buttons from the right; a button that stays keeps its word.
      Measured, never a hidden scrollbar. On a phone there is no mini bar: the toolbar's More also holds the object actions. */
   function tb(cmd, icon, label, o) {
     o = o || {};
@@ -2335,6 +2590,11 @@
   /* Desktop: the toolbar's More (tbMore) lists what did not fit plus the selection's rarer properties. Phone: "more", which
      adds the object actions (there is no mini bar). Either way it is always shown for a selection. */
   function moreBtn() { return isPhone() ? tb('more', 'more', 'More options', { pri: 0, cls: 'sx-tb-more', popup: 'menu', short: 'More' }) : tb('tbMore', 'more', 'More', { text: true, pri: 0, cls: 'sx-tb-more', popup: 'menu' }); }
+  /* Three texts or more to change: worth a list of them (Change the words). A maker's page has its own form. */
+  function manyWords() {
+    var d = doc();
+    return !d.maker && (d.layers || []).filter(function (l) { return l.type === 'text' && !/\{\{/.test(l.text || ''); }).length >= 3;
+  }
   function renderToolbar() {
     if (E.tool.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     var ids = sel();
@@ -2374,7 +2634,7 @@
     } else if (kind === 'text') {
       var fam = l.font || 'Plus Jakarta Sans';
       /* Done while typing: phones, and touch tablets (with the on-screen keyboard up there is no Esc and no obvious way out) */
-      html = (S.editing && (ph || (isTablet() && coarse())) ? tb('textDone', 'check', 'Done', { text: true, cls: 'is-primary', pri: 0 }) : '') +
+      html = (S.editing && (ph || (coarse() && (isTablet() || !xpOn()))) ? tb('textDone', 'check', 'Done', { text: true, cls: 'is-primary', pri: 0 }) : '') +
         '<button type="button" class="sx-tb sx-tb-font' + (ph ? ' has-text' : '') + '" data-cmd="font" data-pri="1" aria-label="Font: ' + esc(fam) + '" title="Font"><span style="font-family:' + esc(fontCss(fam)) + '">' + esc(ph ? 'Aa' : fam) + '</span>' + ic('chev') + (ph ? '<small>Font</small>' : '') + '</button>' +
         '<span class="sx-tb-size" data-pri="1"><button type="button" class="sx-tb" data-cmd="size:-" aria-label="Smaller text" title="Smaller">' + ic('minus') + '</button><input type="number" id="sx-fsize" min="4" max="2000" value="' + Math.round(l.size) + '" aria-label="Font size"><button type="button" class="sx-tb" data-cmd="size:+" aria-label="Bigger text" title="Bigger">' + ic('plus') + '</button></span>' +
         swatch('textColor', l.fill || l.color, 'Text colour', 1, 'Colour') + SEP +
@@ -2412,7 +2672,8 @@
       var bg = doc().background || {};
       /* Nothing selected: page actions (spec §5.2). Adding things lives in the rail, not here. */
       var pic = pagePhoto();
-      html = S.project ? (pic ? tb('editPagePhoto', 'adjust', 'Edit photo', { text: true, pri: 1 }) : '') + tb('resize', 'resize', 'Resize', { text: true, pri: 1 }) + swatch('pageBg', bg.type === 'gradient' ? { type: 'gradient', kind: bg.kind, colors: bg.colors, angle: bg.angle } : (bg.color || '#ffffff'), 'Background color', 1, 'Background') + (fire('toolbar', 'page') || '') +
+      html = S.project ? (pic ? tb('editPagePhoto', 'adjust', 'Edit photo', { text: true, pri: 1 }) : '') + (manyWords() ? tb('words', 'text', 'Change the words', { text: ph ? 'Words' : true, pri: 1 }) : '') +
+        tb('resize', 'resize', 'Resize', { text: true, pri: 1 }) + swatch('pageBg', bg.type === 'gradient' ? { type: 'gradient', kind: bg.kind, colors: bg.colors, angle: bg.angle } : (bg.color || '#ffffff'), 'Background color', 1, 'Background') + (fire('toolbar', 'page') || '') +
         (bgRemovable() && !ph ? tb('bgRemove', 'trash', 'Remove background', { text: true, pri: 2 }) : '') + SEP +
         tb('replaceAll', 'palette', ph ? 'Colours and fonts: change them everywhere' : 'Swap colours & fonts', { text: ph ? 'Colours' : true, pri: 2 }) + tb('pagesPanel', 'pages', 'Pages', { text: true, pri: 2 }) + '<span class="sx-grow"></span>' +
         tb('tbMore', 'more', 'More', { text: !ph, short: 'More', pri: 0, hidden: true, popup: 'menu' }) : '';
@@ -2509,9 +2770,20 @@
       still = over();
     }
     if (still) {
-      /* 2) the font button narrows before any word goes (a touch tablet with a panel open has about 440 px of toolbar) */
+      /* 2) the font button narrows before any button goes (a touch tablet with a panel open has about 440 px of toolbar) */
       t.classList.add('is-tight');
-      /* 3) only then labels go, one priority-1 button at a time from the right (never all at once) */
+      /* 3) whole buttons go into More, from the right, at every width: a word is never taken off a button that stays, and
+         never cut at the edge */
+      if (more) {
+        t.querySelectorAll(':scope > .sx-tb-sep').forEach(function (n) { n.hidden = true; });   /* the hairlines first: they take the room of a button */
+        for (var q = items.length - 1; q > 0 && over(); q--) {
+          var pb = items[q];
+          if (pb.hidden || pb === more || pb.classList.contains('is-primary') || (!isPhone() && !(pb.tagName === 'BUTTON' && pb.getAttribute('data-cmd')))) continue;
+          pb.hidden = true;
+          gone.push(pb);
+        }
+      }
+      /* 4) no More to go to, or fields that fill the row by themselves: labels go, one button at a time from the right */
       if (!isPhone()) {
         for (var j = items.length - 1; j >= 0 && over(); j--) {
           var b = items[j];
@@ -2519,15 +2791,6 @@
           b.classList.add('is-bare');
         }
         if (over() && more) more.classList.add('is-bare');
-      }
-      /* 4) a narrow phone (320 px): words are never cut at the edge; the last buttons go into More instead */
-      if (isPhone() && more) {
-        for (var q = items.length - 1; q > 0 && over(); q--) {
-          var pb = items[q];
-          if (pb.hidden || pb === more || pb.classList.contains('is-primary')) continue;
-          pb.hidden = true;
-          gone.push(pb);
-        }
       }
     }
     items.forEach(function (n) { if (n.hidden && n !== more && n.tagName === 'BUTTON' && n.getAttribute('data-cmd')) S.tbOverflow.push(n); });
@@ -2701,13 +2964,16 @@
   }
 
   /* ---------- Footer ---------- */
+  var LONG_WORDS = { width: 'Fit width', height: 'Fit height' };
+  function dimsHtml(d) { return d.width + ' × ' + d.height + '<span class="sx-px"> px</span>'; }
   function renderFoot() {
     var d = doc();
     var p = S.project;
-    var pages = p ? p.pages.length : 1;
+    var pages = p ? p.pages.length : 1, way = longPage(d);
+    E.foot.setAttribute('data-long', way);
     E.foot.innerHTML =
       '<button type="button" class="sx-footbtn" data-cmd="pages" aria-label="Pages" aria-controls="sx-pages" aria-expanded="' + !!S.stripOn + '">' + ic('pages') + '<span>Page ' + ((p ? p.activePage : 0) + 1) + ' / ' + pages + '</span></button>' +
-      '<button type="button" class="sx-footbtn" data-cmd="resize" aria-label="Page size, resize">' + ic('resize') + '<span id="sx-dims">' + d.width + ' × ' + d.height + ' px</span></button>' +
+      '<button type="button" class="sx-footbtn" data-cmd="resize" aria-label="Page size, resize">' + ic('resize') + '<span id="sx-dims">' + dimsHtml(d) + '</span></button>' +
       '<span class="sx-grow"></span>' +
       '<button type="button" class="sx-footbtn sx-hold" data-cmd="compareHold" aria-label="Hold to compare with the original">' + ic('compare') + '<span class="sx-l-long">Hold to compare</span><span class="sx-l-short" data-l="Compare" aria-hidden="true"></span></button>' +
       '<span class="sx-grow"></span>' +
@@ -2716,35 +2982,146 @@
       '<button type="button" class="sx-iconbtn" data-cmd="zoomIn" aria-label="Zoom in" title="Zoom in">' + ic('plus') + '</button>' +
       '<button type="button" class="sx-footbtn sx-zoomlabel" data-cmd="zoomMenu" aria-label="Zoom presets"><span id="sx-zoomv">100%</span></button>' +
       '<button type="button" class="sx-footbtn sx-foot-tool" data-cmd="guidesMenu" aria-label="Rulers, guides, grid and snapping" title="Rulers & grid (Shift+R)" aria-pressed="' + !!(S.ov && (S.ov.rulers || S.ov.grid)) + '">' + ic('ruler') + '<span>Grid</span></button>' +
-      '<button type="button" class="sx-footbtn sx-foot-tool" data-cmd="fit" aria-label="Fit to screen (Ctrl+0)" title="Fit (Ctrl+0)">' + ic('fit') + '<span>Fit</span></button>' +
+      '<button type="button" class="sx-footbtn sx-foot-tool" data-cmd="fit" aria-label="Fit to screen (Ctrl+0)" title="Fit (Ctrl+0)">' + ic('fit') + '<span>' + (way ? 'Whole page' : 'Fit') + '</span></button>' +
+      (way ? '<button type="button" class="sx-footbtn sx-foot-tool" data-cmd="fitLong" title="' + LONG_WORDS[way] + '">' + ic(way === 'width' ? 'fitw' : 'fith') + '<span>' + LONG_WORDS[way] + '</span></button>' : '') +
       '<button type="button" class="sx-footbtn sx-foot-tool" data-cmd="layers" aria-label="Layers" title="Layers">' + ic('layers') + '<span>Layers</span></button>';
     var z = byId('sx-zoom');
     z.addEventListener('input', function () {
-      var zz = Math.exp(Math.log(0.05) + (Math.log(8) - Math.log(0.05)) * Number(z.value) / 100);
+      var lo = Math.log(zoomLow()), zz = Math.exp(lo + (Math.log(8) - lo) * Number(z.value) / 100);
       S.fitting = true; scene.zoomTo(zz); S.fitting = false; S.autoFit = false;
     });
     paintZoom();
+    fitFootSoon();
   }
+  /* The footer never cuts a button at the window's edge. When the row is too long, Compare steps out first, then Grid (both
+     are in menus too), then the zoom slider, then the letters px, then the % (two fingers zoom, and Fit stays); a row that
+     is still too long scrolls sideways, with a fade at the end that has more. */
+  var FOOT_DROP = ['no-compare', 'no-grid', 'no-slider', 'no-px', 'no-pct', 'is-scroll'];
+  function fitFoot() {
+    var f = E.foot;
+    if (root.classList.contains('is-start')) { S.fitDue = true; return; }
+    if (!f.offsetParent) return;
+    FOOT_DROP.concat('is-more-before', 'is-more-after').forEach(function (c) { f.classList.remove(c); });
+    for (var i = 0; i < FOOT_DROP.length && f.scrollWidth > f.clientWidth + 1; i++) f.classList.add(FOOT_DROP[i]);
+    footEnds();
+  }
+  function footEnds() { scrollEnds(E.foot, E.foot.scrollLeft, E.foot.clientWidth, E.foot.scrollWidth); }
+  E.foot.addEventListener('scroll', footEnds, { passive: true });
+  function fitFootSoon() { cancelAnimationFrame(fitFootSoon.r); fitFootSoon.r = requestAnimationFrame(fitFoot); }
   /* Phone: the footer is hidden, so the canvas carries a page pill (more than one page) and a Fit chip (after zooming). */
   E.chips = h('<div class="sx-stage-chips" aria-label="Canvas"></div>');
   E.stage.appendChild(E.chips);
   function paintChips() {
     var p = S.project;
     var many = p && p.pages.length > 1;
-    var key = (p ? p.activePage + '/' + p.pages.length : '') + (S.autoFit ? '' : 'z');
+    var way = longPage();
+    var key = (p ? p.activePage + '/' + p.pages.length : '') + (S.autoFit ? '' : 'z') + way + (way && longOn() ? 'l' : '');
     if (E.chips._key === key) return;
     E.chips._key = key;
     E.chips.innerHTML = (many ? '<button type="button" class="sx-chipbtn" data-cmd="pages" aria-label="Pages" aria-haspopup="dialog">' + ic('pages') + '<span>' + (p.activePage + 1) + ' / ' + p.pages.length + '</span></button>' : '') +
-      (p && !S.autoFit ? '<button type="button" class="sx-chipbtn" data-cmd="fit" aria-label="Fit to screen">' + ic('fit') + '<span>Fit</span></button>' : '');
+      /* a long page: the other view of the two, and both after zooming */
+      (way && (!S.autoFit || !longOn()) ? '<button type="button" class="sx-chipbtn" data-cmd="fitLong">' + ic(way === 'width' ? 'fitw' : 'fith') + '<span>' + LONG_WORDS[way] + '</span></button>' : '') +
+      (p && (!S.autoFit || (way && longOn())) ? '<button type="button" class="sx-chipbtn" data-cmd="fit" aria-label="' + (way ? 'Whole page' : 'Fit to screen') + '">' + ic('fit') + '<span>' + (way ? 'Whole page' : 'Fit') + '</span></button>' : '');
     /* the selection's handles keep out from under the chips (le-objects.js, keepClear) */
     if (scene.keepClear) scene.keepClear('chips', E.chips.firstChild && E.chips.offsetWidth ? [{ right: 8, bottom: 8, w: E.chips.offsetWidth, h: E.chips.offsetHeight }] : []);
+    if (isPhone() && E.toast && !E.toast.hidden) placeToast();   /* a message never lies over the chips */
+    E.chips._w = way === 'height' && isPhone() ? E.chips.offsetWidth : 0;   /* (a banner's map stands beside them) */
   }
+  /* ---------- The page map (long and wide pages) ----------
+     A small picture of the whole page beside the page, with a frame on the part in view: drag the frame, or press a place,
+     to go there; arrows, Page Up/Down, Home and End from the keyboard. The picture is a still one (scene.thumb), drawn again
+     when the design has been quiet for a moment, never a second live canvas. It shows only while a part of a long page is
+     out of view. Sizes come from the scene (its measured view), so nothing here reads the layout. */
+  var MAP = { pic: null, raf: 0, drawT: 0, stale: true, len: 0, wid: 0, tall: true, drag: null };
+  E.map = h('<div class="sx-pagemap" role="scrollbar" tabindex="0" aria-label="Page map: drag to move along the page" aria-controls="sx-scene" aria-valuemin="0" aria-valuemax="100" title="Drag to move along the page" hidden><span class="sx-pagemap-pic"></span><span class="sx-pagemap-fr"></span></div>');
+  E.stage.appendChild(E.map);
+  function mapSync() { if (!MAP.raf) MAP.raf = requestAnimationFrame(function () { MAP.raf = 0; mapPaint(); }); }
+  function mapPaint() {
+    var m = E.map, way = longPage(), s = way && !xpOn() && !root.classList.contains('is-start') ? longSpan(scene.view()) : null;
+    if (!s || s.len * scene.zoom() <= s.room + 1) { if (!m.hidden) { m.hidden = true; mapDrop(); mapClear(); } return; }
+    var d = scene._doc, vw = scene._vw, vh = scene._vh, ph = isPhone(), r = s.tall ? d.height / d.width : d.width / d.height;
+    /* phone: as wide as the page's own margin; a bigger one where there is room */
+    var top = Math.max(12, ph && S.fitTop || 0), left = Math.max(12, ph && S.fitLeft || 0), max = ph ? 20 : 48, len, wid;
+    if (s.tall) len = Math.min(ph ? 180 : 260, vh - top - (ph ? 72 : 24), max * r);
+    else len = Math.min(ph ? 180 : 260, vw - left - 12 - (ph ? (E.chips._w || 0) + 16 : 0), max * r);
+    wid = Math.max(ph ? 14 : 18, Math.min(max, len / r));
+    len = Math.round(len); wid = Math.round(wid);
+    if (len < 60) { if (!m.hidden) { m.hidden = true; mapDrop(); mapClear(); } return; }
+    var x = Math.round(s.tall ? vw - wid - 3 : ph ? left : (vw - len) / 2), y = Math.round(s.tall ? top + (vh - top - (ph ? 60 : 12) - len) / 2 : vh - wid - (ph ? 20 : 6));
+    var key = [s.tall, len, wid, x, y].join();
+    if (m.hidden || MAP.key !== key) {
+      MAP.key = key; MAP.len = len; MAP.wid = wid; MAP.tall = s.tall;
+      m.hidden = false;
+      m.classList.toggle('is-wide', !s.tall);
+      m.setAttribute('aria-orientation', s.tall ? 'vertical' : 'horizontal');
+      m.style.width = (s.tall ? wid : len) + 'px'; m.style.height = (s.tall ? len : wid) + 'px';
+      m.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      mapClear([{ x: x - 4, y: y - 4, w: (s.tall ? wid : len) + 8, h: (s.tall ? len : wid) + 8 }]);
+      MAP.stale = true;
+    }
+    var a = clamp(s.from / s.len, 0, 1), b = clamp(s.to / s.len, 0, 1), f = m.lastChild, size = Math.max(10, Math.round((b - a) * len)), at = Math.round(Math.min(a * len, len - size));
+    if (MAP.size !== size) { MAP.size = size; f.style.width = s.tall ? '100%' : size + 'px'; f.style.height = s.tall ? size + 'px' : '100%'; }
+    f.style.transform = s.tall ? 'translateY(' + at + 'px)' : 'translateX(' + at + 'px)';
+    var now = String(Math.round(b - a >= 1 ? 0 : a / (1 - (b - a)) * 100));
+    if (m.getAttribute('aria-valuenow') !== now) m.setAttribute('aria-valuenow', now);
+    if (MAP.stale) mapDraw(MAP.pic ? 700 : 60);
+  }
+  function mapClear(list) { if (scene.keepClear) scene.keepClear('map', list || []); }
+  function mapDrop() { clearTimeout(MAP.drawT); MAP.drawT = 0; if (MAP.pic) { MAP.pic.width = MAP.pic.height = 1; MAP.pic.remove(); MAP.pic = null; } MAP.stale = true; MAP.key = ''; MAP.size = 0; }
+  function mapDraw(ms) {
+    clearTimeout(MAP.drawT);
+    MAP.drawT = setTimeout(function () {
+      MAP.drawT = 0;
+      if (E.map.hidden || !MAP.stale) return;
+      if (S.pointer || S.editing || busy()) { mapDraw(500); return; }
+      var c = scene.thumb ? scene.thumb(Math.round(MAP.len * Math.min(2, window.devicePixelRatio || 1))) : null;
+      if (!c) return;
+      if (MAP.pic) { MAP.pic.width = MAP.pic.height = 1; MAP.pic.remove(); }
+      MAP.pic = c; MAP.stale = false;
+      E.map.firstChild.appendChild(c);
+    }, ms);
+  }
+  scene.on('change', function () { MAP.stale = true; if (!E.map.hidden) mapDraw(700); });
+  (function () {
+    var m = E.map;
+    /* where the pointer is along the map, 0 to 1 */
+    function along(e) { return MAP.tall ? (e.clientY - MAP.drag.y) / MAP.len : (e.clientX - MAP.drag.x) / MAP.len; }
+    m.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      e.preventDefault(); e.stopPropagation();
+      glideStop(true);   /* a panel is on its way: the page stops where it is, and goes where this says */
+      var r = m.getBoundingClientRect(), s = longSpan(scene.view());
+      MAP.drag = { x: r.left, y: r.top, id: e.pointerId, at: 0 };
+      var p = along(e) * s.len, seen = s.to - s.from;
+      MAP.drag.at = p >= s.from && p <= s.to ? p - s.from : seen / 2;   /* on the frame: it moves from where it was taken */
+      try { m.setPointerCapture(e.pointerId); } catch (er) { /* gone already */ }
+      m.classList.add('is-drag');
+      try { m.focus({ preventScroll: true }); } catch (er2) {}
+      if (!(p >= s.from && p <= s.to)) longGo(p - MAP.drag.at);
+    });
+    m.addEventListener('pointermove', function (e) {
+      var g = MAP.drag;
+      if (!g || g.id !== e.pointerId) return;
+      g.to = along(e) * longSpan(scene.view()).len - g.at;
+      if (!g.raf) g.raf = requestAnimationFrame(function () { g.raf = 0; if (scene._doc) longGo(g.to); });   /* once a frame */
+    });
+    function end(e) { if (MAP.drag && MAP.drag.id === e.pointerId) { MAP.drag = null; m.classList.remove('is-drag'); } }
+    m.addEventListener('pointerup', end); m.addEventListener('pointercancel', end); m.addEventListener('lostpointercapture', end);
+    m.addEventListener('keydown', function (e) {
+      var k = e.key, by = { ArrowDown: 0.1, ArrowRight: 0.1, ArrowUp: -0.1, ArrowLeft: -0.1, PageDown: 0.9, PageUp: -0.9, ' ': 0.9 }[k];
+      if (by == null && k !== 'Home' && k !== 'End') return;
+      e.preventDefault(); e.stopPropagation(); glideStop(true);
+      var s = longSpan(scene.view()), seen = s.to - s.from;
+      longGo(k === 'Home' ? -s.len : k === 'End' ? s.len : s.from + by * seen);
+    });
+  })();
+  function zoomLow() { return scene.zoomMin ? scene.zoomMin() : 0.05; }
   function paintZoom() {
-    paintChips();
+    paintChips(); longPress();
     var z = byId('sx-zoom'), v = byId('sx-zoomv');
     var zz = scene.zoom();
     if (z && document.activeElement !== z) {
-      var t = (Math.log(zz) - Math.log(0.05)) / (Math.log(8) - Math.log(0.05)) * 100;
+      var lo = Math.log(zoomLow()), t = clamp((Math.log(zz) - lo) / (Math.log(8) - lo) * 100, 0, 100);
       z.value = Math.round(t);
       if (!LE.rangeFill) z.style.setProperty('--t', t + '%');   /* app.js paints it when .value is set */
     }
@@ -2776,14 +3153,30 @@
   var INGEST_UP = { older: 'modern', modern: 'desktop', desktop: 'huge' };
   var REENCODE_BYTES = 25 * 1024 * 1024;
   var LARGE_PX = 24e6;   /* 24 megapixels and up count as "large" for the device-support check */
+  /* iPhone and iPad (every iOS browser is Safari's engine): Safari tells a page nothing about memory, and an iPhone 15 photo
+     is 24 MP (5712 x 4284), a 98 MB canvas before any copy. Safari ends a tab that holds too much, which is how a few looks
+     on such a photo closed the editor, sooner in a private window (where everything kept is in memory too). A photo is held
+     at most at the canvas area iOS has always allowed (16.7 MP: a 24 MP photo becomes about 4730 x 3550), which is what the
+     large-photo check already promised ("Photos are reduced to fit this device"). Settings > Quality keeps the original. */
+  var IOS_AREA = 16777216;
+  function iosArea() {
+    if (!(LE.device && LE.device.ios && LE.device.ios())) return 0;
+    try { var m = LE.support && LE.support.maxCanvas && LE.support.maxCanvas(); if (m && m.area) return Math.min(IOS_AREA, m.area); } catch (e) { /* the table below */ }
+    return IOS_AREA;
+  }
   function ingestPolicy() {
     var mode = (LE.perf && typeof LE.perf.mode === 'function') ? LE.perf.mode() : 'auto';
     var pm = (LE.perf && typeof LE.perf.previewMax === 'function') ? LE.perf.previewMax() : 2400;
-    if (mode === 'saver') return { mode: mode, trigger: Math.round(pm * 1.4), target: pm, bytes: 8 * 1024 * 1024, quality: 0.82 };
+    if (mode === 'saver') return { mode: mode, trigger: Math.round(pm * 1.4), target: pm, bytes: 8 * 1024 * 1024, quality: 0.82, area: iosArea() };
     var tier = (LE.device && LE.device.tier) ? LE.device.tier() : 'desktop';
     var cls = mode === 'quality' ? INGEST_UP[tier] : tier;
     var ceil = cls === 'huge' ? 12000 : (INGEST_CEIL[cls] || 8000);
-    return { mode: mode, trigger: ceil, target: ceil, bytes: REENCODE_BYTES, quality: 0.92 };
+    return { mode: mode, trigger: ceil, target: ceil, bytes: REENCODE_BYTES, quality: 0.92, area: mode === 'quality' ? 0 : iosArea() };
+  }
+  /* The longest side that keeps w x h within `area` pixels (with a hair to spare for rounding), or 0 when it already fits. */
+  function edgeForArea(w, h, area) {
+    if (!area || w * h <= area) return 0;
+    return Math.max(1, Math.floor(Math.max(w, h) * Math.sqrt(area * 0.995 / (w * h))));
   }
   function hasAlphaCanvas(canvas) {
     try {
@@ -2882,12 +3275,14 @@
       if (!canvas || !canvas.width) throw new Error('Could not open that file. Use a JPG, PNG or WebP picture.');
       var edge = Math.max(canvas.width, canvas.height);
       var shrink = edge > pol.trigger;
+      var target = shrink ? pol.target : edge;
+      var fit = edgeForArea(canvas.width, canvas.height, pol.area);   /* iOS: within the area its canvas allows */
+      if (fit && fit < target) { target = fit; shrink = true; }
       var heavy = file.size > pol.bytes || file.size > cap;
       if (file._leResized || !LE.toBlob || (!shrink && !heavy)) {
         if (file.size > cap) throw tooBig();
         return { file: file, canvas: canvas };
       }
-      var target = shrink ? pol.target : edge;
       return reencode(file, canvas, shrink ? target : 0, pol.quality).then(function (out) {
         if (out.canvas !== canvas) { try { canvas.width = 1; canvas.height = 1; } catch (e) {} }
         if (out.file.size <= cap) return out;
@@ -3033,9 +3428,10 @@
       else if (ready.length && S.project) {
         var cur = frame && L(frame.id), m = S.mem[ready[0]];
         if (cur && m && cur.type === 'image') {
-          patch(cur.id, { src: ready[0], crop: coverCrop(m.canvas.width, m.canvas.height, null, cur.w, cur.h, null) });
+          var cut = isCutPicture(cur);
+          patch(cur.id, swapPatch(cur, { src: ready[0], crop: coverCrop(m.canvas.width, m.canvas.height, null, cur.w, cur.h, null) }));
           if (cur.id === S.baseId) studio().baseRegion = { x: 0, y: 0, w: 1, h: 1 };
-          addedToast('Photo placed in the frame');
+          if (cut) replacedToast(cur.id, cut, 'Photo placed in the frame'); else addedToast('Photo placed in the frame');
         } else {
           if (S.preview) cancelPreview();
           var ids = batch(function () { return ready.map(function (id, i) { return placeImage(id, opts.at, i); }); }).filter(Boolean);
@@ -3059,7 +3455,7 @@
       var r = L(id) && !S.pointer ? scene.screenRect(id) : null;
       if (!r) return;
       var sc = E.sceneEl.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-      if (x < sc.left || x > sc.right || y < sc.top || y > sc.bottom) { S.autoFit = true; fit(); }
+      if (x < sc.left || x > sc.right || y < sc.top || y > sc.bottom) { if (longShow(L(id))) return; S.autoFit = true; fit(); }
     }, 420);
   }
   /* A photo added to the page is a new picture on top: up to 70% of the page either way, in its own proportions, centred
@@ -3070,7 +3466,7 @@
     var d = doc();
     var s = Math.min(d.width * 0.7 / m.canvas.width, d.height * 0.7 / m.canvas.height);
     var w = m.canvas.width * s, hh = m.canvas.height * s;
-    var step = Math.min(d.width, d.height) * 0.04, cx = d.width / 2, cy = d.height / 2;
+    var step = Math.min(d.width, d.height) * 0.04, mid = center(), cx = mid.x, cy = mid.y;
     if (at) { cx = at.x + step * (nth || 0); cy = at.y + step * (nth || 0); }
     else {
       var pics = scene.layers().filter(function (l) { return l.type === 'image' && !l.hidden && !coversPage(l); });
@@ -3089,6 +3485,7 @@
      as a design). */
   function coversPage(l) {
     var d = doc();
+    if (l && l.rotation) l = scene.quarterBox(l) || l;   /* a photo turned with its page */
     return !!l && l.w >= d.width * 0.9 && l.h >= d.height * 0.9 && l.x <= d.width * 0.06 && l.y <= d.height * 0.06;
   }
   /* The selected photo frame a photo should go into, or null: an empty slot, a photo in a shape, a collage or grid cell.
@@ -3130,6 +3527,24 @@
       });
     });
   }
+  /* A picture with its background removed (here, or before it was opened). */
+  function isCutPicture(l) { var m = l && l.src && S.mem[l.src]; return !!(l && l.src && ((l.cutout && l.cutout.enabled !== false) || (m && m.canvas && seeThrough(m.canvas)))); }
+  function seeThrough(cv) {   /* some of the picture is empty (the same test as `clear` in le-resize.js) */
+    var k = 72 / Math.max(cv.width, cv.height), w = Math.max(4, Math.round(cv.width * k)), hh = Math.max(4, Math.round(cv.height * k)), c = document.createElement('canvas'), n = 0, i, px;
+    c.width = w; c.height = hh;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    try { x.drawImage(cv, 0, 0, w, hh); px = x.getImageData(0, 0, w, hh).data; } catch (e) { return false; }
+    c.width = c.height = 0;
+    for (i = 3; i < px.length; i += 4) if (px[i] < 128) n++;
+    return n > w * hh * 0.03;
+  }
+  /* The new photo of a layer. The mask of the old one was cut for another picture, so it does not stay. */
+  function swapPatch(l, p) { if (l.cutout) p.cutout = null; return p; }
+  /* A cut-out was replaced by a photo that still has its background: one message offers to remove it. */
+  function replacedToast(id, wasCut, msg) {
+    if (!wasCut || isCutPicture(L(id))) { toast(msg); return; }
+    toast('Photo replaced. The one before had no background.', { ms: 12000, action: { label: 'Remove background', fn: function () { if (L(id)) { scene.select([id]); cmd('cutout'); } } } });
+  }
   function replaceImage(input) {
     var l = one();
     if (!l || l.type !== 'image') return Promise.resolve(null);
@@ -3143,9 +3558,10 @@
       if (!mem || !mem.canvas || !cur || cur.type !== 'image') throw new Error('Could not open that file. Use a JPG, PNG or WebP picture.');
       var crop = coverCrop(mem.canvas.width, mem.canvas.height, null, cur.w, cur.h, null);
       var name = String(meta.name || 'Photo').replace(/\.[^.]+$/, '').slice(0, 40);
-      patch(layerId, { src: meta.id, crop: crop, name: name });
+      var cut = isCutPicture(cur);
+      patch(layerId, swapPatch(cur, { src: meta.id, crop: crop, name: name }));
       if (layerId === S.baseId) studio().baseRegion = { x: 0, y: 0, w: 1, h: 1 };
-      toast('Image replaced, edits kept');
+      replacedToast(layerId, cut, 'Image replaced, edits kept');
       return meta;
     }).catch(function (err) { toast((err && err.message) || 'Could not replace that photo.'); return null; });
   }
@@ -3172,45 +3588,22 @@
     }
     return { x: r6(c.x), y: r6(c.y), w: r6(c.w), h: r6(c.h) };
   }
-  /* Text on a page that gets wider for its height (a square post copied to 16:9) re-flows instead of shrinking with the
-     content: its box keeps its share of the page width, and its type shrinks only by the geometric mean of the two scales
-     (at most 1.3 × the height scale), so a headline takes fewer lines at a readable size. le-link.js adaptPage does the same. */
-  function textReflow(w0, h0, W, H) {
-    var sx = W / w0, sy = H / h0;
-    return sx > sy * 1.05 ? { w: sx, k: Math.min(Math.sqrt(sx * sy), sy * 1.3, sx) } : null;
+  /* Without "Scale content": things keep their size and their share of the page. */
+  function moveLayer(l, w0, h0, W, H) {
+    l.x = r3((l.x + l.w / 2) / w0 * W - l.w / 2);
+    l.y = r3((l.y + l.h / 2) / h0 * H - l.h / 2);
   }
-  function scaleLayer(l, w0, h0, W, H, s, scaleContent) {
-    var cx = (l.x + l.w / 2) / w0 * W, cy = (l.y + l.h / 2) / h0 * H;
-    if (!scaleContent) { l.x = r3(cx - l.w / 2); l.y = r3(cy - l.h / 2); return; }
-    var rf = l.type === 'text' ? textReflow(w0, h0, W, H) : null;
-    if (rf) s = rf.k;
-    l.w = r3(l.w * (rf ? rf.w : s)); l.h = r3(l.h * s);
-    l.x = r3(cx - l.w / 2); l.y = r3(cy - l.h / 2);
-    if (l.shadow) { l.shadow.blur = r3(l.shadow.blur * s); l.shadow.x = r3(l.shadow.x * s); l.shadow.y = r3(l.shadow.y * s); }
-    if (window.LE && window.LE.fxBoot) window.LE.fxBoot.rescale(l, s);   /* expert effects: lengths in document pixels follow the content */
-    if (l.type === 'text') {
-      l.size = r3(l.size * s);
-      l.letterSpacing = r3((l.letterSpacing || 0) * s);
-      if (l.stroke) l.stroke.width = r3(l.stroke.width * s);
-      if (l.background) { l.background.padding = r3(l.background.padding * s); if (l.background.radius < 999) l.background.radius = r3(l.background.radius * s); }
-    } else if (l.type === 'shape') {
-      if (l.stroke) { l.stroke.width = r3(l.stroke.width * s); if (l.stroke.dash) l.stroke.dash = l.stroke.dash.map(function (d) { return r3(d * s); }); }
-      l.radius = r3((l.radius || 0) * s);
-      if (l.params && l.params.radius != null) l.params.radius = r3(l.params.radius * s);
-    } else if (l.type === 'image') {
-      l.radius = r3((l.radius || 0) * s);
-      if (l.border) l.border.width = r3(l.border.width * s);
-    } else if (l.type === 'path') {
-      l.points = l.points.map(function (p) { return [r3(p[0] * s), r3(p[1] * s), p[2]]; });
-      l.width = r3(l.width * s);
-    }
-  }
+  function lookOf(l) { var m = S.mem[l.src]; return m && m.canvas ? LE.resize.look(m.canvas) : null; }
   function reframeBase(l, W, H, o, s) {
     var m = S.mem[l.src];
     if (!m) return false;
     var iw = m.canvas.width, ih = m.canvas.height;
     var reg = o.region || { x: 0, y: 0, w: 1, h: 1 };
-    l.rotation = 0;
+    /* A photo turned by quarters stays turned: it is laid out for its own upright shape, about the middle of the page. */
+    var turned = (((l.rotation || 0) % 360) + 360) % 360, PW = W, PH = H;
+    if (turned % 90) turned = 0;
+    l.rotation = turned;
+    if (turned % 180) { W = PH; H = PW; }
     if (o.fit === 'contain') {
       l.crop = clone(reg);
       var rw = iw * reg.w, rh = ih * reg.h, k = Math.min(W / rw, H / rh);
@@ -3220,34 +3613,62 @@
       l.crop = clone(reg);
       l.x = 0; l.y = 0; l.w = W; l.h = H;
     } else {
-      l.crop = coverCrop(iw, ih, reg, W, H, o.focal);
+      /* the middle is where the setting starts: until a person moves it, the crop goes round the subject */
+      var mid = !o.focal || (o.focal.x === 0.5 && o.focal.y === 0.5);
+      l.crop = mid ? LE.resize.recrop(reg, iw, ih, W, H, lookOf(l), true) : coverCrop(iw, ih, reg, W, H, o.focal);
       l.x = 0; l.y = 0; l.w = W; l.h = H;
     }
+    if (turned % 180) { l.x = r3((PW - l.w) / 2); l.y = r3((PH - l.h) / 2); }
     if (o.scaleContent) {
       l.radius = r3((l.radius || 0) * s);
       if (l.border) l.border.width = r3(l.border.width * s);
     }
     return true;
   }
+  /* LE.resize (le-resize.js) is a deferred module (docs/LOADING.md). sizeReady() resolves once it is here; everything that
+     calls computeResize waits for it first. */
+  function sizeReady(quiet) {
+    if (LE.resize) return Promise.resolve(true);
+    var t = quiet ? 0 : setTimeout(function () { toast('Getting the new size ready…'); }, 500);
+    return LE.modules.need('resize').then(function () { clearTimeout(t); return true; }, function () { clearTimeout(t); throw new Error('Could not load the resize tool. Check your connection and try again.'); });
+  }
+  /* Runs fn at once, or when the module is here, if the same page is still open and nothing newer was asked for or
+     cancelled. Returns true when it ran, or a promise of that. */
+  var sizeTurn = 0, sizeWait = null;
+  function whenSizing(fn) {
+    var my = ++sizeTurn, pr = S.project, pg = pr && pr.activePage;
+    if (LE.resize) { sizeWait = null; fn(); return true; }
+    var w = sizeWait = sizeReady().then(function () {
+      if (my !== sizeTurn || S.project !== pr || (pr && pr.activePage !== pg)) return false;
+      sizeWait = null;
+      fn();
+      return true;
+    }, function (err) { if (my === sizeTurn) { sizeWait = null; toast(err.message); } return false; });
+    return w;
+  }
+  /* The page laid out for another size (LE.resize, le-resize.js: the same rule for Resize, Copy to more sizes, Every size
+     and agents). The main photo is fitted here, by the Fill, Fit or Stretch chosen in the size bar. */
   function computeResize(from, W, H, o) {
-    var d = clone(from);
-    var w0 = d.width, h0 = d.height;
     W = Math.max(1, Math.round(W)); H = Math.max(1, Math.round(H));
+    var w0 = from.width, h0 = from.height, src = from, done = {}, s = Math.min(W / w0, H / h0);
+    var base = o.baseId && from.layers.filter(function (l) { return l.id === o.baseId && l.type === 'image'; })[0];
+    /* Only a photo that is the page: one made smaller, or turned a little, is a part of the layout like any other. */
+    var side = base && Math.abs((base.rotation || 0) % 180) === 90, bw = base && (side ? base.h : base.w), bh = base && (side ? base.w : base.h), bx = base && base.x + (base.w - bw) / 2, by = base && base.y + (base.h - bh) / 2;   /* as seen, on its side too */
+    if (base && ((o.fit && o.fit !== 'cover') || !(bx > w0 * 0.02 || by > h0 * 0.02 || bx + bw < w0 * 0.98 || by + bh < h0 * 0.98))) {
+      src = clone(from);
+      if (reframeBase(src.layers.filter(function (l) { return l.id === base.id; })[0], W, H, o, s)) done[base.id] = true;
+    }
+    if (o.scaleContent) {
+      return LE.resize.page(src, W, H, {
+        done: done, look: lookOf, photo: base && done[base.id] && (!o.focal || (o.focal.x === 0.5 && o.focal.y === 0.5)) ? { id: base.id, crop: o.region || null } : null, moved: !!(base && done[base.id] && ((o.fit && o.fit !== 'cover') || (o.focal && !(o.focal.x === 0.5 && o.focal.y === 0.5)))),   /* the person chose what shows */
+        natural: function (l) { var m = S.mem[l.src]; return m && m.canvas ? { w: m.canvas.width, h: m.canvas.height } : null; },
+        rescale: window.LE && LE.fxBoot ? function (l, k) { LE.fxBoot.rescale(l, k); } : null
+      });
+    }
+    var d = src === from ? clone(from) : src;
     d.width = W; d.height = H;
-    var s = Math.min(W / w0, H / h0);
-    var groups = [];
-    d.layers.forEach(function (l) {
-      if (l.type === 'group') { groups.push(l); return; }
-      if (o.baseId && l.id === o.baseId && l.type === 'image' && reframeBase(l, W, H, o, s)) return;
-      scaleLayer(l, w0, h0, W, H, s, o.scaleContent);
-    });
-    groups.forEach(function (g) {
-      var kids = d.layers.filter(function (l) { return l.groupId === g.id && l.type !== 'group'; });
-      if (!kids.length) { scaleLayer(g, w0, h0, W, H, s, o.scaleContent); return; }
-      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      kids.forEach(function (k) { x0 = Math.min(x0, k.x); y0 = Math.min(y0, k.y); x1 = Math.max(x1, k.x + k.w); y1 = Math.max(y1, k.y + k.h); });
-      g.x = r3(x0); g.y = r3(y0); g.w = r3(x1 - x0); g.h = r3(y1 - y0);
-    });
+    d.layers.forEach(function (l) { if (l.type !== 'group' && !done[l.id]) moveLayer(l, w0, h0, W, H); });
+    LE.resize.groups(d);
     return d;
   }
   function fp(d) { return LE.project.fingerprint(JSON.stringify(d)); }
@@ -3262,7 +3683,8 @@
     var st = studio();
     return Object.assign({ fit: st.fit || 'cover', focal: st.focal || { x: 0.5, y: 0.5 }, scaleContent: st.scaleContent !== false, baseId: baseLayer() ? S.baseId : null }, extra || {});
   }
-  function previewSize(W, H, label, extra) {
+  function previewSize(W, H, label, extra) { return whenSizing(function () { previewNow(W, H, label, extra); }); }
+  function previewNow(W, H, label, extra) {
     if (!S.project) return;
     if (S.preview && S.preview.type !== 'size') return;
     if (!S.preview) { S.preview = { type: 'size', pre: doc(), sel: sel() }; S.silent = true; setSave('preview'); }
@@ -3280,6 +3702,7 @@
     renderToolbar();
   }
   function cancelPreview() {
+    sizeTurn++; sizeWait = null;   /* also one that still waits for its module */
     var p = S.preview;
     if (!p) return;
     S.preview = null;
@@ -3294,6 +3717,7 @@
     if (p.type === 'size' && S.panel === 'design') renderPanel(true);
   }
   function commitSize() {
+    if (sizeWait) return sizeWait.then(function (ok) { if (ok) commitSize(); return ok; });
     var p = S.preview;
     if (!p || p.type !== 'size' || !p.target) return;
     var t = p.target;
@@ -3326,16 +3750,21 @@
     LE.project.log(entry.type === 'revert' ? 'size-reverted' : 'resized', S.project.id, { label: entry.label, from: entry.from, to: entry.to, fit: entry.fit, source: entry.source });
   }
   function applySizeNow(W, H, label, extra) {
-    previewSize(W, H, label, extra);
-    commitSize();
+    return whenSizing(function () { previewNow(W, H, label, extra); commitSize(); });
   }
-  function resetSize() {
-    var st = studio();
-    var os = st.originalSize || (S.project.sizeHistory[0] && S.project.sizeHistory[0].from);
+  /* The size the design started with. A photo on its side fills a page on its side, so its original size is on its side too. */
+  function originalSize() {
+    var os = studio().originalSize || (S.project && S.project.sizeHistory && S.project.sizeHistory[0] && S.project.sizeHistory[0].from) || null;
+    var p = os && scene.pagePhoto(), q = p && scene.quarterBox(p);
+    return q && q.odd ? { w: os.h, h: os.w } : os;
+  }
+  function resetSize() { return whenSizing(resetNow); }
+  function resetNow() {
+    var os = originalSize();
     if (!os) { toast('This design is already at its original size.'); return; }
     var chain = S.chain;
     S.chain = false;
-    previewSize(os.w, os.h, 'Original size');
+    previewNow(os.w, os.h, 'Original size');
     commitSize();
     S.chain = chain;
   }
@@ -3385,7 +3814,7 @@
     host.style.cssText = 'position:fixed;left:-10000px;top:0;width:96px;height:96px;pointer-events:none;';
     host.setAttribute('aria-hidden', 'true');
     document.body.appendChild(host);
-    var sc = new LE.Scene({ el: host, width: d.width, height: d.height });
+    var sc = new LE.Scene({ el: host, width: d.width, height: d.height, still: true });
     Object.keys(S.mem).forEach(function (id) {
       var m = S.mem[id];
       if (opts.small) {
@@ -3395,9 +3824,12 @@
     });
     sc.load(d);
     function done() { try { sc.destroy(); } catch (e) {} host.remove(); }
-    return sc.render(scale, { includeBackground: opts.includeBackground !== false }).then(function (c) { done(); return c; }, function (err) { done(); throw err; });
+    return sc.render(scale, { includeBackground: opts.includeBackground !== false, strips: opts.strips }).then(function (c) { done(); return c; }, function (err) { done(); throw err; });
   }
   function compareSizes(list) {
+    return sizeReady(true).then(function () { return compareNow(list); });
+  }
+  function compareNow(list) {
     var src = resizeSource(doc(), S.chain);
     var o = sizeOpts({ region: src.region });
     return Promise.all(list.map(function (sz) {
@@ -3451,6 +3883,8 @@
     else if (!(c && c.whole) && (S.thumbs[p.id] || S.thumbKept[p.id])) c = null;
     return c ? LE.toBlob(onPaper(c), 'image/jpeg', 0.8) : Promise.resolve(null);
   }
+  /* The picture of the page for the list of pages: the whole page, also when only a part of it is on screen. */
+  function pagePic() { var c = artboard(160); return (!(c && c.whole) && scene.thumb && scene.thumb(160)) || c; }
   /* True for a picture with nothing in it but black (what the early copies above were saved as). */
   function isBlack(src) {
     var t = document.createElement('canvas');
@@ -3496,12 +3930,17 @@
     S.layerCount = layerCount();
     setTimeout(function () { coachMark(0); }, 700);
     S.autoFit = true;
+    LONG.at = 0; LONG.thin = null;
     fit();
     hideStart();
     renderToolbar();
     renderFoot();
     onHistory({ canUndo: false, canRedo: false });
     fire('page', p.activePage);
+    /* A panel that was waiting for a design (needProject in le-studio-panels.js) goes on with its job by itself. */
+    var job = S.job; S.job = null;
+    if (job && !(S.panel === job[0] && S.panelOpts === job[1])) openPanel(job[0], job[1]);
+    else if (S.panel && E.panelBody.querySelector('[data-needs-design]')) renderPanel(true);
   }
   function newFromPhoto(file) {
     return ingest(file).then(function (meta) { newBlankFromMeta(meta, true); });
@@ -3523,9 +3962,9 @@
     if (withBase !== false) scene.select([baseId]);
     saveNow({ created: true });
   }
-  function newDesign(w, hh, name) {
+  function newDesign(w, hh, name, bg) {
     cancelPreview();
-    var p = LE.project.create({ name: name || 'Untitled design', width: w, height: hh, studio: { originalSize: { w: w, h: hh }, fit: 'cover', focal: { x: 0.5, y: 0.5 }, scaleContent: true } });
+    var p = LE.project.create({ name: name || 'Untitled design', width: w, height: hh, background: bg, studio: { originalSize: { w: w, h: hh }, fit: 'cover', focal: { x: 0.5, y: 0.5 }, scaleContent: true } });
     setProject(p);
     loadPage(0);
     saveNow({ created: true });
@@ -3550,6 +3989,7 @@
     return Promise.all([ensureAssets(LE.project.assetIds(p)), needs]).then(function (r) {
       var missing = r[0];
       Object.keys(p.assets || {}).forEach(function (id) { if (S.mem[id]) p.assets[id] = S.mem[id].meta; });
+      if (!S.noSave && !(S.project && S.project.id === p.id)) { S.askOpen = p.id; LE.project.tell('opened', p.id); }
       setProject(p);
       loadPage(p.activePage || 0);
       S.thumbKept[p.id] = !opts.fresh;   /* a stored design has a list picture already; a zoomed-in save keeps it */
@@ -3561,8 +4001,10 @@
       return p;
     });
   }
-  function importProject(file) {
+  function importProject(file, asPack) {
     if (LE.design && LE.design.isDesignFile && LE.design.isDesignFile(file)) return LE.design.studioImport(ctx, file);
+    /* A .zip is a whole backup (le-restore.js), or one design pack with that name, which opens as ever. */
+    if (!asPack && /\.zip$/i.test(file.name || '') && window.LEPwa && LEPwa.restore) return LEPwa.restore(file, { pack: function () { return importProject(file, true); } });
     toast('Opening ' + LE.files.name(file.name || 'the design pack', 80) + '…', { ms: 1600 });
     return LE.project.importFile(file).then(function (p) {
       var warn = p.warnings || [];
@@ -3600,7 +4042,10 @@
     if (M && M.need && M.has && M.has('done')) M.need('done').then(function () { if (!go()) toast('Saved: ' + name); }, function () { toast('Saved: ' + name); });
     else toast('Saved: ' + name);
   }
+  /* Letters of this design that the device's own font had to draw (le-render.js): said after the download, the share or the print. */
+  function fontWord() { var w = LE.renderer && S.project ? LE.renderer.fontWord(function () { return [doc(), S.project.pages]; }) : ''; if (w) toast(w, { ms: 9000 }); }
   function download(blob, name) {
+    setTimeout(fontWord, 400);
     /* One message system in the studio: the done card replaces the old "Download started" and "Downloaded 1.5 MB" toasts. */
     if (window.IT && IT.download) { IT.download(blob, name, { quiet: true }); saidDone(blob, name); return; }
     var a = document.createElement('a');
@@ -3657,13 +4102,22 @@
     };
     if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 600 }); else setTimeout(run, 0);
   }
+  /* A list picture can take longer to encode than the one asked for after it. Saves go on in the order they were asked
+     for, so an older picture is never written over a newer one (never waiting more than 5 s for an earlier one). */
+  var picturesDone = Promise.resolve();
+  function inTurn(picture) {
+    var before = picturesDone, late;
+    var mine = Promise.race([before, new Promise(function (ok) { late = setTimeout(ok, 5000); })]).then(function () { clearTimeout(late); return picture; });
+    picturesDone = mine.catch(function () { /* that save reports it */ });
+    return mine;
+  }
   function saveNow(opts) {
     opts = opts || {};
     clearTimeout(S.saveTimer);
     if (!S.project || S.preview || S.noSave) return Promise.resolve(); /* S.noSave: headless agent sessions (le-agent.js) */
     syncProject();
     var p = S.project, edits = S.edits;
-    var tp = listThumb(p, 360);
+    var tp = inTurn(listThumb(p, 360));
     return tp.then(function (thumb) {
       if (thumb) S.thumbs[p.id] = thumb;
       return LE.project.save(p, { thumb: thumb, created: opts.created }).then(function () {
@@ -3671,6 +4125,7 @@
         if (S.project !== p) return;
         /* A change made while this save was on its way is not in it: it stays unsaved, and its own autosave (markDirty's
            timer) writes it. Calling it saved here lost it until the next change. */
+        S.savedAt = { id: p.id, t: Date.now() };
         if (S.edits === edits) { S.dirty = false; setSave('saved'); }
         else if (S.dirty) { clearTimeout(S.saveTimer); S.saveTimer = setTimeout(autoSave, 700); }
         /* Nothing drawn yet: the work is saved, and its picture (with the first version) follows a moment later, once. */
@@ -3680,7 +4135,56 @@
           LE.project.snapshot(p.id, opts.label || '', { project: p, thumb: thumb || S.thumbs[p.id] }).catch(function () {});
         }
       });
-    }).catch(function (err) { setSave('error'); if (window.LEPwa) LEPwa.reportQuotaError(err); });
+    }).catch(function (err) {
+      if (err && err.clash) return keepMine(p);
+      setSave('error'); if (window.LEPwa) LEPwa.reportQuotaError(err); });
+  }
+  /* ---------- The same design in two tabs (le-project.js, "One design in two tabs") ----------
+     The other tab saved first: its work stays as it is, and this tab's becomes a design of its own. */
+  var COPY = ' (copy from another tab)';
+  function keepMine(p) {
+    if (S.project !== p) return null;
+    var theirs = p.id;
+    p.id = LE.project.create({}).id;
+    p.createdAt = Date.now();
+    if (p.name.slice(-COPY.length) !== COPY) p.name = p.name.slice(0, 120 - COPY.length) + COPY;
+    S.thumbs[p.id] = S.thumbs[theirs]; S.thumbKept[p.id] = S.thumbKept[theirs];
+    try { localStorage.setItem('le-studio-last', p.id); } catch (e) { /* storage refused */ }
+    renderHead();
+    return saveNow({ created: true, snapshot: true }).then(function () {
+      toast('This design was also changed in another tab. Your changes here are kept as a copy.', { ms: 12000, action: { label: 'Open the other one', fn: function () { openProject(theirs).catch(function () {}); } } });
+    });
+  }
+  /* Nothing unsaved here and a newer save from another tab: this tab shows it, on the same page, when it is looked at and
+     the hands are off the canvas. */
+  function catchUp() {
+    var p = S.project;
+    if (!p || S.noSave || document.hidden || S.catching) return;
+    if (S.dirty || S.preview || S.editing || busy() || typingNow() || MODE.cur || (S.tool && S.tool !== 'select')) { clearTimeout(S.catchT); S.catchT = setTimeout(catchUp, 1500); return; }
+    S.catching = true;
+    var edits = S.edits;
+    LE.project.newer(p.id).then(function (yes) {
+      if (!yes || S.project !== p || S.edits !== edits) return null;
+      return LE.project.open(p.id).then(function (d) {
+        if (S.project !== p || S.edits !== edits) return null;
+        d.activePage = clamp(p.activePage || 0, 0, d.pages.length - 1);
+        return startProject(d);
+      });
+    }).catch(function () { /* looked at again the next time this tab is shown */ }).then(function () { S.catching = false; });
+  }
+  window.addEventListener('le-tabs', function (e) {
+    var m = e.detail, p = S.project;
+    if (!p || m.id !== p.id || S.noSave) return;
+    if (m.type === 'saved') { clearTimeout(S.catchT); S.catchT = setTimeout(catchUp, 300); }
+    else if (m.type === 'opened') LE.project.tell('open-here', p.id);
+    else if (m.type === 'open-here' && S.askOpen === p.id) { S.askOpen = null; openNote(p, 0); }
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) catchUp(); });
+  /* Said once, by the tab that opened it second, after whatever message is up. */
+  function openNote(p, n) {
+    if (S.project !== p) return;
+    if ((!E.toast.hidden || overPage()) && n < 20) { setTimeout(function () { openNote(p, n + 1); }, 700); return; }
+    toast('This design is open in another tab. Changes made there will show up here.', { ms: 6000 });
   }
   function flushSave() { if (S.dirty) saveNow(); }
   function checkpoint(label) {
@@ -3738,11 +4242,13 @@
     markNoDesign();
     E.start.innerHTML = '';
     if (scene.pause) scene.pause(false);
-    if (S.fitDue) { S.fitDue = false; fitRail(); fitToolbar(); }
+    guard('turned', sideSync);
+    if (S.fitDue) { S.fitDue = false; fitRail(); fitToolbar(); fitFootSoon(); }
   }
 
   /* Start screen shortcut: "Instagram post from a photo" = pick the photo, and it opens already cropped to that size. */
   function photoTo(w, hh, label) {
+    sizeReady(true).catch(function () {});   /* it comes while the photo is chosen */
     S.pendingSize = { w: w, h: hh, label: label || (w + ' × ' + hh) };
     E.file.dataset.mode = 'size';
     E.file.click();
@@ -3754,8 +4260,9 @@
     if (!ps || !imgs.length) { addFiles(files); return; }
     cancelPreview();
     return newFromPhoto(imgs[0]).then(function () {
-      applySizeNow(ps.w, ps.h, ps.label, { fit: 'cover' });
-      toast(ps.label + ' · ' + ps.w + ' × ' + ps.h + '. Your photo fills it', { action: { label: 'Add text', fn: function () { openPanel('text'); } } });
+      return applySizeNow(ps.w, ps.h, ps.label, { fit: 'cover' });
+    }).then(function (ok) {
+      if (ok) toast(ps.label + ' · ' + ps.w + ' × ' + ps.h + '. Your photo fills it', { action: { label: 'Add text', fn: function () { openPanel('text'); } } });
       if (imgs.length > 1) return addFiles(imgs.slice(1));
     }).catch(function (err) { toast((err && err.message) || 'Could not open that file. Use a JPG, PNG or WebP picture.'); });
   }
@@ -3766,7 +4273,7 @@
      done) or Esc dismisses it for good. Returning visitors see none. */
   var COACH_KEY = 'le-studio-coach';
   var COACH = [
-    { target: function () { return (isPhone() ? E.tabs : E.rail).querySelector('[data-panel-btn="templates"]:not([hidden])'); }, text: function () { return 'Start from a template, or add text, photos and graphics from here.'; } }
+    { target: function () { return (isPhone() ? E.tabs : E.rail).querySelector('[data-panel-btn="templates"]:not([hidden])'); }, text: function () { return isPhone() ? 'Tap Templates for a ready design, or add text, photos and graphics.' : 'Start from a template, or add text, photos and graphics from here.'; } }
   ];
   function coachStep() { var v = lsGet(COACH_KEY, 0); return v === 'done' ? 99 : Number(v) || 0; }
   function coachDone() { lsSet(COACH_KEY, 'done'); hideCoach(); }
@@ -3776,9 +4283,10 @@
     S.coachShown = -1;
     document.removeEventListener('pointerdown', onCoachTap, true);
     document.removeEventListener('keydown', onCoachKey, true);
+    E.tabs.classList.remove('is-coached');
     if (n) { n.classList.remove('is-on'); setTimeout(function () { n.remove(); }, 200); }
   }
-  function onCoachTap() { coachDone(); }
+  function onCoachTap(e) { if (S.coachEl && S.coachEl.contains(e.target)) return; coachDone(); }   /* (its own Got it button closes it on the click) */
   function onCoachKey(e) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'Tab') coachDone(); }
   /* ctx.coach(0) shows the mark if it is due; ctx.coach('off') turns guidance off for good; ctx.coach('hide') clears it now. */
   function coachMark(i) {
@@ -3793,10 +4301,23 @@
     if (!t || !t.offsetParent) return;
     var r = t.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    var n = h('<div class="sx-coach" role="status" aria-live="polite"><b>' + esc(COACH[i].text()) + '</b><small>' + esc(say('Click anywhere or press Esc', 'Tap anywhere to continue')) + '</small></div>');
+    var n = h('<div class="sx-coach" role="status" aria-live="polite"><b>' + esc(COACH[i].text()) + '</b>' + (isPhone() ? '<button type="button">Got it</button></div>' : '<small>' + esc(say('Click anywhere or press Esc', 'Tap anywhere to continue')) + '</small></div>'));
     document.body.appendChild(n);
+    if (isPhone()) n.classList.add('is-phone');
     var nw = n.offsetWidth, nh = n.offsetHeight;
-    if (r.right < 140 && r.height < innerHeight / 2) {
+    if (isPhone()) {
+      /* above everything along the bottom (the tabs, the page tools, the chips): it never lies on what it talks about. On a
+         phone on its side there may be no room for that, and then there is no hint. */
+      var floor = r.top;
+      [E.tabs, E.tool, E.strip, E.chips].forEach(function (b) { if (b && !b.hidden && b.offsetHeight) floor = Math.min(floor, b.getBoundingClientRect().top); });
+      var py = Math.round(floor - nh - 12);
+      if (py < E.stage.getBoundingClientRect().top + 8) { n.remove(); return; }
+      n.style.left = Math.round((innerWidth - nw) / 2) + 'px';
+      n.style.top = py + 'px';
+      n.classList.add('is-above');
+      n.querySelector('button').onclick = coachDone;
+      E.tabs.classList.add('is-coached');
+    } else if (r.right < 140 && r.height < innerHeight / 2) {
       /* a control in the left rail: the mark sits to its right */
       var yy = clamp(r.top + r.height / 2 - nh / 2, 8, innerHeight - nh - 8);
       n.style.left = Math.round(r.right + 12) + 'px';
@@ -3821,8 +4342,9 @@
       document.addEventListener('keydown', onCoachKey, true);
     }, 0);
     clearTimeout(S.coachT);
-    S.coachT = setTimeout(function () { if (S.coachEl === n) coachDone(); }, 9000);
+    if (!isPhone()) S.coachT = setTimeout(function () { if (S.coachEl === n) coachDone(); }, 9000);   /* (a phone's has its own button, and waits for it) */
   }
+  window.addEventListener('resize', function () { if (S.coachEl) { S.coachEl.remove(); hideCoach(); setTimeout(function () { coachMark(0); }, 300); } });
 
   /* ---------- Pages ---------- */
   function remapIds(d) {
@@ -3837,7 +4359,7 @@
     var p = S.project;
     var cur = p.pages[p.activePage];
     var d = dup ? remapIds(clone(cur)) : LE.project.blankPage(cur.width, cur.height, clone(cur.background && cur.background.type === 'color' ? cur.background : { type: 'color', color: '#ffffff' }));
-    S.pageThumbs[p.activePage] = artboard(160);
+    S.pageThumbs[p.activePage] = pagePic();
     if (d) delete d.id;   /* a page id names one page; the copy starts without one */
     p.pages.splice(p.activePage + 1, 0, d);
     loadPage(p.activePage + 1);
@@ -3846,7 +4368,7 @@
   function switchPage(i) {
     if (!S.project || i === S.project.activePage) return;
     syncProject();
-    S.pageThumbs[S.project.activePage] = artboard(160);
+    S.pageThumbs[S.project.activePage] = pagePic();
     loadPage(i);
     markDirty();
   }
@@ -3861,7 +4383,15 @@
   }
 
   /* ---------- Adding things ---------- */
-  function center() { var d = doc(); return { x: d.width / 2, y: d.height / 2, W: d.width, H: d.height, k: Math.min(d.width, d.height) / 1080 }; }
+  function center() {
+    var d = doc(), x = d.width / 2, y = d.height / 2;
+    /* a long page: the middle of the part on screen, with room for a group of things around it */
+    if (S.project && S.autoFit && longOn()) {
+      var s = longSpan(scene.view()), half = Math.min(d.width, d.height) / 2, m = clamp((Math.max(0, s.from) + Math.min(s.len, s.to)) / 2, half, s.len - half);
+      if (s.tall) y = m; else x = m;
+    }
+    return { x: x, y: y, W: d.width, H: d.height, k: Math.min(d.width, d.height) / 1080 };
+  }
   /* Where a new thing of w × hh lands when it was clicked, not dropped (spec §7.2, audit #19): beside the selection if there is
      room on the page, otherwise the centre if that is clear, otherwise the clear spot nearest the centre. Never on top of
      text. Returns the centre point. */
@@ -4211,14 +4741,18 @@
       var files = [];
       var chain = Promise.resolve();
       exportPages().forEach(function (i) {
-        chain = chain.then(function () { return exportCanvas(o, i); }).then(function (c) { return encode(c, o); }).then(function (b) { return b.arrayBuffer(); }).then(function (buf) { files.push({ name: base + '-page-' + (i + 1) + '.' + ext, data: new Uint8Array(buf) }); });
+        chain = chain.then(function () {
+          if (o.signal && o.signal.cancelled) throw new Error('Cancelled');
+          if (o.onPage) o.onPage(files.length, exportPages().length);
+          return exportCanvas(o, i);
+        }).then(function (c) { return encode(c, o).then(function (b) { c.width = c.height = 1; return b; }); }).then(function (b) { return b.arrayBuffer(); }).then(function (buf) { files.push({ name: base + '-page-' + (i + 1) + '.' + ext, data: new Uint8Array(buf) }); });
       });
       return chain.then(function () {
         var z = LE.zip(files);
         download(z, base + '.zip');
         LE.project.log('exported', p.id, { format: o.format, pages: files.length });
         return z;
-      });
+      }).catch(function (err) { toast((err && err.message) || 'Export failed.'); return null; });
     }
     return exportCanvas(o).then(function (c) { return encode(c, o).then(function (blob) { return { blob: blob, canvas: c }; }); }).then(function (r) {
       if (o.clipboard) {
@@ -4234,48 +4768,31 @@
       return r.blob;
     }).catch(function (err) { toast((err && err.message) || 'Export failed.'); return null; });
   }
+  /* Each page is drawn, kept as a lossless PNG and let go before the next one is drawn. */
   function exportPdf(o, base) {
     var p = S.project;
     var idx = o.pages === 'all' ? exportPages() : [p.activePage];
     var root = document.documentElement.getAttribute('data-root') || '';
     if (root && root.charAt(root.length - 1) !== '/') root += '/';
-    var ready = LE.pdf && LE.pdf.fromImages ? Promise.resolve() : LE.lazy(root + 'assets/js/le-pdf.js');
-    var canvases = [];
-    var chain = Promise.resolve();
-    idx.forEach(function (i) {
-      chain = chain.then(function () { return exportCanvas({ scale: o.scale, transparent: false, format: 'jpeg' }, i); }).then(function (c) { canvases.push(c); });
-    });
-    return Promise.all([ready, chain]).then(function () {
-      if (!LE.pdf || !LE.pdf.fromImages) throw new Error('PDF export is not available offline yet.');
-      return LE.pdf.fromImages(canvases, { pageSize: 'fit', margin: 0, metadata: { title: p.name } });
+    var ready = LE.pdf && LE.pdf.fromPages ? Promise.resolve() : LE.lazy(root + 'assets/js/le-pdf.js');
+    return ready.then(function () {
+      if (!LE.pdf || !LE.pdf.fromPages) throw new Error('PDF export is not available offline yet.');
+      return LE.pdf.fromPages({ count: idx.length, metadata: { title: p.name }, isCancelled: function () { return !!(o.signal && o.signal.cancelled); }, page: function (k) {
+        if (o.onPage) o.onPage(k, idx.length);
+        return exportCanvas({ scale: o.scale, transparent: false, format: 'jpeg' }, idx[k]).then(function (c) {
+          return LE.encode(c, 'image/png').then(function (b) { c.width = c.height = 1; return { blob: b }; });
+        });
+      }, onProgress: function (k, n) { if (o.onPage && k === n) o.onPage(n, n); } });
     }).then(function (bytes) {
       return PANELS._pdfLinks ? PANELS._pdfLinks(bytes, idx.map(function (i) { return p.pages[i]; })) : bytes;   /* links on layers (le-studio-links.js) */
     }).then(function (bytes) {
       var blob = bytes instanceof Blob ? bytes : new Blob([bytes], { type: 'application/pdf' });
       if (!o.dryRun) {
         download(blob, base + '.pdf');
-        LE.project.log('exported', p.id, { format: 'pdf', pages: canvases.length, bytes: blob.size });
+        LE.project.log('exported', p.id, { format: 'pdf', pages: idx.length, bytes: blob.size });
       }
       return blob;
     }).catch(function (err) { toast((err && err.message) || 'PDF export failed.'); return null; });
-  }
-  function estimate(o) {
-    o = Object.assign({}, S.exportOpts, o || {});
-    if (o.format === 'pdf') o = Object.assign({}, o, { format: 'jpeg' });
-    var d = doc();
-    var scale = Math.min(o.scale || 1, maxScale());
-    var W = Math.round(d.width * scale), H = Math.round(d.height * scale);
-    var a = artboard(720);
-    if (!a) return Promise.resolve({ width: W, height: H, bytes: null });
-    if (o.transparent && o.format !== 'jpeg') {
-      var bgc = d.background;
-      if (!bgc || bgc.type === 'color') { void 0; }
-    }
-    return LE.exportImage(a, { format: o.format, quality: o.quality }).then(function (b) {
-      var ratio = (W * H) / (a.width * a.height);
-      var k = o.format === 'png' ? Math.pow(ratio, 0.93) : Math.pow(ratio, 0.86);
-      return { width: W, height: H, bytes: Math.round(b.size * k) };
-    }).catch(function () { return { width: W, height: H, bytes: null }; });
   }
 
   /* ---------- Commands ---------- */
@@ -4290,10 +4807,12 @@
     var i = name.indexOf(':');
     if (i > 0) { arg = name.slice(i + 1); name = name.slice(0, i); }
     if (!/^(openPanel|closePanel|panelBack|pinPanel)$/.test(name)) keepBump();   /* a command may change what a kept panel was built from */
-    if (name === 'trustPanel' && el && el.id === 'sx-save') {   /* the save status explains where work is kept first, then links to the privacy proof */
+    if (name === 'trustPanel' && el && (el.id === 'sx-save' || el.classList.contains('sx-mm-save'))) {   /* the save status explains where work is kept first, then links to the privacy proof */
       try { localStorage.setItem('le-saveinfo-seen', '1'); } catch (er) { /* the note is optional */ }
       var tt = window.IT && IT.tt ? IT.tt : function (k, en) { return en; }, te = function (k, en) { var v = tt(k, en); return v === en ? en : esc(v); };
-      openPop(el, '<div class="sx-note-pop"><p>' + te('saveinfo.body', 'Your work is kept in this browser on this device. It is not uploaded. Clearing this browser&#39;s data removes it.') + '</p><div class="sx-menu">' +
+      var bad = root.classList.contains('is-unsaved');
+      if (el.id !== 'sx-save') el = E.head.querySelector('.sx-file-btn') || el;   /* (the Menu's own line goes with the Menu) */
+      openPop(el, '<div class="sx-note-pop">' + (bad ? '<p><b>The last change is not saved.</b> This browser has no room left for it. Save a backup file now, then delete designs you no longer need.</p>' : '') + '<p>' + te('saveinfo.body', 'Your work is kept in this browser on this device. It is not uploaded. Clearing this browser&#39;s data removes it.') + '</p><div class="sx-menu">' +
         '<button type="button" data-cmd="exportProject"' + (S.project ? '' : ' disabled') + '>' + te('btn.saveBackup', 'Save a backup file') + '</button><button type="button" data-cmd="importProject">' + te('btn.openBackup', 'Open a backup') + '</button>' +
         '<button type="button" data-cmd="trustPanel">' + te('saveinfo.seeSent', 'See what this page has sent') + '</button></div></div>', { title: tt('saveinfo.title', 'Where is my work kept?'), cls: 'sx-pop-saveinfo' });
       return;
@@ -4308,18 +4827,19 @@
       case 'panelBack': if (S.panelOpts.back) openPanel(S.panelOpts.back, S.panelOpts.backOpts); break;
       case 'fileMenu': appMenu(el); break;   /* the logo's app menu (the old File menu's name) */
       case 'titleMenu': titleMenu(el); break;
-      case 'renameDesign': closePop({ keepFocus: true }); (function () { var n = byId('sx-name'); if (n) { n.focus(); n.select(); } })(); break;
+      case 'renameDesign': closePop({ keepFocus: true }); (function () { var n = byId('sx-name'); if (n && !n.offsetWidth) { appMenu(E.head.querySelector('.sx-file-btn')); n = byId('sx-mm-name'); } if (n) { n.focus(); n.select(); } })(); break;
       case 'duplicateDesign': closePop(); duplicateDesign(); break;
       case 'share': closePop(); shareDesign(); break;
       case 'history': closePop(); openPanel('history'); break;
       case 'settings': closePop(); openPanel('settings'); break;
       case 'shortcuts': closePop(); shortcuts(); break;
       case 'welcome': closePop(); if (window.LEWelcome) LEWelcome.open({ from: 'menu' }); break;   /* the first-run welcome (le-welcome.js) */
-      case 'fit': closePop(); fit(); break;
+      case 'fit': closePop(); longPick(false); fit(); break;
+      case 'fitLong': closePop(); longPick(true); fit(); break;
       case 'zoomIn': S.fitting = true; scene.zoomTo(scene.zoom() * 1.25); S.fitting = false; S.autoFit = false; break;
       case 'zoomOut': S.fitting = true; scene.zoomTo(scene.zoom() / 1.25); S.fitting = false; S.autoFit = false; break;
       case 'zoomMenu': zoomMenu(el); break;
-      case 'zoomTo': if (arg === 'fit') fit(); else { S.fitting = true; scene.zoomTo(Number(arg)); S.fitting = false; S.autoFit = false; } closePop(); break;
+      case 'zoomTo': if (arg === 'fit') { longPick(false); fit(); } else { S.fitting = true; scene.zoomTo(Number(arg)); S.fitting = false; S.autoFit = false; } closePop(); break;
       case 'layers': openPanel('layers', { tab: 'layers' }); break;
       case 'pages': if (PANELS._cmds && PANELS._cmds.pages) PANELS._cmds.pages(ctx, arg, el, e); else pagesMenu(el); break;   /* the page strip (le-studio-pages.js) */
       case 'resize': closePop(); openPanel('design', { tab: 'sizes' }); break;
@@ -4343,11 +4863,12 @@
       case 'lock': if (E.pop.contains(el)) closePop(); ids.forEach(function (id) { scene.lock(id, true); }); renderToolbar(); placeMini(); break;
       case 'unlock': if (E.pop.contains(el)) closePop(); ids.forEach(function (id) { scene.lock(id, false); }); renderToolbar(); placeMini(); break;
       case 'flipMenu':
-        openPop(el, '<div class="sx-menu"><button type="button" data-cmd="flipH">' + ic('flip') + 'Flip horizontal</button><button type="button" data-cmd="flipV">' + ic('flipV') + 'Flip vertical</button><button type="button" data-cmd="rot90">' + ic('rotate') + 'Rotate 90°</button></div>', { cls: 'sx-pop-menu' });
+        openPop(el, '<div class="sx-menu"><button type="button" data-cmd="flipH">' + ic('flip') + 'Flip horizontal</button><button type="button" data-cmd="flipV">' + ic('flipV') + 'Flip vertical</button><button type="button" data-cmd="rot270">' + ic('rotateL') + 'Turn left</button><button type="button" data-cmd="rot90">' + ic('rotate') + 'Turn right</button></div>', { cls: 'sx-pop-menu' });
         break;
-      case 'flipH': ids.forEach(function (id) { var x = L(id); patch(id, { flipX: !x.flipX }); }); closePop(); break;
-      case 'flipV': ids.forEach(function (id) { var x = L(id); patch(id, { flipY: !x.flipY }); }); closePop(); break;
-      case 'rot90': ids.forEach(function (id) { var x = L(id); patch(id, { rotation: ((x.rotation || 0) + 90) % 360 }); }); closePop(); break;
+      case 'flipH': flip(ids, true); closePop(); break;
+      case 'flipV': flip(ids, false); closePop(); break;
+      case 'rot90': turn(ids, 90); closePop(); break;
+      case 'rot270': turn(ids, -90); closePop(); break;
       case 'crop': if (S.tool === 'crop') { scene.setTool('select'); break; } if (l && l.type === 'image') startCrop(l.id); break;   /* a second click leaves */
       case 'cropDone': scene.setTool('select'); break;
       case 'cropCancel': keyEvent('Escape'); break;
@@ -4400,6 +4921,7 @@
       case 'sizeCancel': cancelPreview(); break;
       case 'versionRestore': restoreVersion(); break;
       case 'yourDesigns': openPanel('projects'); break;
+      case 'searchAll': closePop(); var qs = E.head.querySelector('[data-search]'); if (qs) qs.click(); break;   /* app.js opens it; the button may be hidden (narrow phones) */
       case 'versionCancel': cancelPreview(); break;
       case 'newDesign': closePop(); flushSave(); releaseUrls(); releasePhotosSoon(); S.project = null; scene.load(LE.Scene.blank(1080, 1080)); renderHead(); showStart(); break;
       case 'openPhoto': closePop(); pickFiles('add'); break;
@@ -4415,11 +4937,11 @@
       case 'page': closePop(); switchPage(Number(arg)); break;
       case 'replaceAll': closePop(); openPanel('replace'); break;
       case 'pagesPanel': closePop(); openPanel('pages'); break;
+      case 'words': closePop(); openPanel('words'); break;
       case 'brandKit': closePop(); openPanel('brand'); break;
       case 'openPanel': closePop(); openPanel(arg); break;
       case 'pinPanel': pinPanel(); break;
       case 'tool': closePop(); openTool(arg); break;
-      case 'railMore': railMoreMenu(el); break;
       case 'tbMore': tbMoreMenu(el); break;
       case 'textDone': if (scene._commitEdit) scene._commitEdit(true); else keyEvent('Escape'); break;
       default:
@@ -4427,6 +4949,33 @@
         if (PANELS._cmds && PANELS._cmds[name]) return PANELS._cmds[name](ctx, arg, el, e);
         else if (PANELS._cmd) PANELS._cmd(ctx, name, arg, el, e);
     }
+  }
+  /* Turn by a quarter. The main photo while it fills the page takes the page and everything on it along (le-page-turn.js), so
+     nothing is cut off and no paper shows; anything else turns where it is. One undo step. */
+  function turn(ids, by) {
+    if (typeof ids === 'string') ids = [ids];
+    if (!ids || !ids.length) return Promise.resolve(false);
+    if (S.tool === 'crop') scene.setTool('select');
+    var p = scene.pagePhoto(), d = scene._doc, project = S.project;
+    if (!p || ids.indexOf(p.id) < 0 || d.collage || d.carousel || d.maker) {
+      batch(function () { ids.forEach(function (id) { var x = L(id); if (x) patch(id, { rotation: (((x.rotation || 0) + by) % 360 + 360) % 360 }); }); });
+      return Promise.resolve(true);
+    }
+    return LE.modules.need('pageturn').then(function () {
+      if (S.project !== project || !scene.pagePhoto()) return false;
+      if (scene._editing) scene._commitEdit(true);
+      var page = LE.pageTurn(doc(), by);
+      if (!page) return false;
+      replaceDoc(page, true);
+      fit();
+      if (page.layers.length > 1) toast('Turned the photo and everything on it', { action: { label: 'Undo', fn: function () { scene.undo(); } } });
+      return true;
+    }, function () { toast('Turning did not load. Check your connection and try again.'); return false; });
+  }
+  /* Mirrored as it is seen: a thing on its side has its own left to right running down the page. */
+  function flipKey(l, across) { var q = scene.quarterBox(l); return !!(q && q.odd) === !!across ? 'flipY' : 'flipX'; }
+  function flip(ids, across) {
+    (typeof ids === 'string' ? [ids] : ids).forEach(function (id) { var x = L(id), k = x && flipKey(x, across), p = {}; if (x) { p[k] = !x[k]; patch(id, p); } });
   }
   function resetLayer(l) {
     if (!l) return;
@@ -4455,6 +5004,9 @@
     var c = l.crop || { x: 0, y: 0, w: 1, h: 1 };
     var cx = l.x + l.w / 2, cy = l.y + l.h / 2;
     var next, w = l.w, hh = l.h;
+    /* On its side: the shape asked for is the one seen, so the photo's own is the other way round. */
+    var qb = scene.quarterBox(l), side = !!(qb && qb.odd), pageW = side ? doc().height : doc().width, pageH = side ? doc().width : doc().height;
+    if (side && r) r = 1 / r;
     if (reset) {
       next = { x: 0, y: 0, w: 1, h: 1 };
       var k = Math.sqrt((l.w * l.h) / (iw * c.w * ih * c.h)) || 1;
@@ -4466,14 +5018,16 @@
       next = { x: clamp(c.x + (c.w - nw / iw) / 2, 0, 1 - nw / iw), y: clamp(c.y + (c.h - nh / ih) / 2, 0, 1 - nh / ih), w: nw / iw, h: nh / ih };
       hh = w / r;
       /* Never wider or taller than the page, and for the base photo never bigger than the frame it has now. */
-      var kf = Math.min(1, doc().width / w, doc().height / hh);
+      var kf = Math.min(1, pageW / w, pageH / hh);
       if (l.id === S.baseId) kf = Math.min(kf, l.w / w, l.h / hh);
       w *= kf; hh *= kf;
-      cx = clamp(cx, w / 2, Math.max(w / 2, doc().width - w / 2));
-      cy = clamp(cy, hh / 2, Math.max(hh / 2, doc().height - hh / 2));
+      var bw = side ? hh : w, bh = side ? w : hh;
+      cx = clamp(cx, bw / 2, Math.max(bw / 2, doc().width - bw / 2));
+      cy = clamp(cy, bh / 2, Math.max(bh / 2, doc().height - bh / 2));
     } else { if (wasCrop) { startCrop(l.id); rejoin(); } return; }
     patch(l.id, { crop: { x: r6(next.x), y: r6(next.y), w: r6(next.w), h: r6(next.h) }, w: w, h: hh, x: cx - w / 2, y: cy - hh / 2 });
     if (l.id === S.baseId) { studio().baseRegion = clone(L(l.id).crop); studio().anchor = null; }
+    cropMade(l.id);
     if (wasCrop) { startCrop(l.id); rejoin(); }
   }
   function toggleList(l) {
@@ -4503,11 +5057,35 @@
     } }));
     openPop(el, body, { title: 'Corners' });
   }
+  /* What a text box does when its words get longer: two plain choices (Spacing, Edit text). Not for words on a curve, poster
+     type or template fields, which have their own rules. */
+  function longerWords(l) {
+    if (!l || l.type !== 'text' || l.curve || l.tfx || /\{\{/.test(l.text || '')) return null;
+    var box = h('<div class="sx-longer"><span class="sx-longer-l">When the words are longer</span></div>'), note = h('<p class="sx-note sx-longer-note" role="status" hidden>Still too long. Use fewer words or make the box bigger.</p>');
+    var paint = function () { var x = L(l.id); note.hidden = !(x && scene.wordsTooLong(x)); };
+    box.appendChild(ui.seg([['shrink', 'Make letters smaller'], ['wrap', 'Make the box taller']], LE.Scene.keepsBox(l) ? 'shrink' : 'wrap', function (v) {
+      var x = L(l.id);
+      if (!x) return;
+      if (v === 'shrink') patch(l.id, { overflow: 'shrink', maxSize: x.maxSize || x.size });
+      else {
+        var full = x.maxSize || x.size, next = { overflow: 'wrap', maxSize: null, size: full, letterSpacing: (x.letterSpacing || 0) * full / x.size };
+        next.h = Math.max(x.h, scene.wordsHeight(Object.assign({}, x, next)));
+        patch(l.id, next);
+      }
+      paint();
+      renderToolbarSoon();
+    }, 'sx-seg-sm sx-longer-seg'));
+    box.appendChild(note);
+    paint();
+    return box;
+  }
   function spacingPop(el, l) {
     var ids = sel();
     var body = h('<div class="sx-pop-pad"></div>');
     body.appendChild(ui.slider({ label: 'Letter spacing', min: -10, max: 60, value: Math.round((l.letterSpacing || 0) / (l.size || 48) * 100), fmt: function (v) { return v; }, onInput: function (v, k) { patch(ids, { letterSpacing: v / 100 * l.size }, k); } }));
     body.appendChild(ui.slider({ label: 'Line height', min: 70, max: 250, value: Math.round((l.lineHeight || 1.2) * 100), reset: 120, fmt: function (v) { return (v / 100).toFixed(2); }, onInput: function (v, k) { patch(ids, { lineHeight: v / 100 }, k); } }));
+    var longer = ids.length === 1 ? longerWords(l) : null;
+    if (longer) body.appendChild(longer);
     openPop(el, body, { title: 'Spacing' });
   }
   function strokePop(el, l) {
@@ -4589,7 +5167,8 @@
     ]);
     if (t === 'text') g('text', 'Text', [{ cmd: 'editText', icon: 'text', label: 'Edit text', kbd: 'Enter' }, { cmd: 'suggestFor', icon: 'sparkle', label: 'Suggestions for this text', ctx: true }]);   /* le-recommend.js */
     /* A photo: Edit photo (the home of every photo tool) and its tools one level down, so a right-click reaches all of them. */
-    if (t === 'image') g('photo', 'Photo', [{ cmd: 'editPhoto', icon: 'adjust', label: 'Edit photo', ctx: true },
+    if (t === 'image') g('photo', 'Photo', [isPhone() ? { cmd: 'openPanel:ai', icon: 'sparkle', label: 'AI tools' } : null,   /* a phone's tabs, and their More, have stepped aside for the photo */
+      { cmd: 'editPhoto', icon: 'adjust', label: 'Edit photo', ctx: true },
       { icon: 'sparkle', label: 'Photo tools', ctx: true, sub: [
         { cmd: 'cutout', icon: 'wand', label: l.cutout ? 'Cut-out options' : 'Remove background' }, { cmd: 'photoPage:adjust', icon: 'adjust', label: 'Adjust' },
         { cmd: 'photoPage:filters', icon: 'filters', label: 'Filters' }, { cmd: 'photoPage:looks', icon: 'recipes', label: 'Looks' },
@@ -4610,7 +5189,7 @@
     g('object', 'Object', [
       ids.length > 1 ? { cmd: 'group', icon: 'group', label: 'Group', kbd: 'Ctrl G' } : null,
       t === 'group' ? { cmd: 'ungroup', icon: 'ungroup', label: 'Ungroup', kbd: 'Ctrl Shift G' } : null,
-      { icon: 'flip', label: 'Flip and rotate', ctx: true, sub: [{ cmd: 'flipH', icon: 'flip', label: 'Flip horizontal' }, { cmd: 'flipV', icon: 'flipV', label: 'Flip vertical' }, { cmd: 'rot90', icon: 'rotate', label: 'Rotate 90°' }] },
+      { icon: 'flip', label: 'Flip and rotate', ctx: true, sub: [{ cmd: 'flipH', icon: 'flip', label: 'Flip horizontal' }, { cmd: 'flipV', icon: 'flipV', label: 'Flip vertical' }, { cmd: 'rot270', icon: 'rotateL', label: 'Turn left' }, { cmd: 'rot90', icon: 'rotate', label: 'Turn right' }] },
       { cmd: 'opacity', icon: 'opacity', label: 'Transparency…', ctx: true, pop: true }
     ]);
     g('style', 'Style', [
@@ -4756,6 +5335,7 @@
     add('file', { cmd: 'newDesign', icon: 'plus', t: 'New design', d: 'Start fresh with a blank page' });
     add('file', { cmd: 'openPhoto', icon: 'image', t: 'Open photo…', d: 'Edit a photo from this device', k: 'Ctrl O' });
     add('file', { cmd: 'projects', icon: 'projects', t: 'Your designs', d: 'Everything saved on this device' });
+    add('file', { cmd: 'searchAll', icon: 'search', t: 'Search everything', d: 'Find tools, templates, photos and help', k: '/' });   /* the header's Search; the narrowest phones have it only here */
     if (cmds.startChooser) add('file', { cmd: 'startChooser', icon: 'sparkle', t: 'What are you making?', d: 'Pick a job, get the right sizes' });
     /* more: under a "More" heading, after what everyone needs */
     add('file', { cmd: 'importProject', icon: 'file', t: 'Import a design file…', d: 'A design you saved as a file before', more: 1 });
@@ -4781,8 +5361,7 @@
     if (cmds.trace) add('edit', { cmd: 'trace', icon: 'wand', t: 'Trace a photo to shapes…', d: 'Turn a logo or sketch into shapes you can recolour', off: none && why });
     add('edit', { cmd: 'pagesPanel', icon: 'pages', t: 'Pages…', d: 'Add, reorder and remove pages', off: none && why });
     add('edit', { cmd: 'brandKit', icon: 'brand', t: 'Brand kit', d: 'Your colours, fonts and logos' });
-    if (!isPhone()) add('view', xpOn() ? { cmd: 'mode:simple', icon: 'adjust', t: 'Simple mode', d: 'Back to the simple tools' } : { cmd: 'mode:expert', icon: 'adjust', t: 'Expert mode', d: 'Curves, masks and pro tools' });
-    else add('view', { cmd: 'mode:expert', icon: 'adjust', t: 'Expert mode', d: 'Expert needs a larger screen', off: 'Expert needs a larger screen', cls: 'sx-menu-why' });
+    add('view', xpOn() ? { cmd: 'mode:simple', icon: 'adjust', t: 'Simple mode', d: 'Back to the simple tools' } : { cmd: 'mode:expert', icon: 'adjust', t: 'Expert mode', d: 'Curves, masks and pro tools' });
     add('view', { theme: 1, icon: dark ? 'sun' : 'moon', t: dark ? 'Light mode' : 'Dark mode', d: dark ? 'Bright and clear' : 'Easier on the eyes at night' });
     add('view', { cmd: 'present', icon: 'present', t: 'Present', d: 'Show your pages full screen', k: 'Ctrl Alt P', off: none && why });
     add('view', { cmd: 'fit', icon: 'fit', t: 'Fit to screen', d: 'Show the whole page', k: 'Ctrl 0', off: none && why });
@@ -4808,11 +5387,18 @@
       '<span class="sx-mm-t">' + esc(o.t) + '</span><small class="sx-mm-d">' + esc(o.d) + '</small>' +
       '<span class="sx-mm-in" aria-hidden="true">' + esc(tabName) + '</span></' + tag + '>';
   }
+  /* Where the header does not show the name: the design's name to change, and how its saving stands (a tap says more). */
+  function menuName() {
+    var n = byId('sx-name'), st = root.classList.contains('is-unsaved') ? 'error' : S.dirty ? 'dirty' : 'saved';
+    if (!S.project || !n || n.offsetWidth) return '';
+    return '<div class="sx-mm-design"><label for="sx-mm-name">Design name</label><input id="sx-mm-name" value="' + esc(S.project.name) + '" maxlength="120" spellcheck="false" autocomplete="off" enterkeyhint="done">' +
+      '<button type="button" class="sx-mm-save" data-cmd="trustPanel" data-state="' + st + '" aria-haspopup="dialog"><i aria-hidden="true"></i><span>' + savedWhen(st) + '</span></button></div>';
+  }
   function appMenu(el) {
     var items = mmItems();
     var tab = mmTab();
     var tips = tipsOn();
-    var html = '<div class="sx-mm" data-tab="' + tab + '">' +
+    var html = '<div class="sx-mm" data-tab="' + tab + '">' + menuName() +
       '<div class="sx-mm-top">' +
         '<label class="sx-mm-search">' + ic('search') + '<input type="search" placeholder="Search commands…" aria-label="Search commands" autocomplete="off" spellcheck="false"></label>' +
         '<button type="button" class="sx-am-tips" role="switch" data-tips-toggle aria-checked="' + tips + '"><span>Show info tips</span><i class="sx-am-sw" aria-hidden="true"></i></button>' +
@@ -4887,6 +5473,7 @@
     var m = E.pop.querySelector('.sx-mm');
     if (!m) return;
     var k = e.key, t = e.target;
+    if (t.id === 'sx-mm-name') { if (k === 'Enter') { e.preventDefault(); t.blur(); } return; }
     var inSearch = t.matches && t.matches('.sx-mm-search input');
     var tabs = [].slice.call(m.querySelectorAll('[role="tab"]'));
     var cur = tabs.findIndex(function (b) { return b.getAttribute('data-mm-tab') === m.getAttribute('data-tab'); });
@@ -4932,6 +5519,8 @@
   E.pop.addEventListener('input', function (e) {
     var m = e.target.closest && e.target.closest('.sx-mm');
     if (m && e.target.matches('.sx-mm-search input')) mmFilter(m, e.target.value);
+    /* the name follows each letter: closing the Menu by a tap outside never loses it */
+    if (m && e.target.id === 'sx-mm-name') { var n = byId('sx-name'); if (n) { n.value = e.target.value; n.dispatchEvent(new Event('change', { bubbles: true })); } }
   });
   E.pop.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-mm-tab]');
@@ -4985,12 +5574,13 @@
     E.head.addEventListener('click', function (e) { if (t === -1 && e.target.closest('[data-cmd="undo"]')) { e.stopPropagation(); t = 0; } }, true);
   })();
   function zoomMenu(el) {
-    openPop(el, '<div class="sx-menu">' + [['fit', 'Fit to screen'], ['0.5', '50%'], ['1', '100%'], ['2', '200%'], ['4', '400%']].map(function (z) { return '<button type="button" data-cmd="zoomTo:' + z[0] + '">' + z[1] + '</button>'; }).join('') + '</div>', { cls: 'sx-pop-menu' });
+    var way = longPage();
+    openPop(el, '<div class="sx-menu">' + (way ? '<button type="button" data-cmd="fitLong">' + LONG_WORDS[way] + '</button>' : '') + [['fit', way ? 'Whole page' : 'Fit to screen'], ['0.5', '50%'], ['1', '100%'], ['2', '200%'], ['4', '400%']].map(function (z) { return '<button type="button" data-cmd="zoomTo:' + z[0] + '">' + z[1] + '</button>'; }).join('') + '</div>', { cls: 'sx-pop-menu' });
   }
   function pagesMenu(el) {
     if (!S.project) return;
     var p = S.project;
-    S.pageThumbs[p.activePage] = artboard(160);
+    S.pageThumbs[p.activePage] = pagePic();
     var html = '<div class="sx-pages">';
     p.pages.forEach(function (pg, i) {
       var t = S.pageThumbs[i];
@@ -5071,7 +5661,7 @@
     if (S.preview || !E.start.hidden || window.LE_AGENT_HEADLESS === true) return;
     /* Phone: a pick on the canvas keeps the canvas clear. The selection toolbar (Edit, Effects…) and the object column
        (le-studio-objrail.js) are right there; Edit opens the sheet when the person asks for it (mobile simplification). */
-    if (isPhone()) return;
+    if (isPhone() && ids.length) return;   /* (letting go of the selection still goes on: an empty Edit sheet never stays) */
     if (xpOn()) return;   /* Expert has its own inspector: a simple panel opened by a canvas click would cover its stage */
     if (Date.now() - Math.max(AUTO.downAt, AUTO.keyAt) > 1500) return;   /* not the person's own pick on the canvas */
     if (S.pinned && S.pinned === S.panel) return;
@@ -5133,6 +5723,7 @@
     AUTO.again = null;
     /* (under 450 ms: a long press opens the context menu instead) */
     if (!a || !S.project || S.tool !== 'select' || Date.now() - a.at > 450 || Math.abs(e.clientX - a.x) > 5 || Math.abs(e.clientY - a.y) > 5) return;
+    if (MODE.cur) return;   /* a mode has the canvas (the cut-out tools, refine, crop): a tap on the photo is that mode's */
     var l = one();
     if (!l || l.type !== 'image' || l.model3d || S.selKey !== a.key || a.key !== l.id) return;
     var r = scene.screenRect(l.id);
@@ -5182,7 +5773,7 @@
     var dims = byId('sx-dims');
     if (!dims) return;
     var d = doc(), t = d.width + ' × ' + d.height + ' px';
-    if (dims._t !== t || dims.textContent !== t) { dims._t = t; dims.textContent = t; }
+    if (dims._t !== t || dims.textContent !== t) { dims._t = t; dims.innerHTML = dimsHtml(d); }
   }
   function settle() {
     if (busy()) return;
@@ -5225,9 +5816,9 @@
     held('history', paintHistory);
   }
   function paintHistory() {
-    var u = E.head.querySelector('[data-cmd="undo"]'), r = E.head.querySelector('[data-cmd="redo"]');
-    if (u) u.disabled = !S.canUndo;
-    if (r) r.disabled = !S.canRedo;
+    var u = E.head.querySelector('[data-cmd="undo"]'), r = E.head.querySelector('[data-cmd="redo"]'), m = MODE && MODE.cur && MODE.cur.o.history;
+    if (u) u.disabled = !(m ? m.can('undo') : S.canUndo);
+    if (r) r.disabled = !(m ? m.can('redo') : S.canRedo);
   }
   /* While a finger or the mouse holds a slider, the header (Undo, Redo, the save note) waits for the release: changing it
      restyles and re-lays out the bar, which held the first move of every slider back by a frame or two on a phone. The
@@ -5258,13 +5849,20 @@
   }
   function onZoom(e) {
     S.view = { zoom: e.zoom, panX: e.panX, panY: e.panY };
-    if (!S.fitting) S.autoFit = false;
+    if (!S.fitting && !longScrolled(e)) S.autoFit = false;
+    if (E.map) mapSync();
     /* A pinch or a wheel zoom reports many steps per frame: the zoom readout and the mini bar follow once per frame. */
     if (busy()) {
       if (QUIET.n > 0) QUIET.at = Date.now();
       if (!QUIET.raf) QUIET.raf = requestAnimationFrame(function () { QUIET.raf = 0; paintZoom(); placeMini(); });
     } else { paintZoom(); placeMini(); }
     fire('zoom', e);
+  }
+  /* The crop a person made on a photo, so Edit photo can tell it from a photo that only fills its box (le-studio-photo.js isCropped). */
+  function cropMade(id) {
+    var l = L(id), r = l && l.crop, st = studio(), m = st.cropped || (st.cropped = {});
+    if (!r || (r.w >= 0.999 && r.h >= 0.999)) delete m[id];
+    else m[id] = [r.x, r.y, r.w, r.h].map(function (n) { return Math.round(n * 1e4); });
   }
   function onTool(e) {
     var prev = S.tool;
@@ -5275,6 +5873,7 @@
       S.cropStart = l ? { id: l.id, crop: JSON.stringify(l.crop) } : null;
     } else if (prev === 'crop' && S.cropStart) {
       var after = L(S.cropStart.id);
+      if (after && JSON.stringify(after.crop) !== S.cropStart.crop) cropMade(after.id);
       if (after && S.cropStart.id === S.baseId && JSON.stringify(after.crop) !== S.cropStart.crop) {
         studio().baseRegion = clone(after.crop);
         studio().anchor = null;
@@ -5285,7 +5884,31 @@
     placeMini();
   }
   /* Undo and redo are marked, so a panel that follows the selection redraws its controls to the restored values. */
-  ['undo', 'redo'].forEach(function (n) { var f = scene[n]; scene[n] = function () { S.jumpAt = Date.now(); return f.apply(scene, arguments); }; });
+  ['undo', 'redo'].forEach(function (n) { var f = scene[n]; scene[n] = function () { if (modeHistory(n)) return; S.jumpAt = Date.now(); toastUndone(); return f.apply(scene, arguments); }; });
+  /* A swipe on the opened photo leaves it where it is; the first time, how to move it is said once. */
+  scene.on('photo-stays', function () {
+    if (lsGet('le-studio-photo-stays', false)) return;
+    lsSet('le-studio-photo-stays', true);
+    toast('To move the photo, tap it and drag the round Move button beside it. To cut it, tap Crop.');
+  });
+  scene.on('words-long', function () { toast('Still too long. Use fewer words or make the box bigger.'); });
+  /* A crop left something wholly off the page: it is kept, and one tap brings it back in. */
+  scene.on('crop-outside', function (e) {
+    setTimeout(function () {
+      if (S.tool === 'crop') return;   /* a shape was picked and the crop goes on */
+      var ids = e.ids.filter(L), n = ids.length;
+      if (!n) return;
+      toast(n === 1 ? '1 item is now outside the page' : n + ' items are now outside the page', { action: { label: n === 1 ? 'Show it' : 'Show them', fn: function () {
+        batch(function () {
+          ids.filter(L).forEach(function (id) {
+            var l = L(id), b = l.type === 'group' ? l : scene._union([id]), d = scene._doc;
+            patch(id, { x: l.x + clamp(b.x, 0, Math.max(0, d.width - b.w)) - b.x, y: l.y + clamp(b.y, 0, Math.max(0, d.height - b.h)) - b.y });
+          });
+        });
+        scene.select(ids.filter(L));
+      } } });
+    }, 0);
+  });
   scene.on('select', onSelect);
   /* A click on an empty part of the page picks the page (its toolbar shows): Delete then removes its background. A selection,
      or a click off the page, drops it. */
@@ -5298,6 +5921,9 @@
     }, 0);
   });
   scene.on('change', onChange);
+  scene.on('change', sizeSync);
+  /* A long page shows a part of itself: a new thing that lands outside that part is scrolled to. */
+  (function (add) { scene.add = function () { var id = add.apply(scene, arguments); if (longOn()) setTimeout(function () { longShow(L(id)); }, 0); return id; }; })(scene.add);
   scene.on('history', onHistory);
   scene.on('zoom', onZoom);
   scene.on('gesture', onGesture);
@@ -5345,28 +5971,69 @@
     var lx = (sr.left - el.left - v.panX) / v.zoom, ly = (sr.top - el.top - v.panY) / v.zoom, lw = sr.width / v.zoom, lh = sr.height / v.zoom;
     var vv = window.visualViewport;
     var visBottom = Math.min(el.bottom, vv ? vv.offsetTop + vv.height : innerHeight);
-    var w = el.width, hh = Math.max(120, visBottom - el.top);
+    var w = el.width, hh = Math.max(40, visBottom - el.top);
+    if (hh < 160) { lineView(v, lx, ly, lw, lh, w, hh, ms); return; }
     var z = Math.min((w - 40) / lw, (hh * 0.55) / Math.max(lh, 1));
     z = clamp(z, TF.zoom, Math.max(TF.zoom, 6));   /* only ever zoom in, never smaller than the page was */
     animView(z, w / 2 - (lx + lw / 2) * z, Math.min(hh * 0.42, hh - 24 - lh * z / 2) - (ly + lh / 2) * z, ms);
   }
+  /* Very little height (a phone on its side with the keyboard up): the line being typed fills what there is, 8 px clear of
+     both edges, whole; its caret is in view when the line is wider than the screen. */
+  function lineView(v, lx, ly, lw, lh, w, hh, ms) {
+    var l = L(scene._editing), line = l ? Math.min(lh, l.size * (l.lineHeight || 1.2)) : lh, mid = ly + (lh > line * 1.5 ? line / 2 : lh / 2), cx = lx + lw / 2;
+    var sl = window.getSelection && window.getSelection(), r = sl && sl.rangeCount && scene._editor && scene._editor.contains(sl.focusNode) ? sl.getRangeAt(0) : null;
+    var c = r && (r.getClientRects()[r.getClientRects().length - 1] || null), host = E.sceneEl.getBoundingClientRect();
+    if (c && c.height && lh > line * 1.5) mid = (c.top + c.height / 2 - host.top - v.panY) / v.zoom;
+    var z = clamp(Math.min((hh - 16) / line, (w - 40) / lw), 0.02, 6);
+    if (z * line < 24) z = Math.min(6, 24 / line);   /* a long line stays large enough to read, and runs on past the edge */
+    if (z * lw > w - 16 && c) cx = clamp((c.right - host.left - v.panX) / v.zoom, lx + (w / 2 - 20) / z, lx + lw - (w / 2 - 20) / z);
+    animView(z, w / 2 - cx * z, hh / 2 - mid * z, ms);
+  }
+  /* The caret went to another line, or past the edge. */
+  function onCaret() { if (TF && root.classList.contains('is-low')) onVV(); }
   function onVV() { clearTimeout(TF && TF.vvT); if (TF) TF.vvT = setTimeout(function () { focusEditedText(220); }, 60); }
+  function textOn() {
+    var v = scene.view();
+    TF = { zoom: v.zoom, autoFit: S.autoFit, view: v };
+    S.autoFit = false;
+    root.classList.add('is-texting');
+    if (window.visualViewport) visualViewport.addEventListener('resize', onVV);
+    window.addEventListener('resize', onVV);
+    document.addEventListener('selectionchange', onCaret);
+    setTimeout(function () { focusEditedText(320); }, 30);
+  }
+  function textOff() {
+    if (window.visualViewport) visualViewport.removeEventListener('resize', onVV);
+    window.removeEventListener('resize', onVV);
+    document.removeEventListener('selectionchange', onCaret);
+    clearTimeout(TF.vvT);
+    root.classList.remove('is-texting');
+  }
+  /* Wider than a phone the page stays as it is while typing, until the keyboard leaves too little height (lowKb): from then
+     on it is as on a phone, and when the keyboard goes, or with Done, the page is back where it was, at once. */
+  function textLow(on) {
+    if (on && !TF) textOn();
+    if (on || !TF) return;
+    var t = TF;
+    textOff();
+    if (t.anim) cancelAnimationFrame(t.anim);
+    TF = null;
+    S.autoFit = t.autoFit !== false;
+    if (S.autoFit) fit();
+    else { S.fitting = true; scene.setView(t.view.zoom, t.view.panX, t.view.panY); S.fitting = false; }
+  }
   function textFocus(e) {
+    if (!isPhone()) { lowKb(); return; }
     if (e.editing) {
-      if (!isPhone() || TF) return;
-      var v = scene.view();
-      TF = { zoom: v.zoom, autoFit: S.autoFit };
-      S.autoFit = false;
-      root.classList.add('is-texting');
-      if (window.visualViewport) visualViewport.addEventListener('resize', onVV);
-      setTimeout(function () { focusEditedText(320); }, 30);
+      if (TF) return;
+      textOn();
+      lowKb();
       return;
     }
     if (!TF) return;
     var t = TF;
-    if (window.visualViewport) visualViewport.removeEventListener('resize', onVV);
-    clearTimeout(t.vvT);
-    root.classList.remove('is-texting');
+    lowKb();
+    textOff();
     /* back to the whole page once the sheet and the keyboard have moved away */
     setTimeout(function back() {
       if (TF !== t || scene._editing) return;
@@ -5550,7 +6217,7 @@
     if (mod && e.shiftKey && (k === 'e' || k === 'E')) { e.preventDefault(); setMode(xpOn() ? 'simple' : 'expert'); return; }
     if (mod && (k === 'e' || k === 'E')) { e.preventDefault(); openPanel('export'); return; }
     if (mod && (k === 'o' || k === 'O')) { e.preventDefault(); pickFiles('add'); return; }
-    if (mod && k === '0') { e.preventDefault(); fit(); return; }
+    if (mod && k === '0') { e.preventDefault(); cmd('fit'); return; }
     if (mod && (k === '=' || k === '+')) { e.preventDefault(); cmd('zoomIn'); return; }
     if (mod && k === '-') { e.preventDefault(); cmd('zoomOut'); return; }
     if (mod && one() && one().type === 'text' && (k === 'b' || k === 'i' || k === 'u')) { e.preventDefault(); cmd(k === 'b' ? 'bold' : k === 'i' ? 'italic' : 'underline'); return; }
@@ -5639,11 +6306,11 @@
     }
     placeMini(); placePop();
   }).observe(E.stage);
-  if (window.ResizeObserver) new ResizeObserver(function () { fitToolbarSoon(); }).observe(E.tool);
+  if (window.ResizeObserver) new ResizeObserver(function () { fitToolbarSoon(); fitFootSoon(); }).observe(E.tool);   /* (the footer is as wide as the toolbar) */
   /* A font that arrives changes button widths (the font button shows its own face): fit once more. */
   try { if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { S.tbFit = null; fitToolbarSoon(); }); } catch (e) {}
   window.addEventListener('resize', debounce(function () {
-    if (S.panel && isPhone()) { if (sheetOn()) { S.sheet = S.sheet || 'half'; root.classList.add('sheet-open'); root.setAttribute('data-sheet', S.sheet); sheetDrv.jump(sheetSnaps()[S.sheet]); } else openSheet(S.sheet || 'half'); } else if (!isPhone()) closeSheet();
+    if (S.panel && isPhone()) sideSync(); else if (!isPhone()) closeSheet();
     placePop(); fitRail(); fitToolbar(); placeToast();
     panelSettleSoon(PM_REST);
   }, 150));
@@ -5672,12 +6339,15 @@
 
   /* ---------- Modes: one full-canvas mode at a time, always easy to leave ----------
      A mode (crop, draw, cut-out refine, precise cut-out tools, retouch, redact...) calls
-       modes.enter(id, { label, done: fn, cancel: fn|null, doneLabel, cancelLabel, hint, icon, bar, enter, keepSheet })
+       modes.enter(id, { label, done: fn, cancel: fn|null, doneLabel, cancelLabel, hint, icon, bar, enter, keepSheet, history })
      and modes.ended(id) when it closes itself. Entering a mode first finishes the current one with its done().
      A mode with nothing to confirm (pick a colour, draw one redaction) passes only cancel: the bar then shows Cancel alone
      and Enter does nothing. On a phone, entering lowers the sheet to a peek so the canvas is usable (keepSheet: true opts out).
      The registry draws one bar on the canvas (label, Cancel, Done) that never overflows into a menu; Esc runs cancel()
      (done() when there is no cancel); modes.toggle(id, start) is what a tool button calls, so a second click leaves.
+     A mode whose steps are not steps of the design (the strokes of a cut-out) passes history: { can(which), go(which) }, which
+     is 'undo' or 'redo'. Every Undo and Redo (header, phone bar, keys, menu) then goes to the mode, and to the design only
+     when go() returns false. modes.stepped() shows the mode's new state in the header.
      window.LEStudioModes = ctx.modes: enter, leave(id?, 'done'|'cancel'), ended, toggle, active, update. */
   var MODE = { cur: null, leaving: false, bar: null };
   function modeBar() {
@@ -5700,6 +6370,7 @@
   function paintModeBar() {
     var b = modeBar(), m = MODE.cur, was = !b.hidden;
     paintModeBarIn(b, m);
+    paintHistory();
     if (was !== !b.hidden) modeRefit();
   }
   function paintModeBarIn(b, m) {
@@ -5739,11 +6410,19 @@
     fire('mode', { id: m.id, on: false, how: (how === 'cancel' || !m.o.done) && m.o.cancel ? 'cancel' : 'done' });
     return true;
   }
+  /* Undo or Redo while a mode with its own steps is on: true when the mode took it. */
+  function modeHistory(which) {
+    var m = MODE && MODE.cur && MODE.cur.o.history;
+    if (!m || m.go(which) === false) return false;
+    paintHistory();
+    return true;
+  }
   function modeEnded(id) { if (MODE.cur && (!id || MODE.cur.id === id)) { var was = MODE.cur.id; MODE.cur = null; paintModeBar(); fire('mode', { id: was, on: false, how: 'ended' }); } }
   function modeToggle(id, start) { if (MODE.cur && MODE.cur.id === id) { modeLeave(id, 'done'); return false; } if (start) start(); return true; }
   var modes = {
     enter: modeEnter, leave: modeLeave, ended: modeEnded, toggle: modeToggle,
     active: function () { return MODE.cur ? MODE.cur.id : null; },
+    history: modeHistory, stepped: paintHistory,
     update: function (id, o) { if (MODE.cur && MODE.cur.id === id) { MODE.cur.o = Object.assign({}, MODE.cur.o, o); paintModeBar(); } }
   };
   window.LEStudioModes = modes;
@@ -5870,12 +6549,12 @@
   var ctx = {
     S: S, scene: scene, LE: LE, E: E, ic: ic, esc: esc, h: h, ui: ui, clamp: clamp, clone: clone, debounce: debounce, fmtBytes: fmtBytes,
     SIZES: SIZES, PALETTE: PALETTE, GRADIENTS: GRADIENTS, SHADOWS: SHADOWS, ADJ: ADJ,
-    isPhone: isPhone, isTablet: isTablet, reduced: reduced, L: L, sel: sel, one: one, doc: doc, studio: studio, baseLayer: baseLayer, targetImage: targetImage,
+    isPhone: isPhone, isTablet: isTablet, sideSheet: sideSheet, reduced: reduced, L: L, sel: sel, one: one, doc: doc, studio: studio, baseLayer: baseLayer, targetImage: targetImage,
     patch: patch, gesture: gesture, batch: batch, replaceDoc: replaceDoc, fit: fit, cssFill: cssFill, paintSwatch: paintSwatch, syncSwatches: syncSwatches,
     openPanel: openPanel, editFrom: editFrom, closePanel: closePanel, renderPanel: renderPanel, editPhoto: editPhoto, renderToolbar: renderToolbar, toast: toast, openPop: openPop, closePop: closePop,
     openModal: openModal, modalFoot: modalFoot, closeModal: closeModal, shortcuts: shortcuts, colorPop: colorPop, cmd: cmd, docColors: docColors, addRecent: addRecent,
     addText: addText, addLayers: addLayers, addShape: addShape, addSvg: addSvg, shapeList: shapeList, shapeSpec: shapeSpec, isOpenShape: isOpenShape,
-    placeImage: placeImage, applyMask: applyMask, setBackground: setBackground, setAsBackground: setAsBackground, removeBackground: removeBackground, bgRemovable: bgRemovable, bgSource: bgSource, isBgLayer: isBgLayer, coverCrop: coverCrop, rememberEl: rememberEl,
+    isCutPicture: isCutPicture, sidesOf: sidesOf, replacedToast: replacedToast, placeImage: placeImage, applyMask: applyMask, setBackground: setBackground, setAsBackground: setAsBackground, removeBackground: removeBackground, bgRemovable: bgRemovable, bgSource: bgSource, isBgLayer: isBgLayer, coverCrop: coverCrop, rememberEl: rememberEl,
     releasePhotos: releasePhotos,
     keptPanels: function () { return { epoch: KEEP.epoch, kept: KEEP.list.map(function (k) { return k.id; }), why: KEEP.why || '' }; },   /* tests and the bench read this */
     /* The panel state machine, for tests and for fault finding (docs/PANELS.md): check(rest) lists what on the page
@@ -5889,16 +6568,16 @@
       live: function (gen) { return PM.gen === gen; },
       settle: function () { clearTimeout(PM.dog); panelSettle(); return panelCheck(true); }
     },
-    addedToast: addedToast, frameTarget: frameTarget, coversPage: coversPage, inView: inView, photosChanged: photosChanged, adding: function () { return (S.adding || []).slice(); },
-    pickFiles: pickFiles, addFiles: addFiles, ingest: ingest, isUserPhoto: isUserPhoto, replaceImage: replaceImage, openReplace: openReplace, thumbUrl: thumbUrl, mem: S.mem, startCrop: startCrop, cropRatio: cropRatio, startTextEdit: startTextEdit,
+    addedToast: addedToast, frameTarget: frameTarget, coversPage: coversPage, inView: inView, longShow: longShow, photosChanged: photosChanged, adding: function () { return (S.adding || []).slice(); },
+    ensureAssets: ensureAssets, pickFiles: pickFiles, addFiles: addFiles, ingest: ingest, isUserPhoto: isUserPhoto, replaceImage: replaceImage, openReplace: openReplace, thumbUrl: thumbUrl, mem: S.mem, startCrop: startCrop, turn: turn, longerWords: longerWords, flip: flip, flipped: function (l) { return !!(l && l[flipKey(l, true)]); }, cropRatio: cropRatio, startTextEdit: startTextEdit,
     size: {
-      preview: previewSize, commit: commitSize, cancel: cancelPreview, apply: applySizeNow, reset: resetSize, revert: revertSize, compare: compareSizes, compute: computeResize,
+      preview: previewSize, commit: commitSize, cancel: cancelPreview, apply: applySizeNow, reset: resetSize, original: originalSize, revert: revertSize, compare: compareSizes, compute: computeResize, ready: sizeReady,
       source: resizeSource, opts: sizeOpts, setChain: function (v) { S.chain = !!v; }, chain: function () { return S.chain; }
     },
     newDesign: newDesign, newFromPhoto: newFromPhoto, useSample: useSample, openProject: openProject, startProject: startProject, importProject: importProject,
     exportProject: exportProject, checkpoint: checkpoint, previewVersion: previewVersion, saveNow: saveNow, syncProject: syncProject, markDirty: markDirty,
-    showStart: showStart, hideStart: hideStart, artboard: artboard, hiddenRender: hiddenRender, lookSteps: lookSteps, recipeLook: recipeLook, compareHold: compareHold,
-    setDraw: setDraw, stopDraw: stopDraw, exportImage: exportImage, estimate: estimate, maxScale: maxScale, download: download, safeName: safeName,
+    showStart: showStart, hideStart: hideStart, artboard: artboard, hiddenRender: hiddenRender, fontWord: fontWord, lookSteps: lookSteps, recipeLook: recipeLook, compareHold: compareHold,
+    setDraw: setDraw, stopDraw: stopDraw, exportImage: exportImage, maxScale: maxScale, download: download, safeName: safeName,
     startPick: startPick, endPick: endPick, addPage: addPage, switchPage: switchPage, fontCss: fontCss, lsGet: lsGet, lsSet: lsSet, resetLayer: resetLayer, exportPages: exportPages,
     deletePage: deletePage, loadPage: loadPage, paintChips: function () { if (E.chips) { E.chips._key = ''; paintChips(); } }, center: center, svgAspect: svgAspect, docPoint: docPoint, renderFoot: renderFoot, placeMini: placeMini,
     modes: modes, fire: fire, I: I, newId: newId, colorPopBasic: colorPopBasic, renderHead: renderHead, placePop: placePop, toHex: toHex, onHistory: onHistory,
@@ -5917,19 +6596,19 @@
   function fontCss(f) { return LE.fonts && LE.fonts.css ? LE.fonts.css(f) : '"' + f + '", sans-serif'; }
 
   /* ---------- Expert mode boot hook (docs/EXPERT-UI.md): the workspace in assets/js/expert/ loads on the first switch ---------- */
-  (window.LE_SUPPORT_DEFS = window.LE_SUPPORT_DEFS || []).push({ id: 'expert.workspace', name: 'Expert mode', group: 'Design Studio', needs: ['canvas-2d'], wants: ['webgl2', 'pointer-fine', 'device-memory-4gb'], memoryMB: 400 });
+  /* A phone has its own Expert layout made for fingers (assets/js/expert/phone.js), so it is not told it lacks a mouse. */
+  var XP_PHONE = mq('(max-width: 767px), (max-height: 500px) and (pointer: coarse)');
+  (window.LE_SUPPORT_DEFS = window.LE_SUPPORT_DEFS || []).push({ id: 'expert.workspace', name: 'Expert mode', group: 'Design Studio', needs: ['canvas-2d'], wants: XP_PHONE ? ['webgl2', 'device-memory-4gb'] : ['webgl2', 'pointer-fine', 'device-memory-4gb'], memoryMB: 400 });
   var XP_JS = new URL('../assets/js/expert/expert.js', location.href).href;
   function xpOn() { return root.classList.contains('is-expert'); }
   function xpData(l) { return l && (l.type === 'adjust' || (l.fx && l.fx.length) || (l.mask && l.mask.parts) || l.retouch); }
   function modeSeg() { var x = xpOn(), tt = window.IT && IT.tt ? IT.tt : function (k, en) { return en; }; return '<span class="sx-mode" role="group" aria-label="' + tt('mode.label', 'Workspace') + '" data-i18n-attr="aria-label:mode.label"><button type="button" data-cmd="mode:simple" aria-pressed="' + !x + '" title="Simple mode (Ctrl Shift E)" data-i18n="mode.simple">' + tt('mode.simple', 'Simple') + '</button><button type="button" data-cmd="mode:expert" aria-pressed="' + x + '" title="Expert mode (Ctrl Shift E)" data-i18n="mode.expert">' + tt('mode.expert', 'Expert') + '</button></span>'; }
-  /* Expert is not offered under 768 px (spec §5.5): the View menu says why. */
-  function xpAllowed() { return !isPhone(); }
+  /* Expert is offered at every size: a phone gets its own layout (docs/EXPERT-UI.md, "Phone"). */
   function setMode(m, boot) {
-    if (m === 'expert' && !xpAllowed()) { if (!boot) toast('Expert needs a larger screen.'); return Promise.resolve(); }
     if (!boot) lsSet('le-studio-mode', m);
     var paint = function () { E.head.querySelectorAll('[data-cmd^="mode:"]').forEach(function (b) { var c = b.getAttribute('data-cmd'); b.setAttribute('aria-pressed', String(c === 'mode:toggle' ? xpOn() : c === 'mode:' + (xpOn() ? 'expert' : 'simple'))); }); renderToolbar(); };
-    if (m !== 'expert') { if (LE.expert) LE.expert.leave(); paint(); return Promise.resolve(); }
-    var go = function () { return LE.lazy(XP_JS).then(function () { return LE.expert.enter(ctx); }).then(paint, function (err) { console.error(err); toast('Expert mode could not load. Check your connection and try again.'); }); };
+    if (m !== 'expert') { if (LE.expert) LE.expert.leave(); paint(); if (mq(SIDE_MQ)) guard('turned', sideSync); return Promise.resolve(); }
+    var go = function () { return LE.lazy(XP_JS).then(function () { return LE.expert.enter(ctx); }).then(function () { paint(); if (mq(SIDE_MQ)) guard('turned', sideSync); }, function (err) { console.error(err); toast('Expert mode could not load. Check your connection and try again.'); }); };
     return LE.support ? LE.support.gate('expert.workspace', { title: 'Expert mode', run: go, onCancel: paint }) : go();
   }
   ctx.mode = setMode;
@@ -5950,8 +6629,6 @@
       else toast(dl.open === 'raw' ? 'Open a camera RAW photo.' : 'Merge 2 to 9 bracketed photos into one HDR picture.', { action: { label: dl.open === 'raw' ? 'Choose a photo' : 'Choose photos', fn: oc }, ms: 15000 });
     }
     /* A link (?mode=expert) opens Expert for this visit; only the person's own switch is remembered. */
-    /* A phone stays in Simple: say so, or a person who tapped "Reshape a photo" on a guide page lands with no word why. */
-    if (q === 'expert' && !xpAllowed() && !dl.open) toast('Expert mode needs a tablet or computer, so the simple editor is open. Edit photo has the everyday fixes.', { ms: 9000 });
     if ((q || lsGet('le-studio-mode', 'simple')) === 'expert') Promise.resolve(setMode('expert', true)).then(function () { if ((dl.tab || dl.tool || dl.add || dl.cat) && LE.expert && LE.expert.links) LE.expert.links(dl); });
     else if (S.project && scene.layers().some(xpData)) toast('This design has Expert edits.', { action: { label: 'Open in Expert', fn: function () { setMode('expert'); } }, ms: 6000 });
   });
@@ -5973,7 +6650,7 @@
     art: 'art', 'photo-to-art': 'art', sketch: ['art', { group: 'sketch' }], painting: ['art', { group: 'painting' }], cartoon: ['art', { group: 'more' }],
     watermark: ['apps', { app: 'watermark' }], collage: ['apps', { app: 'collage' }], contact: ['apps', { app: 'contact' }], palette: ['apps', { app: 'palette' }],
     metadata: ['apps', { app: 'metadata' }], compare: ['apps', { app: 'compare' }], batch: ['apps', { app: 'batch' }], upscale: ['apps', { app: 'upscale' }], erase: ['apps', { app: 'erase' }], 'object-remover': ['apps', { app: 'erase', start: true }], enhance: ['apps', { app: 'enhance', start: true }], 'photo-enhancer': ['apps', { app: 'enhance', start: true }],
-    background: 'background', gradient: ['background', { tab: 'gradients' }], gradients: ['background', { tab: 'gradients' }], 'gradient-maker': ['background', { tab: 'gradients', edit: true }], draw: 'draw', layers: 'layers', position: ['layers', { tab: 'arrange' }], export: 'export', download: 'export', bulk: 'bulk', chart: 'chart',
+    background: 'background', gradient: ['background', { tab: 'gradients' }], gradients: ['background', { tab: 'gradients' }], 'gradient-maker': ['background', { tab: 'gradients', edit: true }], pattern: ['background', { tab: 'patterns' }], patterns: ['background', { tab: 'patterns' }], 'pattern-studio': ['background', { tab: 'patterns' }], 'pattern-maker': ['background', { tab: 'patterns' }], draw: 'draw', layers: 'layers', position: ['layers', { tab: 'arrange' }], export: 'export', download: 'export', bulk: 'bulk', chart: 'chart',
     resize: ['design', { tab: 'sizes' }], social: ['design', { tab: 'sizes' }], 'earlier-sizes': ['design', { tab: 'history' }], history: 'history',
     apps: 'apps', settings: 'settings', edit: 'edit',
     brand: 'brand', cutout: 'cutout', 'remove-background': 'cutout', redact: 'redact', thumbnail: ['apps', { app: 'thumbnail' }],
@@ -5981,6 +6658,7 @@
     'blur-background': ['photo', { page: 'effects', focus: 'photo', fx: 'blurbg' }],
     make: ['apps', { app: 'make' }], makers: ['apps', { app: 'make' }], 'export-sizes': ['export', { tab: 'sizes' }],
     carousel: ['export', { tab: 'slides' }], slides: ['export', { tab: 'slides' }], replay: ['export', { tab: 'replay' }],
+    animate: 'animate', video: ['export', { tab: 'motion' }], gif: ['export', { tab: 'motion' }],
     share: ['export', { tab: 'image' }], 'design-file': 'projects', privacy: ['apps', { app: 'privacy' }]
   };
   /* Apps' Fill from a list, Privacy and Brand kit tiles are drawn by the Apps panel (WP4, le-studio-panels-more.js); APP_PANELS above
@@ -6001,6 +6679,13 @@
     if (t === 'rebus-designer') { cmd('wordArt:rebus'); return; }
     if (/^word-art(-[a-z0-9]+)?$/.test(t || '')) { cmd(t === 'word-art' ? 'wordArt' : 'wordArt:' + t.slice(9)); return; }   /* the Word art studio dialog, or one of its styles (le-studio-wordartlab.js) */
     if (!t || !TOOL_MAP[t]) return;
+    /* The gradient maker needs a page to work on: one with a gradient already on it, open in the editor. */
+    if (t === 'gradient-maker' && !S.project) {
+      (LE.gradBoot && !LE.grad ? LE.gradBoot.load(null) : Promise.resolve()).then(function () {
+        return S.project ? null : addHandoffGradient({ spec: LE.grad.preset('mesh-spectrum').spec, name: 'Gradient' });
+      }).catch(function () { /* the panel says how to start */ }).then(function () { openPanel('background', { tab: 'gradients', edit: true }); });
+      return;
+    }
     /* A link to a search or a kind of template ("Make an invitation") opens the one big gallery over the start screen, not
        a second, narrow one beside it. On a phone the panel is the full page already. */
     if (t === 'templates' && !S.project && !isPhone() && /[?&](q|cat|size)=/.test(location.search) && LE.modules && LE.modules.need) {
@@ -6096,6 +6781,7 @@
     return handoff.then(function (ho) {
       /* An unusable gradient record falls through to the normal start below. */
       if (ho && ho.meta && ho.meta.kind === 'gradient') return addHandoffGradient(ho.meta).then(function (r) { return r ? { done: r } : null; }, function () { return null; });
+      if (ho && ho.meta && ho.meta.kind === 'pattern' && !ho.blob) return LE.modules.need('patterns').then(function () { return window.LEStudioPatterns.fromStudio(ho.meta); }).then(function (r) { return r ? { done: r } : null; }, function () { return null; });
       return ho;
     }).then(function (ho) {
       if (ho && ho.done) return ho.done;
@@ -6157,7 +6843,7 @@
     });
   }
   /* Template links (#d=…) open a preview sheet once the studio is ready; design files share the project picker. */
-  if (E.fileProject && LE.design) E.fileProject.accept = LE.files.accept(['pack', 'design']);
+  if (E.fileProject && LE.design) E.fileProject.accept = LE.files.accept(['pack', 'design'], '.zip');
   boot().then(function () { if (LE.design && LE.design.studioBoot) LE.design.studioBoot(ctx); });
 
   /* Install hooks (le-pwa.js): files opened from the system or shared to the app, saving before an update,
@@ -6185,6 +6871,4 @@
     });
   }
   if (window.LEPwa) pwaHooks(window.LEPwa); else window.addEventListener('le-pwa-ready', function () { pwaHooks(window.LEPwa); }, { once: true });
-  var checks = LE.recipes && LE.recipes.selfCheck ? LE.recipes.selfCheck() : [];
-  checks.forEach(function (c) { if (!c.ok) console.warn(c.name, c.errors); });
 })();

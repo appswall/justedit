@@ -25,11 +25,11 @@
     if (FX.UI.controls.indexOf(name) < 0 && FX.UI.controls.length < 48) { FX.UI.controls.push(name); revision++; }
   };
   /* Effect packs loaded with the renderer. Feature teams add their pack name here (assets/js/fx/le-fx-<name>.js). */
-  var PACKS = ['basic', 'develop', 'grade', 'retouch', 'creative', 'relight', 'composite', 'perspective', 'darkroom'];
+  var PACKS = ['basic', 'develop', 'grade', 'retouch', 'creative', 'relight', 'composite', 'perspective', 'darkroom', 'lighting'];
 
   var BAD = { __proto__: 1, constructor: 1, prototype: 1 };
   var BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-light', 'darken', 'lighten', 'difference', 'color', 'luminosity'];
-  var NEEDS = ['alpha', 'scene', 'below', 'depth', 'normals', 'face', 'stats'];
+  var NEEDS = ['alpha', 'scene', 'below', 'depth', 'normals', 'face', 'stats', 'areas'];
   var PARAM_TYPES = ['number', 'bool', 'choice', 'color', 'point', 'angle', 'curve', 'wheel', 'bands', 'lut', 'seed', 'data'];
   var MASK_KINDS = {
     asset: {}, subject: {},
@@ -186,6 +186,7 @@
       grow: typeof def.grow === 'function' ? def.grow : null,
       draft: typeof def.draft === 'function' ? def.draft : null,
       passes: def.passes, inert: def.inert === true,   /* inert: described and validated, never drawn */
+      fuse: typeof def.fuse === 'function' ? def.fuse : null,   /* fuse(g, [p…]): a run of plain entries of this effect in one go */
       /* source: { order, required } puts the effect in the source stage of a layer drawn from float data (RAW, HDR): it runs on
          the uncropped scene-referred picture, in that order, before everything else. inject(p, ctx) fills in what only the
          layer's source knows (a camera matrix, the picture's extent); its result is never written to the document. */
@@ -891,7 +892,15 @@
      whole-image statistics. LE.fx.prepare and the layer stage wait for LE.fx.needs(stack); a synchronous render that finds the
      code missing draws without statistics, asks for it and draws again when it is in. */
   FX.needsStats = function (fx) { return (Array.isArray(fx) ? fx : []).some(function (e) { var d = e && e.on !== false && typeof e.type === 'string' ? FX.get(e.type) : null; return !!d && d.needs.indexOf('stats') >= 0; }); };
-  FX.needs = function (fx) { return FX._stats || !FX.needsStats(fx) ? Promise.resolve(FX) : load('analyze').then(function () { return FX; }); };
+  /* The same for the scene lighting effects, whose drawing code is le-fx-lighting-draw.js. needsCode: the files a stack still lacks. */
+  var LIGHT = /^(area|person|sky|sun|lamp)-light$/;
+  FX.needsCode = function (fx) {
+    var l = [];
+    if (!FX._stats && FX.needsStats(fx)) l.push('analyze');
+    if (!FX._lightDraw && Array.isArray(fx) && fx.some(function (e) { return e && e.on !== false && LIGHT.test(e.type); })) l.push('lighting-draw');
+    return l;
+  };
+  FX.needs = function (fx) { return Promise.all(FX.needsCode(fx).map(load)).then(function () { return FX; }); };
 
   /* Statistics load on first use. analyze(target, { region, kinds }) → a promise of the numbers.
      The scopes' form, analyze({ source, kinds: ['histogram'] }), answers at once when the code is already in

@@ -75,6 +75,29 @@ async function storageHas(page, secrets) {
 }
 
 module.exports = {
+  /* mupdf-locked.pdf: written by MuPDF, the lock's keys straight in the trailer, a hex string ending right before the
+     end of the dictionary (...9A79>>>). The other forms are the same dictionary written another way. */
+  'a lock written by MuPDF is read whole: its limits, the right password, and strings that hold brackets': async ({ browser, base, h }) => {
+    const page = await studio(h, browser, base);
+    const r = await page.evaluate(async () => {
+      const B = LE.pdfBulk, f = await __fx('mupdf-locked.pdf'), out = {};
+      out.info = await B.encryptionInfo(f);
+      try { await B.unlock(f, 'nope'); } catch (e) { out.wrong = e.code; }
+      const un = await B.unlock(f, 'open123');
+      out.text = JSON.stringify(await __text(un)); out.left = (await B.encryptionInfo(un)).encrypted;
+      const enc = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0)), D = '/Filter/Standard/V 4/R 4/P -3904/CF<</StdCF<</CFM/AESV2>>>>/StmF/StdCF';
+      const forms = { hex: '/Encrypt<<' + D + '/U<28BF>/O<A79>>>', literal: '/Encrypt << ' + D + '/O(a>>b\\)<<\\\\(in\\051))/U(x) >>', object: '/Encrypt 7 0 R>>\n7 0 obj\n<<' + D + '/O(endobj >>)/U<00>>>\nendobj' };
+      out.forms = {};
+      for (const k of Object.keys(forms)) { const i = await B.encryptionInfo(enc('%PDF-1.7\ntrailer<<' + forms[k] + '\n')); out.forms[k] = [i.filter, i.algorithm, i.permissions && i.permissions.modifying].join(); }
+      return out;
+    });
+    h.assert.equal(r.info.filter, 'Standard'); h.assert.equal(r.info.algorithm, 'AES-256');
+    h.assert.equal(r.info.permissions.modifying, false, 'the author\'s limits are seen');
+    h.assert.equal(r.wrong, 'password');
+    h.assert(/Locked by MuPDF/.test(r.text), 'the text is there after unlocking: ' + r.text);
+    h.assert.equal(r.left, false);
+    Object.keys(r.forms).forEach((k) => h.assert.equal(r.forms[k], 'Standard,AES-128,false', k));
+  },
   'protect: AES-256 file needs the password in pdf.js; unlock needs the right one': async ({ browser, base, h }) => {
     const page = await studio(h, browser, base);
     const PW = 'quartz-meadow-41-lantern';
@@ -516,6 +539,34 @@ module.exports = {
     h.assert.equal(r.llTitle, '', 'metadata removed when asked');
     h.assert(r.llReached, 'lossless preset always reached');
     h.assert.noErrors(page);
+  },
+
+  'compress to a size: a level that cannot fit is left early, and the progress counts the photos, forward only': async ({ browser, base, h }) => {
+    const page = await h.open(browser, base, '/pdf-studio/?panel=bulk', 'desktop');
+    await page.waitForFunction(() => window.LE && LE.pdf && LE.pdfBulk && LE.pdfBulk.compress);
+    const r = await page.evaluate(async () => {
+      await LE.pdf.ready();
+      const d = await PDFLib.PDFDocument.create();
+      for (let n = 0; n < 8; n++) {
+        const c = document.createElement('canvas'); c.width = 1200; c.height = 900;
+        const g = c.getContext('2d'), px = g.createImageData(1200, 900);
+        let s = n + 1;
+        for (let i = 0; i < px.data.length; i += 4) { s = (s * 1103515245 + 12345) & 0x7fffffff; px.data[i] = (s >> 16) & 255; px.data[i + 1] = (s >> 12) & 255; px.data[i + 2] = 90; px.data[i + 3] = 255; }
+        g.putImageData(px, 0, 0);
+        const jpg = new Uint8Array(await (await new Promise((q) => c.toBlob(q, 'image/jpeg', 0.9))).arrayBuffer());
+        d.addPage([400, 300]).drawImage(await d.embedJpg(jpg), { x: 0, y: 0, width: 400, height: 300 });
+      }
+      const src = await d.save(), real = window.createImageBitmap, labels = [], bar = [];
+      let reads = 0;
+      window.createImageBitmap = function () { reads++; return real.apply(window, arguments); };
+      const out = await LE.pdfBulk.compress(src, { targetBytes: 60000, onProgress: (n, t, l) => { labels.push(l); bar.push(n / t); } });
+      const all = out.report.steps.filter((x) => x.step === 'images').length * 8;
+      return { reads, all, labels, forward: bar.slice(1).every((v, i) => i === 0 || v >= bar[i]), lighter: out.report.images.recompressed };
+    });
+    h.assert(r.reads <= r.all * 0.6, 'photos read ' + r.reads + ' of ' + r.all);
+    h.assert.equal(r.lighter, 8, 'the last level still does every photo');
+    h.assert(r.labels.includes('Making the photos lighter, 3 of 8'), r.labels.join(' / '));
+    h.assert(r.forward, 'the bar never goes back');
   },
 
   'compress UI: missed target is a warning with the picture option primary; strict decimal sizes; distinct names': async ({ browser, base, h }) => {

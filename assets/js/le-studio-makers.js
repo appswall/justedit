@@ -62,9 +62,9 @@
   /* Generated stock photos, "stock:<category>" or "stock:<category>#<n>" (brief contract: LE.stockLocal, loaded on
      demand). Without that library the category falls back to a photo of the bundled pool, so a sample always draws.
      Photo values may be "stock:<category>", "stock:<category>#<n>" or "stock:<category>.<n>". */
-  var STOCK_FALLBACK = { portrait: 'people-03', people: 'people-07', product: 'still-02', fashion: 'people-05', food: 'still-01', drinks: 'still-03', interiors: 'arch-02',
+  var STOCK_FALLBACK = { portrait: 'portrait-02', people: 'people-07', product: 'still-02', fashion: 'people-05', food: 'still-01', drinks: 'still-03', interiors: 'arch-02',
     architecture: 'arch-01', real: 'arch-03', travel: 'travel-08', nature: 'garden-02', wellness: 'soft-01', events: 'people-08', wedding: 'soft-02', kids: 'people-06',
-    education: 'books-01', business: 'screen-01', abstract: 'sky-02', texture: 'paper-01', luxury: 'still-04', seasonal: 'garden-05', automotive: 'street-02', pets: 'people-04' };
+    education: 'books-01', business: 'screen-01', abstract: 'sky-02', texture: 'paper-01', luxury: 'still-04', seasonal: 'garden-05', automotive: 'street-02', pets: 'pet-01' };
   function stockFallback(id) {
     var cat = id.slice(6).split(/[#.]/)[0], head = cat.split('-')[0];
     return STOCK_FALLBACK[head] || 'travel-08';
@@ -184,7 +184,10 @@
   }
   /* What the business needs (LE.profile.needs(key, ctx) → 'required' | 'suggested' | 'hidden'), when the profile can say. */
   function needsFn(Pf) {
-    return Pf && typeof Pf.needs === 'function' ? function (k, ctx) { return Pf.needs(k, ctx); } : null;
+    return Pf && typeof Pf.needs === 'function' ? function (k, ctx) {
+      /* In a maker "company" is the business's name; in the profile's rules it is the company number (hidden outside GB and IE). */
+      return k === 'company' ? null : Pf.needs(k, ctx);
+    } : null;
   }
   function inputOf(m, key) { return m.inputs.filter(function (i) { return i.key === key; })[0] || null; }
   function sameVal(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -200,8 +203,14 @@
     F.meta = M.inputMeta ? M.inputMeta(F.m, { needs: needsFn(F.profile || null) }) : F.m.inputs.map(function (i) { return { key: i.key, input: i, priority: 'essential', hidden: false }; });
     F.plan = M.wizardPlan ? M.wizardPlan(F.m, { meta: F.meta }) : { steps: [{ id: 'look', keys: [], title: 'Pick a look', sub: '', look: true }], keys: [] };
     F.meta.forEach(function (x) { if (x.hidden && isSample(F, x.key)) delete F.values[x.key]; });
-    if (F.wiz && F.wiz.i >= F.plan.steps.length) F.wiz.i = F.plan.steps.length - 1;
+    /* The guided form is three screens: choose a look, add the words (the plan's questions, together), finish. */
+    F.asks = F.plan.steps.filter(function (s) { return !s.look; });
+    var words = F.asks.some(function (s) { return s.keys.some(function (k) { var i = inputOf(F.m, k); return i && /^(text|longtext|list|table)$/.test(i.type); }); });
+    F.steps = ['Look', words ? 'Words' : 'Details', 'Finish'];
   }
+  var LOOK = 0, WORDS = 1, FINISH = 2, STEP_CLASS = ['is-look', 'is-words', 'is-last'];
+  /* Colours and the QR style belong to the last step; everything else is a word, a photo or a detail. */
+  function finishing(inp) { return inp.type === 'color' || inp.ui === 'qrlook'; }
 
   function images(c, m, values) {
     var ids = photoIds(m, values), map = {};
@@ -275,50 +284,50 @@
   /* thumbs:start */
   var THUMBS = {
     "albumcover": ["648c16b3","Album cover","426898d6"],
-    "appshots": ["5be15d99","App store screenshots","0ffb0fd9"],
-    "beautify": ["41bf4c6f","Screenshot beautifier","4b9ec203"],
-    "businesscard": ["d8711ba9","Business card","c9e129d4"],
-    "calendar": ["65689e4f","Calendar and planner","856960e2"],
-    "catalogue": ["a3eb7045","Catalogue, price list or menu","8a374143"],
-    "certificate": ["62ef1ff1","Certificate","20f99c6c"],
-    "chart": ["22cd10fc","Chore and reward chart","dcac0c96"],
+    "appshots": ["38500349","App store screenshots","0ffb0fd9"],
+    "beautify": ["a79f8fec","Screenshot beautifier","4b9ec203"],
+    "businesscard": ["087420d7","Business card","db78ed13"],
+    "calendar": ["41a04be2","Calendar and planner","524a5125"],
+    "catalogue": ["4a8c645e","Catalogue, price list or menu","8a374143"],
+    "certificate": ["710fc1e6","Certificate","19fa9c6b"],
+    "chart": ["bc7d2f47","Chore and reward chart","dcac0c96"],
     "chartposter": ["664a6587","Chart poster","2d3c84a8"],
-    "eventkit": ["9488f4d6","Event kit","3d066303"],
+    "eventkit": ["9488f4d6","Event kit","3d3648f8"],
     "film": ["e652daac","Film camera","039cef1e"],
-    "flyer": ["19d7e528","Flyer","d6f16374"],
+    "flyer": ["19d7e528","Flyer","0ef11eb6"],
     "frontpage": ["43174910","Newspaper front page","28581317"],
-    "greetingcard": ["cbdd021f","Greeting card","228d3465"],
-    "idbadge": ["f6b5a104","ID badge","f832b980"],
-    "labels": ["67ccd422","Labels and gift tags","5e6eec4f"],
-    "letterhead": ["1cc19bae","Letterhead","c1635fbc"],
+    "greetingcard": ["466489ba","Greeting card","78af856a"],
+    "idbadge": ["3f747376","ID badge","770999a5"],
+    "labels": ["b10b046f","Labels and gift tags","e64335a7"],
+    "letterhead": ["bcd59765","Letterhead","ad96795d"],
     "linkcard": ["f9e36432","Link card and banner","119c6dfb"],
-    "loyaltycard": ["aba43f88","Loyalty card","10ed7fca"],
-    "menu": ["14276c35","Menu and price list","1972f6f6"],
+    "loyaltycard": ["8bad544d","Loyalty card","dd49233f"],
+    "menu": ["a6ea2bbe","Menu and price list","1b3a97b5"],
     "milestone": ["7f4ecf5a","Milestone card","958511ec"],
     "movieposter": ["7c628216","Movie poster","643b1c0c"],
     "palette": ["a892db1e","Palette poster","0bf092f7"],
-    "paycounter": ["a3421101","Shop payment display","9a318797"],
-    "payposter": ["f0ea96ff","Scan to pay","5a594333"],
-    "photobook": ["02b44729","Photo book","5512abd5"],
-    "photobooth": ["5531e2e5","Photobooth strip","89ea75e8"],
-    "qrinvite": ["d7768b6e","Invitation with QR","1fd05259"],
+    "paycounter": ["a6b0641a","Shop payment display","9a318797"],
+    "payposter": ["7b7be3fc","Scan to pay","5a594333"],
+    "photobook": ["c72bd4de","Photo book","5512abd5"],
+    "photobooth": ["d62dabfe","Photobooth strip","89ea75e8"],
+    "qrinvite": ["d7768b6e","Invitation with QR","27da2f6d"],
     "quote": ["29f7f1f1","Quote card","a16735df"],
     "recap": ["84bc541d","Recap collage","2aceacf0"],
     "receipt": ["a429f145","Receipt list","19db7729"],
-    "resume": ["70725417","CV on one page","1571cb90"],
+    "resume": ["9f16065d","CV on one page","6ab9293c"],
     "review": ["f98a71d6","Review card","d461bf62"],
-    "stickers": ["397f05a9","Sticker sheet","fb1a6ce5"],
-    "ticket": ["36cbd5d3","Event ticket","25e36741"],
-    "voucher": ["26ad9cae","Gift voucher","e72c371a"],
+    "stickers": ["9c21d734","Sticker sheet","fb1a6ce5"],
+    "ticket": ["5e85cf95","Event ticket","e393b2e5"],
+    "voucher": ["a1b1b346","Gift voucher","37bf1406"],
     "weddingsuite": ["8716d67c","Wedding suite","63ddde84"],
-    "wifisign": ["63751d37","Wi-Fi sign","82933d45"],
-    "zine": ["a38e12be","Mini zine","af60c66b"]
+    "wifisign": ["5f1c64d6","Wi-Fi sign","640a7c3c"],
+    "zine": ["ff737d4b","Mini zine","af60c66b"]
   };
   /* thumbs:end */
   /* Ready-made pictures of a maker's styles (assets/img/makers/styles/<maker>/<style>-<size>.webp, about 200 px wide,
      a few KB each), written by scripts/maker-style-thumbs.js from each style's own sample: the style cards show them at
      once and never redraw (only the big preview shows the person's words), and the big preview shows the chosen style's
-     picture until its real drawing is ready. Each entry is [version, [size ids], source hash, first style]; tests/makers-quote.test.js
+     picture until its real drawing is ready. Each entry is [version, [size ids], source hash, first look, 1 when the back has pictures too (<style>-<size>-back.webp)]; tests/makers-quote.test.js
      fails when the maker changed since (run node scripts/maker-style-thumbs.js --only=<id>). A maker missing here draws
      its cards live as before. */
   /* style-thumbs:start */
@@ -326,23 +335,23 @@
     "albumcover": ["13f3c37c",["square","release"],"426898d6","photo"],
     "appshots": ["d6ca5438",["phone","phone916","tablet"],"0ffb0fd9","centred"],
     "beautify": ["5728ad6a",["square","portrait","wide","story"],"4b9ec203","gradient"],
-    "businesscard": ["34060ad4",["card-85x55","card-us","card-90x54","card-square","card-tall"],"c9e129d4","minimal"],
-    "calendar": ["d6b516b1",["a4","letter","a4-landscape","letter-landscape"],"856960e2","clean"],
+    "businesscard": ["5e5095d7",["card-85x55","card-us","card-90x54","card-square","card-tall"],"db78ed13","initial",1],
+    "calendar": ["a013f987",["a4","letter","a4-landscape","letter-landscape"],"524a5125","clean"],
     "catalogue": ["959dd06b",["a4","letter","a5"],"8a374143","clean"],
-    "certificate": ["294faabd",["a4-landscape","letter-landscape","a4","letter","screen"],"20f99c6c","classic"],
+    "certificate": ["40662ad4",["a4-landscape","letter-landscape","a4","letter","screen"],"19fa9c6b","arch"],
     "chart": ["076188a0",["a4-landscape","letter-landscape","a4","letter"],"dcac0c96","friendly"],
     "chartposter": ["fa7a4371",["wide","square","portrait","slide"],"2d3c84a8","paper"],
-    "eventkit": ["e7edc819",["a4","letter"],"3d066303","modern"],
+    "eventkit": ["e7edc819",["a4","letter"],"3d3648f8","modern"],
     "film": ["cb5ead99",["square","portrait","story"],"039cef1e","35mm"],
-    "flyer": ["57fee3fb",["a5","a4","letter","portrait"],"d6f16374","clean"],
+    "flyer": ["917e5973",["a5","a4","letter","portrait"],"0ef11eb6","round"],
     "frontpage": ["8ab71dd2",["portrait","story","a4"],"28581317","broadsheet"],
-    "greetingcard": ["c61f24f6",["fold-a5","fold-a6","flat-5x7"],"228d3465","simple"],
-    "idbadge": ["7fab1d54",["cr80-tall","cr80-wide","lanyard-a6","lanyard-4x3"],"f832b980","clean"],
-    "labels": ["1d3b6fa8",["a4","letter"],"5e6eec4f","clean"],
-    "letterhead": ["d8bb8ae1",["a4","letter"],"c1635fbc","classic"],
+    "greetingcard": ["f65353b9",["fold-a5","fold-a6","flat-5x7"],"78af856a","simple"],
+    "idbadge": ["4cc42205",["cr80-tall","cr80-wide","lanyard-a6","lanyard-4x3"],"770999a5","portrait"],
+    "labels": ["04dab266",["a4","letter"],"e64335a7","clean"],
+    "letterhead": ["0c5b30ed",["a4","letter"],"ad96795d","initial"],
     "linkcard": ["7016675e",["og","repo","header"],"119c6dfb","dark"],
-    "loyaltycard": ["ff2d3e99",["card-85x55","card-us"],"10ed7fca","cafe"],
-    "menu": ["3165b82e",["a4","letter","a3","dl","bifold","trifold","tent-a5","tent-a6","board-wide","board-tall","post","story"],"1972f6f6","bistro"],
+    "loyaltycard": ["6fd53eea",["card-85x55","card-us"],"dd49233f","bigdots",1],
+    "menu": ["3165b82e",["a4","letter","a3","dl","bifold","trifold","tent-a5","tent-a6","board-wide","board-tall","post","story"],"1b3a97b5","bistro"],
     "milestone": ["aefcd5b2",["square","portrait","story"],"958511ec","soft"],
     "movieposter": ["8a59d054",["onesheet","portrait","story"],"643b1c0c","blockbuster"],
     "palette": ["7d7c8584",["square","portrait","story"],"0bf092f7","bars"],
@@ -350,16 +359,16 @@
     "payposter": ["f266d43c",["a5","tent","square"],"5a594333","counter"],
     "photobook": ["097952a7",["a5","square-20","a4-landscape"],"5512abd5","classic"],
     "photobooth": ["0363b64c",["four","three","grid","wide"],"89ea75e8","classic"],
-    "qrinvite": ["527b7dc8",["portrait","story","card5x7"],"1fd05259","wedding"],
+    "qrinvite": ["a6960660",["portrait","story","card5x7"],"27da2f6d","wedding"],
     "quote": ["de60d16e",["square","portrait","story"],"a16735df","editorial"],
     "recap": ["5242ef36",["square","portrait","story"],"2aceacf0","clean"],
     "receipt": ["35158063",["square","portrait","story"],"19db7729","receipt"],
     "review": ["3ac2ead1",["square","portrait","story"],"d461bf62","card"],
     "stickers": ["cbc6d9e8",["a4","letter"],"fb1a6ce5","bright"],
-    "ticket": ["53c4d543",["ticket-140","ticket-us","ticket-180"],"25e36741","classic"],
-    "voucher": ["af8140f5",["dl","a6-wide","share"],"e72c371a","classic"],
+    "ticket": ["eb9109ac",["ticket-140","ticket-us","ticket-180"],"e393b2e5","disc"],
+    "voucher": ["af55adb9",["dl","a6-wide","share"],"37bf1406","ribbon"],
     "weddingsuite": ["e859e0e6",["portrait","story","card5x7"],"63ddde84","gilded"],
-    "wifisign": ["449e89b9",["tent","a5","square"],"82933d45","cafe"],
+    "wifisign": ["fcca9d86",["tent","a5","square"],"640a7c3c","cafe"],
     "zine": ["87c00691",["a4-landscape","letter-landscape"],"af60c66b","classic"]
   };
   /* style-thumbs:end */
@@ -382,16 +391,16 @@
     var vals = sampleOf(m, m.styles[0].id);
     return images(null, m, vals).then(function (imgs) {
       return M.build(id, vals, { images: imgs, size: 'portrait', today: '2026-11-12' }).then(function (out) {
-        return M.renderPage(out.pages[0], { images: imgs, maxEdge: 360 });
+        return M.renderPage(out.pages[0], { images: imgs, maxEdge: 360, finished: true });
       });
     });
   }
   /* One style at one size with that style's own sample: what scripts/maker-style-thumbs.js saves. */
-  function styleCanvas(id, sid, size, edge) {
+  function styleCanvas(id, sid, size, edge, page) {
     var m = M.get(id), vals = sampleOf(m, sid);
     return images(null, m, vals).then(function (imgs) {
       return M.build(id, vals, { images: imgs, style: sid, size: size, today: '2026-11-12' }).then(function (out) {
-        return M.renderPage(out.pages[0], { images: imgs, maxEdge: edge || 270 });
+        return M.renderPage(out.pages[page || 0], { images: imgs, maxEdge: edge || 270, finished: true });
       });
     });
   }
@@ -441,13 +450,34 @@
     b.onclick = function () { open(c, m.id); };
     return b;
   }
+  /* ---------- What people come to do ----------
+     The gallery's sections, best known first. A maker not named here joins by its category. */
+  var JOBS = [
+    ['Business', 'businesscard resume letterhead idbadge chartposter linkcard appshots beautify'],
+    ['Shop', 'flyer menu voucher loyaltycard catalogue labels payposter paycounter review wifisign'],
+    ['Events', 'qrinvite weddingsuite greetingcard ticket eventkit milestone photobooth'],
+    ['School', 'certificate calendar chart'],
+    ['Social', 'quote recap receipt movieposter albumcover film frontpage'],
+    ['Print', 'photobook stickers zine palette']
+  ].map(function (j) { return { name: j[0], ids: j[1].split(' ') }; });
+  var JOB_OF = { Life: 'Events', Photo: 'Social', Social: 'Social', Print: 'Print', Shop: 'Shop', Business: 'Business', Events: 'Events' };
+  function byJob(list) {
+    var out = JOBS.map(function (j) { return { name: j.name, makers: j.ids.map(function (id) { return list.filter(function (m) { return m.id === id; })[0]; }).filter(Boolean) }; });
+    list.forEach(function (m) {
+      if (JOBS.some(function (j) { return j.ids.indexOf(m.id) >= 0; })) return;
+      var name = JOB_OF[m.category] || 'Print';
+      out.filter(function (g) { return g.name === name; })[0].makers.push(m);
+    });
+    return out.filter(function (g) { return g.makers.length; });
+  }
+  function jobHead(name) { return el('<h3 class="mk-job">' + esc(name) + '</h3>'); }
   function matches(m, q) {
     if (!q) return true;
     var hay = (m.name + ' ' + m.summary + ' ' + m.category + ' ' + m.keywords.join(' ')).toLowerCase();
     return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (t) { return hay.indexOf(t) >= 0; });
   }
   function renderGallery(c, body) {
-    var wrap = el('<div class="mk-gallery"><p class="mk-lede">Fill in a few words, add a photo, pick a style. You get a finished design where every part stays editable.</p></div>');
+    var wrap = el('<div class="mk-gallery"><p class="mk-lede">Pick a look, add your words, and it is made. Every part stays editable.</p></div>');
     body.appendChild(wrap);
     var made = c.scene && c.scene.toJSON().maker;
     var banAt = el('<div class="mk-banner-at" hidden></div>');
@@ -463,7 +493,7 @@
     var input = search.querySelector('input');
     input.value = ST.q;
     wrap.appendChild(search);
-    var chips = el('<div class="sx-chips is-scroll mk-cats" role="group" aria-label="Categories"></div>');
+    var chips = el('<div class="sx-chips is-scroll mk-cats" role="group" aria-label="What it is for"></div>');
     wrap.appendChild(chips);
     var grid = el('<div class="mk-grid" aria-live="polite"></div>');
     wrap.appendChild(grid);
@@ -475,18 +505,25 @@
     wrap.insertBefore(prof, search);
     M.ready().then(function (list) {
       banner();
-      var cats = [];
-      list.forEach(function (m) { if (cats.indexOf(m.category) < 0) cats.push(m.category); });
-      [''].concat(cats).forEach(function (cat) {
+      var jobs = byJob(list);
+      if (!jobs.some(function (g) { return g.name === ST.cat; })) ST.cat = '';
+      [''].concat(jobs.map(function (g) { return g.name; })).forEach(function (cat) {
         var b = el('<button type="button" class="sx-chip" aria-pressed="' + (ST.cat === cat) + '">' + esc(cat || 'All') + '</button>');
         b.onclick = function () { ST.cat = cat; chips.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); fill(); };
         chips.appendChild(b);
       });
       function fill() {
         grid.innerHTML = '';
-        var shown = list.filter(function (m) { return (!ST.cat || m.category === ST.cat) && matches(m, ST.q); });
-        shown.forEach(function (m) { grid.appendChild(card(c, m)); });
-        if (!shown.length) grid.appendChild(el('<p class="sx-note">No maker matches “' + esc(ST.q) + '”.</p>'));
+        var n = 0;
+        jobs.forEach(function (g) {
+          if (ST.cat && g.name !== ST.cat) return;
+          var shown = g.makers.filter(function (m) { return matches(m, ST.q); });
+          if (!shown.length) return;
+          n += shown.length;
+          if (!ST.cat && !ST.q) grid.appendChild(jobHead(g.name));
+          shown.forEach(function (m) { grid.appendChild(card(c, m)); });
+        });
+        if (!n) grid.appendChild(el('<p class="sx-note">No maker matches “' + esc(ST.q) + '”.</p>'));
         lazyThumbs(grid);
       }
       var t = 0;
@@ -540,7 +577,7 @@
   function openForm(c, m, opts, Pf, BR, prev) {
     {
       close();
-      var style0 = opts.style || m.styles[0].id;
+      var style0 = opts.style || (opts.values || opts.edit ? m.styles[0].id : firstLook(m));
       var values = opts.values ? clone(opts.values) : sampleOf(m, style0);
       var F = ST.form = { c: c, m: m, values: values, style: style0, size: opts.size || m.sizes[0].id, edit: !!opts.edit, token: 0, timer: 0, errors: {} };
       /* Business profile: fill what is empty (or still the sample) and remember which keys came from it. */
@@ -549,16 +586,25 @@
       /* Last time's values come before the sample, the profile before both (what it fills is left to it). */
       if (prev && !opts.values) {
         var fills = F.profile && F.profile.forMaker ? Object.keys(F.profile.forMaker(m) || {}) : [];
+        /* A name typed on the maker's own page (le-maker-page.js) comes before the profile's, in this visit only. The profile itself stays as it is. */
+        var own = '', mark = 'le-maker-typed.' + m.id;
+        try {
+          var left = JSON.parse(localStorage.getItem(mark) || 'null');   /* for a tab opened from the maker's page */
+          if (left) { localStorage.removeItem(mark); if (Date.now() - left.at < 120000) sessionStorage.setItem(mark, left.v); }
+          own = sessionStorage.getItem(mark) || '';
+        } catch (e) {}
+        fills = fills.filter(function (k) { return k !== own; });
         Object.keys(prev).forEach(function (k) {
           var inp = inputOf(m, k);
           if (!inp || inp.type === 'photo' || inp.type === 'photos' || fills.indexOf(k) >= 0) return;
-          F.values[k] = clone(prev[k]); F.prev[k] = 1;
+          F.values[k] = clone(prev[k]);
+          if (k === own) F.typed[k] = 1; else F.prev[k] = 1;   /* typed on the page moments ago: the person's own words */
         });
         /* A value the maker no longer accepts goes back to the sample. */
         (M.validate(m.id, F.values).errors || []).forEach(function (er) {
-          if (!F.prev[er.key] || er.required) return;
+          if (!(F.prev[er.key] || (own && er.key === own)) || er.required) return;
           if (Object.prototype.hasOwnProperty.call(F.sample, er.key)) F.values[er.key] = clone(F.sample[er.key]); else delete F.values[er.key];
-          delete F.prev[er.key];
+          delete F.prev[er.key]; delete F.typed[er.key];
         });
       }
       if (F.profile) {
@@ -573,33 +619,44 @@
       F.brandOn = false;
       if (opts.brand && M.brandNorm(opts.brand)) { F.brand = M.brandNorm(opts.brand); F.brandOn = true; F.brandAll = F.style !== m.styles[0].id || F.brandAll; }
       else if (F.brandAll && F.brand && !F.edit) F.brandOn = true;
-      /* Guided or full: what the person chose for this maker, else their last choice; the guided form starts with a
-         choice of the two. Edit details and links open the full form (the values are already there). */
+      /* Guided or full: what the person chose for this maker, else their last choice, else guided. Edit
+         details and links with values open the full form (the values are already there). */
       plan(F);
       var asked = opts.mode === 'wizard' || opts.mode === 'full' ? opts.mode : opts.values || F.edit ? 'full' : modeOf(m.id);
       F.mode = asked || (M.fullFirst && M.fullFirst(m.id) || modePrefs()['*'] === 'full' ? 'full' : 'wizard');
-      F.wiz = { i: asked ? 0 : -1 };
-      if (F.plan.steps.length < 2) F.mode = 'full';
+      /* A link that names a look (?style=) has chosen it: the form opens on the words, one step on from the looks. */
+      F.wiz = { i: opts.style && !F.edit ? WORDS : LOOK };
+      if (!F.asks.length) F.mode = 'full';
       var biz = !schoolMaker(m) && F.profile && F.profile.isBusinessMaker && F.profile.isBusinessMaker(m) && typeof F.profile.mountSwitcher === 'function';
       F.node = el('<div class="mk-sheet" role="dialog" aria-modal="true" aria-labelledby="mk-title">' +
         '<div class="mk-card-sheet">' +
         '<header class="mk-head"><div class="mk-titles"><span class="mk-eyebrow">' + (F.edit ? 'Edit details' : 'Quick maker') + '</span><h2 id="mk-title" tabindex="-1">' + esc(m.name) + '</h2></div>' +
         '<div class="mk-head-tools">' + (biz ? '<div class="mk-switch" data-le-help="maker-profile-switch"></div>' : '') + '</div>' +
         '<button type="button" class="sx-iconbtn mk-close has-label" aria-label="Close" title="Close">' + c.ic('x') + '<span>Close</span></button></header>' +
-        '<div class="mk-body"><div class="mk-preview"><div class="mk-canvas" aria-label="Live preview" role="img"></div><span class="mk-busy" hidden>Updating…</span></div>' +
+        '<div class="mk-body"><div class="mk-preview"><div class="mk-canvas" aria-label="Live preview" role="img"></div><span class="mk-busy" hidden>Updating…</span>' +
+        '<div class="mk-lookbar" role="group" aria-label="Go through the looks"><button type="button" class="btn btn-ghost" data-d="-1" aria-label="Previous look" title="Previous look">' + c.ic('right') + '<span>Previous</span></button><b aria-live="polite"></b><button type="button" class="btn btn-ghost" data-d="1" aria-label="Next look" title="Next look"><span>Next</span>' + c.ic('right') + '</button></div></div>' +
         '<form class="mk-form" novalidate></form></div>' +
+        '<button type="button" class="btn btn-sm mk-larger" data-le-help="maker-preview-larger">See it larger</button>' +   /* beside the scroller, not in it: focus must not scroll the form */
         '<footer class="mk-foot"><p class="mk-warn" hidden></p>' +
         '<button type="button" class="btn btn-ghost mk-wback" data-le-help="maker-wizard-back">' + c.ic('back') + '<span>Back</span></button>' +
         '<button type="button" class="btn btn-ghost mk-cancel">Cancel</button>' +
-        '<button type="button" class="btn btn-ghost mk-wskip" data-le-help="maker-wizard-skip">Skip</button>' +
-        '<button type="button" class="btn btn-gold mk-wnext" data-le-help="maker-wizard-next"><span>Next</span>' + c.ic('right') + '</button>' +
-        '<button type="submit" class="btn btn-gold mk-make">' + (F.edit ? 'Remake page' : 'Make it') + '</button></footer>' +
+        '<button type="submit" class="btn btn-gold mk-make">' + (F.edit ? 'Remake page' : 'Make it') + '</button>' +
+        '<button type="button" class="btn btn-gold mk-wnext" data-le-help="maker-wizard-next"><span>Next</span>' + c.ic('right') + '</button></footer>' +
+        '<button type="button" class="btn btn-gold mk-kbdone">Done</button>' +
         '</div></div>');
       document.body.appendChild(F.node);
       document.body.classList.add('mk-open');   /* studio-makers.css: the toast rises above this sheet */
       F.form = F.node.querySelector('.mk-form');
       F.canvas = F.node.querySelector('.mk-canvas');
-      if (F.plan.steps.length > 1) {
+      if (F.asks.length) {
+        /* Where you are, and a way to any step: 1 Look, 2 Words, 3 Finish. */
+        var nav = F.stepNav = el('<nav class="mk-steps" aria-label="Steps" data-le-help="maker-wizard-progress" data-le-help-at="none"></nav>');
+        F.steps.forEach(function (name, i) {
+          var b = el('<button type="button"><i aria-hidden="true">' + (i + 1) + '</i><span>' + name + '</span></button>');
+          b.onclick = function () { if (F.wiz.i !== i) go(F, i); };
+          nav.appendChild(b);
+        });
+        F.node.querySelector('.mk-head-tools').insertBefore(nav, F.node.querySelector('.mk-head-tools').firstChild);
         var seg = el('<div class="sx-seg sx-seg-sm mk-modes" role="group" aria-label="How to fill it in" data-le-help="maker-mode">' +
           '<button type="button" data-v="wizard">' + c.ic('wand') + '<span>Guided</span></button><button type="button" data-v="full">' + c.ic('list') + '<span>All fields</span></button></div>');
         seg.querySelectorAll('button').forEach(function (b) { b.onclick = function () { setMode(F, b.getAttribute('data-v'), true); }; });
@@ -616,8 +673,11 @@
           var chip = sw.querySelector('.bp-chip'), b = chip && chip.querySelector('.bp-chip-txt b');
           var empty = !!(F.profile && F.profile.isEmpty && F.profile.isEmpty());
           if (chip) chip.classList.toggle('is-empty', empty);
+          /* The guided form shows the chip on the words, and only when there is a choice of business to make. */
+          var many = false; try { many = F.profile.list && F.profile.list().length > 1; } catch (e) {}
+          F.node.classList.toggle('has-biz-choice', many);
           if (!b || !empty || b.textContent === 'Add your business details') return;
-          b.textContent = 'Add your business details';
+          b.innerHTML = 'Add your business<span class="mk-chip-more"> details</span>';   /* the last word goes on a phone */
           chip.setAttribute('aria-label', 'Add your business details');
           chip.title = 'Add your business details: saved on this device, they fill in every business maker';
         };
@@ -640,30 +700,37 @@
           plan(F);
           brandNow().then(function (b) { if (ST.form !== F) return; F.brand = b.brand || (F.brandOn ? F.brand : null); F.hasKit = b.kit; renderForm(F); schedule(F, 0); });
         });
-        /* First run: the first business maker someone opens offers to set the profile up (once). */
-        if (!F.edit && !schoolMaker(m) && F.profile.isBusinessMaker(m) && F.profile.shouldAsk('makers')) {
-          F.profile.prompt({ where: 'makers', before: F.form.querySelector('.mk-prof') || F.form.querySelector('.mk-field[data-key]'), text: 'Your logo, name, contact details, address and tax numbers fill this ' + m.name.toLowerCase() + ' and every other business maker and document from now on. Kept on this device only.' }).then(function () { setTimeout(function () { if (ST.form === F) renderForm(F); }, 220); }).catch(function () {});
-        }
+        if (F.mode === 'full') askProfile(F);
       }
       if (m.ui) try { F.cleanup = m.ui(F, { refresh: function () { renderForm(F); schedule(F, 0); }, schedule: function () { schedule(F, 0); }, make: function () { return make(F); } }); } catch (e) { if (window.console) console.warn(e); }
       F.node.querySelector('.mk-close').onclick = close;
       F.node.querySelector('.mk-cancel').onclick = close;
       F.node.querySelector('.mk-make').onclick = function () { make(F); };
       F.node.querySelector('.mk-wback').onclick = function () { go(F, F.wiz.i - 1); };
-      F.node.querySelector('.mk-wskip').onclick = function () { go(F, F.wiz.i + 1); };
       F.node.querySelector('.mk-wnext').onclick = function () { next(F); };
-      /* Enter in the guided form goes to the next question; on the last screen, and in the full form, it makes. */
-      F.form.onsubmit = function (e) { e.preventDefault(); if (F.mode === 'wizard' && F.wiz.i < F.plan.steps.length - 1) next(F); else make(F); };
+      /* Enter in the guided form goes to the next field, after the last one to the next step; on the last step, and in
+         the full form, it makes. */
+      F.form.onsubmit = function (e) { e.preventDefault(); if (F.mode === 'wizard' && F.wiz.i < FINISH) next(F); else make(F); };
       F.form.addEventListener('keydown', function (e) {
         var t = e.target;
-        if (e.key !== 'Enter' || F.mode !== 'wizard' || F.wiz.i < 0 || e.isComposing || !t || t.tagName !== 'INPUT' || /^(checkbox|radio|file|color|button)$/.test(t.type)) return;
+        if (e.key !== 'Enter' || F.mode !== 'wizard' || F.wiz.i === FINISH || e.isComposing || !t || t.tagName !== 'INPUT' || /^(checkbox|radio|file|color|button)$/.test(t.type)) return;
         e.preventDefault();
-        if (F.wiz.i < F.plan.steps.length - 1) next(F);
+        var list = [].filter.call(F.form.querySelectorAll('.mk-ask input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), .mk-ask textarea, .mk-ask select'), function (n) { return n.offsetParent; });
+        var to = list[list.indexOf(t) + 1];
+        if (to && list.indexOf(t) >= 0) to.focus(); else next(F);
       });
-      F.node.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+      F.node.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); var pk = F.node.querySelector('.mk-picker-head button'); if (pk) pk.click(); else close(); } });   /* the photo picker first, then the form */
+      F.node.addEventListener('keydown', function (e) {
+        if (F.mode !== 'wizard' || F.wiz.i !== LOOK || e.ctrlKey || e.metaKey || e.altKey || !/^Arrow(Left|Right)$/.test(e.key) || e.target.closest('.mk-tags, input, video, summary')) return;
+        e.preventDefault();
+        stepLook(F, e.key === 'ArrowRight' ? 1 : -1);
+      });
       F.node.addEventListener('click', function (e) { if (e.target === F.node) close(); });
       F.prevFocus = document.activeElement;
+      F.node.querySelector('.mk-kbdone').onclick = function () { var a = document.activeElement; if (a && F.node.contains(a)) a.blur(); };
       F.offView = watchView(F);
+      F.node.querySelectorAll('.mk-lookbar button').forEach(function (b) { b.onclick = function () { stepLook(F, +b.getAttribute('data-d')); }; });
+      watchPreview(F);
       requestAnimationFrame(function () { F.node.classList.add('is-on'); focusFirst(F); });
       if (F.edit && c && c.scene) {
         var d = c.scene.toJSON();
@@ -696,11 +763,11 @@
     if (F.prevFocus && F.prevFocus.focus) try { F.prevFocus.focus({ preventScroll: true }); } catch (e) {}
   }
   function optList(inp) { return (inp.options || []).map(function (o) { return typeof o === 'object' ? { id: String(o.id), name: o.name || String(o.id) } : { id: String(o), name: String(o) }; }); }
-  /* o: { solo } in the guided form (one question on the screen: the question is the label, shown to screen readers only). */
+  /* o: { label } the guided form's question in place of the label, { big } its larger controls. */
   function field(F, inp, o) {
     o = o || {};
     var c = F.c, v = F.values[inp.key], id = 'mk-' + inp.key;
-    var wrap = el('<div class="mk-field" data-key="' + esc(inp.key) + '"><label for="' + id + '"' + (o.solo ? ' class="mk-sr"' : '') + '>' + esc(inp.label || inp.key) + (inp.required ? '' : ' <small>optional</small>') + '</label></div>');
+    var wrap = el('<div class="mk-field" data-key="' + esc(inp.key) + '"><label for="' + id + '">' + esc(o.label || inp.label || inp.key) + (inp.required ? '' : ' <small>optional</small>') + '</label></div>');
     var set = function (val) {
       if (val === '' || val == null || (Array.isArray(val) && !val.length)) delete F.values[inp.key]; else F.values[inp.key] = val;
       /* What the person types is theirs: the profile never fills this key again in this form. */
@@ -711,10 +778,10 @@
       schedule(F);
     };
     /* Where the value came from: the business profile, the last make, or the maker's sample (one tap clears it). */
-    var tagHost = o.solo ? null : wrap.querySelector('label');
-    if (F.from && F.from[inp.key]) (tagHost || wrap).appendChild(el('<span class="mk-from" data-le-help="profile-from"> · From your business profile</span>'));
-    else if (F.prev[inp.key]) (tagHost || wrap).appendChild(el('<span class="mk-from mk-from-last" data-le-help="maker-last-values"> · From last time</span>'));
-    else if (CLEARABLE[inp.type] && isSample(F, inp.key)) (tagHost || wrap).appendChild(el('<span class="mk-tag" data-le-help="maker-sample-tag">Sample</span>'));
+    var tagHost = wrap.querySelector('label');
+    if (F.from && F.from[inp.key]) tagHost.appendChild(el('<span class="mk-from" data-le-help="profile-from"> · From your business profile</span>'));
+    else if (F.prev[inp.key]) tagHost.appendChild(el('<span class="mk-from mk-from-last" data-le-help="maker-last-values"> · From last time</span>'));
+    else if (CLEARABLE[inp.type] && isSample(F, inp.key)) tagHost.appendChild(el('<span class="mk-tag" data-le-help="maker-sample-tag">Sample</span>'));
     var ctl;
     var t = inp.type;
     if (t === 'text' || t === 'longtext') {
@@ -742,11 +809,11 @@
       ctl = el('<div class="mk-color"><input type="color"><span></span><button type="button" class="btn btn-sm btn-ghost">Use the style’s colour</button></div>');
       var ci = ctl.querySelector('input'), cs = ctl.querySelector('span'), cr = ctl.querySelector('button');
       ci.id = id;
-      ci.value = v || '#7457F0';
+      ci.value = v || (F.own && F.own[ownKey(F, inp.key)]) || '#8A8A8A';
       cs.textContent = v || 'The style’s own';
       cr.hidden = !v;
       ci.addEventListener('input', function () { cs.textContent = ci.value.toUpperCase(); cr.hidden = false; set(ci.value.toUpperCase()); });
-      cr.onclick = function () { cs.textContent = 'The style’s own'; cr.hidden = true; set(''); };
+      cr.onclick = function () { cs.textContent = 'The style’s own'; cr.hidden = true; set(''); ownColours(F); };
     } else if (t === 'toggle') {
       ctl = el('<label class="mk-toggle"><input type="checkbox"><span>' + (inp.hint ? esc(inp.hint) : 'On') + '</span></label>');
       var cb = ctl.querySelector('input');
@@ -786,7 +853,7 @@
       ctl = photoField(F, inp, set);
     }
     wrap.appendChild(ctl);
-    if (inp.hint && t !== 'toggle' && o.skipHint !== inp.hint) wrap.appendChild(el('<small class="mk-hint">' + esc(inp.hint) + '</small>'));
+    if (inp.hint && t !== 'toggle') wrap.appendChild(el('<small class="mk-hint">' + esc(inp.hint) + '</small>'));
     wrap.appendChild(el('<small class="mk-err" role="alert" hidden></small>'));
     return wrap;
   }
@@ -1002,22 +1069,39 @@
      time and only when its card is on screen; results are cached by maker, style, size and values. Styles with
      group 'luxury' come first under "Luxury"; with many styles the rest sit in folds (<details class="le-fold">), one
      per other group name, ungrouped ones under "More styles". Generic: works for every maker (docs/MAKERS.md). */
-  var GROUP_NAMES = { featured: 'Featured', luxury: 'Luxury', essentials: 'Essentials', classic: 'Classic', modern: 'Modern', bold: 'Bold', playful: 'Playful', seasonal: 'Seasonal', minimal: 'Minimal' };
+  var GROUP_NAMES = { featured: 'More favourites', luxury: 'Luxury', essentials: 'Essentials', classic: 'Classic', modern: 'Modern', bold: 'Bold', playful: 'Playful', seasonal: 'Seasonal', minimal: 'Minimal' };
+  /* What the filter chips read: a style's own tags, else what is known of the shared looks and the plain ids. */
+  var TAGS = [['minimal', 'Minimal'], ['bold', 'Bold'], ['elegant', 'Elegant'], ['colourful', 'Colourful'], ['dark', 'Dark'], ['photo', 'With photo'], ['playful', 'Playful'], ['classic', 'Classic']];
+  var LOOK_TAGS = { 'noir-gilt': 'elegant dark', 'private-bank': 'elegant dark', 'engraved-ivory': 'elegant classic', 'emerald-salon': 'elegant dark', 'bordeaux-reserve': 'elegant dark', champagne: 'elegant',
+    'marble-atelier': 'elegant minimal', 'midnight-sapphire': 'elegant dark', 'atelier-blanc': 'elegant minimal', 'heritage-crest': 'elegant classic', corporate: 'classic', scandi: 'minimal', deco: 'elegant dark',
+    swiss: 'bold minimal', editorial: 'elegant classic', retro: 'playful colourful', tech: 'dark colourful', pastel: 'playful colourful', mono: 'bold minimal', botanical: 'elegant', zen: 'minimal', geometric: 'bold colourful playful',
+    navy: 'classic', letterpress: 'classic', terracotta: 'colourful', varsity: 'classic', neon: 'dark bold colourful', minimal: 'minimal', clean: 'minimal', photo: 'photo', dark: 'dark', bold: 'bold' };
+  function tagsOf(s) { return s.tags && s.tags.length ? s.tags : (LOOK_TAGS[s.id] || (s.group === 'luxury' ? 'elegant' : '')).split(' '); }
+  /* The six to see first: styles with featured 1..6 in that order, else the maker's own featured group, else its first. */
+  function bestPicks(m) {
+    var f = m.styles.filter(function (s) { return +s.featured >= 1; }).sort(function (a, b) { return a.featured - b.featured; });
+    if (!f.length) f = m.styles.filter(function (s) { return s.group === 'featured'; });
+    /* no picks of its own: its first six, the luxury set aside (ten close cousins that would fill the row) */
+    if (!f.length) f = m.styles.filter(function (s) { return s.group !== 'luxury'; });
+    return (f.length ? f : m.styles).slice(0, 6);
+  }
+  function firstLook(m) { return bestPicks(m)[0].id; }
   function groupName(g) { return GROUP_NAMES[g] || (g ? g.charAt(0).toUpperCase() + g.slice(1).replace(/-/g, ' ') : 'More styles'); }
+  /* near: the look a style repeats in other colours. Those come after the others of the same list, in their own order. */
+  function nearLast(list) { return list.filter(function (s) { return !s.near; }).concat(list.filter(function (s) { return s.near; })); }
   function styleGroups(m) {
-    var lux = [], named = {}, order = [], rest = [];
+    if (m.styles.length <= 8) return [{ id: 'all', name: '', styles: nearLast(m.styles) }];
+    var picks = bestPicks(m), by = {}, order = [];
     m.styles.forEach(function (s) {
-      if (s.group === 'luxury') lux.push(s);
-      else if (s.group) { if (!named[s.group]) { named[s.group] = []; order.push(s.group); } named[s.group].push(s); }
-      else rest.push(s);
+      if (picks.indexOf(s) >= 0) return;
+      var g = s.group || 'more';
+      if (!by[g]) { by[g] = []; order.push(g); }
+      by[g].push(s);
     });
-    var out = [];
-    /* 'featured' (a maker's best looks) leads when a maker has it; Luxury follows, also open. */
-    if (named.featured) { out.push({ id: 'featured', name: groupName('featured'), styles: named.featured }); order.splice(order.indexOf('featured'), 1); }
-    if (lux.length) out.push({ id: 'luxury', name: groupName('luxury'), styles: lux });
-    order.forEach(function (g) { out.push({ id: g, name: groupName(g), styles: named[g] }); });
-    if (rest.length) out.push({ id: 'more', name: out.length ? 'More styles' : 'Styles', styles: rest });
-    return out;
+    /* Best picks, a maker's other featured looks, Modern, then its own order; looks without a group come last. */
+    var rank = function (g) { return g === 'featured' ? 0 : g === 'modern' ? 1 : g === 'more' ? 9 : 5; };
+    order = order.map(function (g, i) { return [g, i]; }).sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; });
+    return [{ id: 'best', name: 'Best picks', styles: picks }].concat(order.map(function (o) { return { id: o[0], name: o[0] === 'more' ? 'More looks' : groupName(o[0]), styles: nearLast(by[o[0]]) }; }));
   }
   var THUMB_CAP = 360;
   ST.styleThumbs = {};
@@ -1032,7 +1116,11 @@
       var mine = x.getAttribute('data-brand') === '1';
       var on = x.getAttribute('data-style') === F.style && (mine ? F.brandOn && !F.brandAll : F.brandAll || !F.brandOn);
       x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      x.tabIndex = on ? 0 : -1;
     });
+    var bar = F.node.querySelector('.mk-lookbar b'), cur = F.m.styles.filter(function (s) { return s.id === F.style; })[0];
+    if (bar && cur && F.mode === 'wizard') bar.textContent = F.brandOn && !F.brandAll ? 'Your brand' : cur.name;
+    if (!box.querySelector('.mk-style[tabindex="0"]')) { var one = box.querySelector('.mk-style'); if (one) one.tabIndex = 0; }
   }
   function thumbStore(key, url) {
     if (!(key in ST.styleThumbs)) ST.styleOrder.push(key);
@@ -1061,12 +1149,14 @@
     while (btn && (!btn.isConnected || !(P.visible.has(btn) || P.eager.has(btn)))) btn = P.queue.shift();
     if (!btn) return;
     P.busy = true;
-    var sid = btn.getAttribute('data-style'), brand = cardBrand(F, btn), key = thumbKey(F, sid, brand), vals = clone(F.values), size = F.size;
+    var duo = twoSided(F), sid = btn.getAttribute('data-style'), brand = cardBrand(F, btn), key = thumbKey(F, sid, brand), vals = clone(F.values), size = F.size;
     var dpr = Math.min(2, window.devicePixelRatio || 1), edge = Math.round((btn.querySelector('.mk-style-thumb').clientWidth || 110) * dpr * 1.15);
     images(F.c, F.m, vals).then(function (imgs) {
       if (ST.form !== F) return null;
       return M.build(F.m.id, vals, { style: sid, size: size, images: imgs, names: namesOf(F.c, F.m, vals), brand: brand }).then(function (out) {
-        return M.renderPage(out.pages[0], { images: imgs, maxEdge: Math.max(120, Math.min(360, edge)) });
+        var o = { images: imgs, maxEdge: Math.max(120, Math.min(360, edge)), finished: true };
+        if (!duo || !out.pages[1]) return M.renderPage(out.pages[0], o);
+        return Promise.all([M.renderPage(out.pages[0], o), M.renderPage(out.pages[1], o)]).then(bothSides);
       });
     }).then(function (cv) {
       if (cv) { var url = cv.toDataURL('image/jpeg', 0.86); thumbStore(key, url); if (thumbKey(F, sid, cardBrand(F, btn)) === key) paintStyle(btn, url); }
@@ -1074,6 +1164,14 @@
       P.busy = false;
       if (ST.form === F) setTimeout(function () { pumpThumbs(F); }, 0);
     });
+  }
+  function bothSides(p) {
+    var a = p[0], b = p[1], up = a.width >= a.height, gap = Math.round(a.width * 0.03), cv = document.createElement('canvas');
+    cv.width = up ? a.width : a.width * 2 + gap; cv.height = up ? a.height * 2 + gap : a.height;
+    var g = cv.getContext('2d');
+    g.drawImage(a, 0, 0); g.drawImage(b, up ? 0 : a.width + gap, up ? a.height + gap : 0);
+    a.width = a.height = b.width = b.height = 0;
+    return cv;
   }
   /* After the words change: refresh the cards on screen (debounced, so typing stays smooth). */
   function refreshThumbs(F) {
@@ -1087,13 +1185,21 @@
       P.visible.forEach(function (btn) { queueThumb(F, btn); });
     }, 650);
   }
+  /* The makers whose sizes carry bleed (mm on every side): their pictures show the finished card, so its shape is known
+     before anything is drawn. */
+  var BLEED = { businesscard: 3, loyaltycard: 3 };
+  function finishedRatio(m, sz) {
+    var b = BLEED[m.id] && sz.print ? (sz.id === 'card-us' ? 3.175 : BLEED[m.id]) : 0;
+    return b ? (sz.print.w - 2 * b) / (sz.print.h - 2 * b) : sz.w / sz.h;
+  }
   function stylePicker(F) {
-    var m = F.m, groups = styleGroups(m), folds = m.styles.length > 8 && groups.length > 1;
-    var sz = m.sizes.filter(function (s) { return s.id === F.size; })[0] || m.sizes[0], ratio = Math.max(0.72, Math.min(1.7, sz.w / sz.h));
-    var box = el('<div class="mk-field mk-stylebox" data-le-help="maker-style-picker"><span class="mk-label" id="mk-style-label">Style <small class="mk-style-count">' + m.styles.length + ' looks</small></span></div>');
+    var m = F.m, sz = m.sizes.filter(function (s) { return s.id === F.size; })[0] || m.sizes[0], ratio = Math.max(0.72, Math.min(1.9, finishedRatio(m, sz))), duo = twoSided(F);
+    var full = F.mode === 'full', big = m.styles.length > 8;
+    var box = el('<div class="mk-field mk-stylebox"></div>');
+    if (full) { box.setAttribute('data-le-help', 'maker-style-picker'); box.appendChild(el('<span class="mk-label" id="mk-style-label">Style <small class="mk-style-count">' + m.styles.length + ' looks</small></span>')); }
     if (F.picker && F.picker.io) F.picker.io.disconnect();
     var P = F.picker = { queue: [], visible: new Set(), eager: new Set(), busy: false, timer: 0, io: null };
-    /* The first few cards draw straight away, on screen or not, so the look is ready when the person gets to it. */
+    /* Looks drawn on the device (no ready-made picture): the first few straight away, the rest as they come on screen. */
     var EAGER = 6;
     if ('IntersectionObserver' in window) {
       P.io = new IntersectionObserver(function (entries) {
@@ -1102,57 +1208,83 @@
         });
       }, { rootMargin: '120px' });
     }
-    function grid(list, label, mine, open) {
-      var g = el('<div class="mk-style-grid" role="group"></div>');
-      g.setAttribute('aria-label', label);
-      list.forEach(function (s, idx) {
-        var b = el('<button type="button" class="mk-style' + (mine || F.brandAll && F.brand ? ' is-brand' : '') + '" aria-pressed="false"><span class="mk-style-thumb" aria-hidden="true"></span><span class="mk-style-name">' + esc(mine ? 'Your brand' : s.name) + '</span></button>');
-        b.setAttribute('data-style', s.id);
-        if (mine) b.setAttribute('data-brand', '1');
-        b.setAttribute('data-le-help', mine ? 'maker-style-brand' : 'mk-style-' + m.id + '-' + s.id);
-        b.querySelector('.mk-style-thumb').style.aspectRatio = ratio.toFixed(3);
-        if (mine) b.title = 'Your brand kit’s colours and fonts on the ' + s.name + ' style'; else if (s.hint) b.title = s.hint;
-        b.onclick = function () {
-          swapSample(F, s.id);
-          F.style = s.id;
-          F.brandOn = !!F.brand && (mine || F.brandAll);
-          markPressed(F, box);
-          schedule(F, 0);
-        };
-        g.appendChild(b);
-        /* A ready-made picture: shown at once and kept (the card is the style, not the person's words). Only a card
-           that wears the person's brand, or a picture that will not load, is drawn live. */
-        var ready = !cardBrand(F, b) && styleThumbUrl(m, s.id, F.size);
-        if (ready) { staticStyle(F, b, ready, s.id); return; }
-        liveStyle(b, s.id, idx);
-      });
-      function liveStyle(b, sid, idx) {
-        var key = thumbKey(F, sid, cardBrand(F, b));
-        if (ST.styleThumbs[key]) paintStyle(b, ST.styleThumbs[key]);
-        /* After the preview has drawn and the person has had a moment (a quick Make it is never held up). */
-        if (P.eager.size < EAGER || sid === F.style || (open && idx === 0)) { P.eager.add(b); setTimeout(function () { if (F.picker === P && !F.making) queueThumb(F, b); }, 1200); }
-        if (P.io) P.io.observe(b); else { P.visible.add(b); queueThumb(F, b); }
-      }
-      function staticStyle(F, b, url, sid) {
-        var box = b.querySelector('.mk-style-thumb'), img = new Image();
+    function lookCard(s, mine) {
+      var b = el('<button type="button" class="mk-style' + (mine || F.brandAll && F.brand ? ' is-brand' : '') + '" aria-pressed="false"><span class="mk-style-thumb" aria-hidden="true"></span><span class="mk-style-name">' + esc(mine ? 'Your brand' : s.name) + '</span></button>');
+      b.setAttribute('data-style', s.id);
+      if (mine) b.setAttribute('data-brand', '1');
+      b.setAttribute('data-le-help', mine ? 'maker-style-brand' : 'mk-style-' + m.id + '-' + s.id);
+      b.setAttribute('data-le-help-at', 'none');
+      var th = b.querySelector('.mk-style-thumb'), up = ratio >= 1;
+      /* A two-sided design shows its front and its back: one above the other, side by side when it stands tall. */
+      if (duo) th.classList.add('is-duo', up ? 'is-stack' : 'is-pair');
+      th.style.aspectRatio = (duo ? (up ? ratio / 2 : ratio * 2) : ratio).toFixed(3);
+      if (mine) b.title = 'Your brand kit’s colours and fonts on the ' + s.name + ' look'; else if (s.hint) b.title = s.hint;
+      b.onclick = function () { choose(F, s.id, mine); };
+      /* A ready-made picture: shown at once and kept (the card is the look, not the person's words). Only a card
+         that wears the person's brand, or a picture that will not load, is drawn live. */
+      var ready = !cardBrand(F, b) && styleThumbUrl(m, s.id, F.size);
+      if (ready) staticStyle(b, th, ready, s.id); else liveStyle(b, s.id);
+      return b;
+    }
+    function liveStyle(b, sid) {
+      var key = thumbKey(F, sid, cardBrand(F, b));
+      if (ST.styleThumbs[key]) paintStyle(b, ST.styleThumbs[key]);
+      /* After the preview has drawn and the person has had a moment (a quick Make it is never held up). */
+      if (P.eager.size < EAGER || sid === F.style) { P.eager.add(b); setTimeout(function () { if (F.picker === P && !F.making) queueThumb(F, b); }, 1200); }
+      if (P.io) P.io.observe(b); else { P.visible.add(b); queueThumb(F, b); }
+    }
+    function staticStyle(b, th, url, sid) {
+      var left = duo ? 2 : 1, failed = false;
+      b.setAttribute('data-static', '1');
+      (duo ? [url, url.replace('.webp', '-back.webp')] : [url]).forEach(function (u) {
+        var img = new Image();
         img.alt = ''; img.decoding = 'async'; img.loading = 'lazy';
         try { img.fetchPriority = 'low'; } catch (e) {}   /* the big preview's photo and fonts go first on a slow line */
         img.width = 216; img.height = Math.round(216 / ratio);
-        img.onload = function () { img.onload = img.onerror = null; box.classList.add('is-ready'); };
-        img.onerror = function () { img.onload = img.onerror = null; ST.noStyleStatic[m.id + '|' + sid + '|' + F.size] = 1; img.remove(); if (F.picker === P) liveStyle(b, sid, 99); };
-        b.setAttribute('data-static', '1');
-        box.appendChild(img);
-        img.src = url;
-      }
-      return g;
+        img.onload = function () { img.onload = img.onerror = null; if (!failed && --left === 0) th.classList.add('is-ready'); };
+        img.onerror = function () {
+          img.onload = img.onerror = null;
+          if (failed) return;
+          if (u !== url) {   /* no picture of the back: the front alone, as for a one-sided design */
+            img.remove(); th.classList.remove('is-duo', 'is-stack', 'is-pair'); th.style.aspectRatio = ratio.toFixed(3);
+            if (--left === 0) th.classList.add('is-ready');
+            return;
+          }
+          failed = true;
+          ST.noStyleStatic[m.id + '|' + sid + '|' + F.size] = 1; th.innerHTML = '';
+          if (F.picker === P) liveStyle(b, sid);
+        };
+        th.appendChild(img);
+        img.src = u;
+      });
     }
-    /* "Your brand" first: the brand kit (or the profile's colours) on the maker's own first style, and a switch that
-       puts the brand on every style's thumbnail. Without a brand, a way to add one. */
+    /* What people look for in a word, only when at least three looks have it. */
+    var chips = null;
+    if (big && !full) {
+      var have = TAGS.filter(function (t) { return m.styles.filter(function (s) { return tagsOf(s).indexOf(t[0]) >= 0; }).length >= 3; });
+      if (F.tag && !have.some(function (t) { return t[0] === F.tag; })) F.tag = '';
+      if (have.length) {
+        chips = el('<div class="sx-chips is-scroll mk-tags" role="group" aria-label="Show looks that are" data-le-help="maker-look-filter" data-le-help-at="none"></div>');
+        [['', 'All ' + m.styles.length]].concat(have).forEach(function (t) {
+          var b = el('<button type="button" class="sx-chip">' + t[1] + '</button>');
+          b.setAttribute('data-tag', t[0]);
+          b.setAttribute('aria-pressed', String((F.tag || '') === t[0]));
+          b.onclick = function () {
+            F.tag = t[0];
+            chips.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+            fill();
+            showChosen(F);
+          };
+          chips.appendChild(b);
+        });
+        box.appendChild(chips);
+      }
+    }
     if (F.brand) {
       var C = F.brand.colors;
-      var bar = el('<div class="mk-brandbar"><span class="mk-style-head" data-le-help="maker-looks-brand">Your brand <span class="mk-brand-sw" aria-hidden="true">' +
+      var bar = el('<div class="mk-brandbar"><span class="mk-brand-t" data-le-help="maker-looks-brand">Your brand <span class="mk-brand-sw" aria-hidden="true">' +
         [C.primary, C.accent, C.background, C.text].map(function (x) { return '<i style="background:' + esc(x) + '"></i>'; }).join('') + '</span></span>' +
-        '<label class="mk-toggle" data-le-help="maker-brand-all"><input type="checkbox"><span>Apply my brand to every style</span></label></div>');
+        '<label class="mk-toggle" data-le-help="maker-brand-all"><input type="checkbox"><span>On every look</span></label></div>');
       var tg = bar.querySelector('input');
       tg.checked = !!F.brandAll;
       tg.onchange = function () {
@@ -1164,39 +1296,116 @@
       };
       box.appendChild(bar);
       box.style.setProperty('--brand-dot', C.primary);
-      if (!F.brandAll) box.appendChild(grid([m.styles[0]], 'Your brand', true));
-    } else {
-      var add = el('<button type="button" class="btn btn-sm btn-ghost mk-brand-add" data-le-help="maker-style-brand">' + F.c.ic('brand') + '<span>Use your brand colours</span></button>');
-      add.onclick = function () { profileReady().then(function (Pf) { if (Pf) Pf.open({ where: 'makers', focus: 'business' }); }); };
-      add.title = 'Set your colours in the business profile' + (F.c && F.c.openPanel ? ' or the Brand kit' : '') + ' and every style can wear them.';
-      var row = el('<div class="mk-brandbar"><span class="mk-style-head" data-le-help="maker-looks-brand">Your brand</span></div>');
-      row.appendChild(add);
-      box.appendChild(row);
     }
-    groups.forEach(function (gr, i) {
-      if (!folds) {
-        if (groups.length > 1) box.appendChild(el('<span class="mk-style-head"' + (gr.id === 'luxury' ? ' data-le-help="maker-looks-luxury"' : '') + '>' + esc(gr.name) + '</span>'));
-        box.appendChild(grid(gr.styles, gr.name));
-        return;
-      }
-      /* The first group (Luxury when there is one) stays open; the others fold, the one holding the chosen style open. */
-      var has = gr.styles.some(function (s) { return s.id === F.style; });
-      if (i === 0 || gr.id === 'luxury') { box.appendChild(el('<span class="mk-style-head"' + (gr.id === 'luxury' ? ' data-le-help="maker-looks-luxury"' : '') + '>' + esc(gr.name) + ' <small>' + gr.styles.length + '</small></span>')); box.appendChild(grid(gr.styles, gr.name)); return; }
-      var d = el('<details class="le-fold mk-style-fold"><summary>' + esc(gr.name) + ' <small>' + gr.styles.length + '</small></summary></details>');
-      d.setAttribute('data-le-fold', 'mk-styles-' + m.id + '-' + gr.id);
-      d.setAttribute('data-le-fold-desc', gr.styles.slice(0, 3).map(function (s) { return s.name; }).join(', ') + (gr.styles.length > 3 ? ' and ' + (gr.styles.length - 3) + ' more' : ''));
-      d.setAttribute('data-le-fold-preview', gr.styles.slice(0, 4).map(function (s) { return s.id; }).join(','));
-      if (has) d.open = true;
-      d.appendChild(grid(gr.styles, gr.name, false, has));
-      box.appendChild(d);
+    var host = el('<div class="mk-looks"></div>');
+    box.appendChild(host);
+    function section(id, name, list, mine) {
+      var sec = el('<section class="mk-look-sec"></section>'), g = el('<div class="mk-style-grid" role="group"></div>');
+      sec.setAttribute('data-group', id);
+      if (name) sec.appendChild(el('<h4 class="mk-style-head"' + (id === 'luxury' ? ' data-le-help="maker-looks-luxury"' : '') + '>' + esc(name) + ' <small>' + list.length + '</small></h4>'));
+      g.setAttribute('aria-label', name || 'Looks');
+      if (mine) g.appendChild(lookCard(m.styles[0], true));
+      list.forEach(function (s) { g.appendChild(lookCard(s)); });
+      sec.appendChild(g);
+      host.appendChild(sec);
+    }
+    function fill() {
+      host.innerHTML = '';
+      if (P.io) P.io.disconnect();
+      P.queue = []; P.visible.clear(); P.eager.clear();
+      var mine = !!F.brand && !F.brandAll, groups = styleGroups(m);
+      if (F.tag && !full) {
+        var hit = nearLast(m.styles.filter(function (s) { return tagsOf(s).indexOf(F.tag) >= 0; }));
+        section('tag', TAGS.filter(function (t) { return t[0] === F.tag; })[0][1], hit, mine);
+      } else if (full && big && !F.allLooks) {
+        /* All fields: six looks and the chosen one, the rest one tap away, so the size and the folds stay near. */
+        var six = groups[0].styles.slice(), cur = m.styles.filter(function (s) { return s.id === F.style; })[0];
+        if (cur && six.indexOf(cur) < 0) { six.unshift(cur); six.pop(); }
+        section('best', '', six, mine);
+        var all = el('<button type="button" class="btn btn-ghost mk-all-looks">Show all ' + m.styles.length + ' looks</button>');
+        all.onclick = function () { F.allLooks = true; fill(); var p = F.form.querySelector('.mk-style[tabindex="0"]'); if (p) p.focus({ preventScroll: true }); };
+        host.appendChild(all);
+      } else groups.forEach(function (gr, i) { section(gr.id, gr.name, gr.styles, mine && i === 0); });
+      markPressed(F, box);
+    }
+    /* Arrow keys move between looks and choose as they go; one Tab stop for the whole set. */
+    host.addEventListener('keydown', function (e) {
+      var b = e.target.closest && e.target.closest('.mk-style');
+      if (!b || e.ctrlKey || e.metaKey || e.altKey) return;
+      var list = [].slice.call(host.querySelectorAll('.mk-style')), i = list.indexOf(b), to = null, k = e.key;
+      if (k === 'ArrowRight') to = list[i + 1]; else if (k === 'ArrowLeft') to = list[i - 1];
+      else if (k === 'Home') to = list[0]; else if (k === 'End') to = list[list.length - 1];
+      else if (k === 'ArrowDown' || k === 'ArrowUp') to = lookBelow(list, b, k === 'ArrowDown');
+      else return;
+      e.preventDefault(); e.stopPropagation();
+      if (to) { to.focus(); choose(F, to.getAttribute('data-style'), to.getAttribute('data-brand') === '1', 140); }
     });
-    markPressed(F, box);
+    fill();
+    return box;
+  }
+  /* The card in the next (or previous) row nearest under the one given; sections and part rows included. */
+  function lookBelow(list, b, down) {
+    var r = b.getBoundingClientRect(), best = null, row = null;
+    list.forEach(function (x) {
+      var q = x.getBoundingClientRect(), dy = down ? q.top - r.top : r.top - q.top;
+      if (dy < 8) return;
+      if (row == null || dy < row - 8) { row = dy; best = null; }
+      if (dy > row + 8) return;
+      if (!best || Math.abs(q.left - r.left) < Math.abs(best.getBoundingClientRect().left - r.left)) best = x;
+    });
+    return best;
+  }
+  /* The look before or after the chosen one, in the order on screen (arrows, the bar under the picture, a swipe on it). */
+  function stepLook(F, d) {
+    var list = [].slice.call(F.form.querySelectorAll('.mk-style'));
+    if (!list.length) return;
+    var i = list.indexOf(F.form.querySelector('.mk-style[aria-pressed="true"]')), to = list[i < 0 ? 0 : (i + d + list.length) % list.length];
+    choose(F, to.getAttribute('data-style'), to.getAttribute('data-brand') === '1', 140);
+    showChosen(F);
+  }
+  function twoSided(F) { var t = STYLE_THUMBS[F.m.id]; return !!(t && t[4]); }
+  function choose(F, sid, mine, ms) {
+    swapSample(F, sid);
+    F.style = sid;
+    F.brandOn = !!F.brand && (!!mine || F.brandAll);
+    var box = F.form.querySelector('.mk-stylebox');
+    if (box) markPressed(F, box);
+    schedule(F, ms || 0);
+  }
+  /* The chosen look into view, only when a step opens, a filter changes or the arrows and swipes of the preview choose:
+     tapping a card never moves the list. */
+  function showChosen(F) {
+    var b = F.form.querySelector('.mk-style[aria-pressed="true"]');
+    if (!b) return;
+    var beside = getComputedStyle(F.form).overflowY === 'auto', sc = beside ? F.form : F.node.querySelector('.mk-body'), r = b.getBoundingClientRect(), q = sc.getBoundingClientRect();
+    var top = (beside ? q.top : F.node.querySelector('.mk-preview').getBoundingClientRect().bottom) + 8, bottom = q.bottom - 8;
+    if (Math.min(r.bottom, bottom) - Math.max(r.top, top) >= r.height * 0.55) return;   /* most of it shows already */
+    if (r.bottom > bottom) sc.scrollTop += Math.min(r.bottom - bottom, r.top - top); else if (r.top < top) sc.scrollTop -= top - r.top;
+  }
+
+  /* Your brand kit's colours and fonts: the switch when there is a brand, else the way to add one. */
+  function brandRow(F) {
+    var box = el('<div class="mk-field mk-brandrow"><span class="mk-label">Your brand colours</span></div>');
+    if (F.brand) {
+      var tg = el('<label class="mk-toggle" data-le-help="maker-brand-all"><input type="checkbox"><span>Use my brand colours and fonts</span></label>'), cb = tg.querySelector('input');
+      cb.checked = !!F.brandOn;
+      cb.onchange = function () { F.brandOn = cb.checked; if (!cb.checked && F.brandAll) { F.brandAll = false; brandAllPref(false); } schedule(F, 0); };
+      box.appendChild(tg);
+      return box;
+    }
+    var add = el('<button type="button" class="btn btn-sm btn-ghost mk-brand-add" data-le-help="maker-style-brand">' + F.c.ic('brand') + '<span>Use your brand colours</span></button>');
+    add.onclick = function () { profileReady().then(function (Pf) { if (Pf) Pf.open({ where: 'makers', focus: 'business' }); }); };
+    add.title = 'Set your colours in the business profile' + (F.c && F.c.openPanel ? ' or the Brand kit' : '') + ' and every look can wear them.';
+    box.appendChild(add);
     return box;
   }
 
   /* The form holds either the full form or one screen of the guided form (so warnings, errors, photo dates and a
      maker's own extras find the fields the same way in both). */
   function renderForm(F) {
+    setTimeout(function () { if (ST.form === F) ownColours(F); }, 0);
+    var many = F.form.querySelector('.mk-many'), foot = F.node.querySelector('.mk-foot');
+    if (many) foot.insertBefore(many, foot.querySelector('.mk-cancel'));   /* the last guided step holds it in the form */
     F.node.classList.toggle('is-wiz', F.mode === 'wizard');
     if (F.modeSeg) F.modeSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === F.mode)); });
     if (F.mode === 'wizard') renderWizard(F); else renderFull(F);
@@ -1214,6 +1423,51 @@
     };
     if (m.sizes.length > 5) box.appendChild(sizeSelect(m, F, onSize));
     else box.appendChild(F.c.ui.seg(m.sizes.map(function (s) { return [s.id, s.name]; }), F.size, onSize, 'sx-seg-sm'));
+    if (BLEED[m.id]) box.appendChild(el('<small class="mk-hint">Print marks are added to the file.</small>'));
+    return box;
+  }
+  /* "How many tickets? Start at A-0001": numbered copies with no spreadsheet (makers with a number: printkit.js many()).
+     The number is the maker's own field, so the preview shows the first one. */
+  function countBox(F) {
+    var N = M.counts && M.counts[F.m.id], inp = N && inputOf(F.m, N.input);
+    if (!inp || F.edit) return null;
+    var st = F.count = F.count || { n: '' };
+    var box = el('<div class="mk-field mk-count" role="group"><span class="mk-label" data-le-help="maker-count"></span><div class="mk-count-row">' +
+      '<label><span>How many</span><input class="sx-input" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="100"></label>' +
+      '<label><span>Start at</span><input class="sx-input" type="text" autocomplete="off" spellcheck="false"></label></div>' +
+      '<p class="mk-hint" aria-live="polite"></p><button type="button" class="btn mk-count-go"></button></div>');
+    var ins = box.querySelectorAll('input'), hint = box.querySelector('.mk-hint'), btn = box.querySelector('button');
+    box.querySelector('.mk-label').textContent = 'How many ' + N.nouns + '?';
+    ins[0].value = st.n; ins[1].maxLength = inp.max || 20;
+    /* The sample's number is somebody else's: a run starts at the plain first one. */
+    ins[1].value = F.values[N.input] == null ? '' : isSample(F, N.input) ? N.start : F.values[N.input];
+    ins[1].placeholder = N.start;
+    function paint() {
+      var n = Math.round(Number(ins[0].value)) || 0, k = Math.max(1, Math.min(1000, n || 100)), first = ins[1].value.trim() || N.start;
+      var last = M.kit.countUp(first, k - 1), run = M.kit.countUp(first, 0) + ' to ' + last;
+      hint.textContent = n > 1000 ? 'Up to 1,000 at a time: ' + run + '. Make the rest as a second run.' : n > 1 ? run : n === 1 ? 'One ' + N.noun + ': ' + M.kit.countUp(first, 0) : 'For example, 100 ' + N.nouns + ' run from ' + run + '.';
+      btn.textContent = n > 1 ? 'Make ' + k.toLocaleString('en') + ' numbered ' + N.nouns : 'Make numbered ' + N.nouns;
+    }
+    /* From the first number typed the preview shows the first of the run. */
+    ins[0].addEventListener('input', function () { st.n = ins[0].value; paint(); if (st.n && ins[1].value.trim() && F.values[N.input] !== ins[1].value) take(ins[1].value); });
+    ins[1].addEventListener('input', function () { st.typed = true; take(ins[1].value); paint(); });
+    function take(v) {
+      if (v.trim()) F.values[N.input] = v; else delete F.values[N.input];
+      F.typed[N.input] = 1; delete F.prev[N.input]; if (F.from) delete F.from[N.input];
+      var twin = F.form.querySelector('.mk-field[data-key="' + N.input + '"] input');
+      if (twin) twin.value = v;
+      fillBarUpdate(F); schedule(F);
+    }
+    [].forEach.call(ins, function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); btn.click(); } }); });
+    btn.onclick = function () {
+      var n = Math.round(Number(ins[0].value)) || 0;
+      if (n < 2) { ins[0].focus(); hint.textContent = 'Type how many ' + N.nouns + ' you want, 2 to 1,000.'; return; }
+      var start = ins[1].value.trim() || N.start;
+      btn.disabled = true;
+      F.values[N.input] = start; F.typed[N.input] = 1;
+      make(F).then(function (pg) { if (pg) M.kit.openMany(F.c, null, N.page || 0, { key: N.key, start: start, n: Math.min(1000, n), noun: N.noun }); else btn.disabled = false; });
+    };
+    paint();
     return box;
   }
   /* inp.help puts an explainer on the field; consecutive inputs with the same inp.fold share a closed fold. */
@@ -1244,12 +1498,25 @@
     var bar = el('<div class="mk-fillbar" role="status"><span></span><button type="button" class="btn btn-sm btn-ghost mk-clear" data-le-help="maker-sample-clear"></button></div>');
     fillBarUpdate(F, bar);
     bar.querySelector('button').onclick = function () {
-      var keys = sampleKeys(F).concat(Object.keys(F.prev).filter(function (k) { var i = inputOf(F.m, k); return i && CLEARABLE[i.type] && !F.typed[k]; }));
+      /* While sample words are shown the button is about them alone: the person's words, now or last time, stay. */
+      var keys = sampleKeys(F);
+      if (!keys.length) keys = Object.keys(F.prev).filter(function (k) { var i = inputOf(F.m, k); return i && CLEARABLE[i.type] && !F.typed[k]; });
+      var was = keys.map(function (k) { return { k: k, v: F.values[k], prev: F.prev[k], typed: F.typed[k] }; });
       keys.forEach(function (k) { delete F.values[k]; delete F.prev[k]; F.typed[k] = 1; });
       renderForm(F); schedule(F, 0);
       var first = F.form.querySelector('.mk-field input:not([type=checkbox]):not([type=color]), .mk-field textarea');
       if (first && !coarse()) first.focus({ preventScroll: true });
-      F.c.toast(keys.length === 1 ? 'Cleared 1 field' : 'Cleared ' + keys.length + ' fields');
+      F.c.toast(keys.length === 1 ? 'Cleared 1 field' : 'Cleared ' + keys.length + ' fields', { action: { label: 'Undo', fn: function () {
+        if (ST.form !== F) return;
+        /* A field written in since then keeps its new words. */
+        was.forEach(function (x) {
+          if (F.values[x.k] != null && F.values[x.k] !== '') return;
+          F.values[x.k] = x.v;
+          if (x.prev) F.prev[x.k] = x.prev;
+          if (!x.typed) delete F.typed[x.k];
+        });
+        renderForm(F); schedule(F, 0);
+      } } });
     };
     return bar;
   }
@@ -1258,9 +1525,14 @@
     if (!bar) return;
     var s = sampleKeys(F).length, p = Object.keys(F.prev).filter(function (k) { return !F.typed[k]; }).length;
     bar.hidden = !s && !p;
-    bar.querySelector('span').innerHTML = s ? 'These are <b>sample words</b>. Type over them or press Clear the sample.' : '<b>From your last ' + esc(lowerName(F.m.name)) + '</b>. Change anything, or press Start empty.';
-    bar.querySelector('button').textContent = s ? 'Clear the sample' : 'Start empty';
+    var small = phoneMaker(), b = bar.querySelector('button');
+    bar.querySelector('span').innerHTML = s ? (small ? '<b>Sample words.</b> Type over them.' : 'These are <b>sample words</b>. Type over them or press Clear the sample.') : '<b>From your last ' + esc(lowerName(F.m.name)) + '</b>. Change anything, or press Start empty.';
+    b.textContent = s ? (small ? 'Clear' : 'Clear the sample') : 'Start empty';
+    if (s && small) b.setAttribute('aria-label', 'Clear the sample'); else b.removeAttribute('aria-label');
   }
+  /* An upright phone: the first field has to be in view (docs/MAKERS.md "On a phone"), so what is not a field moves or
+     gets shorter. The width alone decides, so the keyboard never changes it. */
+  function phoneMaker() { try { return window.matchMedia('(max-width: 559px)').matches; } catch (e) { return false; } }
   function coarse() { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
 
   /* Full form: the essentials open, then the look, then "More details" (common) and "More options" (advanced) folded;
@@ -1272,9 +1544,16 @@
        while it is open. */
     var ask = F.form.querySelector('.bp-prompt');
     F.form.innerHTML = '';
-    F.node.classList.remove('is-intro', 'is-last');
-    if (ask) F.form.appendChild(ask);
-    if (F.profile && !schoolMaker(F.m) && !(ask && F.profile.isEmpty())) F.form.appendChild(profileBar(F));
+    STEP_CLASS.forEach(function (k) { F.node.classList.remove(k); });
+    F.node.querySelector('.mk-make').classList.add('btn-gold');
+    F.node.querySelector('.mk-make').classList.remove('btn-ghost');
+    /* On a phone the header already has the business button, so this comes after the first fields. */
+    var prof = function () {
+      if (ask) F.form.appendChild(ask);
+      if (F.profile && !schoolMaker(F.m) && !(ask && F.profile.isEmpty())) F.form.appendChild(profileBar(F));
+    };
+    var later = phoneMaker();
+    if (!later) prof();
     F.form.appendChild(fillBar(F));
     var by = { essential: [], common: [], advanced: [] }, hidden = [], looks = [];
     F.meta.forEach(function (x) {
@@ -1283,40 +1562,55 @@
       else by[x.priority === 'essential' || x.priority === 'common' ? x.priority : 'advanced'].push(x.input);
     });
     addFields(F, F.form, by.essential);
+    if (later) prof();
     F.form.appendChild(stylePicker(F));
+    if (!F.brand) F.form.appendChild(brandRow(F));
     F.form.appendChild(sizeField(F));
     /* The QR style is part of the look: a strip of real renders right under the size. */
     addFields(F, F.form, looks);
+    var cb = countBox(F);
+    if (cb) F.form.appendChild(cb);
+    addTiers(F, F.form, by, hidden);
+  }
+  function addTiers(F, host, by, hidden) {
     TIERS.forEach(function (t) {
       var list = by[t[0]];
       if (!list.length) return;
       var d = el('<details class="le-fold mk-tier"><summary data-le-help="' + t[2] + '"><span>' + t[1] + '</span> <small>' + list.length + '</small></summary><div class="mk-tier-body"></div></details>');
-      d.setAttribute('data-le-fold', 'mk-tier-' + m.id + '-' + t[0]);
+      d.setAttribute('data-le-fold', 'mk-tier-' + F.m.id + '-' + t[0]);
       d.setAttribute('data-tier', t[0]);
       /* A value in use in here (different from the sample) opens the fold by itself. */
       if (list.some(function (inp) { var v = F.values[inp.key]; return v != null && v !== '' && !(Array.isArray(v) && !v.length) && JSON.stringify(v) !== JSON.stringify((F.sample || {})[inp.key]); })) { d.open = true; d.setAttribute('data-le-active', '1'); }
       foldDesc(d, list);
       addFields(F, d.querySelector('.mk-tier-body'), list);
-      F.form.appendChild(d);
+      host.appendChild(d);
     });
     if (hidden.length) {
       var b = el('<button type="button" class="btn btn-sm btn-ghost mk-hidden-btn" data-le-help="maker-hidden-fields"></button>');
       b.textContent = 'Show ' + hidden.length + (hidden.length === 1 ? ' field' : ' fields') + ' your business usually skips';
       b.onclick = function () { F.showHidden = true; renderForm(F); var d = F.form.querySelector('details.mk-tier[data-tier="advanced"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); } };
-      F.form.appendChild(b);
+      host.appendChild(b);
     }
   }
+  /* The first business maker someone opens offers to set the profile up (once), where the words are typed. */
+  function askProfile(F) {
+    var m = F.m;
+    if (F.askedProfile || F.edit || !F.profile || schoolMaker(m) || !F.profile.isBusinessMaker(m) || !F.profile.shouldAsk('makers')) return;
+    F.askedProfile = true;
+    /* Guided: after the first question, so the first field stays on top. */
+    var at = (F.mode === 'wizard' && F.form.querySelectorAll('.mk-ask')[1]) || F.form.querySelector('.mk-prof') || F.form.querySelector('.mk-field[data-key]');
+    F.profile.prompt({ where: 'makers', before: at, text: 'Your logo, name, contact details, address and tax numbers fill this ' + m.name.toLowerCase() + ' and every other business maker and document from now on. Kept on this device only.' }).then(function () { setTimeout(function () { if (ST.form === F) renderForm(F); }, 220); }).catch(function () {});
+  }
 
-  /* ---------- Guided form: one question a screen, then the look ---------- */
+  /* ---------- Guided form: a look, the words, the finish ---------- */
   function setMode(F, mode, remember) {
     if (mode !== 'wizard' && mode !== 'full') return;
     if (remember) rememberMode(F.m.id, mode);
     if (F.mode === mode) return;
     F.mode = mode;
-    if (mode === 'wizard' && F.wiz.i < 0) F.wiz.i = 0;
     var keep = F.form.querySelector('.bp-prompt');
     renderForm(F);
-    if (keep && !F.form.querySelector('.bp-prompt')) F.form.insertBefore(keep, F.form.firstChild);
+    if (keep && mode === 'full' && !F.form.querySelector('.bp-prompt')) F.form.insertBefore(keep, F.form.firstChild);
     F.form.scrollTop = 0;
     focusFirst(F);
   }
@@ -1325,7 +1619,7 @@
      the keyboard starts, so Make it stays in reach, the preview gets small (.is-kbd), and the field being typed in is
      brought between the two. */
   function watchView(F) {
-    var vv = window.visualViewport, node = F.node, raf = 0, settle = 0;
+    var vv = window.visualViewport, node = F.node, raf = 0, settle = 0, body = node.querySelector('.mk-body'), larger = node.querySelector('.mk-larger'), openAt = 0, fitH = 0;
     function typing() { var a = document.activeElement; return !!(a && node.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|file|color|button|range)$/.test(a.type || '')); }
     function fit() {
       raf = 0;
@@ -1338,28 +1632,68 @@
       var was = node.classList.contains('is-kbd');
       var short = kb || (typing() && coarse() && window.innerHeight < 560 && window.innerWidth < 900);
       node.classList.toggle('is-kbd', short);
+      /* A phone on its side with the keyboard up: under 260 px are left, so the form gets all of it and a small Done. */
+      node.classList.toggle('is-tight', short && (vv ? Math.min(vv.height, window.innerHeight) : window.innerHeight) < 260);
+      placeMany();
+      sizePreview();
       fitStrip(F);
       /* The studio's message bar shows above the sheet (studio-makers.css): it sits just over the buttons, so a
          message still on screen from the last make never covers Make it. */
       var foot = node.querySelector('.mk-foot');
-      if (foot) document.body.style.setProperty('--mk-foot', Math.max(0, Math.round(window.innerHeight - foot.getBoundingClientRect().top)) + 'px');
-      if (short && (!was || kb)) { reveal(); clearTimeout(settle); settle = setTimeout(function () { if (ST.form !== F || !node.classList.contains('is-kbd')) return; reveal(); settle = setTimeout(function () { if (ST.form === F && node.classList.contains('is-kbd')) reveal(); }, 400); }, 260); }   /* again once the smaller preview has settled */
+      if (foot) document.body.style.setProperty('--mk-foot', (node.classList.contains('is-tight') ? 0 : Math.max(0, Math.round(window.innerHeight - foot.getBoundingClientRect().top))) + 'px');
+      /* the height changed under a field that already had focus (a turned phone, the keyboard on a short screen) */
+      var ht = window.innerHeight, moved = fitH !== ht;
+      fitH = ht;
+      if (short && (!was || kb || moved)) { reveal(); clearTimeout(settle); settle = setTimeout(function () { if (ST.form !== F || !node.classList.contains('is-kbd')) return; reveal(); settle = setTimeout(function () { if (ST.form === F && node.classList.contains('is-kbd')) reveal(); }, 400); }, 260); }   /* again once the smaller preview has settled */
     }
     function reveal() {
-      var a = document.activeElement, body = node.querySelector('.mk-body'), pv = node.querySelector('.mk-preview');
+      var a = document.activeElement, pv = node.querySelector('.mk-preview');
       if (!a || !body || !body.contains(a) || !pv) return;
-      var r = a.getBoundingClientRect(), b = body.getBoundingClientRect(), top = pv.getBoundingClientRect().bottom + 8, ft = node.querySelector('.mk-foot'), bottom = Math.min(b.bottom, ft ? ft.getBoundingClientRect().top : b.bottom, vv ? vv.offsetTop + vv.height : b.bottom) - 8;
-      if (r.top < top) body.scrollTop -= top - r.top;
-      else if (r.bottom > bottom) body.scrollTop += Math.min(r.bottom - bottom, r.top - top);
+      /* What scrolls: the form itself when the preview stands beside it, else the body with the preview stuck at its top. */
+      var beside = getComputedStyle(F.form).overflowY === 'auto', sc = beside ? F.form : body, tight = node.classList.contains('is-tight');
+      var r = a.getBoundingClientRect(), b = sc.getBoundingClientRect(), p = pv.getBoundingClientRect(), f = node.querySelector('.mk-foot').getBoundingClientRect();
+      var top = (beside || !p.height ? b.top : p.bottom) + 8, bottom = Math.min(b.bottom, f.height ? f.top : b.bottom, vv ? vv.offsetTop + vv.height : b.bottom) - 8;
+      if (tight) {   /* the field with its label when both fit, in the middle */
+        var fld = a.closest('.mk-field'), fr = fld && fld.getBoundingClientRect();
+        if (fr && fr.height <= bottom - top) r = fr;
+        sc.scrollTop += r.top - top - Math.max(0, (bottom - top - r.height) / 2);
+        return;
+      }
+      if (r.top < top) sc.scrollTop -= top - r.top;
+      else if (r.bottom > bottom) sc.scrollTop += Math.min(r.bottom - bottom, r.top - top);
+    }
+    /* On a phone the preview gets small once the person scrolls; the form keeps its place (studio-makers.css gives the
+       freed height back as a margin). "See it larger" shows it big over the form until the next scroll. */
+    function sizePreview() {
+      var y = body.scrollTop, on = phoneMaker() && y > 24, big = node.classList.contains('is-pvlarge');
+      if (big && (!phoneMaker() || Math.abs(y - openAt) > 48)) { node.classList.remove('is-pvlarge'); big = false; }
+      if (on === node.classList.contains('is-pvsmall') && larger.textContent === (big ? 'Make it smaller' : 'See it larger')) return;
+      node.classList.toggle('is-pvsmall', on);
+      larger.textContent = big ? 'Make it smaller' : 'See it larger';
+      fitStrip(F);
+    }
+    larger.onclick = function () { openAt = body.scrollTop; node.classList.toggle('is-pvlarge'); sizePreview(); fitStrip(F); };
+    body.addEventListener('scroll', sizePreview, { passive: true });
+    /* On a phone what comes after filling in goes under the form: "Make one for each row of a list" (makers/printkit.js,
+       elsewhere beside Make it) and the RSVP and calendar buttons (makers/rsvpkit.js, elsewhere above the form). */
+    function placeMany() {
+      var many = node.querySelector('.mk-many'), foot = node.querySelector('.mk-foot'), rsvp = node.querySelector('.mk-rsvp-tools');
+      if (rsvp && phoneMaker() !== !!(F.form.compareDocumentPosition(rsvp) & 4)) body.insertBefore(rsvp, phoneMaker() ? F.form.nextSibling : F.form);
+      if (!many) return;
+      if (F.form.contains(many)) return;   /* the guided form's last step holds it */
+      if (phoneMaker()) { if (many.parentNode !== body) body.appendChild(many); }
+      else if (many.parentNode !== foot) foot.insertBefore(many, foot.querySelector('.mk-cancel'));
     }
     function later() { if (!raf) raf = requestAnimationFrame(fit); }
-    function focused() { later(); setTimeout(later, 350); }
+    /* leaving a field in the tight view waits a moment: the buttons must not move under the finger that is on one */
+    function focused(e) { if (!(e.type === 'focusout' && node.classList.contains('is-tight'))) later(); setTimeout(later, 350); }
     if (vv) { vv.addEventListener('resize', later); vv.addEventListener('scroll', later); }
     window.addEventListener('resize', later);
     node.addEventListener('focusin', focused);
     node.addEventListener('focusout', focused);
     node.addEventListener('animationend', later);
     node.addEventListener('transitionend', later);
+    placeMany();
     later(); setTimeout(later, 500);   /* again once the sheet has slid in */
     return function () {
       document.body.style.removeProperty('--mk-foot');
@@ -1373,16 +1707,15 @@
     if (!F.form) return;
     var f;
     if (F.mode === 'wizard') {
-      /* On phones the keyboard would cover the preview: the question takes focus, the person taps the field. */
-      f = F.wiz.i >= 0 && !coarse() && !F.plan.steps[F.wiz.i].look ? F.form.querySelector('.mk-wiz-step input:not([type=checkbox]):not([type=color]):not([type=file]), .mk-wiz-step textarea, .mk-wiz-step select, .mk-wiz-step .mk-opt[aria-checked="true"]') : null;
-      f = f || F.form.querySelector('.mk-wiz-q') || F.form.querySelector('.mk-wiz-choice');
+      /* On phones the keyboard would cover the preview: the heading takes focus, the person taps the field. */
+      f = F.wiz.i === WORDS && !coarse() ? F.form.querySelector('.mk-ask input:not([type=checkbox]):not([type=color]):not([type=file]), .mk-ask textarea, .mk-ask select, .mk-ask .mk-opt[aria-checked="true"]') : null;
+      f = f || F.form.querySelector('.mk-wiz-q');
     } else if (!coarse()) f = F.form.querySelector('.mk-field[data-key] input:not([type=checkbox]):not([type=color]):not([type=file]), .mk-field[data-key] textarea') || F.form.querySelector('.mk-style[aria-pressed="true"]');
     f = f || F.node.querySelector('.mk-titles h2');
     if (f) try { f.focus({ preventScroll: true }); } catch (e) {}
   }
   function go(F, i) {
-    var n = F.plan.steps.length;
-    i = Math.max(-1, Math.min(n - 1, i));  /* -1: back to the start */
+    i = Math.max(LOOK, Math.min(FINISH, i));
     var back = i < F.wiz.i;
     F.wiz.i = i;
     renderForm(F);
@@ -1392,15 +1725,15 @@
     var body = F.node.querySelector('.mk-body');
     if (body && body.scrollTop > 0 && window.innerWidth < 900) body.scrollTop = 0;
     focusFirst(F);
+    fitStrip(F);
+    if (i === LOOK) showChosen(F);
   }
   /* Next checks this screen's answers (a required one left empty, a value the maker refuses) before moving on. */
   function next(F) {
-    var step = F.plan.steps[F.wiz.i];
-    if (!step) return;
-    if (step.keys.length) {
+    if (F.wiz.i === WORDS) {
       var vals = clone(F.values);
       F.m.inputs.forEach(function (inp) { if (inp.today && !vals[inp.key]) vals[inp.key] = today(); });
-      var errs = (M.validate(F.m.id, vals).errors || []).filter(function (e) { return step.keys.indexOf(e.key) >= 0; });
+      var errs = (M.validate(F.m.id, vals).errors || []).filter(function (e) { return F.form.querySelector('.mk-field[data-key="' + e.key + '"]'); });
       if (errs.length) {
         showErrors(F, errs);
         var bad = F.form.querySelector('[aria-invalid="true"]');
@@ -1411,61 +1744,67 @@
     go(F, F.wiz.i + 1);
   }
   function renderWizard(F) {
-    var c = F.c, m = F.m, steps = F.plan.steps, i = F.wiz.i, n = steps.length;
-    var ask = F.form.querySelector('.bp-prompt');
+    var i = F.wiz.i, last = i === FINISH, mk = F.node.querySelector('.mk-make');
     F.form.innerHTML = '';
-    F.node.classList.toggle('is-intro', i < 0);
-    F.node.classList.toggle('is-last', i === n - 1);
-    var wiz = el('<div class="mk-wiz"></div>');
-    F.form.appendChild(wiz);
-    if (i < 0) {
-      /* The start: the design is already complete (profile, last time or sample); choose how to fill it in. */
-      var asks = n - 1, intro = el('<div class="mk-wiz-step mk-wiz-intro">' +
-        '<h3 class="mk-wiz-q" tabindex="-1">Let’s make your ' + esc(lowerName(m.name)) + '</h3>' +
-        '<p class="mk-wiz-sub">' + (Object.keys(F.from).length && !schoolMaker(m) ? 'Your business details are already in. ' : '') + 'The preview is already a finished design. Press <b>Make it</b> to use it as it is, or change the words first:</p>' +
-        '<div class="mk-wiz-choices" role="group" aria-label="Change the words first">' +
-        '<button type="button" class="mk-wiz-choice is-main" data-le-help="maker-mode-guided"><span class="mk-wiz-ic" aria-hidden="true">' + c.ic('wand') + '</span><span class="mk-wiz-ct"><b>Change the words step by step</b><small>' + n + ' short steps, ending with a pick of look</small></span>' + c.ic('right') + '</button>' +
-        '<button type="button" class="mk-wiz-choice" data-le-help="maker-mode-full"><span class="mk-wiz-ic" aria-hidden="true">' + c.ic('list') + '</span><span class="mk-wiz-ct"><b>Change everything on one page</b><small>Every field together, the rarely used parts folded away</small></span>' + c.ic('right') + '</button>' +
-        '</div></div>');
-      var cs = intro.querySelectorAll('.mk-wiz-choice');
-      cs[0].onclick = function () { rememberMode(m.id, 'wizard'); go(F, 0); };
-      cs[1].onclick = function () { setMode(F, 'full', true); };
-      intro.appendChild(makerClip(m));
-      wiz.appendChild(intro);
-      if (ask) wiz.appendChild(ask);
-      if (F.profile && !schoolMaker(m) && !(ask && F.profile.isEmpty())) wiz.appendChild(profileBar(F));
-      var fb = fillBar(F);
-      fb.classList.add('is-quiet');
-      wiz.appendChild(fb);
-      return;
-    }
-    var step = steps[i];
-    var top = el('<div class="mk-wiz-top"><span class="mk-wiz-count" data-le-help="maker-wizard-progress">' + (step.look ? 'Last step' : 'Step ' + (i + 1) + ' of ' + n) + '</span>' +
-      (step.look ? '' : '<button type="button" class="mk-wiz-skipall" data-le-help="maker-wizard-skip-all">Skip to the look</button>') + '</div>');
-    var bar = el('<div class="mk-wiz-bar" role="progressbar" aria-valuemin="1"></div>');
-    bar.setAttribute('aria-valuemax', String(n)); bar.setAttribute('aria-valuenow', String(i + 1)); bar.setAttribute('aria-label', 'Step ' + (i + 1) + ' of ' + n);
-    for (var k = 0; k < n; k++) bar.appendChild(el('<i class="' + (k < i ? 'is-done' : k === i ? 'is-now' : '') + '"></i>'));
-    wiz.appendChild(top);
-    wiz.appendChild(bar);
-    var sk = top.querySelector('.mk-wiz-skipall');
-    if (sk) sk.onclick = function () { go(F, n - 1); };
-    var box = el('<div class="mk-wiz-step"><h3 class="mk-wiz-q" tabindex="-1"></h3></div>');
-    box.querySelector('h3').textContent = step.title;
-    /* Ready-made style pictures show sample words: the line under "Pick a look" says where the person's own words are. */
-    if (step.sub) { var sub = el('<p class="mk-wiz-sub"></p>'); sub.textContent = step.look && STYLE_THUMBS[F.m.id] ? 'Each card shows a look with sample words. The big picture shows yours. You can change it any time.' : step.sub; box.appendChild(sub); }
-    if (ask && i === 0) box.appendChild(ask);
-    wiz.appendChild(box);
-    if (step.look) {
+    STEP_CLASS.forEach(function (k, n) { F.node.classList.toggle(k, n === i); });
+    /* One filled button a screen: Next, and on the last one Make it. */
+    mk.classList.toggle('btn-gold', last); mk.classList.toggle('btn-ghost', !last);
+    if (!last) F.node.querySelector('.mk-wnext span').textContent = 'Next: ' + F.steps[i + 1].toLowerCase();
+    F.stepNav.querySelectorAll('button').forEach(function (b, n) {
+      if (n === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      b.classList.toggle('is-done', n < i);
+    });
+    var box = el('<div class="mk-wiz mk-wiz-step"><div class="mk-wiz-head"><h3 class="mk-wiz-q" tabindex="-1"></h3><p class="mk-wiz-sub"></p></div></div>'), head = box.firstChild;
+    var say = function (q, sub) { head.firstChild.textContent = q; head.lastChild.textContent = sub; };
+    F.form.appendChild(box);
+    if (i === LOOK) {
       box.setAttribute('data-le-help', 'maker-wizard-look');
+      box.setAttribute('data-le-help-at', 'none');
+      say('Pick a look you like', 'They show sample words. Yours go in next.');
+      head.appendChild(makerClip(F.m));
       box.appendChild(stylePicker(F));
-      box.appendChild(sizeField(F));
-      addFields(F, box, F.m.inputs.filter(function (x) { return x.ui === 'qrlook'; }));
       return;
     }
-    var inputs = step.keys.map(function (key) { return inputOf(m, key); }).filter(Boolean);
-    var fields = el('<div class="mk-wiz-fields"></div>');
-    addFields(F, fields, inputs, { big: true, solo: inputs.length === 1 && inputs[0].type !== 'toggle', skipHint: step.sub });
-    box.appendChild(fields);
+    if (i === WORDS) { renderWords(F, box, say); return; }
+    say('Last touches', 'All optional. Your design is ready to make.');
+    if (F.m.sizes.length > 1) box.appendChild(sizeField(F));
+    addFields(F, box, F.meta.filter(function (x) { return !x.hidden && finishing(x.input); }).map(function (x) { return x.input; }));
+    box.appendChild(brandRow(F));
+    var cb = countBox(F);
+    if (cb) box.appendChild(cb);
+    var many = F.node.querySelector('.mk-many');
+    if (many) {
+      var more = el('<div class="mk-field mk-finish-many"><span class="mk-label"></span></div>');
+      more.firstChild.textContent = cb ? 'Have a list of names or seats?' : 'Need more than one?';
+      more.appendChild(many);
+      box.appendChild(more);
+    }
+  }
+  /* Every question together, a heading for each group, then what is asked less often, folded. */
+  function renderWords(F, box, say) {
+    var m = F.m, asked = {}, phone = phoneMaker(), first = null, prof = F.profile && !schoolMaker(m) ? profileBar(F) : null;
+    say(F.steps[WORDS] === 'Words' ? 'Add your words' : 'Add your details', phone ? 'Tap anything in the picture to change it.' : 'Type here, or click anything in the picture to change it.');
+    if (prof && !phone) box.appendChild(prof);
+    box.appendChild(fillBar(F));
+    F.asks.forEach(function (st) {
+      var inputs = st.keys.map(function (k) { return inputOf(m, k); }).filter(function (x) { return x && !finishing(x); });
+      if (!inputs.length) return;
+      var sec = el('<section class="mk-ask"></section>');
+      /* Several fields get the question as a heading; a single one wears it as its label. */
+      if (inputs.length > 1) { var h = el('<h4 class="mk-ask-q"></h4>'); h.textContent = st.title; sec.appendChild(h); }
+      inputs.forEach(function (x) { asked[x.key] = 1; });
+      addFields(F, sec, inputs, { big: true, label: inputs.length === 1 ? st.title : '' });
+      box.appendChild(sec);
+      if (!first) { first = sec; if (prof && phone) box.appendChild(prof); }   /* on a phone the first field stays in view */
+    });
+    var by = { common: [], advanced: [] }, hidden = [];
+    F.meta.forEach(function (x) {
+      if (asked[x.key] || finishing(x.input)) return;
+      if (x.hidden) (F.showHidden ? by.advanced : hidden).push(x.input);
+      else by[x.priority === 'advanced' ? 'advanced' : 'common'].push(x.input);
+    });
+    addTiers(F, box, by, hidden);
+    askProfile(F);
   }
   /* "From your business profile": what it filled, a one-tap refill that keeps typed fields, and the editor. */
   function profileBar(F) {
@@ -1528,30 +1867,36 @@
     previewFirst(F, look);
     F.timer = setTimeout(function () {
       if (LE.fb) LE.fb.work(F.canvas, true);
-      var vals = clone(F.values);
+      var vals = clone(F.values), pages = null, bopts = null;
       images(F.c, F.m, vals).then(function (imgs) {
         if (token !== F.token) return null;
-        return M.build(F.m.id, vals, { style: F.style, size: F.size, images: imgs, names: namesOf(F.c, F.m, vals), brand: buildBrand(F) }).then(function (out) {
+        bopts = { style: F.style, size: F.size, images: imgs, names: namesOf(F.c, F.m, vals), brand: buildBrand(F) };
+        return M.build(F.m.id, vals, bopts).then(function (out) {
           if (token !== F.token) return null;
+          pages = out.pages;
           notes(F, out.warnings);
           var box = F.canvas.getBoundingClientRect();
           var dpr = Math.min(2, window.devicePixelRatio || 1);
           var edge = Math.max(320, Math.round(Math.max(box.width, box.height) * dpr));
           pagesNote(F, out.pages.length);
-          if (out.pages.length < 2) return M.renderPage(out.pages[0], { images: imgs, maxEdge: edge });
+          if (out.pages.length < 2) return M.renderPage(out.pages[0], { images: imgs, maxEdge: edge, finished: true }).then(function (cv) { cv._parts = [{ doc: out.pages[0], trim: cv._trim, x: 0, y: 0, w: 1, h: 1 }]; return cv; });
           /* Long runs (a 50-page catalogue) are virtualised: only the first pages are drawn, the note gives the count. */
           var shown = out.pages.slice(0, PREVIEW_PAGES);
-          var small = Math.max(240, Math.round(edge / Math.min(shown.length, 3)));
-          return Promise.all(shown.map(function (pg) { return M.renderPage(pg, { images: imgs, maxEdge: small }); })).then(strip);
+          /* A front and a back stand one above the other where that makes them larger (a wide screen). */
+          var r0 = shown[0].width / shown[0].height, stack = shown.length === 2 && !phoneSheet() && Math.min(box.width, box.height / 2 * r0) > Math.min(box.width / 2, box.height * r0);
+          var small = stack ? edge : Math.max(240, Math.round(edge / Math.min(shown.length, 3)));
+          return Promise.all(shown.map(function (pg) { return M.renderPage(pg, { images: imgs, maxEdge: small, finished: true }); })).then(function (l) { return strip(l, shown, stack); });
         });
       }).then(function (cv) {
         if (!cv || token !== F.token) return;
         if (!cv.width || !cv.height) throw new Error('empty picture');
-        cv.className = 'mk-render';
-        F.canvas.innerHTML = '';
-        F.canvas.appendChild(cv);
+        cv.className = 'mk-render' + (cv._parts && cv._parts.length > 1 ? ' is-many' : '');
+        swapIn(F, cv, F.shownLook !== look);
         F.shownLook = look;
+        F.spots = null; F.drawn = { cv: cv, vals: vals, look: look, pages: pages, opts: bopts };
+        ownColours(F);
         fitStrip(F);
+        lightSpot(F);
         if (LE.fb) LE.fb.work(F.canvas, false);
         if (busy) busy.hidden = true;
         showErrors(F, []);
@@ -1568,6 +1913,67 @@
     }, ms == null ? 180 : ms);
   }
 
+  /* ---------- The look's own colour ----------
+     A colour field left alone shows the colour the design is drawn with. A maker keeps its looks' colours to itself, so
+     the page is made once more with a marker colour in that field (nothing is drawn): what changed is what the field
+     colours, and the largest, strongest of it is shown. Once a look, and only while a colour field is on screen. */
+  var MARKER = '#13A57E', HEX = /(?:#|%23)[0-9a-f]{6}/gi;
+  function lookNow(F) { return F.style + '|' + F.size + '|' + (buildBrand(F) ? 1 : 0); }
+  function ownKey(F, key) { return key + '|' + lookNow(F); }
+  function pageInks(pg) {
+    var list = [{ a: pg.width * pg.height, t: JSON.stringify(pg.background || '') }];
+    (pg.layers || []).forEach(function (l) {
+      var o = {};
+      Object.keys(l).forEach(function (k) { if (!/^(src|assetId|text|name|id|crop)$/.test(k)) o[k] = l[k]; });
+      list.push({ a: Math.min(l.w * l.h, pg.width * pg.height) * (l.type === 'text' ? 0.2 : 1) * (l.opacity == null ? 1 : l.opacity), t: JSON.stringify(o) });
+    });
+    return list.map(function (x) { return { a: x.a, c: (x.t.match(HEX) || []).map(function (h) { return '#' + h.slice(-6).toUpperCase(); }) }; });
+  }
+  function strongest(pages, other) {
+    var sum = {}, best = '', top = 0;
+    pages.slice(0, 2).forEach(function (pg, n) {
+      var A = pageInks(pg), B = other ? (other[n] ? pageInks(other[n]) : []) : null;
+      A.forEach(function (x, i) {
+        x.c.forEach(function (c, j) {
+          if (B && (!B[i] || !B[i].c[j] || B[i].c[j] === c)) return;
+          var r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5), 16);
+          /* a pale wash over the whole page loses to a small strong mark: the wash is made from the colour */
+          var vivid = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+          sum[c] = (sum[c] || 0) + x.a / x.c.length * (0.002 + vivid * vivid);
+        });
+      });
+    });
+    Object.keys(sum).forEach(function (c) { if (sum[c] > top) { top = sum[c]; best = c; } });
+    return best;
+  }
+  /* → Promise<'#RRGGBB'>: the colour `key` has in this drawing when nothing is chosen for it. */
+  function ownColour(id, key, vals, opts, pages) {
+    var v = clone(vals);
+    v[key] = MARKER;
+    return M.build(id, v, opts).then(function (out) { return strongest(pages, out.pages) || strongest(pages); });
+  }
+  function ownColours(F) {
+    var d = F.drawn;
+    if (!d || !d.pages || d.look !== lookNow(F) || !F.form.querySelector('.mk-color')) return;
+    F.own = F.own || {};
+    F.m.inputs.forEach(function (inp) {
+      if (inp.type !== 'color' || F.values[inp.key]) return;
+      var wrap = F.form.querySelector('.mk-field[data-key="' + inp.key + '"]'), k = ownKey(F, inp.key);
+      if (!wrap || !wrap.querySelector('.mk-color') || wrap.closest('details:not([open])')) return;   /* in a closed fold: when it opens */
+      var paint = function (c) { var i = wrap.querySelector('input[type="color"]'); if (c && i && ST.form === F && !F.values[inp.key] && ownKey(F, inp.key) === k) i.value = c.toLowerCase(); };
+      if (F.own[k]) { paint(F.own[k]); return; }
+      if (d.vals[inp.key]) return;   /* drawn with a chosen colour: the next drawing shows the look's own */
+      /* when the browser has a moment, and not twice for one look */
+      F.ownJob = F.ownJob || {};
+      if (F.ownJob[k]) return;
+      F.ownJob[k] = 1;
+      (window.requestIdleCallback || function (fn) { setTimeout(fn, 60); })(function () {
+        if (ST.form !== F) return;
+        ownColour(F.m.id, inp.key, d.vals, d.opts, d.pages).then(function (c) { if (!c) return; F.own[k] = c; ownColours(F); }).catch(function () {});
+      }, { timeout: 1200 });
+    });
+  }
+
   /* A look not drawn yet (the form just opened, or another style or size was picked): its ready-made picture fills the
      preview at once, scaled up, and the real drawing replaces it. Typing never brings it back. */
   function previewFirst(F, look) {
@@ -1577,12 +1983,12 @@
     F.firstLook = look;
     var sz = F.m.sizes.filter(function (x) { return x.id === F.size; })[0] || F.m.sizes[0], img = new Image();
     img.alt = ''; img.decoding = 'async'; img.className = 'mk-render mk-render-first';
-    img.style.aspectRatio = sz.w + ' / ' + sz.h;
+    img.style.aspectRatio = finishedRatio(F.m, sz).toFixed(4);
     img.onload = function () {
       img.onload = img.onerror = null;
       if (F.firstLook !== look || F.shownLook === look || ST.form !== F || img.parentNode) return;
-      F.canvas.innerHTML = '';
-      F.canvas.appendChild(img);
+      swapIn(F, img, true);
+      lightSpot(F, null);
     };
     img.src = url;
     /* An empty preview (the form just opened) takes it straight away; a drawing on screen stays until it has loaded. */
@@ -1594,6 +2000,7 @@
     var host = F.node && F.node.querySelector('.mk-preview');
     if (!host) return;
     var n = host.querySelector('.mk-pfail');
+    F.node.classList.toggle('is-pvfail', !!on);   /* Try again takes the place of See it larger */
     if (!on) { if (n) n.remove(); return; }
     if (n) return;
     n = el('<p class="mk-pfail" role="alert"><span>The preview could not be updated. Your details are safe.</span><button type="button" class="btn btn-ghost btn-sm mk-retry">Try again</button></p>');
@@ -1608,12 +2015,14 @@
     if (!cv) return;
     cv.style.height = '';
     F.canvas.classList.remove('is-strip');
-    if (cv._strip && phoneSheet()) {
+    /* On the look step every page fits, so a swipe goes to the next look. */
+    if (cv._strip && phoneSheet() && !(F.mode === 'wizard' && F.wiz.i === LOOK)) {
       var pb = F.canvas.getBoundingClientRect();
       wide = pb.width > 0 && pb.height > 0 && pb.width * cv.height / cv.width < pb.height * 0.6;
       if (wide) cv.style.height = Math.round(Math.max(72, Math.min(pb.height, pb.width * 0.8 / (cv._ratio || 1)))) + 'px';
     }
     F.canvas.classList.toggle('is-strip', wide);
+    if (F.lit) lightSpot(F);
   }
   function phoneSheet() { try { return window.matchMedia('(max-width: 899px)').matches && !window.matchMedia('(max-height: 520px) and (min-width: 560px)').matches; } catch (e) { return false; } }
   var PREVIEW_PAGES = 6;
@@ -1627,17 +2036,150 @@
     }
     note.textContent = n + ' pages' + (n > PREVIEW_PAGES ? ' · first ' + PREVIEW_PAGES + ' shown' : '');
   }
-  /* Several pages side by side, one height, as one preview canvas. */
-  function strip(list) {
-    var hh = 600, gap = 24, w = 0;
-    list.forEach(function (c) { w += Math.round(c.width * hh / c.height) + gap; });
-    var out = document.createElement('canvas');
-    out.width = Math.max(1, w - gap); out.height = hh;
-    var g = out.getContext('2d'), x = 0;
-    list.forEach(function (c) { var cw = Math.round(c.width * hh / c.height); g.drawImage(c, x, 0, cw, hh); x += cw + gap; });
-    out._strip = list.length;
+  /* Several pages as one preview canvas: side by side at one height, or two one above the other. _parts says where each
+     page is, as fractions of the canvas (the words in the picture are found through it). */
+  function strip(list, docs, stack) {
+    var hh = 600, gap = 24, w = 0, x = 0, y = 0, out = document.createElement('canvas'), g;
+    var sizes = list.map(function (c) { return { w: Math.round(c.width * hh / c.height), h: hh }; });
+    sizes.forEach(function (s) { w = stack ? Math.max(w, s.w) : w + s.w + gap; });
+    out.width = Math.max(1, stack ? w : w - gap); out.height = stack ? hh * list.length + gap * (list.length - 1) : hh;
+    g = out.getContext('2d');
+    out._parts = [];
+    list.forEach(function (c, i) {
+      var s = sizes[i];
+      g.drawImage(c, x, y, s.w, s.h);
+      out._parts.push({ doc: docs[i], trim: c._trim, x: x / out.width, y: y / out.height, w: s.w / out.width, h: s.h / out.height });
+      if (stack) y += s.h + gap; else x += s.w + gap;
+      if (i) c.width = c.height = 0;
+    });
+    out._strip = stack ? 0 : list.length;
     out._ratio = list[0].width / list[0].height;
+    list[0].width = list[0].height = 0;
     return out;
+  }
+  function calm() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  /* The new picture goes under the one on screen, which fades off it: nothing blinks and nothing moves. */
+  function swapIn(F, node, fade) {
+    var olds = [].filter.call(F.canvas.children, function (n) { return n !== node && /^(CANVAS|IMG)$/.test(n.tagName); });
+    var drop = function (n) { n.remove(); if (n.tagName === 'CANVAS') n.width = n.height = 0; };
+    F.canvas.insertBefore(node, F.canvas.firstChild);
+    olds.forEach(function (n) {
+      if (!fade || calm() || n.classList.contains('mk-leave')) { drop(n); return; }
+      n.classList.remove('mk-render'); n.classList.add('mk-leave');
+      setTimeout(function () { drop(n); }, 190);
+    });
+  }
+
+  /* ---------- The words in the picture and their fields ----------
+     Which input a layer shows: a layer named after its input, else the input whose words it holds. Works for every maker,
+     with nothing added to them. Built when first needed after each drawing. */
+  function flat(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function layerKey(F, vals, l) {
+    if (l.visible === false) return null;
+    var ins = F.m.inputs, id = String(l.id || ''), best = null, len = 0;
+    var ok = function (k) { return F.meta.some(function (x) { return x.key === k && !x.hidden; }); };
+    if (l.type === 'image') {
+      ins.forEach(function (i) { var v = vals[i.key]; if (!best && (i.type === 'photo' ? v && v === (l.src || l.assetId) : i.type === 'photos' && v && v.indexOf(l.src || l.assetId) >= 0)) best = i.key; });
+      return best && ok(best) ? { key: best } : null;
+    }
+    if (/^qr/.test(id)) { best = ['link', 'site', 'upiId', 'qr', 'qrlook'].filter(function (k) { return inputOf(F.m, k) && ok(k); })[0]; return best ? { key: best } : null; }
+    if (l.type !== 'text') return null;
+    var token = /\{\{\s*(\w+)/.exec(l.text || '');
+    if (token && inputOf(F.m, token[1]) && ok(token[1])) return { key: token[1] };
+    var t = flat(l.text);
+    if (!t) return null;
+    if (inputOf(F.m, id) && ok(id)) return { key: id, text: t };
+    ins.forEach(function (i) {
+      var v = vals[i.key], rows = i.type === 'text' || i.type === 'longtext' ? [v] : i.type === 'list' || i.type === 'table' ? (Array.isArray(v) ? [].concat.apply([], v) : []) : [];
+      rows.forEach(function (c) {
+        var q = flat(c), n = q === t ? 1000 + q.length : q.length > 2 && t.indexOf(q) >= 0 ? q.length : t.length > 3 && q.indexOf(t) >= 0 ? t.length : 0;
+        if (n > len && ok(i.key)) { len = n; best = { key: i.key, text: q }; }
+      });
+    });
+    return best;
+  }
+  function spotsOf(F) {
+    if (F.spots || !F.drawn) return F.spots || [];
+    var out = F.spots = [];
+    (F.drawn.cv._parts || []).forEach(function (p) {
+      var t = p.trim || { x: 0, y: 0, w: p.doc.width, h: p.doc.height };   /* what the picture shows of the page */
+      (p.doc.layers || []).forEach(function (l) {
+        var k = layerKey(F, F.drawn.vals, l);
+        if (!k) return;
+        var x = Math.max(0, (l.x - t.x) / t.w), y = Math.max(0, (l.y - t.y) / t.h), r = Math.min(1, (l.x + l.w - t.x) / t.w), b = Math.min(1, (l.y + l.h - t.y) / t.h);
+        if (r <= x || b <= y) return;
+        out.push({ key: k.key, text: k.text, x: p.x + x * p.w, y: p.y + y * p.h, w: (r - x) * p.w, h: (b - y) * p.h });
+      });
+    });
+    return out;
+  }
+  /* The place of the field being typed in lights up in the picture; null puts the light out. */
+  function lightSpot(F, key) {
+    if (key !== undefined) F.lit = key;
+    var hl = F.canvas.querySelector('.mk-spot'), cv = F.drawn && F.drawn.cv;
+    var s = F.lit && cv && cv.isConnected ? spotsOf(F).filter(function (x) { return x.key === F.lit; })[0] : null;
+    if (!s) { if (hl) hl.classList.remove('is-on'); return; }
+    if (!hl) { hl = el('<span class="mk-spot" aria-hidden="true"></span>'); F.canvas.appendChild(hl); }
+    var W = cv.offsetWidth, H = cv.offsetHeight, x = cv.offsetLeft + s.x * W - 5, y = cv.offsetTop + s.y * H - 4;
+    hl.style.width = Math.round(s.w * W + 10) + 'px'; hl.style.height = Math.round(s.h * H + 8) + 'px';
+    hl.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    hl.classList.add('is-on');
+    /* a row of pages wider than the screen: the page with the word comes into view */
+    if (F.canvas.classList.contains('is-strip')) {
+      var L = F.canvas.scrollLeft, V = F.canvas.clientWidth;
+      if (x < L || x + Math.min(s.w * W, V) > L + V) F.canvas.scrollTo({ left: Math.max(0, x - 16), behavior: calm() ? 'auto' : 'smooth' });
+    }
+  }
+  function watchPreview(F) {
+    var pv = F.node.querySelector('.mk-preview'), at = null, swiped = 0;
+    function spotAt(e) {
+      var cv = F.drawn && F.drawn.cv;
+      if (!cv || !cv.isConnected) return null;
+      var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, px = 8 / r.width, py = 8 / r.height, best = null;
+      spotsOf(F).forEach(function (s) {
+        if (x < s.x - px || x > s.x + s.w + px || y < s.y - py || y > s.y + s.h + py) return;
+        if (!best || s.w * s.h < best.w * best.h) best = s;
+      });
+      return best;
+    }
+    F.canvas.addEventListener('click', function (e) {
+      if (Date.now() - swiped < 400) return;
+      var s = spotAt(e);
+      if (s) focusKey(F, s.key, s.text);
+    });
+    /* the mouse over a word says it can be changed */
+    var raf = 0;
+    F.canvas.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse' || raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; if (ST.form === F) F.canvas.classList.toggle('is-word', !!spotAt(e)); });
+    });
+    F.form.addEventListener('toggle', function (e) { if (e.target.open) ownColours(F); }, true);
+    F.form.addEventListener('focusin', function (e) { var f = e.target.closest('.mk-field[data-key]'); lightSpot(F, f ? f.getAttribute('data-key') : null); });
+    F.form.addEventListener('focusout', function () { setTimeout(function () { if (ST.form === F && !F.form.contains(document.activeElement)) lightSpot(F, null); }, 0); });
+    /* A sideways swipe on the picture: the next look (on the look step; elsewhere the row of pages scrolls). */
+    pv.addEventListener('touchstart', function (e) { at = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+    pv.addEventListener('touchend', function (e) {
+      if (!at || F.mode !== 'wizard' || F.wiz.i !== LOOK) return;
+      var t = e.changedTouches[0], dx = t.clientX - at.x, dy = t.clientY - at.y;
+      at = null;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      swiped = Date.now();
+      stepLook(F, dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+  /* A word tapped in the picture: its field, on whichever step or fold it is, with the cursor in it. */
+  function focusKey(F, key, text) {
+    var inp = inputOf(F.m, key);
+    if (!inp) return;
+    if (F.mode === 'wizard') { var to = finishing(inp) ? FINISH : WORDS; if (F.wiz.i !== to) go(F, to); }
+    var f = F.form.querySelector('.mk-field[data-key="' + key + '"]');
+    if (!f) return;
+    for (var d = f.parentNode; d && d !== F.form; d = d.parentNode) if (d.tagName === 'DETAILS') d.open = true;
+    var all = [].filter.call(f.querySelectorAll('input:not([type=file]), textarea, select, button'), function (n) { return n.offsetParent; });
+    var c = (text && all.filter(function (n) { return n.value && flat(n.value) === text; })[0]) || all[0];
+    if (c) c.focus({ preventScroll: true });
+    f.scrollIntoView({ block: 'center', behavior: 'auto' });
+    f.classList.remove('is-hit'); void f.offsetWidth; f.classList.add('is-hit');
   }
   /* Build warnings of kind 'input' (layer = an input key) show as a note under that field, e.g. "this link is long". */
   function notes(F, warnings) {
@@ -1658,9 +2200,8 @@
     if (!v.ok) {
       /* In the guided form, back to the question that needs an answer (or the full form when it is not asked). */
       if (F.mode === 'wizard') {
-        var key = v.errors[0].key, at = -1;
-        F.plan.steps.forEach(function (s, i) { if (at < 0 && s.keys.indexOf(key) >= 0) at = i; });
-        if (at >= 0) go(F, at); else { F.mode = 'full'; renderForm(F); }
+        var key = v.errors[0].key, bad = F.meta.filter(function (x) { return x.key === key; })[0];
+        if (bad && !bad.hidden) go(F, finishing(bad.input) ? FINISH : WORDS); else { F.mode = 'full'; renderForm(F); }
       }
       showErrors(F, v.errors);
       var first = F.form.querySelector('[aria-invalid="true"]');
@@ -1849,7 +2390,11 @@
        resolves with how many makers there are (the home's "Quick makers" view). */
     homeApi.fillStart = add;
     homeApi.cards = function (c, host, n) {
-      return M.ready().then(function (list) { host.innerHTML = ''; (n ? list.slice(0, n) : list).forEach(function (m) { host.appendChild(card(c, m, true)); }); lazyThumbs(host); return list.length; });
+      return M.ready().then(function (list) { 
+        host.innerHTML = '';
+        if (n) list.slice(0, n).forEach(function (m) { host.appendChild(card(c, m, true)); });
+        else byJob(list).forEach(function (g) { host.appendChild(jobHead(g.name)); g.makers.forEach(function (m) { host.appendChild(card(c, m, true)); }); });
+        lazyThumbs(host); return list.length; });
     };
     var cx = window.LEStudio;
     if (cx && cx.E && cx.E.start && !cx.E.start.hidden) add(cx, cx.E.start);
@@ -1860,14 +2405,15 @@
     var id = q.get('make');
     if (!id) return;
     id = id.replace(/[^a-z0-9-]/g, '').slice(0, 40);
-    M.ready().then(function () {
-      /* A link to a maker this copy does not have (an older cache, a maker still on its way): open the closest one,
-         or the makers gallery, rather than leave a blank studio (docs/SITE.md "Deep links"). */
-      if (!M.get(id)) {
-        var alt = MAKE_FALLBACK[id];
-        if (alt && M.get(alt)) { id = alt; }
-        else { c.toast('There is no maker called “' + id + '”. Here are all the makers.'); c.openPanel('apps', { app: 'make' }); return; }
-      }
+    /* Only the maker the link names (and the files it needs) downloads. A link to a maker this copy does not have (an
+       older cache, a maker still on its way) opens the closest one, or the makers gallery, rather than leave a blank
+       studio (docs/SITE.md "Deep links"). ?style= and ?size= open with that design chosen; an unknown one is ignored. */
+    M.ready([id]).then(function () {
+      var alt = MAKE_FALLBACK[id];
+      if (M.get(id) || !alt) return;
+      return M.ready([alt]).then(function () { if (M.get(alt)) id = alt; });
+    }).then(function () {
+      if (!M.get(id)) { c.toast('There is no maker called “' + id + '”. Here are all the makers.'); c.openPanel('apps', { app: 'make' }); return; }
       var raw = q.get('v');
       var opts = {};
       if (raw != null) {
@@ -1943,7 +2489,7 @@
         if (!def || !def.sample || !def.sample.values) return;
         def.inputs.forEach(function (inp) {
           if (!/^(text|longtext|list|table)$/.test(inp.type)) return;
-          var k = inp.key, v = mk.values && mk.values[k], s = def.sample.values[k], id = mk.id + '.' + k;
+          var k = inp.key, v = mk.values && mk.values[k], s = sampleOf(def, mk.style)[k], id = mk.id + '.' + k;
           if (seen[id] || v == null || v === '' || s == null || !sameVal(v, s)) return;
           seen[id] = 1;
           out.push({ label: inp.label || k, value: Array.isArray(v) ? v.slice(0, 2).join(', ') : String(v).slice(0, 40) });
@@ -1951,6 +2497,28 @@
       });
       return out;
     }).catch(function () { return out; });
+  }
+  /* For Create many: the words on a made page that are only the maker's sample (or its example list's first row), and
+     whether its photo is the sample one. mk: a page's maker record. */
+  function fieldSamples(mk) {
+    var m = mk && M.get(mk.id), out = { words: [], photo: false };
+    if (!m || !m.sample) return out;
+    var s = sampleOf(m, mk.style), v = mk.values || {};
+    var add = function (t) { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim().toLowerCase(); if (t) out.words.push(t); };
+    m.inputs.forEach(function (inp) {
+      var k = inp.key;
+      if (v[k] == null || v[k] === '' || s[k] == null) return;
+      if (inp.type === 'photo') {
+        var a = window.LEStudio && window.LEStudio.S.mem && window.LEStudio.S.mem[v[k]], name = a && a.meta && a.meta.name || '';
+        if (k === 'photo' && (v[k] === s[k] || (name && name.replace(/\.\w+$/, '') === String(s[k]).replace(/^\w+:/, '').replace(/[^\w-]/g, '-')))) out.photo = true;
+        return;
+      }
+      if (!sameVal(v[k], s[k])) return;
+      add(v[k]);
+      if (inp.type === 'date') ['D MMMM YYYY', 'D MMM YYYY', 'MMMM D, YYYY'].forEach(function (f) { try { add(M.date.format(v[k], f)); } catch (e) {} });
+    });
+    ((M.lists && M.lists[mk.id] && M.lists[mk.id][1]) || []).forEach(add);
+    return out;
   }
   function sampleNote(c, body) {
     if (body.querySelector('.mk-sample-warn')) return;
@@ -1991,12 +2559,13 @@
     edit: function () { return editDetails(window.LEStudio); },
     make: function () { return ST.form ? make(ST.form) : Promise.resolve(null); },
     form: function () { return ST.form; },
-    /* The guided form ('wizard') or the full form ('full'), and the guided screen shown (-1: the start). */
+    /* The guided form ('wizard') or the full form ('full'), and the guided screen shown (0 look, 1 words, 2 finish). */
     mode: function (m) { var F = ST.form; if (!F) return null; if (m) setMode(F, m, true); return F.mode; },
     step: function (i) { var F = ST.form; if (!F) return null; if (i != null && F.mode === 'wizard') go(F, i); return F.mode === 'wizard' ? F.wiz.i : null; },
     next: function () { var F = ST.form; if (F && F.mode === 'wizard') next(F); },
     fallback: MAKE_FALLBACK,
     fileName: function () { return fileNameOf(window.LEStudio); },
+    fieldSamples: fieldSamples,
     sampleLeft: function () { return sampleLeft(window.LEStudio); },
     fillStart: function (c, host) { return homeApi.fillStart && homeApi.fillStart(c, host); },
     cards: function (c, host, n) { return homeApi.cards(c, host, n); },
@@ -2006,7 +2575,9 @@
     thumbCanvas: function (id) { return M.ready([id]).then(function () { return thumbCanvas(id); }); },
     thumbs: function () { return JSON.parse(JSON.stringify(THUMBS)); },
     /* scripts/maker-style-thumbs.js: one style of a maker with its own sample, and the ready-made ones this copy ships. */
-    styleCanvas: function (id, style, size, edge) { return M.ready([id]).then(function () { return styleCanvas(id, style, size, edge); }); },
+    styleCanvas: function (id, style, size, edge, page) { return M.ready([id]).then(function () { return styleCanvas(id, style, size, edge, page); }); },
+    ownColour: ownColour,
+    firstLook: function (id) { var m = M.get(id); return m ? firstLook(m) : ''; },
     styleThumbs: function () { return JSON.parse(JSON.stringify(STYLE_THUMBS)); },
     styleThumbUrl: function (id, style, size) { var m = M.get(id); return m ? styleThumbUrl(m, style, size) : ''; }
   };

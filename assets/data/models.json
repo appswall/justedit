@@ -203,6 +203,50 @@
       "catalogue": "assets/js/le-maps.js"
     },
     {
+      "id": "scene_areas",
+      "key": "assets/models/maps/scene_areas.onnx",
+      "sources": [
+        {
+          "host": "huggingface",
+          "url": "https://huggingface.co/withevergrow/justedit-models/resolve/40397a3d5d309d27d33dc70b02f8992c1967e199/maps/scene_areas.onnx"
+        },
+        {
+          "host": "site",
+          "url": "assets/models/maps/scene_areas.onnx"
+        },
+        {
+          "host": "site",
+          "url": "https://agents.justedit.io/models/44decb5f027643de9295f5d83d9f39f57f66624b764ef4d5cfec578f7c44ab85/scene_areas.onnx"
+        }
+      ],
+      "sha256": "44decb5f027643de9295f5d83d9f39f57f66624b764ef4d5cfec578f7c44ab85",
+      "bytes": 16041788,
+      "licence": "Apache-2.0 (code and weights)",
+      "catalogue": "assets/js/le-maps.js"
+    },
+    {
+      "id": "scene_figures",
+      "key": "assets/models/maps/scene_figures.onnx",
+      "sources": [
+        {
+          "host": "huggingface",
+          "url": "https://huggingface.co/withevergrow/justedit-models/resolve/3ef10bc6b7321db893b737ae3dde1d4f1d44baa3/maps/scene_figures.onnx"
+        },
+        {
+          "host": "site",
+          "url": "assets/models/maps/scene_figures.onnx"
+        },
+        {
+          "host": "site",
+          "url": "https://agents.justedit.io/models/191f168a8dfe389463d650df7728a3fbfae43fad309b3c27da4ac037b9648bd2/scene_figures.onnx"
+        }
+      ],
+      "sha256": "191f168a8dfe389463d650df7728a3fbfae43fad309b3c27da4ac037b9648bd2",
+      "bytes": 11298281,
+      "licence": "Apache-2.0 (code and weights)",
+      "catalogue": "assets/js/le-maps.js"
+    },
+    {
       "id": "selfie_multiclass",
       "key": "assets/models/maps/selfie_multiclass.onnx",
       "sources": [
@@ -6235,6 +6279,28 @@
       ],
       "sha256": "8bd8aa562e19aa76df4d34cd8c935c25471bd030d17fc66dfd10f8c48f841642",
       "bytes": 108834041,
+      "licence": "MIT (code and weights)",
+      "catalogue": "assets/js/le-bgremove-pro.js"
+    },
+    {
+      "id": "birefnet-lite-512-fp16",
+      "key": "assets/models/pro/birefnet-lite-512-fp16.onnx",
+      "sources": [
+        {
+          "host": "huggingface",
+          "url": "https://huggingface.co/withevergrow/justedit-models/resolve/396bdcc89cc0a042aa5de6f044860bfeee1f415f/pro/birefnet-lite-512-fp16.onnx"
+        },
+        {
+          "host": "site",
+          "url": "assets/models/pro/birefnet-lite-512-fp16.onnx"
+        },
+        {
+          "host": "site",
+          "url": "https://agents.justedit.io/models/cdf6689a59cfe42c384887a7ae024676c77862fb1c3290cfdeea857f65ad69a8/birefnet-lite-512-fp16.onnx"
+        }
+      ],
+      "sha256": "cdf6689a59cfe42c384887a7ae024676c77862fb1c3290cfdeea857f65ad69a8",
+      "bytes": 106820739,
       "licence": "MIT (code and weights)",
       "catalogue": "assets/js/le-bgremove-pro.js"
     },

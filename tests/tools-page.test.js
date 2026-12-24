@@ -95,6 +95,25 @@ cases['search and kinds in the bar keep the families in step'] = async ({ browse
   await page.context().close();
 };
 
+cases['the search finds every tool: the site index, best match first, nothing asked for before it is used'] = async ({ browser, base, h }) => {
+  const page = await openAt(browser, base, 360, 740);
+  h.assert(!(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => /apps\.json/.test(r.name)))), 'the index waits for the search box');
+  const ask = async (q, first) => {
+    await page.fill('#pg-dir-q', q);
+    await page.waitForFunction((f) => { const a = document.querySelector('.tl-more:not([hidden]) .tl-more-l a'); return a && a.getAttribute('href') === f; }, first, { timeout: 8000 });
+  };
+  await ask('collage', '../collage-maker/');
+  h.assert(await page.evaluate(() => [...document.querySelectorAll('.tl-more-l a')].every((a) => a.getBoundingClientRect().height >= 56)), 'rows of 56 px or more');
+  await ask('svg to png', '../image-converter/');
+  h.assert(await page.evaluate(() => { const c = [...document.querySelectorAll('.tl-grid > li')].filter((l) => l.getClientRects().length); return c.every((l) => !/password|uuid/i.test(l.textContent)) && (!c.length || document.querySelector('.tl-more').getBoundingClientRect().top < c[0].getBoundingClientRect().top); }), 'above the cards, and no card that only shares a few letters');
+  await page.fill('#pg-dir-q', 'qqzzx');
+  await page.waitForSelector('[data-dir-empty]:not([hidden])');
+  h.assert(/Nothing matches “qqzzx”\. Try a simpler word/.test(await page.textContent('[data-dir-empty]')), 'the plain message');
+  h.assert(await page.evaluate(() => [...document.querySelectorAll('.tl-grid > li')].filter((l) => l.getClientRects().length).length > 50), 'with every group still listed');
+  h.assert(page.errors.length === 0, 'console: ' + page.errors.join(' | '));
+  await page.context().close();
+};
+
 module.exports = cases;
 
 /* ---------- Hero, featured row and grid (assets/js/le-hub-hero.js, hub-hero.css, tools-page.css) ---------- */

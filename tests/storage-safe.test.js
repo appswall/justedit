@@ -392,4 +392,68 @@ cases['the designs database will not open, then does: the page recovers by itsel
   h.assert.noErrors(page);
 };
 
+/* ---- the same design in two tabs ---- */
+async function twoTabs({ browser, base, h }, vp) {
+  const one = await h.studioWithSample(browser, base, vp || 'phone');
+  await one.evaluate(() => { window.LEStudio.coach('off'); return window.LEStudio.saveNow(); });
+  const id = await one.evaluate(() => window.LEStudio.S.project.id);
+  const two = await one.context().newPage();
+  two.errors = [];
+  two.on('pageerror', (e) => two.errors.push('pageerror: ' + e.message));
+  await two.goto(base + '/studio/?design=' + id, { waitUntil: 'networkidle' });
+  await two.waitForFunction((x) => window.LEStudio && window.LEStudio.S.project && window.LEStudio.S.project.id === x, id);
+  return { one, two, id };
+}
+const addWord = (page, t) => page.evaluate((x) => { window.LEStudio.addText({ text: x, size: 80 }); }, t);
+const said = (page, re) => page.waitForFunction((r) => { const t = document.getElementById('sx-toast'); return !t.hidden && new RegExp(r).test(t.textContent); }, re, { timeout: 12000 });
+
+cases['one design in two tabs, both changed: the second save keeps its work as a copy, says so, and opens the other one'] = async (o) => {
+  const { h } = o, { one, two, id } = await twoTabs(o);
+  /* both change it before either has saved */
+  await Promise.all([addWord(one, 'FROM TAB ONE'), addWord(two, 'FROM TAB TWO')]);
+  await one.evaluate(() => window.LEStudio.saveNow());
+  await two.evaluate(() => window.LEStudio.saveNow());
+  await two.waitForTimeout(1500);
+  const list = await two.evaluate(async () => { const out = []; for (const d of await window.LE.project.list()) { const p = await window.LE.project.open(d.id); out.push({ id: d.id, name: d.name, t: p.pages[0].layers.filter((l) => l.type === 'text').map((l) => l.text).join('|') }); } return out; });
+  h.assert.equal(list.length, 2, 'the design and its copy ' + JSON.stringify(list));
+  h.assert.equal(list.map((d) => d.t).sort().join(' / '), 'FROM TAB ONE / FROM TAB TWO', 'both texts exist');
+  const copy = list.find((d) => d.id !== id);
+  h.assert(/ \(copy from another tab\)$/.test(copy.name), copy.name);
+  const loser = (await one.evaluate(() => window.LEStudio.S.project.id)) === copy.id ? one : two;
+  await said(loser, 'also changed in another tab');
+  const btn = await loser.evaluate(() => { const r = document.querySelector('#sx-toast button').getBoundingClientRect(); return { h: r.height, r: r.right, w: innerWidth }; });
+  h.assert(btn.h >= 44 && btn.r <= btn.w, 'the button ' + JSON.stringify(btn));
+  await loser.locator('#sx-toast button').tap();
+  await loser.waitForFunction((x) => window.LEStudio.S.project.id === x, id, { timeout: 8000 });
+  h.assert.noErrors(one); h.assert.noErrors(two);
+};
+
+cases['one design in two tabs, one changed: the other shows it by itself; twenty saves, a rename and a restored version never make a copy'] = async (o) => {
+  const { h } = o, { one, two, id } = await twoTabs(o);
+  await said(two, 'open in another tab');
+  await addWord(one, 'NEW HERE');
+  await two.waitForFunction(() => window.LEStudio.scene.layers().some((l) => l.text === 'NEW HERE'), null, { timeout: 12000 });
+  await two.close();
+  await one.evaluate(async () => {
+    const c = window.LEStudio, P = window.LE.project;
+    for (let i = 0; i < 20; i++) { c.addText({ text: 'n' + i, size: 40 }); await c.saveNow({ snapshot: i === 3 }); }
+    await P.rename(c.S.project.id, 'Renamed');
+    c.S.project.name = 'Renamed';
+    c.addText({ text: 'after', size: 40 }); await c.saveNow();
+    const v = (await P.versionList(c.S.project.id))[0];
+    await P.restore(c.S.project.id, v.id);
+    c.addText({ text: 'again', size: 40 }); await c.saveNow();
+  });
+  h.assert.equal(await one.evaluate(async () => (await window.LE.project.list()).length), 1, 'one design');
+  h.assert.equal(await one.evaluate(() => window.LEStudio.S.project.id), id);
+  /* a reload is the same tab: its last save never counts as a stranger's */
+  await addWord(one, 'last');
+  await one.reload({ waitUntil: 'networkidle' });
+  await one.waitForFunction(() => window.LEStudio && window.LEStudio.S.project);
+  await addWord(one, 'more');
+  await one.evaluate(() => window.LEStudio.saveNow());
+  h.assert.equal(await one.evaluate(async () => (await window.LE.project.list()).length), 1, 'still one design');
+  h.assert.noErrors(one);
+};
+
 module.exports = cases;

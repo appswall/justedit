@@ -107,7 +107,7 @@
   "err.notFoundLead": "Địa chỉ này không tồn tại. Hãy về trang chủ, mở một studio hoặc thử một trong các công cụ này.",
   "offline.eyebrow": "Ngoại tuyến",
   "offline.title": "Trang này chưa có trên thiết bị này",
-  "offline.lead": "Bạn đang ngoại tuyến và trang này chưa từng được mở ở đây. Mọi thứ bên dưới đã được lưu trên thiết bị này và dùng được khi không có mạng.",
+  "offline.lead": "Bạn đang ngoại tuyến và trang này chưa được lưu trên thiết bị này. Mọi thứ bên dưới đã được lưu trên thiết bị này và dùng được khi không có mạng.",
   "lang.label": "Ngôn ngữ",
   "lang.suggest": "Dùng JustEdit bằng {lang}?",
   "lang.yes": "Có, chuyển",

@@ -50,13 +50,17 @@ cases['Background tiles: colour at first paint, the sheet picture next, no live 
     });
     await h.openPanel(page, 'background', { tab: 'gradients' });
     await page.waitForSelector('#sx-panel-body .sxg-tile .sxg-art', { timeout: 15000 });
-    const first = await page.evaluate(() => [...document.querySelectorAll('#sx-panel-body .sxs-grid .sxg-art')].filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; }).map((n) => getComputedStyle(n).backgroundColor !== 'rgba(0, 0, 0, 0)' || /url\(/.test(n.style.backgroundImage)));
-    h.assert(first.length && first.every(Boolean), vp + ': gradient tiles empty at first paint: ' + first);
-    await page.waitForFunction(() => document.querySelectorAll('#sx-panel-body .sxs-grid .sxg-art.is-pic').length >= 2, null, { timeout: 15000 });
-    const s0 = await page.evaluate(() => window.__shift || 0);
-    await page.waitForTimeout(600);
-    h.assert.equal(await page.evaluate(() => window.__live), 0, vp + ': gradient tiles drawn live');
-    h.assert(await page.evaluate((s) => (window.__shift || 0) - s, s0) < 0.001, vp + ': tiles moved after they appeared');
+    /* the styles are in tabs: Best, which opens first, then Grainy */
+    for (const tab of ['best', 'grainy-looks']) {
+      if (tab !== 'best') await page.click('#sx-panel-body [data-gtab="' + tab + '"]');
+      const first = await page.evaluate(() => [...document.querySelectorAll('#sx-panel-body .sxg-panel:not([hidden]) .sxg-art')].filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; }).map((n) => getComputedStyle(n).backgroundColor !== 'rgba(0, 0, 0, 0)' || /url\(/.test(n.style.backgroundImage)));
+      h.assert(first.length && first.every(Boolean), vp + ' ' + tab + ': gradient tiles empty at first paint: ' + first);
+      await page.waitForFunction(() => document.querySelectorAll('#sx-panel-body .sxg-panel:not([hidden]) .sxg-art.is-pic').length >= 2, null, { timeout: 15000 });
+      const s0 = await page.evaluate(() => window.__shift || 0);
+      await page.waitForTimeout(600);
+      h.assert.equal(await page.evaluate(() => window.__live), 0, vp + ' ' + tab + ': gradient tiles drawn live');
+      h.assert(await page.evaluate((s) => (window.__shift || 0) - s, s0) < 0.001, vp + ' ' + tab + ': tiles moved after they appeared');
+    }
     await h.openPanel(page, 'background', { tab: 'patterns' });
     await page.waitForFunction(() => document.querySelectorAll('#sx-panel-body .sxp-grid .sxp-tile i.is-pic').length >= 2, null, { timeout: 15000 });
     h.assert.noErrors(page);

@@ -81,6 +81,33 @@
     root.classList.add('hp-hero-on');
   }
 
+  /* ---------- Tool directory: a group's picture downloads when the group is near ---------- */
+  (function () {
+    var dir = document.querySelector('[data-tool-dir]');
+    if (!dir) return;
+    var els = [].slice.call(dir.querySelectorAll('[data-dir-group], .lh-show2'));
+    function near(el) { el.classList.add('is-near'); if (io) io.unobserve(el); }
+    var io = IO ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) near(e.target); }); }, { rootMargin: '1200px 0px' }) : null;
+    if (!io) { els.forEach(near); return; }
+    els.forEach(function (el) { io.observe(el); });
+    /* Another tab, a search or a jump link shows a group at once: its picture is asked for before the next paint. */
+    function shown() {
+      els.forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.height && r.top < window.innerHeight + 1200 && r.bottom > -1200) near(el);
+      });
+    }
+    function jump(hash) {
+      var t = hash.length > 1 && document.getElementById(hash.slice(1));
+      if (!t) return;
+      if (t.contains(dir)) { var first = els.filter(function (el) { return el.offsetHeight; })[0]; if (first) near(first); } else if (els.indexOf(t) >= 0) near(t);
+    }
+    dir.addEventListener('click', shown);
+    dir.addEventListener('input', shown);
+    document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href^="#"]'); if (a) jump(a.getAttribute('href')); });
+    jump(location.hash);
+  })();
+
   /* ---------- Tool directory: each group starts as a full bento, See all opens one group ---------- */
   (function () {
     var dir = document.querySelector('[data-tool-dir]'), tg = document.querySelector('[data-dir-toggle]');
@@ -584,10 +611,10 @@
 
   /* Aqua glass decorations below the hero: each section's cut-outs (data-src) and photo backdrop (.is-near) load when
      the section comes within about a screen, so the first screen pays only for the hero. Other skins hide them (and so
-     never load them). */
+     never load them). The Evergrow cards' pictures wait the same way, in every skin. */
   (function () {
     var secs = [].slice.call(document.querySelectorAll('.lh-home .home > section')).filter(function (sec) {
-      return [].some.call(sec.querySelectorAll('.lh-deco'), function (d) { return getComputedStyle(d).display !== 'none'; });
+      return sec.classList.contains('eg-strip') || [].some.call(sec.querySelectorAll('.lh-deco'), function (d) { return getComputedStyle(d).display !== 'none'; });
     });
     function near(sec) {
       [].forEach.call(sec.querySelectorAll('img[data-src]'), function (im) {
@@ -644,7 +671,7 @@
     track.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(sync); } }, { passive: true });
     row.addEventListener('scroll', clip, { passive: true });
     window.addEventListener('resize', function () { clip(); sync(); });
-    sync(); clip();
+    requestAnimationFrame(function () { sync(); clip(); });   /* measuring now would lay the page out while its scripts still run */
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(clip);
   })();
 

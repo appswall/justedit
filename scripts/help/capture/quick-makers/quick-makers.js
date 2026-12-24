@@ -1,4 +1,4 @@
-/* Quick makers: Apps, Quick makers, search for a maker, answer the guided questions, pick a look, Make it. */
+/* Quick makers: Apps, Quick makers, search for a maker, pick a look, add the words, Make it. */
 'use strict';
 const L = require('./_lib');
 
@@ -23,17 +23,17 @@ module.exports = {
     await p.locator('input[placeholder="Search makers"]').fill('business card');
     await t.pause(1000);
     await t.tap(p.locator('.mk-card', { hasText: 'Business card' }).first(), 14);
-    await p.waitForSelector('.mk-wiz-choice.is-main', { timeout: 30000 });
+    await p.waitForSelector('.mk-wiz .mk-style-thumb.is-ready', { timeout: 30000 });
     await t.pause(1600);
-    await t.tap(p.locator('.mk-wiz-choice.is-main'), 14);
+    await t.tap(p.locator('.mk-wiz .mk-style').nth(1), 14);
+    await t.pause(900);
+    await t.tap(p.locator('.mk-wnext'), 12);
     await t.pause(800);
     await p.locator('#mk-name').fill('');
     await t.type('#mk-name', 'Asha Rao', 80);
     await t.pause(500);
     await t.tap(p.locator('.mk-wnext'), 12);
     await t.pause(800);
-    await t.tap(p.locator('.mk-wiz-skipall'), 12);
-    await L.settle(p, 6);
     await t.pause(700);
     await t.tap(p.locator('.mk-make'), 14);
     await p.waitForFunction(() => !window.LEStudioMakers.form() && window.LEStudio.scene.toJSON().maker, null, { timeout: 40000 });

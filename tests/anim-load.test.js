@@ -12,7 +12,8 @@
    - the pill's spot under the canvas is the same as the old 8 px scan found;
    - the Refine brush does not read the whole mask back on each frame of a stroke, draws the layer from a smaller copy of the
      mask while the finger is down and from the whole mask once it lifts;
-   - background removal gives the worker the whole photo up to 12 MP (no page-side scaling), with the same mask;
+   - background removal and the depth and face maps give the worker the whole photo up to 12 MP (no page-side scaling),
+     with the same results;
    - LE.encode makes the same file as LE.toBlob, in a worker (Use photo and Download after Remove objects, Enhance, Upscale). */
 const fs = require('fs');
 const path = require('path');
@@ -254,6 +255,16 @@ cases['the Refine brush reads no whole mask back while a stroke paints, and the 
   await page.mouse.down();
   for (let i = 1; i <= 20; i++) { await page.mouse.move(r.x + r.w * i / 20, r.y + 10 * Math.sin(i)); await page.waitForTimeout(30); }
   const during = await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(window.__big)))));
+  /* while painting only the part under the brush is drawn again: it matches a whole redraw of the overlay */
+  const same = await page.evaluate(() => {
+    const cv = document.querySelector('.sxc-refine-ov canvas'), x = cv.getContext('2d'), a = x.getImageData(0, 0, cv.width, cv.height).data;
+    x.clearRect(0, 0, cv.width, cv.height);   /* wiped, so what follows is a whole redraw */
+    const v = LEStudio.scene.view(); LEStudio.scene.setView(v.zoom, v.panX, v.panY);   /* a view change draws all of it */
+    const b = x.getImageData(0, 0, cv.width, cv.height).data;
+    let n = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { if (a[i + 3]) lit++; if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i + 3] - b[i + 3]) > 8) n++; }
+    return { n, lit, px: a.length / 4, view: !!LEStudio.scene.setView };
+  });
+  h.assert(same.lit > 1000 && same.n <= same.px * 0.0005, 'the overlay drawn in parts is the whole overlay: ' + JSON.stringify(same));
   await page.mouse.up();
   h.assert.equal(during, 0, 'whole-mask reads while the stroke painted');
   /* the stroke drew the layer from a smaller copy of the mask; once it ends the layer is drawn from the whole mask again */
@@ -322,6 +333,30 @@ cases['LE.encode makes the same file as LE.toBlob in a worker (PNG with see-thro
   h.assert.equal(r.fell, 1, 'LE_ENCODE_ON_PAGE encodes on the page');
   const used = ['le-studio-eraser', 'le-studio-enhance', 'le-studio-upscale'].map((n) => (read('assets/js/' + n + '.js').match(/\(LE\.encode \|\| LE\.toBlob\)/g) || []).length);
   h.assert(used[0] >= 3 && used[1] >= 1 && used[2] >= 2, 'Use photo and Download of Remove objects, Enhance and Upscale encode in the worker: ' + used.join(','));
+  h.assert.noErrors(page);
+};
+
+cases['depth and face maps: the worker scales the photo (none of it on the page), the same maps as the page\'s scaling'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/labs/maps/index.html', 'desktop');
+  await page.waitForFunction(() => window.LE && LE.maps, null, { timeout: 20000 });
+  const r = await page.evaluate(async () => {
+    const im = await createImageBitmap(await (await fetch('/assets/photos/collage/people-07.jpg')).blob());
+    const src = document.createElement('canvas'); src.width = 2400; src.height = 1800; src.getContext('2d').drawImage(im, 0, 0, 2400, 1800);
+    let draws = 0; const d0 = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (s) { if (s === src) draws++; return d0.apply(this, arguments); };
+    const run = async () => { const d = await LE.maps.depth(src, { maxSide: 266 }); const f = await LE.maps.face(src, { maxSide: 640, parts: false, blendshapes: false }); return { d, f }; };
+    const a = await run(), aDraws = draws;
+    window.LE_MAPS_PAGE_SCALE = true; draws = 0;
+    const b = await run(), bDraws = draws;
+    window.LE_MAPS_PAGE_SCALE = false; CanvasRenderingContext2D.prototype.drawImage = d0;
+    let dd = 0; for (let i = 0; i < a.d.depth.length; i++) dd = Math.max(dd, Math.abs(a.d.depth[i] - b.d.depth[i]));
+    const box = (f) => f.map((x) => [x.box.x, x.box.y, x.box.w, x.box.h].map((v) => Math.round(v * 1000)).join(',')).join('|');
+    return { size: [a.d.width, a.d.height, b.d.width, b.d.height], dd, faces: [a.f.length, b.f.length], boxA: box(a.f), boxB: box(b.f), aDraws, bDraws };
+  });
+  h.assert(r.size[0] === r.size[2] && r.size[1] === r.size[3], 'same depth size: ' + JSON.stringify(r));
+  h.assert(r.aDraws === 0 && r.bDraws >= 2, 'the photo is drawn on the page only in the old way: ' + JSON.stringify(r));
+  h.assert(r.dd < 1e-4, 'the same depth map: ' + JSON.stringify(r));
+  h.assert(r.faces[0] === r.faces[1] && r.faces[0] >= 1 && r.boxA === r.boxB, 'the same faces: ' + JSON.stringify(r));
   h.assert.noErrors(page);
 };
 

@@ -635,6 +635,7 @@
         for (var ci = 1; ci < cols.length; ci++) inner.push((cols[ci - 1][1] + cols[ci][0]) / 2);
         g.xs = [g.xs[0]].concat(inner, [g.xs[1]]);
         g.virtual = inner;
+        g.unsure = cols.unsure || 0;
       }
     }
     var nR = g.ys.length - 1, nC = g.xs.length - 1;
@@ -692,7 +693,7 @@
       }
       headerRows = Math.min(headerRows, nR - 1);
     }
-    return { type: 'table', ruled: true, xs: g.xs, ys: g.ys, cells: cells, owner: owner, nR: nR, nC: nC, header: header, headerRows: headerRows, x0: g.xs[0], x1: g.xs[nC], top: g.ys[0], bottom: g.ys[nR] };
+    return { type: 'table', ruled: true, unsure: g.unsure || 0, xs: g.xs, ys: g.ys, cells: cells, owner: owner, nR: nR, nC: nC, header: header, headerRows: headerRows, x0: g.xs[0], x1: g.xs[nC], top: g.ys[0], bottom: g.ys[nR] };
   }
 
   /* lines from items (inside a cell or a column): rows, each one line */
@@ -885,14 +886,52 @@
     return ok && any && nums <= all * 0.3;
   }
 
+  /* A row of column names and the rows under it are one table, also where the names stand beside their values, or a long
+     description runs under the next name (each starts a new section in sectionsOf). Joined when the rows follow at table
+     pitch, hold values and bring no names of their own. */
+  function joinNamed(secs, D, em) {
+    if (!D || !D._internals || !D._internals.isValue) return secs;
+    var isValue = D._internals.isValue, out = [];
+    function namesAt(s) {
+      for (var i = s.bands.length - 1; i >= 0; i--) {
+        var b = s.bands[i];
+        if (!b.pseudo && b.frags.length >= 3 && b.frags.every(function (f) { return f.text.length <= 40 && !isValue(f.text) && /[^\d\W]|[^\x00-\x7F]/.test(f.text); })) return i;
+      }
+      return -1;
+    }
+    secs.forEach(function (s) {
+      var p = out[out.length - 1], at = p ? (p.named != null ? p.named : namesAt(p)) : -1;
+      if (p) p.named = at;
+      var a = p && p.bands[p.bands.length - 1], b = s.bands[0];
+      var ok = at >= 0 && !a.pseudo && s.bands.every(function (x) { return !x.pseudo; }) && b.y - a.y < em * 2.6 && namesAt(s) < 0;
+      if (ok) {
+        var names = p.bands[at].frags, left = names[0].x0 - 8;
+        /* nothing but table rows since the names */
+        ok = p.bands.slice(at + 1).every(function (x) { return x.frags.length === 1 || x.frags.some(function (f) { return isValue(f.text); }); }) &&
+          s.bands.every(function (x) {
+            if (x.frags[0].x0 < left) return false;
+            if (x.frags.length === 1) return x.frags[0].x0 > names[0].x1 && p.bands.length > at + 1;
+            return x.frags.some(function (f, i) { return i > 0 && isValue(f.text); });
+          });
+      }
+      if (!ok) { out.push(s); return; }
+      p.bands = p.bands.concat(s.bands);
+      if (s.cols.length > p.cols.length) p.cols = s.cols;
+      p.joined = true;
+    });
+    return out;
+  }
+
   /* borderless tables in a run of rows that line up in columns (the D18 finder) */
-  function alignedTables(bands, D, pageNo) {
+  function alignedTables(bands, D, pageNo, ctx) {
     if (!D || !D._internals) return { tables: [], used: [] };
     var items = [];
     bands.forEach(function (b) { if (!b.pseudo) b.frags.forEach(function (f) { f.items.forEach(function (it) { items.push(it); }); }); });
     if (!items.length) return { tables: [], used: [] };
     var rows = D._internals.toRows(items.map(function (it) { return { x0: it.x0, x1: it.x1, y: it.y, size: it.size, str: it.str, bold: it.bold, src: it }; }));
-    var blocks = D._internals.detect(rows, null);
+    var memo = ctx && (ctx.tables = ctx.tables || {});
+    if (memo) memo.page = pageNo;
+    var blocks = D._internals.detect(rows, null, memo);
     var tables = [], used = [];
     blocks.forEach(function (b) {
       var t = D._internals.tableFromBlock(b, pageNo);
@@ -914,7 +953,7 @@
       }
       var styleItem = items.filter(function (it) { return it.y >= y0 - 1 && it.y <= y1 + 1; });
       var fam = styleItem.length ? styleItem[0].fam : null;
-      tables.push({ type: 'table', ruled: false, page: pageNo, pages: [pageNo], header: t.header, rows: t.rows, bold: null, columns: t.columns, xs: xs, merges: merges,
+      tables.push({ type: 'table', ruled: false, page: pageNo, pages: [pageNo], header: t.header, unsure: t.unsure || 0, rows: t.rows, bold: null, columns: t.columns, xs: xs, merges: merges,
         x0: xs[0], x1: xs[xs.length - 1], top: y0 - size, bottom: y1 + size * 0.3, size: size, fam: fam, rowY: null, items: styleItem });
       bands.forEach(function (bd) { if (!bd.pseudo && bd.y >= y0 - 0.5 && bd.y <= y1 + 0.5) used.push(bd); });
     });
@@ -1084,6 +1123,7 @@
     bands.sort(function (a, b) { return a.top - b.top || a.y - b.y; });
     var em = median(flowItems.map(function (i) { return i.size; })) || 10;
     var secs = sectionsOf(bands, Math.max(em * 1.2, 9));
+    if (opts.tables !== false && opts.alignedTables !== false) secs = joinNamed(secs, D, em);
 
     /* content edges: the page margins in Word */
     var all = flowItems.map(function (i) { return [i.x0, i.x1, i.top, i.bottom]; })
@@ -1099,7 +1139,7 @@
     var flow = null;
     function flowBlock() { if (!flow) { flow = { kind: 'flow', bands: [], cands: [] }; model.blocks.push(flow); } return flow; }
     secs.forEach(function (s) {
-      if (opts.columns !== false && isProse(s)) { flow = null; model.blocks.push({ kind: 'cols', sec: s }); return; }
+      if (opts.columns !== false && !s.joined && isProse(s)) { flow = null; model.blocks.push({ kind: 'cols', sec: s }); return; }
       var f = flowBlock();
       f.bands = f.bands.concat(s.bands);
       if (s.cols.length >= 2 && s.bands.filter(function (b) { return !b.pseudo && b.frags.length >= 2; }).length >= 2) f.cands.push(s);
@@ -1119,7 +1159,7 @@
     model.blocks.forEach(function (bl) {
       if (bl.kind === 'flow') {
         if (opts.alignedTables !== false && opts.tables !== false) bl.cands.forEach(function (s) {
-          var res = alignedTables(s.bands, D, an.index);
+          var res = alignedTables(s.bands, D, an.index, ctx);
           res.tables.forEach(function (t) {
             var first = true;
             res.used.forEach(function (bd) { if (bd.y >= t.top && bd.y <= t.bottom + t.size) { bd.table = { t: t, first: first }; first = false; } });
@@ -2205,13 +2245,15 @@
   }
   /* a table that carries on over the next page with the same columns (its header repeated) is one table */
   function joinGrids(list) {
-    var out = [];
+    var out = [], names = LE.pdfDocs && LE.pdfDocs._internals && LE.pdfDocs._internals.sameNames;
+    function texts(r) { return (r || []).map(function (c) { return c && !c.blank ? c.text : ''; }); }
     list.forEach(function (e) {
       var prev = out[out.length - 1];
       var same = prev && e.page === prev.pages[prev.pages.length - 1] + 1 && prev.g.cols.length && prev.g.cols.length === e.g.cols.length &&
-        prev.g.cols.every(function (c, i) { return Math.abs(c.x0 - e.g.cols[i].x0) < 8 || Math.abs(c.x1 - e.g.cols[i].x1) < 8; });
+        (prev.g.cols.every(function (c, i) { return Math.abs(c.x0 - e.g.cols[i].x0) < 8 || Math.abs(c.x1 - e.g.cols[i].x1) < 8; }) ||
+          (names && names(prev.g.header && e.g.header, texts(prev.g.rows[0]), texts(e.g.rows[0]), prev.g.cols, e.g.cols)));
       if (!same) { out.push(Object.assign({}, e, { pages: [e.page] })); return; }
-      var key = function (r) { return (r || []).map(function (c) { return c && !c.blank ? c.text : ''; }).join('\u0001'); };
+      var key = function (r) { return texts(r).join('\u0001'); };
       var rows = e.g.rows, skip = 0, hr = prev.g.hrows || 0;
       if (prev.g.header && hr && rows.length > hr) {
         var rep = true;
@@ -3075,6 +3117,13 @@
   }
   var IMGQ = { balanced: [2400, 2, 0.88], high: [3200, 2.6, 0.92], max: [4200, 3.2, 0.95] };
 
+  /* the sentence about tables whose columns are a best guess, for the result and for scripts */
+  function columnsNote(pages) {
+    if (!pages || !pages.length) return '';
+    var l = pages.slice(0, 6).map(function (p) { return p + 1; });
+    return 'The columns are not certain in a table on page' + (pages.length === 1 ? ' ' : 's ') + (l.length > 1 && pages.length <= 6 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join(', ')) + (pages.length > 6 ? ' and ' + (pages.length - 6) + ' more' : '') + ': some values sit between two columns. Compare with the PDF before you use the figures.';
+  }
+
   /* convert(bytes | pdf.js document, opts) → { bytes, mime, ext, report }
      opts: { format: 'docx'|'xlsx'|'pptx'|'csv', pages, password, askPassword(reason) → Promise<string|null>,
        ocr: false (no text from scans) | true (the text a scan already carries, nothing read) |
@@ -3093,7 +3142,8 @@
        older flat options: scanPicture, pictures (pptx pictures only), sheets, typed }
      report: { pages, tables, images, headings, lists, columns, slides, textBoxes, scanned: [0-based], textOnly, fonts: [{ from, to, chars }], mode, headers, footers, fields, files, ms,
        reusedRenders (Word scan pictures taken from the reader's own render, not rendered again),
-       perPage: [{ page (0-based), picture, scan, read (text found on a scan), tables, pictures, words (read from a scan), uncertain }],
+       unsureTables: [0-based pages with a table whose columns are a best guess; the sentence about them is in warnings],
+       perPage: [{ page (0-based), picture, scan, read (text found on a scan), tables, unsureTables, pictures, words (read from a scan), uncertain }],
        ocr (with opts.ocr as an object): { langs, tier, pages: [{ page, how: 'page'|'pictures', engine, tier, words, uncertain, confidence, ms, weak, fallback? }],
          words, uncertain, weak: [page], engines, tiers, failed: [{ page, error, code }], available (false: the text reader is not loaded), fallback? } } */
   async function convert(src, opts) {
@@ -3109,7 +3159,7 @@
     var D = LE.pdfDocs || null;
     var opened = await openPdf(lib, src, opts);
     var pdf = opened.pdf;
-    var report = { format: csv ? 'csv' : fmt, pages: 0, tables: 0, images: 0, headings: 0, lists: 0, columns: 0, slides: 0, textBoxes: 0, scanned: [], textOnly: false, warnings: [], fonts: [], perPage: [] };
+    var report = { format: csv ? 'csv' : fmt, pages: 0, tables: 0, images: 0, headings: 0, lists: 0, columns: 0, slides: 0, textBoxes: 0, scanned: [], textOnly: false, warnings: [], unsureTables: [], fonts: [], perPage: [] };
     var oc = ocrSetup(opts);
     if (oc) report.ocr = ocrReport(oc);
     var meta = { title: opts.title || '' };
@@ -3170,7 +3220,9 @@
         /* what this page became, for the panel's page-by-page report: words read from a scan, and how many of them are uncertain */
         var readW = 0, unsure = 0;
         an.items.forEach(function (it) { if (it.ocr || (m.scan && it.inv)) { var n = String(it.str).split(/\s+/).filter(Boolean).length; readW += n; if (it.conf != null && it.conf < 60) unsure += n; } });
-        report.perPage.push({ page: pages[i], picture: false, scan: !!m.scan, read: !!m.ocrText, tables: m.tables.length, pictures: m.pics || 0, words: readW, uncertain: unsure });
+        var loose = m.tables.filter(function (t) { return t.unsure; }).length;
+        if (loose) report.unsureTables.push(pages[i]);
+        report.perPage.push({ page: pages[i], picture: false, scan: !!m.scan, read: !!m.ocrText, tables: m.tables.length, unsureTables: loose, pictures: m.pics || 0, words: readW, uncertain: unsure });
         var sp = O.word.scanPicture;
         if (m.scan && fmt === 'docx' && (!m.ocrText || sp === 'behind' || sp === 'page')) {
           var want = pageScale(an.w, an.h, IQ[0], IQ[1]), full = null;
@@ -3199,6 +3251,8 @@
         if (i % 2 === 1) await tick();
       }
       report.pages = pages.length;
+      var checkText = columnsNote(report.unsureTables);
+      if (checkText) report.warnings.push(checkText);
       var stepFn = async function (k, n) { progress(pages.length + k, steps, (fmt === 'pptx' ? 'Making slide ' : 'Writing page ') + (k + 1) + ' of ' + n); await tick(); };
       var bytes, mime = MIME[fmt], ext = fmt;
       if (fmt === 'docx') bytes = await buildDocx(models, meta, Object.assign({}, opts, { word: O.word, numPages: pdf.numPages, lang: lang, onStep: stepFn }), report);
@@ -3259,7 +3313,7 @@
           var g = tableGrid(t);
           var rows = g.rows.map(function (r) { return (r || []).map(function (c) { return c && !c.blank ? c.text : ''; }); });
           return { id: 'p' + (m.index + 1) + 't' + (k + 1), page: m.index, rows: rows.length, cols: rows.reduce(function (n, r) { return Math.max(n, r.length); }, 0),
-            preview: rows.slice(0, 1000), header: g.header ? Math.max(0, (g.hrows || 1) - 1) : -1, ruled: !!t.ruled,
+            preview: rows.slice(0, 1000), header: g.header ? Math.max(0, (g.hrows || 1) - 1) : -1, ruled: !!t.ruled, unsure: t.unsure || 0,
             box: { x: t.x0, y: t.top, w: t.x1 - t.x0, h: t.bottom - t.top } };
         });
         out.push({ index: pages[i], scan: !!m.scan, fields: an.fields.length, tables: tables });
@@ -3638,6 +3692,7 @@
     return same ? doc : null;
   }
   async function source(pr) {
+    if (PS.readersReady) await PS.readersReady(true);
     var doc = plainDoc();
     if (doc && doc._pdfjs) return { src: doc._pdfjs, bytes: function () { return doc.bytes(); }, encrypted: doc.encrypted };
     var enc = Object.keys(S.docs).filter(function (id) { return S.docs[id] && S.docs[id].encrypted && S.pages.some(function (r) { return r.docId === id; }); });
@@ -3658,12 +3713,14 @@
     var key = docKey();
     if (st.scanKey === key && (st.scans || st.scanBusy)) return st.scanBusy || Promise.resolve(st.scans);
     st.scanKey = key; st.scans = null;
-    var ids = {};
-    S.pages.forEach(function (r) { if (r.docId && S.docs[r.docId] && S.docs[r.docId]._pdfjs) ids[r.docId] = 1; });
-    var p = Promise.all(Object.keys(ids).map(function (id) {
-      if (!scanCache[id]) scanCache[id] = X.scannedPages(S.docs[id]._pdfjs).catch(function () { return []; });
+    var p = Promise.resolve(PS.readersReady && PS.readersReady()).then(function () {
+      var ids = {};
+      S.pages.forEach(function (r) { if (r.docId && S.docs[r.docId] && S.docs[r.docId]._pdfjs) ids[r.docId] = 1; });
+      return Promise.all(Object.keys(ids).map(function (id) {
+      if (!scanCache[id]) scanCache[id] = X.scannedPages(S.docs[id]._pdfjs).catch(function () { delete scanCache[id]; return []; });   /* asked again next time */
       return scanCache[id].then(function (list) { return [id, list]; });
-    })).then(function (rows) {
+      }));
+    }).then(function (rows) {
       var by = {};
       rows.forEach(function (r) { by[r[0]] = r[1]; });
       var out = [];
@@ -4082,6 +4139,7 @@
       card.appendChild(more);
     }
     paint();
+    if (t.unsure) card.appendChild(h('p', 'ps-note ps-warn', 'The columns are not certain: some values sit between two columns. Compare this table with the page.'));
     if (!editable) card.appendChild(h('p', 'ps-note', 'This table is too long to edit here; it is exported as it was found.'));
     return card;
   }
@@ -4119,6 +4177,7 @@
       if (r.scanned && r.scanned.length && !L.ocr) box.appendChild(h('p', 'ps-note ps-warn', esc(plural(r.scanned.length, 'page') + ' ' + (r.scanned.length === 1 ? 'is a scan' : 'are scans') + ' with no text, so ' + (r.scanned.length === 1 ? 'it was' : 'they were') + ' kept as a picture. Turn on “Read text in scanned pages” to get their words.')));
       box.appendChild(pageReport(L));
     }
+    if (!L.batch) ((L.report && L.report.warnings) || []).forEach(function (n) { box.appendChild(h('p', 'ps-note ps-warn', esc(n))); });
     L.notes.forEach(function (n) { box.appendChild(h('p', 'ps-note', esc(n))); });
     if (!L.batch && L.job !== 'excel') box.appendChild(h('p', 'ps-note', 'Rebuilt from the PDF, so check it: fonts that are not on this computer are swapped for similar ones, and unusual layouts can come out differently.'));
     var row = h('div', 'pto-result-acts');
@@ -4131,7 +4190,7 @@
     var r = L.report, per = r.perPage || [], ocrBy = {};
     ((r.ocr && r.ocr.pages) || []).forEach(function (p) { ocrBy[p.page] = p; });
     var det = h('details', 'pto-report', null, { 'data-le-help': 'pdf.tooffice.report' });
-    var flagged = per.filter(function (p) { var o = ocrBy[p.page]; return p.scan && (!p.read || p.uncertain > 0 || (o && o.uncertain > 0)); });
+    var flagged = per.filter(function (p) { var o = ocrBy[p.page]; return p.unsureTables || p.scan && (!p.read || p.uncertain > 0 || (o && o.uncertain > 0)); });
     det.appendChild(h('summary', null, '<span>Page by page</span>' + (flagged.length ? '<span class="pto-flag">' + esc('Check ' + plural(flagged.length, 'page')) + '</span>' : '')));
     if (r.fonts && r.fonts.length) {
       var f = r.fonts.slice(0, 4).map(function (x) { return x.from + ' → ' + x.to; }).join(', ') + (r.fonts.length > 4 ? ' and ' + (r.fonts.length - 4) + ' more' : '');
@@ -4146,10 +4205,10 @@
       var words = o.words != null ? o.words : p.words, unsure = o.uncertain != null ? o.uncertain : p.uncertain;
       if (p.scan && p.read && words) bits.push(plural(words, 'word') + (o.confidence != null ? ', ' + Math.round(o.confidence) + '% sure' : ''));
       if (unsure) bits.push(plural(unsure, 'uncertain word'));
-      if (p.tables) bits.push(plural(p.tables, 'table'));
+      if (p.tables) bits.push(plural(p.tables, 'table') + (p.unsureTables ? ', columns not certain' : ''));
       if (p.pictures && !p.picture) bits.push(plural(p.pictures, 'picture'));
       if (!bits.length) bits.push(L.job === 'excel' ? 'no tables' : 'text');
-      var li = h('li', p.scan && (!p.read || unsure) ? 'is-check' : null);
+      var li = h('li', p.scan && (!p.read || unsure) || p.unsureTables ? 'is-check' : null);
       var at = L.pages && L.pages.indexOf(p.page) >= 0 ? p.page : (L.pages && L.pages[per.indexOf(p)] != null ? L.pages[per.indexOf(p)] : p.page);
       li.appendChild(btn('pto-goto', 'Page ' + (p.page + 1), function () { if (PS.goTo) PS.goTo(at); if (PS.isPhone && PS.isPhone() && PS.setSheet) PS.setSheet('peek'); }, { 'data-act': 'pto-goto', 'data-page': String(at), 'aria-label': 'Go to page ' + (p.page + 1) }));
       li.appendChild(h('span', 'pto-page-bits', esc(bits.join(' · '))));

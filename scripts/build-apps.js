@@ -36,7 +36,7 @@ const CATS = [
 
 /* A page or link that belongs somewhere the rules below would not put it. */
 const PLACE = {
-  'svg-shape-generator/': 'design', 'svg-shape-generator/studio/': 'design', 'mockup-generator/': 'design', 'mockup-generator/studio/': 'design', 'gradient-maker/studio/': 'design', 'chart-maker/': 'design', 'qr-code-maker/': 'design',
+  'svg-shape-generator/': 'design', 'svg-shape-generator/studio/': 'design', 'mockup-generator/': 'design', 'mockup-generator/studio/': 'design', 'gradient-maker/studio/': 'design', 'pattern-maker/': 'design', 'pattern-maker/studio/': 'design', 'chart-maker/': 'design', 'qr-code-maker/': 'design',
   'qr-code-generator/': 'design', 'favicon-generator/': 'design', 'color-picker/': 'design', 'fonts/': 'design', 'font-library/': 'design',
   'brand-kit/': 'design', 'brand-file/': 'agents', 'design-templates/': 'design', 'template-links/': 'design', 'embed-a-design/': 'design', 'embed/': 'design',
   'background-remover/': 'photo-tools', 'object-remover/': 'photo-tools', 'photo-enhancer/': 'photo-tools', 'upscale-image/': 'photo-tools', 'photo-to-sketch/': 'photo-tools', 'photo-to-painting/': 'photo-tools', 'photo-to-cartoon/': 'photo-tools', 'photo-backgrounds/': 'photo-tools', 'add-text-to-photo/': 'design',
@@ -61,12 +61,15 @@ const GRADIENT_PIC = 'assets/photos/help/background-generators/gradient-backgrou
    a search that mentions gradients offers the Gradient maker first. */
 const PINS = [
   { id: 'gradient', name: 'Open Gradient maker', href: GRADIENT, desc: 'Make a linear, radial or mesh gradient for a background or wallpaper',
-    words: ['gradient', 'ombre', 'colour fade', 'color fade', 'colour gradient', 'color gradient', 'mesh gradient', 'linear gradient', 'radial gradient', 'grainy gradient', 'gradient background', 'gradient wallpaper', 'gradient maker', 'gradient generator'] }
+    words: ['gradient', 'ombre', 'colour fade', 'color fade', 'colour gradient', 'color gradient', 'mesh gradient', 'linear gradient', 'radial gradient', 'grainy gradient', 'gradient background', 'gradient wallpaper', 'gradient maker', 'gradient generator'] },
+  { id: 'pattern', name: 'Open Pattern maker', href: 'pattern-maker/', desc: 'Make seamless stripes, polka dots, tiles or icon patterns',
+    words: ['pattern', 'seamless pattern', 'repeating pattern', 'repeat pattern', 'pattern maker', 'pattern generator', 'stripes', 'striped', 'polka', 'polka dot', 'polkadot', 'gingham', 'tartan', 'plaid', 'houndstooth', 'chevron', 'argyle', 'zigzag', 'checkerboard', 'honeycomb', 'terrazzo', 'scallop', 'bauhaus', 'leopard print', 'animal print', 'wrapping paper'] }
 ];
 /* What people type for a job whose page they cannot name: these pages come first, in this order. Photo, picture, pic and
    image count as the same word. not: words that mean something else is wanted. */
 const FIND_PRIVATE = ['find-sensitive-data/', 'redact-pdf/', 'studio/?tool=redact'];
 const LEADS = [
+  { words: ['leopard print', 'animal print', 'zebra print'], not: ['pdf'], to: ['pattern-maker/studio/?pattern=leopard-spots', 'pattern-maker/'] },
   { words: ['aadhaar', 'aadhar', 'adhaar', 'adhar', 'aadhaar number', 'pan number', 'pan card number', 'hide number', 'account number', 'card number', 'social security number', 'bank statement', 'hide phone number', 'remove phone number', 'hide address', 'hide name', 'personal details', 'private details', 'sensitive data', 'black out number', 'blackout number'], not: ['page', 'excel', 'photo', 'add', 'qr'], to: FIND_PRIVATE },
   { words: ['blackout', 'black out', 'censor', 'hide text', 'hide word', 'hide information', 'hide part', 'cover text', 'redact'], not: ['photo', 'face', 'white'], to: ['redact-pdf/', 'find-sensitive-data/', 'studio/?tool=redact'] },
   { words: ['sketch', 'drawing', 'pencil', 'charcoal', 'line art', 'colouring page', 'coloring page', 'colouring book', 'coloring book', 'photo outline', 'blueprint'], not: ['pdf', 'sign', 'signature', 'vector', 'svg', 'logo', 'draw shape', 'pen tool'], to: ['photo-to-sketch/', 'studio/?tool=sketch'] },
@@ -74,7 +77,92 @@ const LEADS = [
   { words: ['cartoon', 'comic', 'anime', 'avatar', 'caricature', 'pop art', 'pixel art', 'low poly', 'linocut', 'toon'], not: ['pdf'], to: ['photo-to-cartoon/', 'studio/?tool=cartoon'] },
   { words: ['4k', '8k', 'bigger photo', 'photo bigger', 'photo larger', 'larger photo', 'enlarge photo', 'photo hd', 'hd photo', 'photo higher resolution', 'increase photo resolution', 'increase resolution', 'higher resolution', 'low resolution'], not: ['pdf', 'file', 'kb', 'mb'], to: ['upscale-image/', 'image-resizer/', 'photo-enhancer/'] },
   { words: ['fit instagram', 'instagram size', 'instagram crop', 'resize instagram', 'photo instagram', 'fit story', 'instagram fit', 'fit facebook', 'fit whatsapp', 'whatsapp dp', 'fit youtube'], not: ['template'], to: ['social-media-sizes/', 'image-resizer/', 'export-every-size/'] },
-  { words: ['text photo', 'write photo', 'word photo', 'writing photo', 'name photo', 'type photo', 'caption photo', 'quote photo', 'text onto photo'], not: ['copy', 'extract', 'read', 'remove', 'hide', 'blur', 'behind', 'erase', 'scan', 'pdf', 'translate', 'alt', 'raw'], to: ['add-text-to-photo/'] }
+  { words: ['text photo', 'write photo', 'word photo', 'writing photo', 'name photo', 'type photo', 'caption photo', 'quote photo', 'text onto photo'], not: ['black', 'white', 'copy', 'extract', 'read', 'remove', 'hide', 'blur', 'behind', 'erase', 'scan', 'pdf', 'translate', 'alt', 'raw'], to: ['add-text-to-photo/'] }
+];
+LEADS.push(
+  { words: ['photo to text', 'text from photo', 'copy text photo', 'read text photo', 'extract text', 'text out photo'], not: ['add', 'write', 'base64', 'pdf'], to: ['searchable-pdf/'] },
+  { words: ['remove password', 'password remover', 'remove pdf password', 'unlock pdf', 'pdf unlocker', 'unlock', 'forgot password', 'take off password', 'password off', 'decrypt'], to: ['password-protect-pdf/'] },
+  { words: ['marksheet', 'mark sheet', 'marks card', 'progress report', 'exam result'], to: ['report-card-maker/'] },
+  { words: ['rate card', 'rate list', 'price card'], to: ['menu-maker/', 'catalogue-maker/'] },
+  { words: ['increase photo size', 'increase photo resolution', 'make photo bigger', 'photo size increase', 'photo size bigger'], not: ['kb', 'mb'], to: ['upscale-image/', 'image-resizer/'] },
+  { words: ['photo and signature', 'photo signature', 'signature photo', 'form photo', 'exam photo', 'application photo'], not: ['pdf'], to: ['resize-signature/', 'passport-size-photo-maker/', 'compress-image-to-50kb/'] },
+  { words: ['gst calculator', 'tax calculator', 'calculate gst', 'vat calculator'], to: ['invoice-maker/', 'gst-bill-format/'] },
+  { words: ['whatsapp sticker', 'sticker whatsapp', 'telegram sticker'], to: ['background-remover/', 'studio/?make=stickers'] },
+  { words: ['change sky', 'replace sky', 'sky replacement', 'new sky', 'swap sky'], to: ['compositing/', 'studio/?mode=expert&tab=mask'] },
+  { words: ['background many photo', 'background all photo', 'background bulk', 'bulk background', 'batch background', 'background multiple photo'], to: ['gallery/', 'background-remover/'] },
+  { words: ['excel sheet', 'spreadsheet'], not: ['pdf', 'sticker', 'text'], to: ['pdf-tables-to-excel/', 'pdf-to-excel/', 'chart-maker/'] },
+  { words: ['favicon', 'website icon', 'site icon'], to: ['favicon-generator/'] },
+  { words: ['black white', 'grayscale photo'], not: ['pdf'], to: ['image-filters/', 'studio/?mode=expert&add=bw-mix'] },
+  { words: ['chatgpt', 'chat gpt', 'claude', 'gemini', 'copilot', 'ai assistant', 'ai agent'], to: ['ai-agents/', 'agent-mode/'] },
+  { words: ['photo collage', 'photo grid'], to: ['collage-maker/'] }
+);
+/* Everyday names from India, Britain and America for things the app calls something else (tests/search-words.test.js holds
+   the table). only: the whole query, small words aside ("how to print" is just "print"). */
+LEADS.push(
+  { words: ['bio data', 'biodata', 'marriage profile'], to: ['resume-maker/', 'resume-builder/'] },
+  { words: ['marriage card', 'marriage invitation', 'marriage invite', 'wedding card', 'wedding invite', 'shaadi card', 'shadi card', 'lagna patrika', 'nikah card', 'nikah invitation'], not: ['anniversary', 'thank', 'wish'], to: ['wedding-invitation-maker/', 'studio/?make=weddingsuite', 'invitation-maker/'] },
+  { words: ['engagement card', 'engagement invitation', 'baby shower', 'housewarming', 'griha pravesh', 'naming ceremony', 'mundan'], to: ['invitation-maker/', 'studio/?make=qrinvite'] },
+  { words: ['calendar'], to: ['calendar-maker/', 'planner-maker/'] },
+  { words: ['count letter', 'letter count', 'count character', 'count word', 'word count'], to: ['word-counter/'] },
+  { words: ['pay stub', 'wage slip', 'pay slip', 'salary slip'], to: ['payslip-maker/', 'salary-slip-format/'] },
+  { words: ['identity card', 'student id', 'student card', 'staff card', 'visitor pass'], to: ['id-badge-maker/'] },
+  { words: ['cash memo', 'cash bill', 'bill book', 'bill format', 'kaccha bill'], not: ['gst', 'rent'], to: ['invoice-maker/', 'gst-bill-format/'] },
+  { words: ['letter pad', 'company letter', 'headed paper'], to: ['letterhead-maker/'] },
+  { words: ['garage sale', 'yard sale', 'car boot', 'jumble sale', 'lost dog', 'lost cat', 'missing poster', 'missing cat', 'missing dog', 'sale sign'], to: ['flyer-maker/'] },
+  { words: ['stamp card', 'punch card', 'reward card', 'coffee card'], to: ['loyalty-card-maker/'] },
+  { words: ['price tag', 'address label', 'name label', 'jar label'], to: ['studio/?make=labels', 'studio/?make=stickers'] },
+  { words: ['gift coupon', 'gift certificate', 'gift voucher'], to: ['gift-voucher-maker/'] },
+  { words: ['e signature', 'e sign', 'electronic signature', 'digital signature'], to: ['pdf-editor/', 'resize-signature/'] },
+  { words: ['white background'], not: ['pdf', 'png'], to: ['background-remover/', 'photo-backgrounds/'] },
+  { words: ['background color', 'photo background color'], not: ['pdf', 'gradient', 'design', 'page'], to: ['photo-backgrounds/', 'background-remover/'] },
+  { words: ['kb kam', 'photo kam', 'size kam'], not: ['pdf'], to: ['image-compressor/', 'image-resizer/'] },
+  { words: ['photo frame', 'frame photo', 'photo border'], to: ['studio/?tool=frame', 'help/frames-and-borders/'] },
+  { words: ['pound', 'kilogram', 'inch', 'feet', 'fahrenheit'], not: ['photo', 'pdf', 'print', 'passport'], to: ['unit-converter/'] },
+  { words: ['print home', 'print design', 'print work', 'print poster', 'print card'], only: ['print', 'printing', 'printer', 'print page'], to: ['help/download-a-design/', 'help/send-to-print-shop/', 'printables/'] },
+  { words: ['print photo', 'photo print'], not: ['passport', 'book'], to: ['studio/', 'help/send-to-print-shop/'] },
+  { words: ['logo invoice', 'logo bill', 'logo letterhead'], to: ['help/brand-kit/', 'invoice-maker/', 'brand-kit/'] },
+  { words: ['my work', 'my design', 'saved work', 'saved design', 'lost work'], not: ['print', 'back', 'logo'], to: ['help/your-designs/'] }
+);
+/* Answers that are not an app page: a place in the app, or one job inside a studio. They come first and are found only by
+   their own words: words anywhere in the query, only: the whole query. act: what assets/js/app.js does in place (language,
+   storage); the address does the same from any other page. */
+const DIRECT = [
+  { name: 'Your designs', label: 'Go to', href: 'studio/?tool=your-designs', desc: 'Everything you saved on this device',
+    words: ['where are my design', 'where is my design', 'find my design', 'see my design', 'open my design', 'my saved', 'saved design', 'saved work', 'saved project', 'recent design', 'lost design', 'lost my design', 'old design', 'my project', 'where are my file', 'where is my work', 'find my work'], only: ['my design', 'my work', 'my file', 'my creations', 'your designs', 'your design', 'recent'] },
+  { name: 'Change language', label: 'Settings', href: 'themes/#language', act: 'language', desc: 'Pick the language of the menus and buttons',
+    words: ['change language', 'change the language', 'language setting', 'app language', 'switch language', 'other language', 'different language', 'in hindi', 'in tamil', 'in bengali', 'in spanish', 'in french', 'in arabic', 'hindi language'], only: ['language', 'languages', 'hindi', 'tamil', 'telugu', 'marathi', 'bengali', 'urdu', 'arabic', 'spanish', 'french', 'german'] },
+  { name: 'Back up or restore your work', label: 'Storage', href: 'storage-manager/?storage=1', act: 'storage', desc: 'Save every design in one file, or bring one back',
+    words: ['restore backup', 'restore my', 'restore design', 'restore a backup', 'back up my', 'back up design', 'back up all', 'back up everything', 'backup', 'import backup', 'export all design', 'move to new phone', 'move to another device', 'transfer design'], only: ['back up', 'restore'], not: ['photo', 'picture', 'image'] },
+  { name: 'Free up space', label: 'Storage', href: 'storage-manager/?storage=1', act: 'storage', desc: 'See what JustEdit keeps on this device and clear what you do not need',
+    words: ['free up space', 'free space', 'clear storage', 'clear cache', 'storage full', 'delete my data', 'clear data', 'clear my data', 'delete all data', 'out of space'], only: ['storage', 'space', 'cache'] },
+  { name: 'Report a problem', label: 'Help', href: 'https://github.com/withevergrow/justedit/discussions', desc: 'Tell us on our public GitHub page. Posting needs a free GitHub account.',
+    words: ['report a bug', 'report bug', 'report a problem', 'report problem', 'report an issue', 'report issue', 'something is wrong', 'not working', 'send feedback', 'give feedback', 'suggest a feature', 'feature request', 'contact us', 'contact you', 'contact support', 'customer care', 'customer support', 'share an idea'], only: ['bug', 'bugs', 'contact', 'feedback', 'support', 'complaint'] },
+  { name: 'Help and guides', label: 'Help', href: 'help/', desc: 'Short guides with pictures for every tool', words: ['help centre', 'help center', 'how to use', 'user guide', 'user manual'], only: ['help', 'guide', 'tutorial', 'help me', 'faq'] },
+  { name: 'Business letter', label: 'PDF Studio', href: 'pdf-studio/?panel=documents&kind=letter', desc: 'Write a letter on your letterhead and save it as a PDF',
+    words: ['cover letter', 'offer letter', 'experience letter', 'write a letter', 'write letter', 'business letter', 'official letter', 'formal letter', 'resignation letter', 'appointment letter', 'relieving letter', 'joining letter', 'letter format', 'letter writing', 'make a letter', 'application letter', 'leave letter'], only: ['letter'] },
+  { name: 'Flatten a PDF', label: 'PDF Studio', href: 'pdf-studio/?panel=convert', desc: 'Open it, go to Convert and turn on Flatten annotations and forms',
+    words: ['flatten pdf', 'pdf flatten', 'flatten a pdf', 'flatten form', 'flatten my pdf', 'flatten annotation'] },
+  { name: 'Trace a picture into a vector', label: 'Design Studio', href: 'studio/?tool=trace', desc: 'Turn a logo or drawing into shapes you can recolour, and save it as SVG',
+    words: ['png to svg', 'jpg to svg', 'jpeg to svg', 'image to svg', 'photo to svg', 'picture to svg', 'logo to svg', 'image to vector', 'png to vector', 'jpg to vector', 'photo to vector', 'vectorize', 'vectorise', 'trace image', 'trace a photo', 'trace photo', 'image trace'] },
+  { name: 'Make a GIF or video', label: 'Guide', href: 'help/animate-a-design/', desc: 'Animate a design, then save it as a GIF or a video',
+    words: ['gif maker', 'make a gif', 'make gif', 'create gif', 'animated gif', 'photo to gif', 'image to gif', 'jpg to gif', 'png to gif', 'images to gif', 'photos to video', 'photo to video', 'image to video', 'slideshow video'], only: ['gif', 'animation', 'animate'] }
+];
+/* Jobs JustEdit does not do: one honest line and the nearest help. Take a row out when the feature lands. */
+const NOT_YET = [
+  { id: 'psd', words: ['psd', 'photoshop file', 'ai file', 'illustrator file', 'indesign', 'figma file', 'coreldraw', 'cdr file'], say: 'We cannot open Photoshop, Illustrator or CorelDRAW files yet. Save yours as PNG and open that.', name: 'Open a photo', href: 'studio/?tool=photos' },
+  { id: 'translate', words: ['translate', 'translator', 'translation'], say: 'We cannot translate files yet. You can turn a PDF into plain text and paste that into a translator you trust.', name: 'Turn a PDF into text', href: 'convert-pdf/?to=text' },
+  { id: 'voice', words: ['voice', 'voiceover', 'text to speech', 'speech to text', 'audio', 'mp3', 'read aloud'], say: 'We do not work with sound or voice.', name: 'See every tool', href: 'tools/' },
+  { id: 'whiteboard', words: ['whiteboard', 'white board', 'mind map', 'mindmap', 'flowchart', 'flow chart', 'sticky note'], say: 'We do not have a shared whiteboard yet. You can draw and place shapes on a blank page.', name: 'Draw on a blank page', href: 'studio/?new=1920x1080' },
+  { id: 'video', words: ['video editor', 'edit video', 'edit a video', 'trim video', 'cut video', 'merge video', 'compress video', 'mp4', 'movie maker', 'video to gif', 'video compressor', 'screen recorder'], say: 'We cannot edit videos yet. You can animate a design and save it as a video.', name: 'Animate a design', href: 'help/animate-a-design/' },
+  { id: 'expand', words: ['uncrop', 'un crop', 'expand photo', 'expand image', 'expand picture', 'extend photo', 'extend image', 'extend background', 'expand background', 'outpaint', 'generative fill', 'generative expand', 'magic expand'], say: 'We cannot invent more picture around a photo yet. You can fit the whole photo on a larger page.', name: 'Fit a photo to a size', href: 'image-resizer/' },
+  { id: 'makepic', words: ['ai image generator', 'ai image', 'ai picture', 'generate image', 'generate a picture', 'generate picture', 'image generator', 'text to image', 'ai art', 'ai photo generator', 'ai logo'], say: 'We do not make pictures from words. You can pick a free photo or start from a design.', name: 'Find free photos', href: 'studio/?tool=free-photos' },
+  { id: 'croppdf', words: ['crop pdf', 'crop a pdf', 'pdf crop', 'crop my pdf', 'crop pdf page', 'trim pdf', 'pdf margin'], say: 'We cannot trim PDF pages yet. Turn the page into a picture, then crop that.', name: 'Turn a PDF into pictures', href: 'pdf-to-jpg/' },
+  { id: 'repairpdf', words: ['repair pdf', 'fix pdf', 'corrupt pdf', 'corrupted pdf', 'damaged pdf', 'pdf repair', 'broken pdf', 'recover pdf'], say: 'We do not have a repair tool. Small faults often go away when the file is opened and saved again.', name: 'Open it in PDF Studio', href: 'pdf-studio/' },
+  { id: 'phototoword', words: ['jpg to word', 'jpeg to word', 'png to word', 'photo to word', 'image to word', 'picture to word', 'jpg to excel', 'image to excel', 'photo to excel', 'picture to excel', 'png to excel'], say: 'We cannot turn a photo straight into Word or Excel yet. You can read the words in it and copy them.', name: 'Read the words in a photo', href: 'searchable-pdf/' },
+  { id: 'barcode', words: ['barcode', 'bar code', 'ean code', 'upc code'], say: 'We make QR codes, not striped shop barcodes.', name: 'Make a QR code', href: 'qr-code-maker/' },
+  { id: 'emailsig', words: ['email signature', 'mail signature', 'signature for email', 'gmail signature'], say: 'We do not have an email signature maker yet. A small name banner saved as PNG works in most mail apps.', name: 'Make a 600 by 200 banner', href: 'studio/?new=600x200' },
+  { id: 'free', words: ['is it free', 'is this free', 'paid plan', 'paid version', 'subscription', 'how much does it cost'], only: ['pricing', 'premium', 'cost', 'free', 'pro plan', 'price'], say: 'JustEdit is free. There is no paid plan and no account.', name: 'See every tool', href: 'tools/' },
+  { id: 'sendfile', words: ['fax', 'cloud storage', 'share folder', 'google drive', 'dropbox'], say: 'We do not store or send your files. They stay on your device.', name: 'How privacy works here', href: 'privacy-proof/' }
 ];
 const FORMAT = 'jpg|jpeg|png|webp|avif|heic|pdf|word|excel|ppt|powerpoint|csv|text|image|images|html';
 const CONVERT_RE = new RegExp('^(' + FORMAT + ')-to-(' + FORMAT + ')/$');
@@ -242,7 +330,22 @@ function build() {
     const parent = have.has(m[1] + '/') ? m[1] + '/' : FOLD_PARENT[m[1] + '/'];
     if (parent && have.has(parent)) fold[h] = parent;
   }
-  return { $comment: 'Generated by scripts/build-apps.js. Do not edit by hand.', v: 1, solo, cats: cats.filter((c) => c.items.length), hubs, guides, fold, words: WORDS, features: expertFeatures(), pins: PINS, leads: LEADS };
+  return { $comment: 'Generated by scripts/build-apps.js. Do not edit by hand.', v: 1, solo, cats: cats.filter((c) => c.items.length), hubs, guides, fold, words: WORDS, features: expertFeatures(), patterns: patternRows(), pins: PINS, leads: LEADS, direct: DIRECT, notyet: NOT_YET };
+}
+
+/* ---------- Pattern types: "gingham", "polka dots", "leopard" open that pattern in the Pattern studio ----------
+   The names and search words are the studio's own (assets/js/le-pattern-tiles.js and the icon patterns of
+   assets/data/pattern-sets.json), so a pattern added there is found without a change here. Each row:
+   [name, 'pattern-maker/studio/?pattern=<id>', one line, search words, picture, 'Patterns']. */
+function patternRows() {
+  const T = require('../assets/js/le-pattern-tiles.js'), P = JSON.parse(read('assets/data/pattern-sets.json'));
+  const pic = (dir, id) => { const f = 'assets/img/previews/' + dir + '/' + id + '.webp'; return fs.existsSync(path.join(ROOT, f)) ? f : ''; };
+  const SAY = { polka: 'Polka dot', checker: 'Checkerboard', hex: 'Honeycomb' };   /* the name people search by, where the studio's is shorter */
+  const row = (id, name, line, words, p) => [(SAY[id] || name) + ' pattern', 'pattern-maker/studio/?pattern=' + id, line, clean(words + ' seamless repeat').toLowerCase(), p, 'Patterns'];
+  const set = new Map(P.sets.map((s) => [s.id, s]));
+  return T.geo.map((g) => row(g.id, g.name, 'A geometric pattern in any two colours', g.words, pic('patterntiles', g.id)))
+    .concat(T.shapes.map((s) => row(s.id, s.name, 'A tile pattern you can recolour and rearrange', s.words + ' ' + T.familyOf(s.family).words, pic('patterntiles', s.id))))
+    .concat(P.gallery.map((g) => row(g.id, g.name, 'Made from icons you can swap: ' + set.get(g.set).name.toLowerCase(), 'icon icons ' + set.get(g.set).terms.join(' '), pic('patterns', g.id))));
 }
 
 /* A guide's first picture: its video poster, else the first step or section picture (as the help centre's cards). */
@@ -374,7 +477,7 @@ const WORDS = [
   ['certificate', 'award', 'diploma', 'certificate of completion', 'achievement'],
   ['business card', 'visiting card', 'contact card', 'name card'],
   ['logo', 'brand', 'branding', 'brand kit', 'shapes', 'icon', 'emblem', 'monogram', 'favicon', 'logo maker'],
-  ['shapes', 'svg', 'shape maker', 'shape generator', 'vector', 'blob', 'pattern', 'geometric', 'squircle', 'spiral', 'bauhaus'],
+  ['shapes', 'svg', 'shape maker', 'shape generator', 'vector', 'blob', 'geometric', 'squircle', 'spiral', 'bauhaus'],
   ['chart', 'graph', 'bar chart', 'pie chart', 'infographic', 'diagram', 'plot', 'data visualisation'],
   ['qr', 'qr code', 'barcode', 'scan code', 'qrcode'],
   ['invoice', 'bill', 'receipt', 'gst', 'tax invoice', 'billing', 'quotation', 'estimate'],
@@ -397,7 +500,7 @@ const WORDS = [
   ['ticket', 'event ticket', 'pass', 'entry pass', 'raffle'],
   ['voucher', 'gift card', 'coupon', 'gift certificate'],
   ['badge', 'id card', 'id badge', 'lanyard', 'name tag', 'employee card'],
-  ['letterhead', 'letter head', 'company letter', 'stationery'],
+  ['letterhead', 'letter head', 'letter pad', 'letterpad', 'company letter', 'stationery'],
   ['calendar', 'planner', 'schedule', 'timetable'],
   ['label', 'labels', 'tag', 'tags', 'sticker', 'stickers', 'gift tag'],
   ['photo booth', 'photobooth', 'photo strip'],
@@ -413,7 +516,7 @@ const WORDS = [
   /* Backgrounds, gradients, patterns and shapes: every word for a backdrop reaches the makers that draw one. */
   ['background', 'backdrop', 'wallpaper', 'bg', 'background design', 'background image', 'page background', 'cover background', 'banner background', 'phone wallpaper', 'desktop wallpaper'],
   ['gradient', 'ombre', 'colour fade', 'color fade', 'fade', 'colour blend', 'color blend', 'colour gradient', 'mesh gradient', 'linear gradient', 'radial gradient', 'grainy gradient', 'aurora', 'gradient background'],
-  ['pattern', 'texture', 'seamless pattern', 'repeat pattern', 'repeating pattern', 'tile pattern', 'motif', 'wrapping paper', 'paper texture', 'fabric texture'],
+  ['pattern', 'texture', 'seamless pattern', 'repeat pattern', 'repeating pattern', 'tile pattern', 'pattern maker', 'pattern generator', 'motif', 'wrapping paper', 'paper texture', 'fabric texture'],
   ['abstract', 'blob', 'blobs', 'wave', 'waves', 'squiggle', 'organic shape', 'geometric shape', 'abstract shape', 'abstract art'],
   /* Expert mode: the words photographers use, and the plain words for the same job. */
   ['curves', 'tone curve', 's curve'],
@@ -438,7 +541,7 @@ WORDS.prefer = {
   'logo': ['brand-kit/', 'svg-shape-generator/'], 'remove background': ['background-remover/'], 'compress': ['image-compressor/', 'compress-pdf/'],
   'merge': ['merge-pdf/'], 'split': ['split-pdf/'], 'resume': ['resume-maker/', 'resume-builder/'], 'passport photo': ['passport-size-photo-maker/'],
   'redact': ['studio/?tool=redact', 'redact-pdf/'], 'greeting card': ['greeting-card-maker/'], 'edit pdf': ['pdf-editor/', 'pdf-studio/'], 'sign': ['pdf-editor/'],
-  'edit photo': ['photo-editor/', 'studio/'], 'flyer': ['flyer-maker/'], 'collage': ['collage-maker/'], 'shapes': ['svg-shape-generator/'], 'mockup': ['mockup-generator/', 'mockup-generator/studio/'], 'chart': ['chart-maker/'],
+  'edit photo': ['photo-editor/', 'studio/'], 'flyer': ['flyer-maker/'], 'collage': ['collage-maker/'], 'shapes': ['svg-shape-generator/', 'svg-shape-generator/studio/'], 'mockup': ['mockup-generator/', 'mockup-generator/studio/'], 'chart': ['chart-maker/'],
   'qr': ['qr-code-maker/', 'qr-code-generator/'], 'resize': ['image-resizer/'], 'crop': ['image-cropper/'], 'rotate': ['rotate-flip-image/', 'rotate-pdf/'],
   'watermark': ['watermark-image/', 'watermark-pdf/'], 'invoice': ['invoice-maker/'], 'certificate': ['certificate-maker/'], 'business card': ['business-card-maker/'],
   'invitation': ['invitation-maker/'], 'upscale': ['upscale-image/'], 'sketch': ['photo-to-sketch/'], 'painting': ['photo-to-painting/'], 'cartoon': ['photo-to-cartoon/'], 'enhance photo': ['photo-enhancer/'], 'object remover': ['object-remover/'], 'photo privacy': ['photo-privacy/'], 'metadata': ['photo-privacy/', 'studio/?tool=metadata'],
@@ -450,13 +553,14 @@ WORDS.prefer = {
   'badge': ['id-badge-maker/'], 'ticket': ['ticket-maker/'], 'voucher': ['gift-voucher-maker/'], 'letterhead': ['letterhead-maker/'], 'organize': ['organize-pdf/'],
   'page numbers': ['add-page-numbers/'], 'compare': ['compare-pdfs/', 'text-diff/'], 'units': ['unit-converter/'], 'json': ['json-formatter/'],
   'background': [GRADIENT, 'svg-shape-generator/studio/', 'photo-backgrounds/', 'background-remover/', 'studio/?tool=background'],
-  'gradient': [GRADIENT].concat(fs.existsSync(path.join(ROOT, 'gradient-maker', 'studio', 'index.html')) ? ['gradient-maker/studio/'] : []), 'pattern': ['svg-shape-generator/studio/', 'svg-shape-generator/'], 'abstract': ['svg-shape-generator/studio/', 'svg-shape-generator/'],
+  'gradient': [GRADIENT].concat(fs.existsSync(path.join(ROOT, 'gradient-maker', 'studio', 'index.html')) ? ['gradient-maker/studio/'] : []), 'pattern': ['pattern-maker/', 'pattern-maker/studio/', 'svg-shape-generator/studio/'], 'abstract': ['svg-shape-generator/studio/', 'svg-shape-generator/'],
   'curves': ['studio/?mode=expert&add=curves'], 'levels': ['studio/?mode=expert&add=levels'], 'white balance': ['studio/?mode=expert&add=white-balance'],
   'mask': ['studio/?mode=expert&tab=mask'], 'scopes': ['studio/?mode=expert&tab=scopes'], 'heal': ['studio/?mode=expert&tool=heal'],
   'dodge and burn': ['studio/?mode=expert&tool=dodge'], 'noise reduction': ['studio/?mode=expert&add=noise-reduction'], 'vignette': ['studio/?mode=expert&add=vignette'],
   'lut': ['colour-grading/', 'studio/?mode=expert&add=lut'], 'hdr': ['hdr-merge/'], 'relight': ['relight/'], 'sharpen': ['studio/?mode=expert&add=sharpen'], 'expert': ['studio/?mode=expert']
 };
-WORDS.same = { jpeg: 'jpg', colour: 'color', grey: 'gray', organise: 'organize', optimise: 'optimize', favourite: 'favorite', licence: 'license', licences: 'licenses', centre: 'center', photograph: 'photo', photos: 'photo', pics: 'pic', pdfs: 'pdf',
+/* The second line holds everyday misspellings too far from the word, or too short, for the typo match. */
+WORDS.same = { calender: 'calendar', calandar: 'calendar', calander: 'calendar', vising: 'visit', visting: 'visit', visitng: 'visit', bday: 'birthday', xmas: 'christmas', foto: 'photo', fotos: 'photo', pamflet: 'pamphlet', phamplet: 'pamphlet', paystub: 'payslip', paystubs: 'payslip', reciept: 'receipt', recipt: 'receipt', certifcate: 'certificate', shaadi: 'shadi', jpeg: 'jpg', colour: 'color', grey: 'gray', organise: 'organize', optimise: 'optimize', favourite: 'favorite', licence: 'license', licences: 'licenses', centre: 'center', photograph: 'photo', photos: 'photo', pics: 'pic', pdfs: 'pdf',
   compressor: 'compress', compression: 'compress', converter: 'convert', conversion: 'convert', resizer: 'resize', cropper: 'crop', remover: 'remove', rotator: 'rotate', merger: 'merge', splitter: 'split', joiner: 'join', organiser: 'organize', organizer: 'organize' };
 
 function write() {

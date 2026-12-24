@@ -52,6 +52,8 @@
       var have = /^develop\./.test(p.add) && X.doc.firstOfType ? X.doc.firstOfType(l.id, p.add) : null;
       var d = X.def(p.add), fxId = have ? have.id : X.doc.addFx(l.id, p.add, { append: true }, X.gesture());
       var dev = X.workspace.components().develop;
+      /* A phone shows the effect's own controls, one at a time (phone.js). */
+      if (!dev && d && X.phone && X.workspace.size && X.workspace.size() === 'phone') X.phone.open('fx', { fx: d.id, from: 'effects' });
       if (dev && d) { if (dev.reveal) dev.syncNow(); if (!(dev.reveal && dev.reveal(d.id, false))) dev.open(d.section, true); }
       X.emit('fx-select', { layerId: l.id, type: p.add, fxId: fxId });
     }
@@ -70,12 +72,19 @@
     var tool = o.tool && TOOLS.indexOf(String(o.tool)) >= 0 && X.tools.get(String(o.tool)) && !X.tools.get(String(o.tool)).placeholder ? String(o.tool) : null;
     /* After the effect library: its arrival rebuilds the panels, which would undo a focus or a scroll. */
     var ready = global.LE.fxBoot && global.LE.fxBoot.load ? global.LE.fxBoot.load().catch(function () {}) : Promise.resolve();
-    return ready.then(function () {
+    /* Slow to arrive: say what is on its way instead of an unchanged screen. */
+    var what = tool ? (tool === 'heal' ? 'Retouch' : X.tools.get(tool).label || X.tools.get(tool).name) : o.add ? (X.def(String(o.add)) || {}).name : '', said = '';
+    var slow = setTimeout(function () { if (W.active() && c && c.toast) { said = 'Opening ' + (what || 'Expert mode') + '…'; c.toast(said, { ms: 20000 }); } }, 300);
+    /* …and after the layout: on a phone it is what gives a tool its sheet. */
+    return ready.then(W.ready).then(function () {
+      clearTimeout(slow);
+      if (said && X.tools.dropToast) X.tools.dropToast(said);
       if (!W.active()) return;
       if (o.tab) W.show(String(o.tab));
       /* &cat=<category id> shows that page of the develop panel (a page about shadows lands on Composite, not on Light). */
       var dev = o.cat && W.components().develop;
-      if (dev && dev.cats && dev.cats().indexOf(String(o.cat)) >= 0) dev.cat(String(o.cat));
+      if (o.cat && W.size() === 'phone' && X.phone) X.phone.cat(String(o.cat));
+      else if (dev && dev.cats && dev.cats().indexOf(String(o.cat)) >= 0) dev.cat(String(o.cat));
       var d = o.add ? X.def(String(o.add)) : null;
       if (!d && !tool) return;
       pending = { add: d ? d.id : null, tool: tool };

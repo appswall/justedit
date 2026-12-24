@@ -59,6 +59,7 @@ cases['a request made while the sheet slides out wins, and a slower earlier one 
   await rested(page);
   const pt = await page.evaluate(() => { const l = LEStudio.scene.layers()[0], r = LEStudio.scene.screenRect(l.id); return { x: r.left + r.width / 2, y: r.top + 50 }; });
   await page.touchscreen.tap(pt.x, pt.y);
+  await walk.putDown(page);   /* the pick takes the tab bar's place: put down before a tab can be tapped */
   await tapOn(page, '#sx-tabs [data-panel-btn="text"]');
   await page.waitForTimeout(900);
   await rested(page);
@@ -260,7 +261,9 @@ cases['iPhone (WebKit): the sheet takes the size of every panel, from Remove bac
       const s = await sheet(page);
       h.assert(s.shown === s.room && s.room > 100, label + ': the sheet shows ' + s.shown + ' px, its room is ' + s.room + ' px (WebKit must restyle the sheet when its room changes)');
       const main = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('sx-main')).paddingBottom));
-      h.assert(main > 0 && main < s.room, label + ': the canvas area keeps ' + main + ' px for a sheet of ' + s.room);
+      /* (the tab bar lies over the foot of the sheet where it shows; it has no height while something is selected) */
+      const tabs = await page.evaluate(() => document.getElementById('sx-tabs').getBoundingClientRect().height);
+      h.assert(main > 0 && main <= s.room - tabs + 0.5, label + ': the canvas area keeps ' + main + ' px for a sheet of ' + s.room);
       return s;
     };
     await step('Edit photo', () => tapOn(page, '#sx-tool [data-cmd=editPhoto]'));
@@ -269,6 +272,7 @@ cases['iPhone (WebKit): the sheet takes the size of every panel, from Remove bac
     const pt = await page.evaluate(() => { const l = LEStudio.scene.layers()[0], r = LEStudio.scene.screenRect(l.id); return { x: r.left + r.width / 2, y: r.top + 40 }; });
     const peek = await step('touch the photo', () => page.touchscreen.tap(pt.x, pt.y));
     h.assert.equal(peek.snap, 'peek');
+    await walk.putDown(page);
     const more = await step('More', () => tapOn(page, '#sx-tabs [data-panel-btn=more]'));
     h.assert(more.snap === 'half' && more.room > peek.room + 60, 'More opens at half: ' + JSON.stringify(more));
     await step('Background', () => tapOn(page, '#sx-panel-body [data-panel-btn=background]'));

@@ -166,6 +166,13 @@
   PS.frame = frame;
   PS.wait = wait;
   PS.isPhone = isPhone;
+  /* A phone on its side (or a small window at a high zoom): panels are a column at the right, not a bottom sheet, and
+     Sign takes the whole width. The same two sizes as pdf-studio.css, "Short screens". */
+  var SIDE = '(min-width: 560px) and (max-width: 767px) and (max-height: 500px)', SHORT = '(max-width: 1023px) and (max-height: 500px)';
+  function isSide() { return global.matchMedia(SIDE).matches; }
+  /* The open panel hides the page: what is made in it (a signature) is put on the page after it has closed. */
+  function panelCovers() { return isPhone() || (S.panel === 'sign' && global.matchMedia(SHORT).matches); }
+  PS.panelCovers = panelCovers;
   PS.say = say;
   PS.baseName = baseName;
   PS.PAGE_PRESETS = PAGE_PRESETS;
@@ -191,12 +198,14 @@
       if (opts.body) body.appendChild(opts.body);
       form.appendChild(body);
       var foot = el('div', 'ps-dlg-foot');
-      if (opts.cancel !== false) {
-        var c = el('button', 'btn btn-ghost', esc(opts.cancel || 'Cancel'));
+      function side(label, value) {
+        var c = el('button', 'btn btn-ghost', esc(label));
         c.type = 'button';
-        c.addEventListener('click', function () { dlg.close('cancel'); });
+        c.addEventListener('click', function () { dlg.close(value); });
         foot.appendChild(c);
       }
+      if (opts.cancel !== false) side(opts.cancel || 'Cancel', 'cancel');
+      if (opts.alt) { side(opts.alt, 'alt'); foot.classList.add('is-stack'); }   /* another choice: the answer is 'alt' */
       var ok = el('button', 'btn btn-gold', esc(opts.ok || 'OK'));
       ok.type = 'submit';
       ok.value = 'ok';
@@ -205,11 +214,12 @@
       dlg.appendChild(form);
       function done() {
         dlg.removeEventListener('close', done);
-        resolve(dlg.returnValue === 'ok');
+        resolve(dlg.returnValue === 'alt' ? 'alt' : dlg.returnValue === 'ok');
       }
       dlg.addEventListener('close', done);
       dlg.returnValue = '';
       dlg.showModal();
+      if (LE.back) LE.back.sync();
       var first = body.querySelector('input,select,textarea');
       if (first) setTimeout(function () { first.focus(); if (first.select) first.select(); }, 30);
     });
@@ -278,6 +288,7 @@
         else if (total) $('.ps-prog-sub', box).textContent = done + ' of ' + total;
       },
       cancelled: function () { return st.cancelled; },
+      hold: function (on) { if (on) st.wave(); if (progressState === st && !st.cancelled) box.hidden = !!on; },   /* out of the way of a question */
       end: function () { st.wave(); if (progressState === st) box.hidden = true; }
     };
   }
@@ -322,17 +333,26 @@
   }
   PS.convertLib = convertLib;
 
-  async function openPdf(src, name) {
-    var password = null;
+  /* tryFirst: the password another file of the same kept PDF just opened with. */
+  async function openPdf(src, name, tryFirst) {
+    var password = tryFirst || null, asked = false;
     for (var tries = 0; tries < 6; tries++) {
       try {
         /* The first page draws before pdf-lib and fontkit are parsed: the writer's own check of the file follows (le-pdf.js). */
-        return await LE.pdf.open(src, { name: name, password: password || undefined, deferCheck: true });
+        var doc = await LE.pdf.open(src, { name: name, password: password || undefined, deferCheck: true });
+        if (password) locks[doc.id] = { id: doc.id, name: doc.name, password: password, source: doc.source };
+        return doc;
       } catch (err) {
         if (err && err.code === 'password') {
-          password = await askPassword(name, tries ? 'incorrect' : err.reason);
+          password = await askPassword(name, asked ? 'incorrect' : 'required');
+          asked = true;
           if (password == null) return null;
           continue;
+        }
+        /* a certificate, or a protection of its own: there is no password to ask for */
+        if (/unknown encryption|unsupported encryption/i.test(String(err && err.message))) {
+          await dialog({ title: 'This PDF cannot be opened here', text: '“' + name + '” is locked with a certificate or a special kind of protection, not with a password. Open it in the program it was made for, save or print a copy without the lock, and open that copy here.', ok: 'Close', cancel: false });
+          return null;
         }
         throw err;
       }
@@ -355,13 +375,176 @@
     return openPdf(out.bytes, baseName(name) + '.pdf');
   }
 
-  function registerDoc(doc, displayName) {
+  /* ---------- protected PDFs ----------
+     The right password opens the file; then the lock comes off on this device, so forms, Edit text, find and saving work as
+     on any PDF and pages stay text. locks holds the password and the file as it came, in memory only: neither the password
+     nor the unlocked bytes are ever stored. What is kept on the device is the locked file itself, and a file made from an
+     unlocked one (Edit text, form builder, page reader) is locked again first (keepFile). */
+  var locks = {}, origins = {};
+  function lockOf(id) {
+    if (locks[id]) return locks[id];
+    var doc = S.docs[id], all = Object.keys(locks).map(function (k) { return locks[k]; });
+    if (!doc || origins[id] || !all.length) return null;
+    /* made here from another file: files made from one carry its name */
+    var from = all.filter(function (l) { return l.name === doc.name; })[0];
+    if (from) return from;
+    return Object.keys(origins).some(function (k) { return origins[k] === doc.name; }) ? null : all[0];
+  }
+  /* LE.pdfBulk's encryptionInfo, unlock and protect, in a worker (le-pdf-crypt-worker.js); on the page where none starts.
+     A worker that stopped half way (out of memory) is an error, never a reason to try the same on the page.
+     src: bytes, or the file itself, which the worker reads (no copy is made here). */
+  function crypt(op, src, arg) {
+    var here = function () {
+      return Promise.all([src instanceof Blob ? src.arrayBuffer() : src, LE.modules.need('bulk')]).then(function (r) { return LE.pdfBulk[op](r[0] instanceof ArrayBuffer ? new Uint8Array(r[0]) : r[0], arg, { opened: true }); });
+    };
+    return new Promise(function (res, rej) {
+      var w, stands = false, root = d.documentElement.getAttribute('data-root') || '';
+      if (root && root.slice(-1) !== '/') root += '/';
+      var end = function () { if (w) w.terminate(); w = null; };
+      try { w = new Worker(root + 'assets/js/le-pdf-crypt-worker.js'); } catch (e) { res(here()); return; }
+      w.onerror = function (e) { if (e.preventDefault) e.preventDefault(); end(); if (stands) rej(new Error('The worker stopped')); else res(here()); };
+      w.onmessage = function (e) {
+        if (e.data.ready) { stands = true; w.postMessage({ op: op, bytes: src, arg: arg }); return; }
+        end();
+        if (e.data.ok) { res(e.data.value); return; }
+        var err = new Error(e.data.error);
+        err.code = e.data.code;
+        rej(err);
+      };
+    });
+  }
+  /* Taking the lock off a big file needs several times its size for a moment, which can end the tab on a device short of
+     memory. There it waits until something needs it, and the person is asked first (unlockFor). A browser that does not
+     report its memory (iPhone, Firefox) counts as short when it is a touch device.
+     Memory of the tab at its highest, December 2026, a locked scan of 10 / 15 / 25 / 48 MB: unlocked on opening 455, 545, 615
+     and 810 MB; only read 320, -, 330 and 455 MB. So at 10 MB unlocking costs what reading the biggest one does. */
+  var LOCK_BIG = 10 * 1048576;
+  function waitsToUnlock(l) {
+    var gb = global.navigator.deviceMemory, touch = global.matchMedia('(pointer: coarse)').matches;
+    return l.source.size > LOCK_BIG && (perfLevel() === 'low' || (touch && (!gb || gb <= 4)));
+  }
+  function lockFor(doc) {
+    var l = locks[doc.id] || (locks[doc.id] = { id: doc.id, name: doc.name, password: '', source: doc.source });
+    if (!l.source) l.source = new Blob([doc._bytes], { type: 'application/pdf' });
+    return l;
+  }
+  /* What the line under the name says of the open file while it is locked or was. */
+  function lockWord(ids) {
+    if (ids.some(function (x) { return S.docs[x] && S.docs[x].unlocking; })) return 'Unlocking so you can edit…';
+    var on = ids.map(function (x) { return locks[x]; }).filter(Boolean);
+    return on.some(function (l) { return l.why; }) ? on.filter(function (l) { return l.why; })[0].word : on.some(function (l) { return l.off; }) ? 'Unlocked on this device' : '';
+  }
+  function takeLockOff(doc, asked) {
+    if (doc.unlocking) return doc.unlocking;
+    var l = lockFor(doc), mine = function () { return S.docs[doc.id] === doc; };
+    function stays(why, word) { l.why = why; l.word = word; if (mine()) showSaved(word); }
+    if (!asked && waitsToUnlock(l)) { stays('waits', 'Locked. You can read it'); return null; }
+    l.why = '';
+    doc.unlocking = (async function () {
+      try {
+        showSaved('Unlocking so you can edit…');
+        while (RQ.first && mine()) await wait(60);      /* the first page comes first */
+        await doc.checked();                            /* and the writer's own check, which needs the memory too */
+        if (!mine()) return;
+        l.info = l.info || await crypt('encryptionInfo', l.source).catch(function () { return crypt('encryptionInfo', doc._bytes); });      /* the file may have moved since */
+        if (!mine()) return;
+        if (l.info.filter !== 'Standard') { var other = new Error('another kind of lock'); other.other = true; throw other; }
+        if (l.info.permissions && !l.info.permissions.modifying && !l.agreed) {
+          while (E.dialog.open) await wait(200);
+          l.agreed = !!await dialog({ title: 'The author limited changes to this PDF', text: 'Go on only if it is yours or you may change it. Copies you save without a password do not carry the limits. You can always just read it.', ok: 'I may change it', cancel: 'Only read it' });
+          if (!l.agreed) { stays('limits', 'Limited by its author'); return; }
+        }
+        await doc.adopt(function () { return crypt('unlock', l.source, l.password).catch(function (e) { if (e && e.message === 'The worker stopped') throw e; return crypt('unlock', doc._bytes, l.password); }); }, l.password, !!asked);
+        if (!mine()) { doc.close(); return; }
+        l.off = true;
+        l.why = '';
+        showSaved('Unlocked on this device');
+        if (PS.onUnlocked) PS.onUnlocked(doc.id);
+        scheduleRender();
+      } catch (e) {
+        if (global.console) console.warn('[pdf-studio] the lock stays on', e && e.message);
+        stays(e && e.other ? 'other' : 'failed', 'Still locked');
+        if (mine()) say(e && e.other ? OTHER_LOCK : 'The lock could not be taken off this PDF. You can read and sign it, but its pages are saved as pictures.', 7000);
+      } finally { doc.unlocking = null; }
+    })();
+    return doc.unlocking;
+  }
+  var OTHER_LOCK = 'This PDF is locked in a way that cannot be taken off here. You can read and sign it, but its pages are saved as pictures.';
+  /* Everything that needs the file without its lock comes through here first. what: 'to change its text'. refs: the pages it
+     needs (all of them without). -> true (go on), 'pictures' (saving only: pages become pictures) or false; whoever gets
+     false has nothing more to say, the person has been asked or told. o: { save, progress } */
+  async function unlockFor(what, refs, o) {
+    o = o || {};
+    var ids = [], pr = o.progress, how = true;
+    (refs || S.pages).forEach(function (r) { var x = r.docId && S.docs[r.docId]; if (x && x.encrypted && ids.indexOf(r.docId) < 0) ids.push(r.docId); });
+    for (var i = 0; i < ids.length; i++) {
+      var doc = S.docs[ids[i]], l = lockFor(doc);
+      if (doc.unlocking) { if (pr) pr.set(0, 1, 'Unlocking…'); await doc.unlocking; if (!doc.encrypted) continue; if (!o.save) return false; }
+      if (o.save && l.why !== 'waits') { how = 'pictures'; continue; }      /* told when it was opened */
+      if (l.why === 'other') { await dialog({ title: 'This PDF cannot be unlocked here', text: OTHER_LOCK, ok: 'Close', cancel: false }); return false; }
+      if (l.why !== 'limits') {
+        if (S.dirty) await autosave();
+        var answers = hasFormValues(doc.id), mb = Math.round(l.source.size / 1048576);
+        if (pr && pr.hold) pr.hold(true);
+        var a = await dialog({
+          title: 'Unlock this PDF ' + what + '?',
+          text: 'It is a large file (' + mb + ' MB) and this device may be short of memory. If the page reloads while it unlocks, ' + (E.saved.classList.contains('is-bad') ? 'changes since your last download would be lost.' : 'your PDF and your changes are in Recent PDFs.') +
+            (o.save ? ' Or save without unlocking: each page becomes a picture, so its text cannot be selected' + (answers ? ', and answers typed into its form are left out.' : '.') : ''),
+          ok: o.save ? 'Unlock and save' : 'Unlock it', alt: o.save ? 'Save pages as pictures' : '', cancel: 'Not now'
+        });
+        if (pr && pr.hold) pr.hold(false);
+        if (!a) return false;
+        if (a === 'alt') { how = 'pictures'; continue; }
+      }
+      var card = pr || progress('Unlocking', false);
+      card.set(0, 1, 'Unlocking…');
+      if (l.why === 'limits' && card.hold) card.hold(true);      /* the author's limits are asked about again */
+      try { await takeLockOff(doc, true); } finally { if (!pr) card.end(); else if (pr.hold) pr.hold(false); }
+      if (doc.encrypted) { if (o.save) how = 'pictures'; else return false; }
+    }
+    return how;
+  }
+  PS.unlockFor = unlockFor;
+  /* A locked file is unlocked a moment after it opened, and its reader is changed for a new one then. Whoever takes the reader
+     itself (doc._pdfjs) waits for that first: the old one is closed under them otherwise. sure: the file's own check for a
+     lock is run now too (it needs the writer, le-pdf.js), for work that takes the whole file. */
+  PS.readersReady = async function (sure) {
+    var ids = {};
+    S.pages.forEach(function (r) { if (r.docId && S.docs[r.docId]) ids[r.docId] = 1; });
+    for (var i = 0, list = Object.keys(ids); i < list.length; i++) {
+      var doc = S.docs[list[i]];
+      if (sure && doc && doc.checked) await doc.checked();
+      if (doc && doc.unlocking) await doc.unlocking;
+    }
+  };
+  /* Every copy that leaves as a PDF: made from a file that came with a password, the person says once whether the copy keeps
+     it. -> a function that finishes the bytes, or null when the question was closed. */
+  async function sealFor(refs) {
+    var l = null;
+    refs.forEach(function (r) { var x = r.docId && lockOf(r.docId); if (!l && x && x.password) l = x; });
+    if (!l) return function (bytes) { return Promise.resolve(bytes); };
+    if (!l.answer) {
+      var a = await dialog({ title: 'Save with the same password?', text: '“' + l.name + '” came with a password. The saved copy can ask for it too.', ok: 'Keep the password', alt: 'Save without a password', cancel: false });
+      if (!a) return null;
+      l.answer = a === 'alt' ? 'without' : 'keep';
+    }
+    return async function (bytes) {
+      if (l.answer !== 'keep') return bytes;
+      var out = await crypt('protect', bytes, { userPassword: l.password, permissions: l.info && l.info.permissions || {} });
+      out.report = bytes.report;
+      return out;
+    };
+  }
+  PS.sealFor = sealFor;
+
+  /* own: a file as it was opened. Other modules register documents they made from the open ones. */
+  function registerDoc(doc, displayName, own) {
     S.docs[doc.id] = doc;
     S.docNames[doc.id] = displayName || doc.name;
-    var toldLocked = !!doc.encrypted;
-    if (toldLocked) say('This PDF is encrypted. Its pages are flattened to images when you save.', 4200);
+    if (own) origins[doc.id] = doc.name;
+    if (doc.encrypted) takeLockOff(doc);
     /* The answer above came from the reader; the writer's own check lands a moment later and has the last word. */
-    else if (doc.settled) doc.settled.then(function () { if (doc.encrypted && S.docs[doc.id] === doc) say('This PDF is encrypted. Its pages are flattened to images when you save.', 4200); });
+    else if (doc.settled) doc.settled.then(function () { if (doc.encrypted && S.docs[doc.id] === doc) takeLockOff(doc); });
     loadFields(doc);
     return doc;
   }
@@ -389,13 +572,14 @@
     var newRefs = [];
     var firstName = null;
     var badPdfs = [];
+    var photos = files.length > 1 && files.every(isImageFile);
     for (var i = 0; i < files.length; i++) {
       var f = files[i];
-      if (pr) pr.set(i, files.length, f.name);
+      if (pr) pr.set(i, files.length, photos ? 'Adding photo ' + (i + 1) + ' of ' + files.length : f.name);
       try {
         var doc = await fileToDoc(f);
         if (!doc) continue;
-        registerDoc(doc, f.name);
+        registerDoc(doc, f.name, true);
         if (!firstName) firstName = f.name;
         newRefs = newRefs.concat(refsFor(doc));
       } catch (err) {
@@ -413,7 +597,7 @@
     if (!newRefs.length) return 0;
     var wasEmpty = !S.pages.length;
     var at = opts.at == null ? S.pages.length : clamp(opts.at, 0, S.pages.length);
-    if (wasEmpty) expectFirstPage();
+    if (wasEmpty) { expectFirstPage(); K = freshKeep(); }
     commitPages(function () {
       S.pages.splice.apply(S.pages, [at, 0].concat(newRefs));
     }, wasEmpty ? null : 'Add pages', wasEmpty);
@@ -425,6 +609,8 @@
       S.autoName = S.name;
       E.name.value = S.name;
       showWorkspace(true);
+      var told = $('.toast.show');
+      if (told && /^Open a PDF to continue/.test(told.textContent)) told.classList.remove('show');   /* done */
       if (!opts.panel && PS.pendingPanel && PS.panels[PS.pendingPanel]) opts.panel = PS.pendingPanel; /* ?panel= link waiting for a file */
       /* The Pages panel takes its place first, so the pages are sized to the room that is left once, not twice. */
       if (!opts.panel && !isPhone()) openPanel('pages');
@@ -435,6 +621,7 @@
     }
     if (opts.panel) { openPanel(opts.panel); if (opts.panel === PS.pendingPanel) runDeepJob(); }
     markDirty(wasEmpty);   /* opening a file keeps it on the device without calling it "Edited" */
+    if (wasEmpty && (files.length > 1 || !isPdfFile(files[0]))) K.edited = true;   /* put together or converted here: no such PDF exists yet */
     return newRefs.length;
   }
   PS.addFiles = addFiles;
@@ -485,6 +672,7 @@
 
   function newBlankDocument(size) {
     var wasEmpty = !S.pages.length;
+    if (wasEmpty) K = freshKeep();
     commitPages(function () { S.pages.push(createBlank(size || 'A4')); }, wasEmpty ? null : 'Add blank page');
     if (wasEmpty) {
       H.undo = [];
@@ -711,6 +899,7 @@
 
   function syncPages() {
     commitZoom();
+    dropDetail(true);
     var keep = {};
     var stack = E.stack;
     var z = S.zoom;
@@ -821,6 +1010,7 @@
   }
   function showWorkspace(on) {
     if (d.body.classList.contains('ps-has-doc') !== !!on && d.body.classList.contains('ps-ready')) holdStage();
+    if (!on && d.body.classList.contains('ps-has-doc')) showRecent();   /* the last page went: back on the start screen */
     d.body.classList.toggle('ps-has-doc', !!on);
     E.empty.hidden = !!on;
     /* The tool strip fills the band under the header as soon as the document shows (a phone opens no panel to do it). */
@@ -897,6 +1087,7 @@
   }
   function beginZoom() {
     if (zp) return;
+    dropDetail();
     readGeo();
     zp = { z0: S.zoom, z: S.zoom, r: 1, tx: 0, ty: 0, fresh: false, lay0: layoutAt(S.zoom, viewW()), shown: false, timer: 0 };
   }
@@ -907,6 +1098,7 @@
     if (!S.pages.length) { setZoom(z, anchor); return; }
     beginZoom();
     planZoom(z, anchor, false);
+    zp.fixed = false;
     S.zoom = z;
     var st = E.stack.style;
     if (!zp.shown) { zp.shown = true; st.transformOrigin = '0 0'; st.willChange = 'transform'; E.viewer.classList.add('is-zooming'); quiet(true); }
@@ -921,13 +1113,14 @@
     var q = zp, v = E.viewer, z = q.z;
     clearTimeout(q.timer);
     /* the scroll moved since the last step (a wheel scroll between two zoom steps): plan again from where it is now */
-    if (!q.fresh) planZoom(z, q.anchor, q.atTop);
+    if (!q.fresh && !q.fixed) planZoom(z, q.anchor, q.atTop);
     zp = null;
     if (q.shown) {
       var st = E.stack.style;
       st.transform = '';
       st.transformOrigin = '';
       st.willChange = '';
+      st.transition = '';
       v.classList.remove('is-zooming');
       quiet(false);
     }
@@ -958,6 +1151,92 @@
     else setZoom._t = setTimeout(scheduleRender, 140);
   }
   PS.flushZoom = commitZoom;
+  /* The view moves to zoom z with the scroll at (sl, st) in one step of `ms`, by the same one transform; page i is the one
+     that shows no jump when it lands. */
+  function glide(z, sl, st, i, ms) {
+    commitZoom();
+    if (!S.pages.length) return;
+    beginZoom();
+    var v = E.viewer, css = E.stack.style, L = layoutAt(z, viewW());
+    S.fit = null;
+    zp.sl = v.scrollLeft; zp.st = v.scrollTop; zp.fresh = true; zp.fixed = true;
+    zp.r = z / zp.z0; zp.z = z; zp.lay1 = L;
+    zp.sl1 = clamp(sl, 0, Math.max(0, L.W - viewW()));
+    zp.st1 = Math.max(0, st);
+    zp.tx = L.lefts[i] - zp.sl1 + zp.sl - zp.r * zp.lay0.lefts[i];
+    zp.ty = L.tops[i] - zp.st1 + zp.st - zp.r * zp.lay0.tops[i];
+    zp.shown = true;
+    v.classList.add('is-zooming');
+    quiet(true);
+    S.zoom = z;
+    if (!ms) { commitZoom(); return; }
+    css.transformOrigin = '0 0';
+    css.willChange = 'transform';
+    css.transform = 'translate(0px,0px) scale(1)';
+    E.stack.getBoundingClientRect();
+    css.transition = 'transform ' + ms + 'ms cubic-bezier(0.22, 1, 0.36, 1)';
+    css.transform = 'translate(' + zp.tx.toFixed(2) + 'px,' + zp.ty.toFixed(2) + 'px) scale(' + zp.r.toFixed(5) + ')';
+    updateZoomLabel();
+    zp.timer = setTimeout(commitZoom, ms);
+  }
+  PS.glide = glide;
+  PS.view = function () { return { zoom: S.zoom, fit: S.fit, left: E.viewer.scrollLeft, top: E.viewer.scrollTop }; };
+  PS.pageLayout = function (z) { readGeo(); return layoutAt(z, viewW()); };
+
+  /* A bar for typing, fixed to the screen: above the bottom bar, or on the keyboard when it is up, following the visible
+     part of the screen (visualViewport). What rect() gives (the words, the caret's line) is kept in the clear space above it.
+     o: { bar, rect(), alive(), sideways, short: on a phone on its side the bar goes to the top, over the top bar } -> { follow(), stop() }. Edit text and added text (le-pdf-studio-panels.js) use it. */
+  PS.keyDock = function (o) {
+    var vv = global.visualViewport, raf = 0, want = false, bar = o.bar, pad = null, sc = E.viewer;
+    function place() {
+      raf = 0;
+      if (!o.alive()) return;
+      var vh = global.innerHeight || d.documentElement.clientHeight, keyboard = !!vv && vh - vv.height > 120;
+      var above = !!o.short && vh <= 500 && global.innerWidth >= 500;   /* an upright phone with a short page keeps the whole bar */
+      bar.classList.toggle('on-keys', keyboard && !above);
+      bar.classList.toggle('is-top', above);
+      if (above) bar.style.top = (vv ? vv.offsetTop : 0) + 'px';
+      else if (keyboard) bar.style.top = Math.max(vv.offsetTop + 8, vv.offsetTop + vv.height - bar.offsetHeight - 8) + 'px';
+      else bar.style.top = '';
+      if (zp) { soon(want); return; }   /* the view is on its way: once it is there */
+      var tr = o.rect();
+      if (!want || !tr) return;
+      want = false;
+      var br = bar.getBoundingClientRect(), vr = sc.getBoundingClientRect();
+      var freeTop = Math.max(vr.top, vv ? vv.offsetTop : 0) + 8, freeBot = above ? (keyboard ? vv.offsetTop + vv.height : vr.bottom) - 8 : br.top - 12, dy = 0;
+      if (tr.bottom > freeBot) dy = tr.bottom - freeBot;
+      if (tr.top - dy < freeTop) dy = tr.top - freeTop;
+      if (o.sideways) {
+        if (tr.right > vr.right - 16) sc.scrollLeft += tr.right - vr.right + 16;
+        else if (tr.left < vr.left + 8) sc.scrollLeft += tr.left - vr.left - 8;
+      }
+      if (Math.abs(dy) <= 2) return;
+      /* text near the end of the document: add room below the last page while editing, so it can still rise */
+      var max = sc.scrollHeight - sc.clientHeight;
+      if (dy > 0 && sc.scrollTop + dy > max) {
+        if (!pad) pad = { inline: sc.style.paddingBottom, base: parseFloat(global.getComputedStyle(sc).paddingBottom) || 0, extra: 0 };
+        pad.extra += Math.ceil(sc.scrollTop + dy - max) + 8;
+        sc.style.paddingBottom = (pad.base + pad.extra) + 'px';
+      }
+      sc.scrollTop += dy;
+    }
+    function soon(follow) { if (follow) want = true; if (!raf) raf = global.requestAnimationFrame(place); }
+    function onView() { soon(true); }
+    function onMove() { soon(false); }
+    if (vv) { vv.addEventListener('resize', onView); vv.addEventListener('scroll', onMove); }
+    global.addEventListener('resize', onView);
+    soon(true);
+    setTimeout(onView, 350);   /* the keyboard takes a moment to come up; place again once it has */
+    return {
+      follow: onView,
+      stop: function () {
+        if (raf) global.cancelAnimationFrame(raf);
+        if (vv) { vv.removeEventListener('resize', onView); vv.removeEventListener('scroll', onMove); }
+        global.removeEventListener('resize', onView);
+        if (pad) sc.style.paddingBottom = pad.inline;
+      }
+    };
+  };
 
   function setZoom(z, anchor, keepFit) {
     z = clamp(z, 0.1, 6);
@@ -965,6 +1244,7 @@
     var atTop = !zp && !anchor && E.viewer.scrollTop <= 1;
     beginZoom();
     planZoom(z, anchor || zp.anchor, atTop);
+    zp.fixed = false;
     commitZoom();
   }
   PS.setZoom = setZoom;
@@ -1014,6 +1294,7 @@
   }
   function onScroll() {
     if (zp) zp.fresh = false;
+    dropDetail(true);
     if (scrollRaf) return;
     scrollRaf = requestAnimationFrame(function (now) {
       scrollRaf = 0;
@@ -1043,6 +1324,7 @@
     var inp = E.pageInput;
     if (inp && d.activeElement !== inp) inp.value = n ? S.current + 1 : '';
     $$('[data-page-total]').forEach(function (x) { x.textContent = String(n); });
+    d.body.classList.toggle('ps-many', n > 99);   /* three digits: the phone's bottom bar needs the room (pdf-studio.css) */
     thumbs.setCurrent(S.current);
     if (PS.onStatus) PS.onStatus();
   }
@@ -1125,9 +1407,64 @@
       if (!zp && !flight.on) releaseFar();
     } finally {
       RQ.busy = false;
+      if (!DET.c) dropDetail(true);
       waiting();
     }
   }
+  /* Sharp when zoomed in. A whole page is drawn with a limited number of pixels (pdfScaleCap), so far in it is soft. When the
+     view rests, the part of the page on screen is drawn once more at the screen's own density into the one canvas .pv-detail,
+     3 million pixels at most, with the marks on it, and laid over the picture under the handles. It goes the moment the view
+     or the marks change. Nothing is saved from it. */
+  var DET = { c: null, job: null, timer: 0, n: 0 };
+  function dropDetail(again) {
+    clearTimeout(DET.timer);
+    DET.n++;
+    if (DET.job) { DET.job.cancel(); DET.job = null; }
+    if (DET.c) { DET.c.remove(); DET.c.width = DET.c.height = 0; DET.c = null; }
+    if (again) DET.timer = setTimeout(drawDetail, 180);
+  }
+  async function drawDetail() {
+    if (zp || pinch || flight.on || !S.pages.length || Object.keys(scenes).some(function (k) { return scenes[k]._psBusy; })) return;
+    if (RQ.busy || RQ.timer) { dropDetail(true); return; }
+    dropDetail();
+    if (S.fit && perfLevel() === 'low') return;   /* a phone short of memory: only once the person zooms in, a scan is decoded again for it */
+    var v = E.viewer, sl = v.scrollLeft, st = v.scrollTop, dpr = global.devicePixelRatio || 1, best = null;
+    S.pages.forEach(function (ref, i) {
+      if (ref.blank || !near[ref.uid]) return;
+      var x = Math.max(0, Math.floor(sl - lay.lefts[i])), y = Math.max(0, Math.floor(st - lay.tops[i]));
+      var w = Math.min(lay.ws[i], Math.ceil(sl + viewW() - lay.lefts[i])) - x, h = Math.min(lay.hs[i], Math.ceil(st + viewH() - lay.tops[i])) - y;
+      if (w > 8 && h > 8 && (!best || w * h > best.w * best.h)) best = { ref: ref, i: i, x: x, y: y, w: w, h: h };
+    });
+    if (!best) return;
+    var ref = best.ref, p = pageEls[ref.uid], doc = S.docs[ref.docId], size = refSize(ref);
+    if (!p || !doc || !doc.region || !p._scale) return;
+    var k = Math.min(dpr, Math.sqrt(3e6 / (best.w * best.h))), sc0 = scenes[ref.uid], has = Math.min(p._canvas.width, sc0 && sc0._canvas ? sc0._canvas.width : Infinity) / lay.ws[best.i];
+    if (has >= dpr * 0.8 || has >= k * 0.9) return;
+    var c = d.createElement('canvas'), turn = DET.n, z = lay.ws[best.i] / size.w;
+    c.className = 'pv-detail';
+    c.setAttribute('aria-hidden', 'true');
+    c.width = Math.floor(best.w * k);
+    c.height = Math.floor(best.h * k);
+    c.style.cssText = 'left:' + best.x + 'px;top:' + best.y + 'px;width:' + c.width / k + 'px;height:' + c.height / k + 'px';
+    DET.job = doc.region(ref.pageIndex, c, { scale: z * k, rotation: ref.rotation, x: best.x * k, y: best.y * k });
+    try { await DET.job.promise; } catch (e) { c.width = c.height = 0; return; }
+    if (turn !== DET.n || !p.isConnected) { c.width = c.height = 0; return; }
+    DET.job = null;
+    var sc = scenes[ref.uid];
+    if (sc) {
+      var x = c.getContext('2d'), list = sc._doc.layers, at = -1;
+      list.forEach(function (l, i) { if (l.id === sc._editing) at = i; });   /* the words being typed are in their own box */
+      x.setTransform(z * k, 0, 0, z * k, -best.x * k, -best.y * k);
+      try {
+        if (at < 0) sc._drawDocument(x, { preview: false, includeBackground: false });
+        else { sc._drawDocument(x, { preview: false, includeBackground: false, to: at }); sc._drawDocument(x, { preview: false, includeBackground: false, from: at + 1 }); }
+      } catch (e) { c.width = c.height = 0; return; }
+      sc.el.insertBefore(c, sc._overlay);
+    } else p.insertBefore(c, p._canvas.nextSibling);
+    DET.c = c;
+  }
+  PS.dropDetail = dropDetail;
+
   /* Opening a file: the first page comes before everything that is not needed to see it. Thumbnails wait for it, and
      pdf-lib and fontkit (needed to save, not to read) are parsed after it, when the page is idle. */
   function expectFirstPage() {
@@ -1248,6 +1585,7 @@
     var p = pageEls[uidv];
     if (!ref || !p) return null;
     var host = el('div', 'pv-scene');
+    dropDetail(true);   /* it lies in the scene when there is one */
     p.insertBefore(host, p._marks);
     var size = refSize(ref);
     var sc = new LE.Scene({ el: host, width: size.w, height: size.h });
@@ -1260,11 +1598,19 @@
     try { sc.load(docJ); } finally { muted--; }
     lastJSON[uidv] = JSON.stringify(ref.scene || null);
     sc.setTool(sceneToolFor(S.tool));
+    sc.tapShape = S.tool !== 'redact';
+    /* Each page's canvas is as sharp as the screen while the whole of it is small enough to hold (about 2 million pixels):
+       on a phone the page behind the marks looks the same as without them. */
+    var cap = sc._dprCap;
+    sc._dprCap = function () { return Math.max(cap.call(sc), Math.min(2, Math.sqrt(2.2e6 / Math.max(1, (sc._vw || 1) * (sc._vh || 1))))); };
+    /* A tap with Redact makes nothing: a ready-made box would cover words nobody chose. */
+    sc.on('tap-shape', function (e) { if (e.pushed) { H.undo.pop(); updateHistory(); } say('Drag over the words to black them out.'); });
     sc.on('history', function (info) {
       if (muted || !info.canUndo) return;
       pushSceneHistory(uidv, lastJSON[uidv]);
     });
     sc.on('change', function (e) {
+      if (!sc._editing) dropDetail(true);
       if (muted) return;
       var r = refByUid(uidv);
       if (!r) return;
@@ -1285,9 +1631,9 @@
       p.classList.toggle('has-sel', e.ids.length > 0);
       if (PS.renderCtx) PS.renderCtx();
     });
-    sc.on('edit-text', function () { if (PS.renderCtx) PS.renderCtx(); });
+    sc.on('edit-text', function (e) { dropDetail(true); if (PS.onTyping) PS.onTyping(sc, uidv, e); if (PS.renderCtx) PS.renderCtx(); });
     /* le-objects.js reports each move, resize, rotate and draw: exactly one end for every start */
-    sc.on('gesture', function (g) { if (g && (g.phase === 'start' || g.phase === 'end')) { sc._psBusy = g.phase === 'start'; quiet(sc._psBusy); } });
+    sc.on('gesture', function (g) { if (g && (g.phase === 'start' || g.phase === 'end')) { sc._psBusy = g.phase === 'start'; quiet(sc._psBusy); dropDetail(!sc._psBusy); } });
     scenes[uidv] = sc;
     p.classList.add('has-scene');
     known[uidv] = {};
@@ -1301,6 +1647,7 @@
     if (!sc) return;
     try { if (sc._editing) sc._commitEdit(true); } catch (e) {}
     if (sc._psBusy) { sc._psBusy = false; quiet(false); }
+    dropDetail(true);
     sc.destroy();
     if (sc.el && sc.el.parentNode) sc.el.parentNode.removeChild(sc.el);
     delete scenes[uidv];
@@ -1371,6 +1718,7 @@
           r.scene = j.layers.length ? j : null;
           lastJSON[uidv] = JSON.stringify(r.scene);
         }
+        if (PS.renderCtx) PS.renderCtx();   /* the bar shows the look it has just been given */
       }
     });
   }
@@ -1420,6 +1768,11 @@
   }
 
   function setTool(tool, opts) {
+    if (tool === 'edittext' && S.pages.some(function (r) { return r.docId && S.docs[r.docId].encrypted; })) {
+      var wanted = tool;
+      unlockFor('to change its text').then(function (ok) { if (ok) PS.setTool(wanted, opts); });
+      tool = 'select';
+    }
     S.tool = tool || 'select';
     S.toolOpts = opts || {};
     var sceneTool = sceneToolFor(S.tool);
@@ -1430,6 +1783,7 @@
     Object.keys(scenes).forEach(function (k) {
       if (sceneTool !== 'select') scenes[k].select([]);
       scenes[k].setTool(sceneTool);
+      scenes[k].tapShape = S.tool !== 'redact';
     });
     var hint = PS.toolHint ? PS.toolHint(S.tool) : '';
     E.hint.hidden = !hint;
@@ -1514,7 +1868,7 @@
         /* With a mark selected the page was held still for this touch (touch-action: none), so it scrolls by hand;
            otherwise the browser scrolls it natively, with momentum. */
         if (sc2.selection().length) {
-          sc2.select([]);
+          if (!sc2._editing) sc2.select([]);   /* while typing, the finger may scroll or pinch; a tap ends the typing (blur) */
           manualScroll = { id: e.pointerId, y: e.clientY, x: e.clientX, top: E.viewer.scrollTop, left: E.viewer.scrollLeft };
         }
       }
@@ -1559,6 +1913,7 @@
         left: vr.left,
         top: vr.top
       };
+      if (PS.onPinch) PS.onPinch();
       e.preventDefault();
     }
   }
@@ -2192,6 +2547,7 @@
     if (prev && PS.panels[prev] && PS.panels[prev].hide) PS.panels[prev].hide();
     S.panel = name;
     d.body.setAttribute('data-panel', name);
+    if (name) E.panel.setAttribute('data-for', name);   /* kept while it closes, so a wide panel leaves as wide as it was */
     paintRail(name);
     closeMore();
     if (name) {
@@ -2223,7 +2579,7 @@
      between them, and the finger on the grip, move the sheet by transform only: no height is animated and nothing is
      written per move but one transform. Without it the sheet still opens and closes (the CSS does it). */
   var sheet = { state: 'closed' };
-  var sheetDrv = null;
+  var sheetDrv = null, sheetGrab = null;
   function sheetDriver() {
     if (sheetDrv === null) {
       sheetDrv = false;
@@ -2231,13 +2587,13 @@
     }
     return sheetDrv;
   }
-  function setSheet(state) {
+  function setSheet(state, now) {   /* now: put it there with no motion (the screen changed shape) */
     var apply = function () {
       sheet.state = state;
       E.panel.setAttribute('data-snap', state);
       d.body.classList.toggle('ps-sheet-open', state !== 'closed');
     };
-    var drv = isPhone() ? sheetDriver() : null;
+    var drv = isPhone() && !isSide() && !now ? sheetDriver() : null;
     /* A sheet that is getting smaller (or closing) still covers the page for the moment it travels. What it uncovers
        answers at once, as it did when the sheet jumped to its new size: touches pass through it until it has arrived.
        Smaller is judged from where the sheet is seen now (it may be mid-way), not from the state it was last given. */
@@ -2253,7 +2609,7 @@
         setSheet._pe = setTimeout(arrived, 450);
       } else arrived();
     } else { apply(); E.panel.style.transform = ''; arrived(); }
-    if (state === 'closed' && S.panel && isPhone()) {
+    if (state === 'closed' && S.panel && panelCovers()) {
       var P = PS.panels[S.panel];
       if (P && P.hide) P.hide();
       S.panel = '';
@@ -2280,10 +2636,10 @@
     /* With LE.motion the grip, the header and the content move the sheet by the shared rules (LE.motion.grab): it rests at
        a peek, at half or at full; the content scrolls at full, and a drag down from content at its top pulls the sheet. */
     if (LE.motion && LE.motion.grab && LE.motion.sheet) {
-      LE.motion.grab({
+      sheetGrab = LE.motion.grab({
         sheet: { follow: function (px) { var drv = sheetDriver(); if (drv) drv.follow(px); }, visible: function () { var drv = sheetDriver(); return drv ? drv.visible() : E.panel.getBoundingClientRect().height; } },
         handles: [handle, $('.ps-panel-head', E.panel)], host: E.panel, body: E.panelBody,
-        on: function () { return isPhone() && !!sheetDriver() && sheet.state !== 'closed'; },
+        on: function () { return isPhone() && !isSide() && !!sheetDriver() && sheet.state !== 'closed'; },
         sizes: function () {
           var half = sheetSize('half'), full = sheetSize('full'), peek = sheetSize('peek'), out = { half: half };
           if (full > half + 24) out.full = full;
@@ -2414,7 +2770,7 @@
     if (t.bates) o.bates = clone(t.bates);
     if (t.metadata) o.metadata = clone(t.metadata);
     if (t.flatten) o.flatten = true;
-    if (t.compress && t.compress !== 'none') o.compress = t.compress;
+    if (t.compress && t.compress !== 'none') { o.compress = t.compress; o.compressPictures = !!t.compressPictures; }
     return o;
   }
   PS.docToolOpts = docToolOpts;
@@ -2424,10 +2780,56 @@
     return vals && Object.keys(vals).length;
   }
 
+  /* The saved PDF, for every part of the studio. A page (or a mark on it) that cannot be written is never left out in
+     silence: with a progress card on screen (opts.progress) or opts.ask the person is asked, here, for all callers;
+     without them the caller gets the error (code 'page-failed'). Closing the question counts as a cancel. */
   async function buildPdf(opts) {
     opts = opts || {};
+    var pages = opts.pages || null, skipMarks = false, left = [];
+    /* A lock still coming off is waited for; one that waits (a big file, little memory) is asked about. */
+    if (!opts.unlockAsked && !await unlockFor('to save it', pages, { save: true, progress: opts.progress })) { var no = new Error('Cancelled'); no.cancelled = true; throw no; }
+    function number(ref, i) { var n = S.pages.indexOf(ref); return (n >= 0 ? n : i) + 1; }
+    for (;;) {
+      try {
+        var out = await buildOnce(Object.assign({}, opts, pages ? { pages: pages } : {}, { skipMarks: skipMarks }));
+        if (left.length && out.report) out.report.warnings = [listPages(left, true) + ' could not be saved and ' + (left.length > 1 ? 'are' : 'is') + ' not in this copy.'].concat(out.report.warnings || []);
+        return out;
+      } catch (err) {
+        var pr = opts.progress;
+        if (!err || err.code !== 'page-failed' || !(pr || opts.ask) || (pr && pr.cancelled && pr.cancelled())) throw err;
+        var now = pages || S.pages, bad = err.pages.map(function (n) { return now[n - 1]; });
+        var nums = bad.map(function (r, i) { return number(r, err.pages[i] - 1); });
+        if (pr && pr.hold) pr.hold(true);
+        var answer = await askFailed(err, nums, bad.length < now.length);
+        if (!answer) { var stop = new Error('Cancelled'); stop.cancelled = true; throw stop; }
+        if (pr && pr.hold) pr.hold(false);
+        if (answer === 'alt') {
+          if (err.marks) skipMarks = true;
+          else { pages = now.filter(function (r) { return bad.indexOf(r) < 0; }); left = left.concat(nums).sort(function (a, b) { return a - b; }); }
+        }
+      }
+    }
+  }
+  function listPages(nums, start) {
+    var s = nums.length === 1 ? 'page ' + nums[0] : 'pages ' + nums.slice(0, -1).join(', ') + ' and ' + nums[nums.length - 1];
+    return start ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  }
+  function askFailed(err, nums, others) {
+    var many = nums.length > 1, marks = err.marks, one = marks && marks.length === 1;
+    var what = one ? 'A ' + marks[0].what + ' on page ' + nums[0] : marks ? 'Some marks on ' + listPages(nums) : listPages(nums, true);
+    var low = isPhone() || perfLevel() === 'low' ? 'Your phone may be low on memory. ' : 'This device may be low on memory. ';
+    var alt = marks ? 'Save without ' + (one ? 'the ' + marks[0].what : 'them') : others ? 'Save without ' + listPages(nums) : '';
+    var or = marks ? ', or save without ' + (one ? 'it' : 'them') : others ? ', or save the other pages without ' + (many ? 'them' : 'page ' + nums[0]) : '';
+    return dialog({
+      title: what + ' could not be saved',
+      text: 'Nothing was downloaded and your work is safe. ' + low + 'Close other tabs and try again' + or + '.',
+      ok: 'Try again', alt: alt, cancel: 'Close'
+    });
+  }
+  async function buildOnce(opts) {
     /* Form fields drawn in the form builder are written into their PDFs first (le-pdf-forms-studio.js). */
     if (PS.beforeBuild) await PS.beforeBuild(opts);
+    if (opts.started) opts.started();   /* edits from here on are not in this copy */
     var pr = opts.progress;
     var pages = opts.pages || S.pages;
     var docMap = {};
@@ -2435,6 +2837,7 @@
     var docIds = {};
     pages.forEach(function (r) { if (r.docId) docIds[r.docId] = 1; });
     var toolOpts = opts.noTools ? {} : docToolOpts();
+    if (opts.noCompress) { delete toolOpts.compress; delete toolOpts.compressPictures; }
     var plain = !opts.pages && Object.keys(docIds).length === 1 && pages.every(function (r, i) {
       return r.docId && r.pageIndex === i && !(r.rotation % 360) && !exportScene(r.scene);
     });
@@ -2466,7 +2869,13 @@
     var buildOpts = Object.assign({}, toolOpts, {
       assets: S.assets,
       rasterize: rasterize,
-      onProgress: function (done, total) { if (pr) pr.set(done, total, 'Page ' + done + ' of ' + total); }
+      skipMarks: opts.skipMarks,
+      isCancelled: function () { return !!(pr && pr.cancelled && pr.cancelled()); },
+      onProgress: function (done, total, label) {
+        if (!pr) return;
+        var two = !!toolOpts.compress;   /* the pages take the first half of the bar, the photos the second */
+        pr.set(label ? total + done : done, two ? total * 2 : total, label || 'Page ' + done + ' of ' + total);
+      }
     });
     try {
       var out = await LE.pdf.build(ws, buildOpts);
@@ -2526,12 +2935,17 @@
       S.name = E.name.value;
     }
     commitEditing();
+    var seal = await sealFor(S.pages);
+    if (!seal) return null;
     var name = savedName();
     var pr = progress('Saving PDF', true);
     try {
-      var bytes = await pr.race(buildPdf({ progress: pr }));
+      var at = editCount;
+      var bytes = await pr.race(buildPdf({ progress: pr, started: function () { at = editCount; } }));
+      bytes = await pr.race(seal(bytes));
       pr.end();
       IT.download(new Blob([bytes], { type: 'application/pdf' }), name);
+      markDownloaded(at);
       var rep = bytes.report || LE.pdf.lastReport || { warnings: [] };
       S.lastSave = { bytes: bytes, report: rep, name: name };
       if (PS.onSaved) PS.onSaved(S.lastSave);
@@ -2558,13 +2972,11 @@
   }
   /* A failed save says so plainly and stays on screen until the person closes it. */
   function saveFailed(err, what) {
-    var text = hasAddedText()
+    var text = err && err.code === 'page-failed' ? err.message + ' Nothing was downloaded and your work is safe.' : hasAddedText()
       ? 'Could not add text to this PDF. Reload the page and try again, or save without the text.'
       : 'Could not save this PDF. Reload the page and try again.';
     var body = el('div', 'ps-report');
     body.appendChild(el('p', null, esc(text)));
-    var detail = err && err.message ? String(err.message) : '';
-    if (detail) body.appendChild(el('p', 'ps-note', esc('Details: ' + detail)));
     if (global.console) console.warn('[pdf-studio] save failed', err);
     return dialog({ title: what || 'Could not save', body: body, ok: 'Close', cancel: false });
   }
@@ -2578,79 +2990,171 @@
       box.appendChild(el('p', 'ps-note', 'Redacted pages were turned into images so the hidden text is gone for good. Those pages are no longer selectable.'));
     }
     box.appendChild(list);
-    dialog({ title: 'Saved with notes', body: box, ok: 'Got it', cancel: false });
+    var lost = (rep.lostWords || [])[0];
+    dialog({ title: 'Saved with notes', body: box, ok: 'Got it', alt: lost ? 'Show me' : '', cancel: false }).then(function (a) { if (a === 'alt') goTo(Math.min(lost, S.pages.length) - 1); });
   }
   PS.showReport = showReport;
 
-  /* ---------- autosave ---------- */
+  /* ---------- kept on this device (LE.pdfKeep, le-pdf-keep.js) ---------- */
 
-  var SESSION = 'pdfstudio-session';
-  var autosaveTimer = 0;
-  var savedDocs = {};
+  /* The open document's own place on the device. Opening another file starts a new one, so it never replaces this one.
+     stored: document id -> the key its file is kept under; edited: work that was never downloaded. */
+  function freshKeep() { return { id: LE.pdfKeep ? LE.pdfKeep.newId() : '', rev: 0, stored: {}, sizes: {}, edited: false, kept: false }; }
+  var K = freshKeep(), KEEP = function () { return LE.pdfKeep && LE.store ? LE.pdfKeep : null; };
+  var autosaveTimer = 0, saving = null, saveAgain = false, askedRoom = {};
+  PS.kept = function () { return { id: K.id, rev: K.rev, edited: K.edited, kept: K.kept && !S.dirty }; };
   /* quiet: something to keep that is not an edit (a file just opened); the autosave runs, the status does not say Edited. */
   var editCount = 0;
   PS.editCount = function () { return editCount; };   /* goes up with every change: "is this still what it was?" */
+  /* What is under the file's name. "Not kept" stays through further edits, until a save works; its reason goes where the
+     top bar is short (pdf-studio.css), so the words that matter are read whole. */
+  function showSaved(text, why) {
+    var n = E.saved;
+    if (!n || (text === 'Edited' && n.classList.contains('is-bad'))) return;
+    n.textContent = text;
+    n.classList.toggle('is-bad', !!why);
+    n.parentNode.classList.toggle('has-told', !!why || /lock|Limited/i.test(text));   /* what a phone shows too, under the name */
+    if (why) { n.appendChild(el('span', 'ps-saved-why', why)); n.title = text + why; } else n.removeAttribute('title');
+  }
   function markDirty(quiet) {
     editCount++;
     S.dirty = true;
-    if (E.saved && quiet !== true) E.saved.textContent = 'Edited';
+    if (quiet !== true) { if (!K.edited && LE.back) LE.back.sync(); K.edited = true; showSaved('Edited'); }
     clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(autosave, 2200);
   }
   PS.markDirty = markDirty;
+  /* Everything in the document is in a file the person has: it no longer says "Not downloaded yet". at: the editCount() that file holds. */
+  function markDownloaded(at) {
+    if (!K.edited || (at != null && at !== editCount)) return;
+    K.edited = false;
+    if (LE.back) LE.back.sync();
+    S.dirty = true;
+    autosave();
+  }
+  PS.markDownloaded = markDownloaded;
 
   function canvasData(c) {
     try { return c.toDataURL ? c.toDataURL('image/png') : null; } catch (e) { return null; }
   }
-  async function autosave() {
-    if (!LE.store || !S.pages.length) return;
-    try {
-      var used = {};
-      S.pages.forEach(function (r) { if (r.docId) used[r.docId] = 1; });
-      for (var id in used) {
-        if (savedDocs[id]) continue;
-        await LE.store.set('pdfstudio-doc-' + id, { name: S.docNames[id] || S.docs[id].name, bytes: S.docs[id].bytes() });
-        savedDocs[id] = 1;
-      }
-      var assetKeys = {};
-      S.pages.forEach(function (r) { (r.scene && r.scene.layers || []).forEach(function (l) { if (l.type === 'image' && l.src) assetKeys[l.src] = 1; }); });
-      var bases = (S.docTools && S.docTools._sigBase) || {};
-      Object.keys(bases).forEach(function (k) { assetKeys[k] = 1; if (bases[k]) assetKeys[bases[k]] = 1; });
-      if (S.docTools.watermark && S.docTools.watermark.imageKey) assetKeys[S.docTools.watermark.imageKey] = 1;
-      var assets = {};
-      Object.keys(assetKeys).forEach(function (k) {
-        var v = S.assets[k];
-        if (!v) return;
-        if (typeof v === 'string') { assets[k] = v; return; }
-        if (!v._data) v._data = canvasData(v);
-        if (v._data) assets[k] = v._data;
-      });
-      var prev = await LE.store.get(SESSION).catch(function () { return null; });
-      ((prev && prev.docs) || []).forEach(function (old) {
-        if (!used[old]) { delete savedDocs[old]; LE.store.del('pdfstudio-doc-' + old).catch(function () {}); }
-      });
-      E.restore.hidden = true;
-      await LE.store.set(SESSION, {
-        at: Date.now(),
-        name: E.name.value || S.name,
-        autoName: S.autoName || '',
-        docs: Object.keys(used),
-        pages: S.pages.map(function (r) { var c = clone(r); return c; }),
-        assets: assets,
-        docTools: S.docTools,
-        formValues: S.formValues,
-        flattenForms: S.flattenForms
-      });
-      S.dirty = false;
-      if (E.saved) E.saved.textContent = 'Kept on this device';
-    } catch (e) {
-      /* Full, or a browser that keeps nothing (private windows, blocked site data): say which, once, with Download. */
-      var full = !!(LE.safe && LE.safe.isQuota(e));
-      if (E.saved) E.saved.textContent = full ? 'Not kept (storage full)' : 'Not kept on this device';
-      if (LE.safe) LE.safe.unsaved(full ? 'full' : 'off');
+  /* The chosen file itself is stored (the browser copies it disk to disk). A file made here has no original, and one that was
+     moved or changed since cannot be read again: those go in from the bytes in memory. A browser that refuses files gets
+     bytes (LE.safe.kv). */
+  async function keepFile(key, name, doc) {
+    var l = lockOf(doc.id), put = function (blob) { return KEEP().putFile(key, { name: name, bytes: blob, locked: !!l }).then(function () { return blob.size; }); };
+    var made = function () { return put(new Blob([doc._bytes], { type: 'application/pdf' })); };
+    if (l && l.id === doc.id) {
+      try { return await put(l.source); }
+      catch (e) { if (LE.safe && LE.safe.isQuota(e)) throw e; if (doc.encrypted) return made(); }   /* else the file moved: locked again from memory */
     }
+    if (l) return put(new Blob([await crypt('protect', doc._bytes, { userPassword: l.password, noOpenPassword: !l.password, permissions: l.info && l.info.permissions || {} })], { type: 'application/pdf' }));
+    if (!doc.source) return made();
+    return put(doc.source).catch(function (e) { if (LE.safe && LE.safe.isQuota(e)) throw e; return made(); });
+  }
+  function usedIds() {
+    var used = {};
+    S.pages.forEach(function (r) { if (r.docId && S.docs[r.docId]) used[r.docId] = 1; });
+    return Object.keys(used);
+  }
+  function sessionBody() {
+    var assetKeys = {}, assets = {}, vals = {}, ids = usedIds();
+    S.pages.forEach(function (r) { (r.scene && r.scene.layers || []).forEach(function (l) { if (l.type === 'image' && l.src) assetKeys[l.src] = 1; }); });
+    var bases = (S.docTools && S.docTools._sigBase) || {};
+    Object.keys(bases).forEach(function (k) { assetKeys[k] = 1; if (bases[k]) assetKeys[bases[k]] = 1; });
+    if (S.docTools.watermark && S.docTools.watermark.imageKey) assetKeys[S.docTools.watermark.imageKey] = 1;
+    Object.keys(assetKeys).forEach(function (k) {
+      var v = S.assets[k];
+      if (!v) return;
+      if (typeof v === 'string') { assets[k] = v; return; }
+      if (!v._data) v._data = canvasData(v);
+      if (v._data) assets[k] = v._data;
+    });
+    ids.forEach(function (id) { if (S.formValues[id]) vals[K.stored[id]] = clone(S.formValues[id]); });
+    return {
+      at: Date.now(), name: E.name.value || S.name, autoName: S.autoName || '',
+      docs: ids.map(function (id) { return K.stored[id]; }),
+      pages: S.pages.map(function (r) { var c = clone(r); if (c.docId) c.docId = K.stored[c.docId] || c.docId; return c; }),
+      agreed: ids.filter(function (id) { var l = lockOf(id); return l && l.agreed; }).map(function (id) { return K.stored[id]; }),
+      assets: assets, docTools: clone(S.docTools), formValues: vals, flattenForms: S.flattenForms
+    };
+  }
+  function autosave() {
+    clearTimeout(autosaveTimer);
+    if (saving) { saveAgain = true; return saving; }
+    var next = function () { saving = null; if (saveAgain) { saveAgain = false; return autosave(); } };
+    saving = keepNow().then(next, next);
+    return saving;
   }
   PS.autosave = autosave;
+  async function keepNow() {
+    if (!KEEP() || !S.pages.length) return;
+    var ses = K, tries = 0, gone = function () { return ses !== K; };
+    for (;;) {
+      try {
+        var id, fresh = false;
+        while ((id = usedIds().filter(function (x) { return !ses.stored[x]; })[0])) {
+          var doc = S.docs[id];
+          /* after the writer's own check of the file, never beside it: each needs room for a big file */
+          if (doc.checked) await doc.checked();
+          var size = await keepFile(id, S.docNames[id] || doc.name, doc);
+          if (gone()) return;
+          ses.sizes[id] = size;
+          ses.stored[id] = id;
+          fresh = true;
+        }
+        var body = sessionBody(), at = editCount, ids = usedIds();
+        var bytes = ids.reduce(function (n, x) { return n + (ses.sizes[x] || 0); }, 0) + Object.keys(body.assets).reduce(function (n, k) { return n + body.assets[k].length; }, 0);
+        var row = { at: body.at, name: body.name, pages: body.pages.length, bytes: bytes, edited: ses.edited, locked: ids.some(function (x) { var l = lockOf(x); return l && l.password; }), docs: body.docs };
+        var res = await KEEP().save(ses.id, ses.rev, row, body);
+        if (res.missing) {   /* removed from this device in another tab while it is open here: stored again */
+          if (gone() || ++tries > 3) return;
+          Object.keys(ses.stored).forEach(function (x) { if (res.missing.indexOf(ses.stored[x]) >= 0) delete ses.stored[x]; });
+          continue;
+        }
+        ses.id = res.id;
+        ses.rev = res.rev;
+        ses.kept = true;
+        Object.keys(ses.stored).forEach(function (x) { if (ids.indexOf(x) < 0) delete ses.stored[x]; });
+        if (gone()) return;
+        if (editCount === at) {
+          S.dirty = false;
+          if (!/^Saved /.test(E.saved.textContent)) showSaved(lockWord(ids) || 'Kept on this device');
+        }
+        if (fresh) tidyKept(ses.id, bytes);
+        return;
+      } catch (e) {
+        var full = !!(LE.safe && LE.safe.isQuota(e));
+        /* No room: the oldest PDF that was downloaded makes room by itself; one that was not is asked about. */
+        if (full && !gone() && ++tries < 8 && await makeRoom(ses.id)) continue;
+        if (gone()) return;
+        showSaved('Not kept', full ? ' (storage full)' : ' on this device');
+        if (LE.safe) LE.safe.unsaved(full ? 'full' : 'off');
+        return;
+      }
+    }
+  }
+  function askRemove(row) {
+    if (askedRoom[row.id] || E.dialog.open || Object.keys(scenes).some(function (k) { return scenes[k]._editing; })) return Promise.resolve(false);
+    askedRoom[row.id] = 1;
+    return dialog({ title: 'Space is low. Remove “' + row.name + '” from this device?', text: 'Its changes were not downloaded yet, so they would be gone. The PDF open now is not affected.', ok: 'Remove it', cancel: 'Keep it' });
+  }
+  async function makeRoom(id) {
+    try {
+      var rows = await KEEP().list(), plan = KEEP().room(rows, id, 0, 0), row = plan.drop[0];
+      if (!row && plan.ask && await askRemove(plan.ask)) row = plan.ask;
+      if (!row) return false;
+      await KEEP().remove([row.id]);
+      return true;
+    } catch (e) { return false; }
+  }
+  /* Up to five, and a size limit for the device: checked when a file joins, after it is safely in. */
+  async function tidyKept(id, bytes) {
+    try {
+      var plan = KEEP().room(await KEEP().list(), id, bytes, await KEEP().limit());
+      if (plan.drop.length) await KEEP().remove(plan.drop.map(function (r) { return r.id; }));
+      if (plan.ask && await askRemove(plan.ask)) await KEEP().remove([plan.ask.id]);
+    } catch (e) { /* the open PDF is kept; the list is tidied the next time */ }
+  }
 
   function loadImageData(src) {
     return new Promise(function (res) {
@@ -2668,81 +3172,149 @@
     });
   }
 
-  async function restoreSession(sess) {
-    var pr = progress('Restoring your last session', false);
+  var openingKept = false;
+  async function openKept(id) {
+    if (openingKept || S.pages.length) return false;
+    openingKept = true;
+    var pr = progress('Opening your PDF', false), opened = [], shut = function () { opened.forEach(function (x) { try { x.close(); } catch (e) {} }); };
     try {
-      await LE.pdf.ready();
-      var map = {};
+      var got = await KEEP().read(id);
+      if (!got) throw new Error('it is no longer on this device.');
+      var sess = got.body, ses = freshKeep(), map = {}, lost = [], known = null;
+      await (LE.pdf.readyView ? LE.pdf.readyView() : LE.pdf.ready());
       for (var i = 0; i < sess.docs.length; i++) {
-        var rec = await LE.store.get('pdfstudio-doc-' + sess.docs[i]);
-        if (!rec) continue;
+        var key = sess.docs[i], rec = await KEEP().file(key);
+        if (!rec) { lost.push(key); continue; }
         pr.set(i, sess.docs.length, rec.name);
-        var doc = await openPdf(rec.bytes, rec.name);
-        if (!doc) continue;
-        registerDoc(doc, rec.name);
-        map[sess.docs[i]] = doc.id;
-        if (doc.id !== sess.docs[i]) {
-          await LE.store.set('pdfstudio-doc-' + doc.id, rec);
-          LE.store.del('pdfstudio-doc-' + sess.docs[i]).catch(function () {});
-        }
+        var doc = await openPdf(rec.bytes, rec.name, known);
+        if (!doc) { shut(); pr.end(); say('Not opened. It is still kept on this device.', 4200); return false; }
+        opened.push(doc);
+        if (locks[doc.id]) known = locks[doc.id].password;
+        if ((sess.agreed || []).indexOf(key) >= 0) locks[doc.id] = Object.assign(locks[doc.id] || { id: doc.id, name: doc.name, password: '', source: doc.source }, { agreed: true });
+        doc._keptName = rec.name;
+        map[key] = doc.id;
+        ses.stored[doc.id] = key;
+        ses.sizes[doc.id] = rec.bytes.size || rec.bytes.byteLength || 0;
       }
-      var keys = Object.keys(sess.assets || {});
+      var keys = Object.keys(sess.assets || {}), pics = {};
       for (var k = 0; k < keys.length; k++) {
         var c = await loadImageData(sess.assets[keys[k]]);
-        if (c) S.assets[keys[k]] = c;
+        if (c) pics[keys[k]] = c;
       }
       var pages = (sess.pages || []).filter(function (r) { return r.blank || map[r.docId]; }).map(function (r) {
         if (r.docId) r.docId = map[r.docId];
         r.uid = uid();
         return r;
       });
-      if (!pages.length) throw new Error('The saved files are no longer available.');
+      if (!pages.length) throw new Error('the saved files are no longer available.');
+      if (S.pages.length) { shut(); return false; }   /* another file was opened meanwhile */
+      opened.forEach(function (x) { registerDoc(x, x._keptName, true); });
+      Object.assign(S.assets, pics);
       S.docTools = Object.assign(S.docTools, sess.docTools || {});
       var fv = {};
       Object.keys(sess.formValues || {}).forEach(function (oldId) { if (map[oldId]) fv[map[oldId]] = sess.formValues[oldId]; });
       S.formValues = fv;
       S.flattenForms = !!sess.flattenForms;
+      /* From here on it is that session again. With a file missing it is a copy: the row it came from is left as it is. */
+      if (!lost.length) { ses.id = id; ses.rev = got.row.rev; ses.kept = true; }
+      ses.edited = got.row.edited || !!lost.length || (!!got.row.was && pages.length !== opened.reduce(function (n, x) { return n + x.pageCount; }, 0));
+      K = ses;
       S.pages = pages;
+      H.undo = [];
+      H.redo = [];
+      updateHistory();
       S.name = sess.name || 'document.pdf';
       S.autoName = sess.autoName || S.name;
       E.name.value = S.name;
-      Object.keys(map).forEach(function (o) { savedDocs[map[o]] = 1; });
       pr.end();
+      expectFirstPage();
       syncPages();
       fitTo('width');
-      if (!isPhone()) openPanel('pages');
+      var want = PS.pendingPanel && PS.panels[PS.pendingPanel] ? PS.pendingPanel : isPhone() ? '' : 'pages';
+      if (want) { openPanel(want); if (want === PS.pendingPanel) runDeepJob(); }
       if (PS.onRestored) PS.onRestored();
-      say('Session restored');
-      autosave();
+      S.dirty = !!lost.length;
+      if (lost.length) say('Some of its files are no longer on this device, so their pages are missing.', 6000);
+      else if (!opened.some(function (x) { return x.encrypted; })) showSaved('Kept on this device');
+      return true;
     } catch (e) {
+      shut();
       pr.end();
-      say('Could not restore: ' + (e && e.message ? e.message : e), 4200);
-    }
+      say('Could not open it: ' + (e && e.message ? e.message : e), 4200);
+      showRecent();
+      return false;
+    } finally { openingKept = false; }
+  }
+  PS.openKept = openKept;
+
+  /* ---------- start screen: Recent PDFs on this device ---------- */
+
+  function agoText(at) {
+    var mins = Math.max(1, Math.round((Date.now() - at) / 60000));
+    return mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins / 60) + ' h ago' : mins < 2880 ? 'yesterday' : Math.round(mins / 1440) + ' days ago';
+  }
+  async function showRecent() {
+    var box = E.recent;
+    if (!box || !KEEP()) return;
+    var rows = [];
+    try { rows = await KEEP().list(); } catch (e) { rows = []; }
+    var list = $('.ps-recent-list', box);
+    list.innerHTML = '';
+    rows.forEach(function (r) {
+      var li = el('li', 'ps-recent-row');
+      li.setAttribute('data-kept', r.id);
+      var t = el('div', 'ps-recent-t');
+      t.appendChild(el('strong', null, esc(r.name)));
+      t.appendChild(el('span', null, esc(r.pages + ' page' + (r.pages === 1 ? '' : 's') + ' · ' + agoText(r.at) + (r.locked ? ' · asks for its password' : ''))));
+      if (r.edited) t.appendChild(el('span', 'ps-recent-tag', 'Not downloaded yet'));
+      li.appendChild(t);
+      [['Open', 'btn btn-sm', 'open'], ['Remove', 'btn btn-sm btn-ghost', 'remove']].forEach(function (b) {
+        var n = el('button', b[1], b[0]);
+        n.type = 'button';
+        n.setAttribute('data-recent', b[2]);
+        n.setAttribute('aria-label', b[0] + ' ' + r.name);
+        li.appendChild(n);
+      });
+      list.appendChild(li);
+    });
+    box._rows = rows;
+    box.hidden = !rows.length;
+  }
+  PS.showRecent = showRecent;
+  function bindRecent() {
+    if (!E.recent) return;
+    E.recent.addEventListener('click', async function (e) {
+      var b = e.target.closest('[data-recent]');
+      if (!b) return;
+      var what = b.getAttribute('data-recent'), rows = E.recent._rows || [], li = b.closest('[data-kept]');
+      var row = li && rows.filter(function (r) { return r.id === li.getAttribute('data-kept'); })[0];
+      if (what === 'open' && row) { openKept(row.id); return; }
+      var undone = (row ? [row] : rows).filter(function (r) { return r.edited; }).length;
+      if (row && undone && !await dialog({ title: 'Remove “' + row.name + '”?', text: 'Its changes were not downloaded yet. Removing it from this device deletes them for good.', ok: 'Remove', cancel: 'Keep it' })) return;
+      if (!row && !await dialog({ title: 'Clear all recent PDFs?', text: rows.length + (rows.length === 1 ? ' PDF is' : ' PDFs are') + ' removed from this device for good.' + (undone ? ' ' + undone + ' of them ' + (undone === 1 ? 'has changes that were' : 'have changes that were') + ' not downloaded yet.' : '') + ' Files you downloaded stay where they are.', ok: 'Clear all', cancel: 'Keep them' })) return;
+      try { await KEEP().remove(row ? [row.id] : rows.map(function (r) { return r.id; })); say(row ? 'Removed from this device' : 'All recent PDFs removed'); }
+      catch (err) { say('That could not be removed. Reload the page and try again.', 4200); }
+      showRecent();
+    });
   }
 
-  function offerRestore() {
-    if (!LE.store) return;
-    LE.store.get(SESSION).then(function (sess) {
-      if (!sess || !sess.pages || !sess.pages.length || S.pages.length) return;
-      var box = E.restore;
-      var mins = Math.max(1, Math.round((Date.now() - sess.at) / 60000));
-      var ago = mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins / 60) + ' h ago' : Math.round(mins / 1440) + ' days ago';
-      $('.ps-restore-name', box).textContent = sess.name || 'document.pdf';
-      $('.ps-restore-meta', box).textContent = sess.pages.length + ' page' + (sess.pages.length === 1 ? '' : 's') + ' · ' + ago;
-      box.hidden = false;
-      $('[data-act="restore"]', box).onclick = function () { box.hidden = true; restoreSession(sess); };
-      $('[data-act="discard"]', box).onclick = function () { box.hidden = true; clearSession(sess); };
-    }).catch(function () {});
+  /* Closing puts the document away: it stays under Recent PDFs. Only when this browser could not keep it is the person asked. */
+  async function closeDoc() {
+    commitEditing();
+    if (S.dirty) await autosave();
+    if (K.edited && (S.dirty || !K.kept) && !await dialog({ title: 'Close without saving?', text: 'This PDF could not be kept on this device, so its changes would be lost. Save it first to keep them.', ok: 'Close anyway', cancel: 'Go back' })) return false;
+    closeAll();
+    return true;
   }
-  function clearSession(sess) {
-    if (!LE.store) return;
-    LE.store.del(SESSION).catch(function () {});
-    ((sess && sess.docs) || []).forEach(function (id) { LE.store.del('pdfstudio-doc-' + id).catch(function () {}); });
-  }
-
+  PS.closeDoc = closeDoc;
   function closeAll() {
     Object.keys(scenes).forEach(unmountScene);
     Object.keys(S.docs).forEach(function (k) { try { S.docs[k].close(); } catch (e) {} });
+    clearTimeout(autosaveTimer);
+    K = freshKeep();
+    locks = {};
+    origins = {};
+    S.dirty = false;
     S.docs = {};
     S.docNames = {};
     S.pages = [];
@@ -2754,13 +3326,13 @@
     S.docTools = { pageNumbers: null, watermark: null, headerFooter: null, bates: null, metadata: null, compress: 'none', flatten: false };
     H.undo = [];
     H.redo = [];
-    savedDocs = {};
     thumbCache = {};
     thumbOrder = [];
-    LE.store && LE.store.get(SESSION).then(clearSession).catch(function () {});
     syncPages();
     updateHistory();
     openPanel('');
+    E.name.value = S.name = S.autoName = '';
+    showSaved('');
     if (PS.onClosed) PS.onClosed();
   }
   PS.closeAll = closeAll;
@@ -2812,18 +3384,27 @@
   /* ---------- phone: the fifth tab ("More": Protect, Convert, Tools, Save options) ---------- */
 
   /* Find in document and Settings live here on a phone, so the top bar keeps Menu, the name, Search and Save PDF. */
-  var MORE = [['protect', 'Protect', 'Passwords, redact, safe to send'], ['convert', 'Convert', 'Word, images, scans, compress'], ['tools', 'Tools', 'Compare, bulk, documents'], ['export', 'Save options', 'Images, split, close'], ['find', 'Find', 'Words in this document'], ['settings', 'Settings', 'Quality and theme']];
+  var MORE = [['protect', 'Protect', 'Passwords, redact, safe to send'], ['convert', 'Convert', 'Word, images, scans, compress'], ['tools', 'Tools', 'Compare, bulk, documents'], ['export', 'Save options', 'Images, split, close'], ['fit-width', 'Fit width', 'Page as wide as the screen'], ['fit-page', 'Fit page', 'The whole page at once'], ['find', 'Find', 'Words in this document'], ['settings', 'Settings', 'Quality and theme'], ['open', 'Open another PDF', 'This one stays under Recent PDFs']];
   var MORE_ICON = {
+    open: '<path d="M3 8V6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1"/><path d="M3 8v10a2 2 0 0 0 2 2h13l3-10H6l-3 9"/>',
     protect: '<path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
     convert: '<path d="M4 7h12l-3.5-3.5M20 17H8l3.5 3.5"/>',
     tools: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 13.5v6.5M13.5 16.75H20"/>',
     export: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+    'fit-width': '<path d="M3 5v14M21 5v14M7 12h10"/><path d="m9.5 9.5-2.5 2.5 2.5 2.5M14.5 9.5 17 12l-2.5 2.5"/>',
+    'fit-page': '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     find: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     settings: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'
   };
   /* icon() takes a name from ICON; these are drawn from their own paths. */
   function pathIcon(paths) {
     return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+  }
+  /* The new file is picked first: with none picked, the open document stays. */
+  function openAnother() {
+    pickFiles('.pdf,application/pdf', false).then(async function (files) {
+      if (files.length && await closeDoc()) await addFiles(files);
+    });
   }
   function buildMore() {
     var box = $('#ps-more');
@@ -2853,6 +3434,8 @@
       var b = e.target.closest('[data-more-go]');
       if (!b) return;
       var go = b.getAttribute('data-more-go');
+      if (go === 'fit-width' || go === 'fit-page') { shutMore(); fitTo(go === 'fit-page' ? 'page' : 'width'); return; }
+      if (go === 'open') { shutMore(); openAnother(); return; }
       if (go === 'find' || go === 'settings') {
         closeMore();
         var tab = $('.ps-rail [data-more]');
@@ -2863,6 +3446,49 @@
       }
       openPanel(go);
     });
+  }
+
+  /* A window from 768 to 1099 px wide with a file open has no room in the top bar for Search, Find and Settings beside
+     Save PDF: they wait behind More (pdf-studio.css, "The top bar on a tablet"). */
+  function topMore(btn) {
+    var pop = $('#ps-topmore');
+    if (!pop) return;
+    if (!pop.hidden) { shutTopMore(); return; }
+    if (!pop.firstChild) {
+      pop.innerHTML = [['search', 'Search', 'PDF tools, pages and help'], ['find', 'Find', 'Words in this document'], ['settings', 'Settings', 'Quality and theme']].map(function (m) {
+        return '<button type="button" class="ps-opt" data-top-go="' + m[0] + '"><strong>' + m[1] + '</strong><small>' + m[2] + '</small></button>';
+      }).join('');
+      pop.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-top-go]');
+        if (!b) return;
+        var go = b.getAttribute('data-top-go'), mb = $('[data-top-more]');
+        if (mb) mb.focus({ preventScroll: true });   /* not left on a hidden item; Find and Search move it on themselves */
+        shutTopMore();
+        if (go === 'find') { if (PS.openFind) PS.openFind(); }
+        else if (go === 'settings') { if (PS.openSettings) PS.openSettings(mb); }
+        else { var s = $('.ps-top [data-search]'); if (s) s.click(); }
+      });
+      d.addEventListener('keydown', function (e) {
+        if (pop.hidden) return;
+        if (e.key === 'Escape') { shutTopMore(); e.stopPropagation(); var b = $('[data-top-more]'); if (b) b.focus(); }
+        else if (e.key === 'Tab') setTimeout(function () { if (!pop.contains(d.activeElement)) shutTopMore(); }, 0);   /* tabbed past its end */
+      }, true);
+      d.addEventListener('pointerdown', function (e) { if (!pop.hidden && !e.target.closest('#ps-topmore, [data-top-more]')) shutTopMore(); }, true);
+    }
+    var set = $('#ps-settings');
+    if (set) set.hidden = true;
+    pop.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect(), w = pop.offsetWidth, hgt = pop.offsetHeight;
+    pop.style.top = Math.max(8, Math.min(global.innerHeight - hgt - 8, r.bottom + 8)) + 'px';
+    pop.style.left = clamp(r.right - w, 8, global.innerWidth - w - 8) + 'px';
+    var first = $('.ps-opt', pop);
+    if (first) first.focus({ preventScroll: true });
+  }
+  function shutTopMore() {
+    var pop = $('#ps-topmore'), b = $('[data-top-more]');
+    if (pop) pop.hidden = true;
+    if (b) b.setAttribute('aria-expanded', 'false');
   }
 
   /* Search on a phone: one button in the top bar, and inside it a switch between tools and help and the words in this
@@ -2936,6 +3562,8 @@
 
   function bindChrome() {
     d.addEventListener('click', function (e) {
+      var tm = e.target.closest('[data-top-more]');
+      if (tm) { topMore(tm); return; }
       var b = e.target.closest('[data-act]');
       if (!b || b.disabled) return;
       var a = b.getAttribute('data-act');
@@ -3042,6 +3670,7 @@
     if (global.ResizeObserver) {
       var ro = new ResizeObserver(function () {
         vbox.ok = false;
+        dropDetail(true);
         if (S.fit && !pinch) { clearTimeout(ro._t); ro._t = setTimeout(function () { fitTo(S.fit); }, 60); }
         if (!zp) measure();
       });
@@ -3049,18 +3678,67 @@
     }
     var mq = global.matchMedia('(max-width: 767px)');
     var onMq = function () {
+      /* A finger on the grip, or a slide on its way, belonged to the old shape: both end here. */
+      if (sheetGrab) sheetGrab.cancel();
+      if (sheetDrv && sheetDrv.moving && sheetDrv.moving()) sheetDrv.jump(sheetDrv.visible());
+      E.panel.classList.remove('is-dragging');
+      E.panel.style.visibility = '';
       if (sheetDrv && sheetDrv.forget) sheetDrv.forget();
       geo.at = '';
+      shutTopMore();
       if (!isPhone()) {
-        E.panel.style.transform = '';
+        shutMore();
+        E.panel.style.transform = E.panel.style.height = '';
         d.body.classList.remove('ps-sheet-open');
         E.panel.removeAttribute('data-snap');
-      } else if (S.panel) setSheet('half');
+        sheet.state = 'closed';
+      } else if (S.panel) {
+        /* The size it had, or the panel's own when it comes from beside the page. In place at once: the room changed, not the sheet. */
+        E.panel.style.height = '';
+        setSheet(sheet.state !== 'closed' ? sheet.state : PS.panels[S.panel].snap || 'half', true);
+      }
       placeThumbs();
       if (PS.renderCtx) PS.renderCtx();
     };
-    if (mq.addEventListener) mq.addEventListener('change', onMq); else mq.addListener(onMq);
-    global.addEventListener('beforeunload', function () { if (S.dirty && S.pages.length) autosave(); });
+    [mq, global.matchMedia(SIDE)].forEach(function (m) { if (m.addEventListener) m.addEventListener('change', onMq); else m.addListener(onMq); });
+    /* Wider than this the top bar has the three buttons again and More is gone. */
+    var wide = global.matchMedia('(min-width: 1100px)');
+    if (wide.addEventListener) wide.addEventListener('change', shutTopMore); else wide.addListener(shutTopMore);
+    /* A phone closes a tab in the background without a word: what is not kept yet goes in the moment the page is left. */
+    var leaving = function () { if (S.dirty && S.pages.length) { commitEditing(); autosave(); } };
+    global.addEventListener('beforeunload', leaving);
+    global.addEventListener('pagehide', leaving);
+    d.addEventListener('visibilitychange', function () { if (d.hidden && S.dirty && S.pages.length) autosave(); });
+  }
+
+  /* The phone's Back key (le-back.js): the top thing closes, typed words are kept; with changes that were not downloaded the
+     first Back only says so. */
+  function bindBack() {
+    if (!LE.back) return;
+    var typing = function () { return Object.keys(scenes).some(function (k) { return scenes[k]._editing; }); };
+    LE.back.add({
+      say: say,
+      top: function () {
+        var ET = PS.editText && PS.editText.state, pop = $('.ps-cp') || $('#ps-settings:not([hidden]), #ps-topmore:not([hidden])');
+        if (pop) return ['pop ' + (pop.id || 'colour'), function () {
+          d.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+          if (pop.id) { pop.hidden = true; shutTopMore(); }
+        }];
+        if (ET && ET.open) return ['edit text', PS.editText.done];
+        if (typing()) return ['typing', commitEditing];
+        if (!$('#ps-find').hidden) return ['find', function () { PS.closeFind(); }];
+        if (moreOpen()) return ['more', shutMore];
+        if (E.organize && !E.organize.hidden) return ['organize', closeOrganizer];
+        if (S.panel && isPhone() && sheet.state !== 'closed') return ['panel ' + S.panel, function () { setSheet('closed'); }];
+        if (S.panel === 'sign' && global.matchMedia('(max-height: 500px) and (max-width: 1023px)').matches) return ['panel sign', function () { openPanel(''); }];
+        return null;
+      },
+      hold: function () {
+        if (!S.pages.length || !K.edited) return '';
+        if (S.dirty) autosave();
+        return E.saved.classList.contains('is-bad') ? 'This PDF is not kept on this device. Save it first, or press Back again to leave without it.' : 'Your PDF is kept on this device. Press Back again to leave.';
+      }
+    });
   }
 
   function boot() {
@@ -3084,7 +3762,7 @@
     E.pageInput = $('#ps-page-input');
     E.dialog = $('#ps-dialog');
     E.progress = $('#ps-progress');
-    E.restore = $('#ps-restore');
+    E.recent = $('#ps-recent');
     E.ctx = $('#ps-ctx');
     PS.E = E;
     [E.app, $('#ps-stage')].forEach(function (n) {
@@ -3093,6 +3771,8 @@
     thumbs = new ThumbList(E.thumbList, 'strip');
     io = new IntersectionObserver(onIntersect, { root: E.viewer, rootMargin: '120% 0px 120% 0px' });
     bindChrome();
+    bindRecent();
+    bindBack();
     bindSheet();
     guardRail();
     Object.keys(PS.panels).forEach(function (k) { if (PS.panels[k].init) PS.panels[k].init(); });
@@ -3112,9 +3792,9 @@
           var name = (v.meta && v.meta.name) || 'converted.pdf';
           var f = new File([v.blob], name, { type: 'application/pdf' });
           return addFiles([f]);
-        } else offerRestore();
-      }).catch(offerRestore);
-    } else offerRestore();
+        } else showRecent();
+      }).catch(showRecent);
+    } else showRecent();
     var p = params.get('panel');
     /* The Protect and Bulk panels come from scripts that run after this one, so wait until every script has run. */
     var job = (params.get('job') || '').replace(/[^a-z-]/g, '');
@@ -3142,6 +3822,8 @@
           host.className = 'ps-home-host';
           E.empty.appendChild(host);
           LE.start.pdfHome(host, {});
+          var zone = host.querySelector('.pst-drop');   /* the list sits between the drop zone and the jobs */
+          if (zone && E.recent) zone.parentNode.insertBefore(E.recent, zone.nextSibling);
         }).catch(function (e) { if (global.console) console.error(e); });
       };
       drawHome();

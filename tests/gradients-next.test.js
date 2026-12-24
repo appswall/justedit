@@ -135,14 +135,21 @@ cases['export: PNG and PDF contain the gradient, shape and text fills drawn at e
     const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0);
     const x = cv.getContext('2d');
     const centre = x.getImageData(540, 540, 1, 1).data, corner = x.getImageData(20, 20, 1, 1).data;
-    /* PDF: the canvases handed to the PDF writer carry the gradient. */
+    /* PDF: the pictures handed to the PDF writer, one page at a time, carry the gradient. */
     let pdfSpread = -1, pdfW = 0;
-    const ready = LE.pdf && LE.pdf.fromImages ? Promise.resolve() : LE.lazy('../assets/js/le-pdf.js');
+    const ready = LE.pdf && LE.pdf.fromPages ? Promise.resolve() : LE.lazy('../assets/js/le-pdf.js');
     await ready;
-    const orig = LE.pdf.fromImages;
-    LE.pdf.fromImages = function (canvases, o) { pdfSpread = spread(canvases[0]); pdfW = canvases[0].width; return orig.call(this, canvases, o); };
+    const orig = LE.pdf.fromPages;
+    LE.pdf.fromPages = function (o) {
+      const page = o.page;
+      return orig.call(this, Object.assign({}, o, { page: async (k) => {
+        const p = await page(k), im = await createImageBitmap(p.blob), pc = document.createElement('canvas');
+        pc.width = pdfW = im.width; pc.height = im.height; pc.getContext('2d').drawImage(im, 0, 0); pdfSpread = spread(pc);
+        return p;
+      } }));
+    };
     const pdf = await c.exportImage({ format: 'pdf', scale: 1, dryRun: true });
-    LE.pdf.fromImages = orig;
+    LE.pdf.fromPages = orig;
     const head = new Uint8Array(await pdf.slice(0, 5).arrayBuffer());
     return { w: img.width, h: img.height, spread: spread(cv), centre: Array.from(centre), corner: Array.from(corner), pdfSpread, pdfW, pdfSize: pdf.size, pdfMagic: String.fromCharCode.apply(null, head) };
   }, SPREAD);

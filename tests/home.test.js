@@ -43,7 +43,7 @@ cases['tool search and chips filter the directory'] = async ({ browser, base, h 
   h.assert(first.length === 35, 'Studios, PDF, Text and Utilities show every tool (bento, carousels, squares); Image shows its six-card 70/30 view, got ' + first.length);
   await page.click('[data-dir-group="image"] .lh-gmore');
   const image = await page.evaluate(() => [...document.querySelectorAll('[data-dir-group="image"] .hp-tool')].filter((a) => a.offsetParent !== null).length);
-  h.assert.equal(image, 14, 'See all opens just that group (Background remover joined it in Dec 2026)');
+  h.assert.equal(image, 15, 'See all opens just that group (Background remover and Pattern maker joined it in Dec 2026)');
   h.assert.equal(await page.getAttribute('[data-dir-group="image"] .lh-gmore', 'aria-expanded'), 'true');
   await page.click('[data-dir-group="image"] .lh-gmore');
   await page.click('[data-dir-toggle]');
@@ -366,7 +366,8 @@ cases['landing: tabbing through the moving templates keeps every focused card on
   for (const vp of ['desktop', 'small']) {
     const page = await h.open(browser, base, '/', vp);
     h.assert(await page.evaluate(() => document.documentElement.classList.contains('lh-marquee-on')), 'the marquee runs');
-    await page.evaluate(() => { const a = document.querySelector('.lh-hero .hp-ways a:last-child') || document.querySelector('.lh-hero a'); a.focus(); });
+    /* Start from the control just before the rows: the last category chip (the templates no longer follow the hero). */
+    await page.evaluate(() => { document.querySelector('.lh-tpl .lh-tpl-cats li:last-child a').focus(); });
     const off = [];
     let seen = 0;
     for (let k = 0; k < 40 && seen < 24; k++) {
@@ -462,30 +463,176 @@ cases['landing: templates link to the gallery, every card has a name; touch targ
   h.assert.noErrors(page);
 };
 
-cases['the catch: the no-catch story sits in its own card under the hero, with the invitation demo; the alternative pages stay linked'] = async ({ browser, base, h }) => {
+/* Dec 2026: the catch card with its comparison demo and the three cost cards gave way to one compact band after the
+   studios. The hero already makes the promise and the privacy section argues it. */
+cases['the no-catch band: one line and three reassurances after the studios, a fraction of a screen; the catch card and the cost cards are gone; the alternative pages stay linked'] = async ({ browser, base, h }) => {
   for (const vp of ['desktop', 'small']) {
     const page = await h.open(browser, base, '/', vp);
     const r = await page.evaluate(() => {
-      const card = document.querySelector('.home > section.nx-catch');
-      const title = card && card.querySelector('h2');
-      const demo = card && card.querySelector('[data-nx-demo]');
+      const band = document.querySelector('.home > section.nx-band');
+      const title = band && band.querySelector('h2');
+      const pts = band ? [...band.querySelectorAll('.nx-points li')] : [];
+      const tops = pts.map((li) => Math.round(li.getBoundingClientRect().top));
       return {
-        after: !!(card && card.previousElementSibling && card.previousElementSibling.classList.contains('lh-hero')),
-        label: !!(card && title && card.getAttribute('aria-labelledby') === title.id),
-        catches: card ? card.querySelectorAll('.nx-catches li').length : 0,
-        tabs: demo ? [...demo.querySelectorAll('[data-nx-show]')].map((b) => b.textContent.trim()).join(',') : '',
+        after: !!(band && band.previousElementSibling && band.previousElementSibling.classList.contains('lh-feats')),
+        before: !!(band && band.nextElementSibling && band.nextElementSibling.classList.contains('lh-priv')),
+        label: !!(band && title && band.getAttribute('aria-labelledby') === title.id),
+        id: band ? band.id : '',
+        title: title ? title.textContent.trim() : '',
+        lead: band ? band.querySelector('.hp-head p').textContent.trim() : '',
+        points: pts.map((li) => li.querySelector('b').textContent + ' / ' + li.querySelector('small').textContent).join(' | '),
+        ticks: pts.every((li) => !!li.querySelector('svg[aria-hidden="true"]')),
+        oneRow: tops.every((t) => Math.abs(t - tops[0]) < 2),
+        stacked: tops.every((t, i) => !i || t > tops[i - 1]),
+        height: band ? Math.round(band.getBoundingClientRect().height) : 0,
+        gone: document.querySelectorAll('.nx-catch, .nx-cost, [data-nx-catch], [data-nx-demo], .nx-cost-card').length,
+        script: !!document.querySelector('script[src*="le-home-catch"]'),
         alts: [...document.querySelectorAll('.lh-pop-alt a')].map((a) => a.getAttribute('href')).join(','),
         wide: document.documentElement.scrollWidth - innerWidth,
       };
     });
-    h.assert(r.after, vp + ': the card comes right after the hero');
+    h.assert(r.after && r.before, vp + ': the band sits between the studios and the privacy section');
     h.assert(r.label, vp + ': a named section');
-    h.assert.equal(r.catches, 5, vp + ': five catches, struck through');
-    h.assert.equal(r.tabs, 'The usual way,JustEdit', vp + ': the demo compares the same invitation');
+    h.assert.equal(r.id, 'no-catch', vp + ': the #no-catch anchor still lands on the no-catch story');
+    h.assert.equal(r.title, 'What you make is what you download.', vp + ': the one line');
+    h.assert.equal(r.lead, 'Every template and tool is free to edit and export, with no crowns, no watermark and no paid plan.', vp + ': the quiet line under it');
+    h.assert.equal(r.points, 'Free downloads / No premium export fees | Private by design / Files stay on your device | Works offline / Keep working after setup', vp + ': three reassurances, two lines each');
+    h.assert(r.ticks, vp + ': each point has a drawn tick, not an emoji');
+    if (vp === 'desktop') h.assert(r.oneRow, 'desktop: the three points share one row');
+    else h.assert(r.stacked, 'phones: the points stack');
+    h.assert(r.height > 0 && r.height < (vp === 'desktop' ? 520 : 600), vp + ': compact (the two old sections were about 1,840 px together on desktop): ' + r.height);
+    h.assert.equal(r.gone, 0, vp + ': the catch card, its demo and the cost cards are not on the page');
+    h.assert(!r.script, vp + ': the catch demo script is not loaded');
     h.assert.equal(r.alts, 'canva-alternative/,photoshop-alternative/,ilovepdf-alternative/', vp + ': the alternative pages stay linked');
     h.assert(r.wide <= 0, vp + ': no sideways scroll');
+    h.assert.noErrors(page);
     await page.context().close();
   }
+};
+
+/* The page answers "can it do my job?" first: jobs right under the hero, then templates, studios, the band, privacy. */
+cases['order: hero, What are you making?, templates, studios, the no-catch band, privacy, then the rest as before'] = async ({ browser, base, h }) => {
+  for (const vp of ['desktop', 'phone']) {
+    const page = await h.open(browser, base, '/', vp);
+    const ids = await page.evaluate(() => [...document.querySelectorAll('.home > section')].map((s) => s.getAttribute('aria-labelledby')));
+    h.assert.equal(ids.join(','), 'hp-title,hp-make-title,lh-tpl-title,hp-studios-title,nx-band-title,hp-why-title,egs-title,lh-pop-title,hp-tools-title,hp-faq-title,lh-agent-title,lh-dev-title,lh-close-title', vp + ': the sections in order, by heading id');
+    const named = await page.evaluate(() => [...document.querySelectorAll('.home > section')].every((s) => { const t = document.getElementById(s.getAttribute('aria-labelledby')); return !!t && s.contains(t); }));
+    h.assert(named, vp + ': every section is named by its own heading');
+    await page.context().close();
+  }
+};
+
+cases['Evergrow: the slim bar is right under the hero, one row and one link; the two cards keep their place; every width and theme'] = async ({ browser, base, h }) => {
+  for (const [w, hh, theme] of [[1440, 900, 'light'], [1000, 700, 'dark'], [390, 844, 'light'], [320, 640, 'dark']]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: hh }, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    await page.addInitScript((t) => localStorage.setItem('le-theme', t), theme);
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => {
+      const bar = document.querySelector('.egl'), slim = bar.closest('.eg-slim'), b = bar.getBoundingClientRect(), go = bar.querySelector('.eg-btn').getBoundingClientRect();
+      const roses = [...document.querySelectorAll('.lh-hero img')].filter((i) => /roses/.test(i.src)).map((i) => i.getBoundingClientRect().bottom), hue = document.querySelector('.lh-hero figure').getBoundingClientRect().bottom;
+      return { before: slim.previousElementSibling.className, after: slim.nextElementSibling.className, h: b.height, clear: b.top - Math.max(hue, 0), go: [go.width, go.height], links: slim.querySelectorAll('a').length, href: bar.href, words: bar.textContent, roses: roses.length ? b.top - Math.max(...roses) : 0,
+        logos: [...bar.querySelectorAll('.eg-logo')].filter((i) => i.offsetParent).map((i) => i.src.split('-').pop()), strip: document.querySelector('.eg-strip').previousElementSibling.className, wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    const tag = w + ' ' + theme + ': ' + JSON.stringify(r);
+    h.assert(/lh-hero/.test(r.before) && /lh-make/.test(r.after) && /lh-priv/.test(r.strip), 'places, ' + tag);
+    h.assert(r.h <= (w < 360 ? 88 : w < 720 ? 72 : 60) && r.clear > 0, 'slim, and clear of the hero, ' + tag);
+    h.assert(r.links === 1 && /^https:\/\/withevergrow\.com\//.test(r.href) && /Be the business ChatGPT recommends\./.test(r.words) && /Get recommended/.test(r.words), 'one link with its words, ' + tag);
+    h.assert(r.go[0] >= 44 && r.go[1] >= 44 && r.wide <= 0, 'target and width, ' + tag);
+    h.assert.equal(r.logos.join(), theme === 'dark' ? 'white.webp' : 'black.webp', 'one logo for the theme, ' + tag);
+    await ctx.close();
+  }
+};
+
+cases['more jobs: one row of eight jobs the hero does not offer, each a real page; Find another tool opens the site search'] = async ({ browser, base, h }) => {
+  const fs = require('fs'), path = require('path');
+  const want = [['Edit a PDF', 'pdf-editor/'], ['Compress a PDF', 'compress-pdf/'], ['Merge PDFs', 'merge-pdf/'], ['Photos to PDF', 'jpg-to-pdf/'], ['Make a résumé', 'resume-maker/'], ['Make a worksheet', 'worksheet-maker/'], ['Make a certificate', 'certificate-maker/'], ['Make a poster or flyer', 'flyer-maker/']];
+  want.forEach(([, href]) => h.assert(fs.existsSync(path.join(__dirname, '..', href, 'index.html')), 'the page exists: ' + href));
+  for (const vp of ['desktop', 'small']) {
+    const page = await h.open(browser, base, '/', vp);
+    const r = await page.evaluate(() => {
+      const make = document.querySelector('.home > section.hp-make');
+      const row = make.querySelector('.hp-morejobs'), links = [...row.querySelectorAll('a')];
+      const hero = [...document.querySelectorAll('.lh-hero .hp-pdfjobs a')].map((a) => a.textContent.trim());
+      const boxes = links.map((a) => a.getBoundingClientRect());
+      const btn = make.querySelector('.hp-find [data-search]');
+      return {
+        jobs: links.map((a) => [a.textContent.trim(), a.getAttribute('href')]),
+        afterAll: !!(row.previousElementSibling && row.previousElementSibling.classList.contains('hp-alljobs')),
+        repeat: links.map((a) => a.textContent.trim()).filter((t) => hero.includes(t)),
+        oneRow: boxes.every((b) => Math.abs(b.top - boxes[0].top) < 2),
+        low: boxes.filter((b) => b.height < 44).length,
+        label: row.getAttribute('aria-label'),
+        btn: btn ? { tag: btn.tagName, text: btn.textContent.trim(), h: btn.getBoundingClientRect().height, type: btn.type } : null,
+        wide: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    h.assert.equal(JSON.stringify(r.jobs), JSON.stringify(want), vp + ': the eight jobs and their pages');
+    h.assert(r.afterAll, vp + ': the row sits under the All jobs disclosure');
+    h.assert.equal(r.repeat.length, 0, vp + ': no job repeats the hero\'s five: ' + r.repeat.join(', '));
+    h.assert(r.oneRow, vp + ': one row (a swipe row on phones)');
+    h.assert.equal(r.low, 0, vp + ': every chip is 44 px tall');
+    h.assert.equal(r.label, 'More jobs', vp + ': the row is named');
+    h.assert(r.btn && r.btn.tag === 'BUTTON' && r.btn.type === 'button' && r.btn.text === 'Find another tool' && r.btn.h >= 44, vp + ': a labelled 44 px button: ' + JSON.stringify(r.btn));
+    h.assert(r.wide <= 0, vp + ': no sideways scroll');
+    await page.locator('.hp-make .hp-find [data-search]').scrollIntoViewIfNeeded();
+    await page.click('.hp-make .hp-find [data-search]');
+    await page.waitForSelector('dialog.le-sx[open] input');
+    await page.fill('dialog.le-sx[open] input', 'merge pdf');
+    await page.waitForTimeout(200);
+    const hits = await page.$$eval('dialog.le-sx[open] a[href]', (a) => a.map((x) => x.getAttribute('href')));
+    h.assert(hits.some((x) => /merge-pdf\//.test(x)), vp + ': the same search as the header\'s: ' + hits.slice(0, 5).join(', '));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    h.assert.equal(await page.locator('dialog.le-sx[open]').count(), 0, vp + ': Escape closes it');
+    h.assert.noErrors(page);
+    await page.context().close();
+  }
+};
+
+cases['template categories: seven chips above the rows, each opening the studio\'s template picker; every search word finds designs'] = async ({ browser, base, h }) => {
+  const want = [['Popular', 'studio/?tool=templates'], ['School', 'studio/?tool=templates&q=school'], ['Business', 'studio/?tool=templates&q=business'], ['Social media', 'studio/?tool=templates&q=social+media'], ['Invitations', 'studio/?tool=templates&q=invitation'], ['Menus', 'studio/?tool=templates&q=menu'], ['Posters', 'studio/?tool=templates&q=poster']];
+  for (const vp of ['desktop', 'small']) {
+    const page = await h.open(browser, base, '/', vp);
+    const r = await page.evaluate(() => {
+      const row = document.querySelector('.home > section.lh-tpl .lh-tpl-cats'), links = [...row.querySelectorAll('a')];
+      const boxes = links.map((a) => a.getBoundingClientRect());
+      return {
+        chips: links.map((a) => [a.textContent.trim(), a.getAttribute('href')]),
+        above: !!(row.nextElementSibling && row.nextElementSibling.matches('.lh-rows')),
+        oneRow: boxes.every((b) => Math.abs(b.top - boxes[0].top) < 2),
+        low: boxes.filter((b) => b.height < 44).length,
+        label: row.getAttribute('aria-label'),
+        wide: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    h.assert.equal(JSON.stringify(r.chips), JSON.stringify(want), vp + ': the chips and their addresses');
+    h.assert(r.above, vp + ': the chips sit above the template rows');
+    h.assert(r.oneRow, vp + ': one row');
+    h.assert.equal(r.low, 0, vp + ': every chip is 44 px tall');
+    h.assert.equal(r.label, 'Templates by category');
+    h.assert(r.wide <= 0, vp + ': no sideways scroll');
+    h.assert.noErrors(page);
+    await page.context().close();
+  }
+  /* Each chip's words find designs in the real catalog (a chip that found nothing would be a dead end; "resume"
+     finds none, which is why there is no Résumés chip). */
+  for (const [name, href] of want.slice(1)) {
+    const page = await h.open(browser, base, '/' + href, 'desktop');
+    await page.waitForSelector('.tpgx-count', { timeout: 30000 });
+    await page.waitForFunction(() => /\d+ templates? for/.test(document.querySelector('.tpgx-count').textContent), null, { timeout: 20000 });
+    const out = await page.textContent('.tpgx-count'), n = +((/(\d+) templates?/.exec(out) || [])[1] || 0);
+    h.assert(n >= 5, name + ' finds designs: ' + out);
+    h.assert.noErrors(page);
+    await page.context().close();
+  }
+  /* Popular opens the picker itself, which leads with the Featured shelf. */
+  const pop = await h.open(browser, base, '/studio/?tool=templates', 'desktop');
+  await pop.waitForSelector('.tpg-card', { timeout: 30000 });
+  h.assert((await pop.locator('.tpg-card').count()) >= 6, 'Popular opens the template picker with designs');
+  h.assert.noErrors(pop);
+  await pop.context().close();
 };
 cases['phones: a calmer home, more air between sections, fewer floating extras, short lists, the privacy promises in one swipe row'] = async ({ browser, base, h }) => {
   const page = await h.open(browser, base, '/', 'phone');

@@ -399,8 +399,8 @@ cases['a wait is for its own press: loads made later or at idle never join it, s
   await page.evaluate(() => {
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'fbt'; b.className = 'btn btn-ghost'; b.textContent = 'Clean up';
-    document.getElementById('sx-head').appendChild(b);
-    b.style.cssText = 'position:fixed;left:4px;top:60px;z-index:99';
+    document.body.appendChild(b);   /* on the page itself: inside the header, a phone's object toolbar row lies over it */
+    b.style.cssText = 'position:fixed;left:4px;top:60px;z-index:2000';
     window.__said = '';
     setInterval(() => { const n = document.querySelector('.le-fb-note:not(.is-sr)'); if (n) window.__said += '|' + n.textContent; }, 60);
     b.addEventListener('click', () => {
@@ -430,8 +430,8 @@ cases['a job with its own progress takes the wait over: one pill, on the canvas 
     await page.evaluate((id) => {
       const b = document.createElement('button');
       b.type = 'button'; b.id = 'fbt'; b.className = 'btn btn-ghost'; b.textContent = 'Clean up';
-      document.getElementById('sx-head').appendChild(b);
-      b.style.cssText = 'position:fixed;left:4px;top:60px;z-index:99';
+      document.body.appendChild(b);   /* on the page itself: inside the header, a phone's object toolbar row lies over it */
+      b.style.cssText = 'position:fixed;left:4px;top:60px;z-index:2000';
       b.addEventListener('click', () => {
         fetch('/slow.json').catch(() => {});
         if (window.__mode === 'wave') setTimeout(() => { window.__w = LE.aiWorkingLayer(window.LEStudio, id, { text: 'Removing background' }); window.__w.setProgress(0.41); }, 900);
@@ -467,7 +467,8 @@ cases['a panel that opened shows its own loading: the wait of the press that ope
   const page = await h.studioWithSample(browser, base, 'phone');
   await ready(page);
   await page.route('**/le-studio-elements.js', async (r) => { await new Promise((res) => setTimeout(res, 4000)); r.fallback().catch(() => {}); });
-  await page.evaluate(() => { const c = window.LEStudio; if (c.S.panel) c.closePanel(); window.__pill = 0; setInterval(() => { if (document.querySelector('.le-fb-note:not(.is-sr), .le-fb.is-sweep')) window.__pill++; }, 50); });
+  /* nothing selected: on a phone a selection swaps the tabs for the object's toolbar */
+  await page.evaluate(() => { const c = window.LEStudio; if (c.S.panel) c.closePanel(); c.scene.select([]); window.__pill = 0; setInterval(() => { if (document.querySelector('.le-fb-note:not(.is-sr), .le-fb.is-sweep')) window.__pill++; }, 50); });
   await page.waitForTimeout(400);
   await page.locator('#sx-tabs button:visible').filter({ hasText: 'Elements' }).first().tap();
   await page.waitForSelector('#sx-panel-body .le-load-wait', { timeout: 3000 });

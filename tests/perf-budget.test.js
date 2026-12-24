@@ -63,10 +63,10 @@ cases['a quick maker card opens with only its own maker downloaded, and a print-
   const reqs = [];
   page.on('request', (r) => { const u = new URL(r.url()); if (/\/assets\/js\/makers\//.test(u.pathname)) reqs.push(u.pathname.replace(/^.*\/makers\//, '')); });
   await page.goto(base + '/studio/', { waitUntil: 'load' });
-  await page.waitForSelector('.mk-start .mk-card[data-maker="receipt"] .mk-thumb.is-ready', { timeout: 20000 });
-  await page.click('.mk-start .mk-card[data-maker="receipt"]');
+  await page.waitForSelector('.mk-start .mk-card[data-maker="quote"] .mk-thumb.is-ready', { timeout: 20000 });
+  await page.click('.mk-start .mk-card[data-maker="quote"]');
   await page.waitForSelector('.mk-sheet', { timeout: 20000 });
-  h.assert.equal(reqs.join(','), 'receipt.js', 'only the receipt maker downloaded');
+  h.assert.equal(reqs.join(','), 'quote.js', 'only the quote maker downloaded');
   /* A maker that uses the print kit brings the kit with it. */
   await page.evaluate(() => window.LEStudioMakers.close && window.LEStudioMakers.close());
   const ok = await page.evaluate(() => window.LEStudioMakers.open('certificate').then(() => !!document.querySelector('.mk-sheet')));
@@ -160,7 +160,7 @@ cases['start-screen search finds a maker without downloading maker code; picking
   h.assert(!reqs.length, 'searching downloaded maker code: ' + reqs.join(','));
   await page.evaluate(() => { const r = [...document.querySelectorAll('.sh-results [role=option]')].find((x) => /Wi-Fi sign/.test(x.textContent)); r.click(); });
   await page.waitForSelector('.mk-sheet', { timeout: 20000 });
-  h.assert(reqs.indexOf('wifisign.js') >= 0 && reqs.length <= 3, 'only the Wi-Fi sign and the files it reads: ' + reqs.join(','));
+  h.assert(reqs.indexOf('wifisign.js') >= 0 && reqs.every((f, i) => /^(wifisign|flyer|printkit|modern)\.js$/.test(f) && reqs.indexOf(f) === i), 'only the Wi-Fi sign and the files it reads: ' + reqs.join(','));
   h.assert.noErrors(page);
   await page.context().close();
 };

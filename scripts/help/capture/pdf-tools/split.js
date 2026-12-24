@@ -1,4 +1,4 @@
-/* Split a PDF: a three-page PDF is added, two pages are picked, then Every page is chosen and the file is split. */
+/* Split a PDF: a three-page PDF is added, two pages are picked, then One file per page is chosen and the file is split. */
 'use strict';
 const C = require('./_common');
 module.exports = {

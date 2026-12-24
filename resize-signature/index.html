@@ -113,20 +113,23 @@
           </div>
           <div class="tl-row">
             <div class="tl-row-head"><span class="tl-label" id="kbs-l">Size limit</span></div>
-            <div class="tl-chips tl-fill" id="kbs" role="radiogroup" aria-labelledby="kbs-l">
+            <div class="tl-chips tl-sz-wrap" id="kbs" role="radiogroup" aria-labelledby="kbs-l">
               <button type="button" class="tl-chip" role="radio" aria-checked="true" data-v="10">10 KB</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="20">20 KB</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="30">30 KB</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="50">50 KB</button>
+              <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="10-20">10 to 20 KB</button>
+              <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="20-50">20 to 50 KB</button>
             </div>
           </div>
           <div class="tl-row">
-            <div class="tl-row-head"><label for="kb">Or type a limit</label><span class="tl-val">KB</span></div>
-            <input class="input" id="kb" type="number" min="2" max="2000" step="1" inputmode="decimal">
+            <div class="tl-sz-range"><div><label for="kbmin">At least (KB)</label><input class="input" id="kbmin" type="number" min="2" max="2000" step="1" inputmode="decimal" placeholder="Any" aria-describedby="kb-err kb-h"></div><div><label for="kb">At most (KB)</label><input class="input" id="kb" type="number" min="2" max="2000" step="1" inputmode="decimal" aria-describedby="kb-h"></div></div>
+            <p class="tl-help tl-sz-err" id="kb-err" role="alert" hidden></p>
+            <p class="tl-help" id="kb-h">Fill in At least only if your form asks for it. 1 KB is counted so that forms using 1,000 or 1,024 bytes both accept the file.</p>
           </div>
           <div class="tl-row">
             <div class="tl-row-head"><span class="tl-label" id="inks-l">Ink</span></div>
-            <div class="tl-chips tl-fill" id="inks" role="radiogroup" aria-labelledby="inks-l">
+            <div class="tl-chips tl-sz-wrap" id="inks" role="radiogroup" aria-labelledby="inks-l">
               <button type="button" class="tl-chip" role="radio" aria-checked="true" data-v="keep">As written</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="black">Black</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="blue">Blue</button>
@@ -252,6 +255,7 @@
         <!-- END site footer -->
 <script src="../assets/js/app.js"></script>
 <script src="../assets/js/le-tool-ui.js"></script>
+<script src="../assets/js/le-size-encode.js"></script>
 <script src="../assets/js/le-size-tools.js"></script>
 <script>LESize.mount("signature", document.getElementById('tool'), {});</script>
 <script src="../assets/js/le-footer.js" defer></script>

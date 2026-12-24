@@ -136,7 +136,7 @@ cases['GIF: a 1080 × 1080 design with 3 layers at the smallest size is a GIF89a
   await h.openPanel(page, 'export', { tab: 'motion' });
   await page.click('#sx-panel-body .sxa-mt [role="tab"]:has-text("GIF")');
   await page.waitForTimeout(200);
-  await page.click('#sx-panel-body .sxa-mt [role="tab"]:has-text("Small")');
+  await page.click('#sx-panel-body .sxa-size[data-size="s"]');
   const est = await page.textContent('#sx-panel-body .sxa-est strong');
   h.assert(/^320 × 320 · [\d.]+ s · about /.test(est), 'estimate line: ' + est);
   const t0 = Date.now();
@@ -184,6 +184,7 @@ cases['video: MP4 through MediaRecorder (mocked), paused while getting ready, on
       static isTypeSupported(t) { return /^video\/mp4/.test(t); }
     }
     window.MediaRecorder = FakeRecorder;
+    delete window.VideoEncoder;   /* a browser that can only record */
     window.LEStudioAnimate.applyStyle('pop');
     window.LEStudioAnimate.stop();
     window.LEStudio.scene.setPageAnim({ length: 2, style: 'pop' });
@@ -218,6 +219,90 @@ cases['video: MP4 through MediaRecorder (mocked), paused while getting ready, on
   h.assert.noErrors(page);
 };
 
+/* The boxes of an MP4: { path: [offset of the content, length] }, first one of each path. */
+function mp4Boxes(buf) {
+  const out = {}, order = [];
+  (function walk(at, end, pre) {
+    while (at + 8 <= end) {
+      const n = buf.readUInt32BE(at), type = buf.toString('latin1', at + 4, at + 8), key = pre + type;
+      if (n < 8 || at + n > end) throw new Error('box ' + key + ' runs past its parent');
+      if (!pre) order.push(type);
+      if (!out[key]) out[key] = [at + 8, n - 8];
+      if (/^(moov|trak|mdia|minf|dinf|stbl)$/.test(type)) walk(at + 8, at + n, key + '/');
+      at += n;
+    }
+    if (at !== end) throw new Error('loose bytes in ' + (pre || 'the file'));
+  })(0, buf.length, '');
+  return { box: out, order };
+}
+async function story(browser, base, h, seconds) {
+  const page = await design(browser, base, h);
+  await page.evaluate(async (len) => {
+    const c = window.LEStudio, d = c.doc();
+    d.width = 1080; d.height = 1920; c.replaceDoc(d, true);
+    window.LEStudioAnimate.applyStyle('rise'); window.LEStudioAnimate.stop();
+    c.scene.setPageAnim({ length: len, style: 'rise' });
+    await window.LEStudioAnimate.ready();
+  }, seconds);
+  return page;
+}
+cases['video, frame by frame: a story is 720 x 1280 or 1080 x 1920, holds every frame on a slow phone, and is a sound MP4 that plays'] = async ({ browser, base, h }) => {
+  const page = await story(browser, base, h, 6);
+  if (await page.evaluate(async () => !(await window.LEStudioAnimate.ready()).short)) return;   /* no H.264 encoder in this browser */
+  const sizes = await page.evaluate(() => { const A = window.LEStudioAnimate, d = window.LEStudio.doc(), z = (s, w, hh) => { const r = A.dims({ size: s }, Object.assign({}, d, { width: w, height: hh })); return r.w + 'x' + r.h; }; return [z('s', 1080, 1920), z('m', 1080, 1920), z('l', 1080, 1920), z('m', 1920, 1080), z('l', 1080, 1350), z('l', 600, 800)].join(); });
+  h.assert.equal(sizes, '480x852,720x1280,1080x1920,1280x720,1080x1350,600x800', 'sizes by the short side, never larger than the page');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  const r = await page.evaluate(async () => {
+    const said = [], v = await window.LEStudioAnimate.video(window.LEStudio, { size: 'm', onProgress: (f, t) => said.push(t) });
+    const u = new Uint8Array(await v.blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+    window.__v = v;
+    return { b64: btoa(s), type: v.blob.type, name: v.name, said: said.filter((t) => /^Making your video, \d+%$/.test(t)).length };
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  h.assert(r.type === 'video/mp4' && /\.mp4$/.test(r.name) && r.said > 3, 'an MP4 with progress: ' + r.type + ' ' + r.said);
+  const buf = Buffer.from(r.b64, 'base64'), m = mp4Boxes(buf), at = (k) => m.box['moov/trak/mdia/minf/stbl/' + k][0];
+  h.assert.equal(m.order.join(), 'ftyp,moov,mdat', 'the index comes before the pictures');
+  h.assert.equal(buf.readUInt32BE(at('stsz') + 8), 180, 'frames in 6 s');
+  h.assert.equal(buf.readUInt32BE(at('stts') + 8) + '/' + buf.readUInt32BE(at('stts') + 12) + '/' + buf.readUInt32BE(m.box['moov/trak/mdia/mdhd'][0] + 12), '180/1000/30000', 'an even 30 a second');
+  let sum = 0; for (let i = 0; i < 180; i++) sum += buf.readUInt32BE(at('stsz') + 12 + i * 4);
+  h.assert.equal(sum, m.box.mdat[1], 'the frames fill the data exactly');
+  h.assert.equal(buf.readUInt32BE(at('stco') + 8), m.box.mdat[0], 'the first frame is where the index says');
+  const played = await page.evaluate(async () => {
+    const el = document.createElement('video'); el.muted = true; el.src = URL.createObjectURL(window.__v.blob);
+    await new Promise((res, rej) => { el.onloadeddata = res; el.onerror = () => rej(new Error('not playable: ' + (el.error && el.error.message))); });
+    const cv = document.createElement('canvas'); cv.width = el.videoWidth; cv.height = el.videoHeight; const x = cv.getContext('2d');
+    const at = async (t) => { el.currentTime = t; await new Promise((res) => { el.onseeked = res; }); x.drawImage(el, 0, 0); return [...x.getImageData(cv.width >> 1, Math.round(720 / 1920 * cv.height), 1, 1).data].slice(0, 3); };
+    return { d: el.duration, w: el.videoWidth, h: el.videoHeight, start: await at(0), end: await at(5.95) };
+  });
+  h.assert(Math.abs(played.d - 6) < 0.05 && played.w === 720 && played.h === 1280, 'plays: ' + JSON.stringify(played));
+  h.assert(played.start[1] > 215 /* the pink page */ && played.end[0] > 180 && played.end[1] < 140, 'empty first, the finished design last: ' + JSON.stringify(played));
+  /* Cancel answers at once and leaves nothing behind */
+  const stop = await page.evaluate(async () => { const sig = { cancelled: false }, j = window.LEStudioAnimate.video(window.LEStudio, { size: 'l', signal: sig }).then(() => 'made', (e) => (e.cancelled ? 'cancelled' : String(e))); await new Promise((r2) => setTimeout(r2, 150)); sig.cancelled = true; const t = performance.now(); return [await j, performance.now() - t]; });
+  h.assert(stop[0] === 'cancelled' && stop[1] < 600, 'cancel: ' + stop);
+  h.assert.noErrors(page);
+};
+cases['Video tab: each size with its pixels, 48px rows; a recorder makes the same sizes; no encoder and no recorder says what to do'] = async ({ browser, base, h }) => {
+  const page = await story(browser, base, h, 2);
+  await h.openPanel(page, 'export', { tab: 'motion' });
+  await page.waitForFunction(() => document.querySelectorAll('.sxa-size').length > 1);
+  await page.waitForTimeout(400);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.sxa-size')].map((b) => ({ t: b.innerText.replace(/\s+/g, ' '), h: b.getBoundingClientRect().height, on: b.getAttribute('aria-pressed') })));
+  if (await page.evaluate(() => window.LEStudioAnimate.ready().then((v) => v.short === 1080))) h.assert.equal(rows.map((r) => r.t).join('|'), 'Small 480 × 852|Medium 720 × 1280|Full HD 1080 × 1920');
+  h.assert(rows.every((r) => r.h >= 48) && rows[1].on === 'true', JSON.stringify(rows));
+  const ctx = page.context();
+  const page2 = await ctx.newPage(); page2.errors = [];
+  await page2.addInitScript(() => { delete window.VideoEncoder; delete window.MediaRecorder; });
+  await page2.goto(base + '/studio/');
+  await page2.waitForFunction(() => window.LEStudio && window.LEStudio.scene);
+  await page2.evaluate(() => window.LEStudio.newDesign(1080, 1920, 'Story'));
+  await h.openPanel(page2, 'export', { tab: 'motion' });
+  await page2.waitForSelector('.sxa-mt');
+  const said = await page2.innerText('.sxa-mt');
+  h.assert(/This browser cannot make a video\. Choose GIF here, or open JustEdit in Chrome, Edge or Safari for MP4/.test(said) && !/MP4\n/.test(said.split('\n')[0]), said.slice(0, 300));
+  h.assert.noErrors(page);
+};
+
 cases['video, real recorder: a playable file of about the page length with the finished design at the end'] = async ({ browser, base, h }) => {
   const page = await design(browser, base, h);
   const r = await page.evaluate(async () => {
@@ -243,7 +328,7 @@ cases['video, real recorder: a playable file of about the page length with the f
   if (r.skip) return;
   h.assert(/^video\/(mp4|webm)$/.test(r.type) && (r.ext === 'mp4' || r.ext === 'webm'), 'a video: ' + r.type);
   h.assert(Math.abs(r.dur - 2) < 0.6, 'about 2 s: ' + r.dur);
-  h.assert(r.w === 540 && r.h === 540, 'the small size: ' + r.w + 'x' + r.h);
+  h.assert(r.w === 480 && r.h === 480, 'the small size: ' + r.w + 'x' + r.h);
   h.assert(r.px[0] > 180 && r.px[1] < 140, 'the last frame shows the circle: ' + r.px);
   h.assert.noErrors(page);
 };

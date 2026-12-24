@@ -112,6 +112,10 @@ Ten more originals from the owner's second reference set (`justedit-media/font-r
 - **Tests**: `tests/fonts-set2.test.js` (manifest and names, every face draws every basic Latin and Latin-1 character with no fallback, kerning and weight order, on-demand loading, picker chip and search, PDF embedding of every family, the two text presets) plus the shared checks in `tests/fonts-originals.test.js`.
 - **Not done**: a soft 70s serif, the flared 80s condensed serif, the dry-brush script and the pixel blackletter from the same sheets need curve-and-serif or brush skeletons the constructive engine does not have yet.
 
+### Calligraphy originals (December 2026)
+
+Swanloop (joined copperplate), Quillmere (chancery italic with swash capitals, `~` after a letter for a flourish) and Ravenpsalm (blackletter), one weight each, made by a pen simulation in `tools/calligraphy/` (its README has the steps; `install.py` puts them in the app). They register with the first block of `le-fonts-originals.js` (`"set": "calligraphy"`, intent `calligraphy`); the picker's originals view has a **Calligraphy** chip (help `fonts-set2.calligraphy`), and `/fonts/` a section. Faces are 30 to 60 KB and download when used. Letter spacing pulls Swanloop's joins apart. Tests: `tests/fonts-calligraphy.test.js` and the shared checks in `tests/fonts-originals.test.js`.
+
 The older, folder-scanning route below (meta.json) still works for families added by hand:
 
 Put `assets/fonts/originals/<slug>/meta.json` (`{ "family", "style", "kind", "feel": [...], "wght": [min, max]?, "license", "copyright", "version" }`), `LICENSE.txt`, and `<slug>-wght.woff2` / `<slug>-wght-italic.woff2` or `<slug>-400.woff2`, `<slug>-700.woff2`, `<slug>-400-italic.woff2`, then `node scripts/fetch-fonts.js --index` and `--previews`. They get `source: "justedit"`, collection `originals`, and the picker's "JustEdit originals" view (hidden when there are none).
@@ -170,7 +174,32 @@ opacities (4-bit indexed PNG; WebP with alpha was two to three times larger for 
 
 `LE.fonts.bytes(family, weight, italic[, text])` is the source-format step in front of `le-pdf.js` `embedFont()`: it decodes the face's woff2 slices to TrueType (vendored Google WOFF2 decoder in WebAssembly), for a variable font makes a static instance at the weight (fontkit variation outlines and advances, composites flattened, hinting and variation tables dropped, OS/2 weight set), and merges the slices with the main script's slice first (its glyph ids, GSUB/GPOS and kerning untouched; others appended with a new cmap). Static single slices are returned as decoded. Checked: all 253 families at 400 and 700 decode, build and embed in pdf-lib with Latin text; Onest's variation data is unreadable by the vendored fontkit, so it embeds at its default weight.
 
-Known: the vendored fontkit (`@pdf-lib/fontkit` 1.1.1 UMD) references `regeneratorRuntime` during contextual GSUB layout, so Devanagari, Bengali and other shaped scripts fail inside pdf-lib's `drawText` (the custom font is then replaced by a standard font). CJK families need the text passed as the 4th argument.
+Known: the vendored fontkit (`@pdf-lib/fontkit` 1.1.1 UMD) references `regeneratorRuntime` during contextual GSUB layout, so Devanagari, Bengali and other shaped scripts throw inside pdf-lib's `drawText`. A design's Print quality PDF used to stop there with no file. Since 23 December 2026 a text layer in one of those scripts, or with emoji (no text font has them), goes into the PDF as a picture of the layer (`NOT_IN_PDF` in `le-studio-export-more.js`): it looks like the page. The words lie under the picture unseen, line by line (`wordsOf`, `LE.pdfText.glyphless`), so they can still be searched and copied, except on a page with a hidden part (a cover), which is one picture with no words.
+
+Fonts with an optical size axis (Bodoni Moda, Bricolage Grotesque, DM Sans, Fraunces, Inter, Literata, Merriweather, Newsreader, Nunito Sans, Source Serif 4) look different at each size in a browser. The 5th argument of `LE.fonts.bytes` is that size in px. Every PDF with real text (Print quality, Small file, Sharp text on paper sizes, Send to print shop, and `agentPdf` for agents, all in `le-studio-export-more.js`) uses it, write the font's kerning, put the baseline where the page has it, and turn a text layer into a picture (with a warning) when the font file is missing, lacks a letter or would set the line more than 1% wider or narrower, and for Arabic (joined letters lose their dots and the words come out in pieces).
+
+Designs with a paper size (`doc.print`) download Sharp text first (`printMode` in `le-studio-export.js`); One picture gives the 300 dpi picture PDF as before, byte for byte, and is the fallback when sharp text cannot be made. Standard PDFs of other designs are unchanged.
+
+Every picture of a page (PNG, JPG, WebP, PDF, Every size, slides, GIF, video, print) waits for its letters in one place, `letters()` in `le-render.js`: the font of each text and the stand-in for a script it lacks. A font that does not come is waited for 5 seconds once; `fontWord()` then says which script the device's own font drew.
+
+PDFs are written in a worker, `le-pdf-make.js` (module `pdfmake`): font measuring, layer pictures, pages and the file. The same code runs on the page when the worker cannot start. The print shop file is written there too: the worker loads `le-printshop.js` itself and calls its `write()`. A Standard PDF and a PDF with links still use the library on the page; `LE.pdf.ahead()` loads it in idle time while the panel is open.
+
+Each size and weight of the interface font is made by the browser the first time it is drawn (5 to 30 ms on a slow phone). `prime()` in `le-studio-export.js` draws the ones the Download panel uses ahead of time, and `slices()` shows the panel one section a frame.
+
+## Letter by letter
+
+Letter spacing, curves, poster type and breaking a long word all take a text apart. They take it apart into the letters a
+reader sees, not into character codes (`le-objects.js`):
+
+- `LE.textClusters(text)`: plain text comes back as the same string (Latin, Greek, Cyrillic, Chinese: nothing else runs and
+  the pixels are as before). Text with marks, joined letters or emoji comes back as an array. `Intl.Segmenter` does the
+  work, or a pattern where the browser has none, and conjuncts (क्ष, க்ஷ) are kept in one piece.
+- `LE.textSpacing(text, px)`: the spacing a line gets. Arabic, Syriac and other joined scripts: none, for a line that has any
+  of them. Devanagari, Bengali and Gurmukhi: never less than 0, since their letters hang from one line.
+- `LE.textPieces(line)`: the pieces from left to right as they are seen, for drawing them one at a time. A joined word is one
+  piece. Brackets between right to left words are not turned round.
+- `LE.Scene.textWidth`, `wrapText`, `paintLine` and `textRules` (underline, strike-through or both) use these. Curves, poster
+  type, makers, the design checker, ready-made text, SVG and PDF call them: do not write another loop over `charAt`.
 
 ## API (`LE.fonts`)
 

@@ -73,7 +73,7 @@
       if (swap) root.setAttribute('data-tab', 'library');
       try {
         var wb = wrap.getBoundingClientRect(), wt = wb.top, k = wrap.offsetHeight ? wb.height / wrap.offsetHeight : 1;   /* (the dialog may still be scaling in) */
-        var tiles = lib.querySelectorAll('.sx-lab-tile'), row = 0, last = null;
+        var tiles = lib.querySelectorAll('.sx-lab-tile:not([data-no-measure] *)'), row = 0, last = null;
         for (var i = 0; i < tiles.length && row < 2; i++) {
           var r = tiles[i].getBoundingClientRect();
           if (!r.height || !r.width) continue;

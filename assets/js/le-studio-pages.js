@@ -2,7 +2,7 @@
    The page strip under the canvas (live thumbnails, numbers, titles, the current page marked), the Pages panel (the grid
    view; on a phone it is the bottom sheet), one menu per page (right-click, the "…" button, a long press, Shift+F10),
    reordering by drag (mouse at once, touch after a long press) or Alt+arrows, several pages at once (Shift, Ctrl / Cmd),
-   and Undo for every page operation, shared with the canvas Undo (Ctrl+Z and the header button).
+   and the one Undo of the whole design (Ctrl+Z and the header button): layer edits and page operations on one line.
    Loaded by le-studio-lazy.js with the first page shown. Pages stay plain project pages: a title is page.name, a hidden page
    has page.hidden (left out of "all pages" downloads, see ctx.exportPages); the strip's key (page._k) is not enumerable,
    so it is never saved. */
@@ -18,7 +18,6 @@
   var PREF = 'le-studio-strip';            /* 'auto' (shown with 2+ pages), 'on', 'off' (desktop) */
   var seq = 0;
   var SEL = { keys: [], anchor: '', focus: '' };
-  var HIST = { undo: [], redo: [], pid: '', busy: false, redoing: false, last: 0 };
   var TH = {};                              /* key -> { sig, url } */
   var SIGS = typeof WeakMap === 'function' ? new WeakMap() : null;
   var LISTS = [];                           /* { el, mode: 'strip' | 'grid', scroller, bar, shown } */
@@ -35,7 +34,7 @@
   function idxOf(k) { var ps = pages(); for (var i = 0; i < ps.length; i++) if (ps[i] && ps[i]._k === k) return i; return -1; }
   function active() { var p = proj(); return p ? Math.max(0, Math.min(p.activePage || 0, p.pages.length - 1)) : 0; }
   function activeKey() { return keyOf(pages()[active()]); }
-  function sync() { if (proj()) C.syncProject(); }
+  function sync() { if (!proj()) return; C.syncProject(); reconcile(); }
   function esc(s) { return C.esc(String(s == null ? '' : s)); }
   function ic(n) { return C.ic(n); }
   function asc(a, b) { return a - b; }
@@ -74,54 +73,286 @@
   /* The pages a menu or key acts on: the selection when the page is part of it, else that page alone. */
   function targets(k) { cleanSel(); return SEL.keys.indexOf(k) >= 0 ? sortedSel() : [k]; }
 
-  /* ---------- Undo: page operations interleave with the scene's own history ----------
-     Each entry remembers how deep the scene's undo stack was when it happened; Undo takes the page entry once the scene has
-     nothing newer. Entries find their pages by key, so a page changed or moved since is still the right one. */
-  function depth() { var hh = C.scene._hist; return hh ? hh.undo.length : 0; }
+  /* ---------- Undo: one straight line over the whole design ----------
+     The scene keeps the undo list of the page it shows (scene._hist) and starts a new one with every page it loads. Here is
+     the rest of the line: PAST (everything before the open list) and FUTURE (everything after it), nearest step last. A step
+     is { k: page key, snap: that page before (PAST) or after (FUTURE) it, sel }, or a page operation { label, undo, redo }.
+     Loading another page moves the open list onto the line (flush). When the open list has nothing left, the next step of
+     the line comes back: its page is opened first (toPage), so every Undo and Redo lands on the page it changes.
+     Changes other modules make to the page list, or to pages that are not open (find and replace, change a colour
+     everywhere, a remade carousel, an assistant's batch), are found by comparing the pages with the ones last known (KNOWN):
+     they ride on the scene step they came with (sel.whole), or are a step of their own.
+     Steps hold a page as text, photos only by name, and all of them together keep the scene's own limit. */
+  var PAST = [], FUTURE = [], KNOWN = [], FRESH = 0, BUSY = false, LANDING = false, SOON = false;
+  var OPEN = { key: '', hist: null, last: null, project: null };   /* the open page's list; last: that page as text when the scene let go of it */
+  function top() { var h = C.scene._hist; return h && h.undo.length ? null : PAST[PAST.length - 1] || null; }
+  function histChanged() { C.onHistory({ canUndo: C.scene.canUndo(), canRedo: C.scene.canRedo() }); }
+  function trim() {
+    var h = C.scene._hist, room = (C.scene._histCap ? C.scene._histCap() : 100) - (h ? h.undo.length : 0);
+    if (PAST.length > room) PAST.splice(0, PAST.length - Math.max(0, room));
+  }
+  /* The open list onto the line. A change still under way goes on as a step of its own. */
+  function flush() {
+    var h = OPEN.hist, k = OPEN.key, us, rs;
+    if (!h) return;
+    us = h.uSel || []; rs = h.rSel || [];
+    h.undo.forEach(function (x, i) { PAST.push({ k: k, snap: x, sel: us[i] || [] }); });
+    h.redo.forEach(function (x, i) { FUTURE.push({ k: k, snap: x, sel: rs[i] || [] }); });
+    h.undo = []; h.redo = []; h.uSel = []; h.rSel = [];
+    if (h === C.scene._hist && h.key) { h.base = C.scene._snapshot(); h.baseSel = C.scene.selection().slice(); }
+    h.pushed = false;
+    trim();
+  }
   function push(e) {
-    e.depth = depth();
-    HIST.undo.push(e);
-    if (HIST.undo.length > 100) HIST.undo.shift();
-    HIST.redo.length = 0;
+    flush();
+    FUTURE.length = 0;
+    PAST.push(e);
+    trim();
+    remember();
     histChanged();
     return e;
   }
-  function histChanged() { HIST.last = depth(); C.onHistory({ canUndo: C.scene.canUndo(), canRedo: C.scene.canRedo() }); }
-  function undoDue() { var t = HIST.undo[HIST.undo.length - 1]; return !!t && depth() <= t.depth; }
-  function redoDue() { return HIST.redo.length > 0 && !C.scene.canRedo(); }
+
+  /* --- pages changed by others --- */
+  function valuesText(pg) { return pg.values ? JSON.stringify(pg.values) : ''; }
+  function remember() {
+    KNOWN = pages().map(function (pg) { return { k: keyOf(pg), o: pg, v: valuesText(pg) }; });
+    FRESH = 0;
+  }
+  /* A page as text, without what belongs to its place in the design. */
+  function bare(pg) { var o = Object.assign({}, pg); delete o.id; delete o.name; delete o.hidden; return JSON.stringify(o); }
+  function knownText(x) {
+    if (valuesText(x.o) === x.v) return JSON.stringify(x.o);
+    var o = Object.assign({}, x.o);
+    if (x.v) o.values = JSON.parse(x.v); else delete o.values;
+    return JSON.stringify(o);
+  }
+  function setKey(pg, k) { Object.defineProperty(pg, '_k', { value: k, configurable: true, writable: true }); }
+  /* Pages put back as new objects get the key of the page they are: the same id, the same content, layers in common, or
+     the same place in a list of the same length. */
+  function nameAgain(ps) {
+    var used = {}, free, ids;
+    ps.forEach(function (pg) { if (pg._k) { if (used[pg._k]) delete pg._k; else used[pg._k] = 1; } });
+    if (ps.every(function (pg) { return pg._k; })) return;
+    free = function () { return KNOWN.filter(function (x) { return !used[x.k]; }); };
+    var give = function (test) {
+      ps.forEach(function (pg, i) {
+        if (pg._k) return;
+        var hit = free().filter(function (x) { return test(pg, x, i); })[0];
+        if (hit) { setKey(pg, hit.k); used[hit.k] = 1; }
+      });
+    };
+    give(function (pg, x) { return pg.id && pg.id === x.o.id; });
+    give(function (pg, x) { return bare(pg) === bare(x.o); });
+    give(function (pg, x) {
+      ids = {}; (x.o.layers || []).forEach(function (l) { ids[l.id] = 1; });
+      return (pg.layers || []).some(function (l) { return ids[l.id]; });
+    });
+    if (ps.length === KNOWN.length) give(function (pg, x, i) { return KNOWN[i] === x; });
+    ps.forEach(keyOf);
+  }
+  /* What changed since remember(), outside the scene's own list: { order, pages: { key: { before, after } }, at } or null.
+     left: the scene has just loaded another page, so the page it showed is compared too. */
+  function changedPages(left) {
+    var ps = pages(), was = OPEN.key, by = {}, w, n = 0;
+    var same = ps.length === KNOWN.length && ps.every(function (pg, i) {
+      var x = KNOWN[i];
+      return pg._k === x.k && (x.k === was || (x.o === pg && x.v === valuesText(pg)));
+    });
+    var lastOf = left && OPEN.last != null ? KNOWN.filter(function (x) { return x.k === was; })[0] : null;
+    if (same && !(lastOf && bare(ps[idxOf(was)]) !== OPEN.last)) return null;
+    var a = ps[active()];
+    if (!left && a && !a._k && idxOf(was) < 0) setKey(a, was);
+    nameAgain(ps);
+    w = { order: { before: KNOWN.map(function (x) { return x.k; }), after: ps.map(keyOf) }, pages: {}, at: { before: was, after: activeKey() } };
+    ps.forEach(function (pg) { by[pg._k] = pg; });
+    KNOWN.forEach(function (x) {
+      var pg = by[x.k], before, after;
+      if (x.k === was) {
+        if (!left || OPEN.last == null) return;   /* the open page is the scene's own business */
+        if (pg && bare(pg) === OPEN.last) return;
+        before = JSON.stringify(Object.assign(JSON.parse(OPEN.last), x.o.id ? { id: x.o.id } : {}, x.o.name ? { name: x.o.name } : {}, x.o.hidden ? { hidden: true } : {}));
+      } else before = knownText(x);
+      after = pg ? JSON.stringify(pg) : null;
+      if (before !== after) { w.pages[x.k] = { before: before, after: after }; n++; }
+    });
+    ps.forEach(function (pg) { if (w.order.before.indexOf(pg._k) < 0) { w.pages[pg._k] = { before: null, after: JSON.stringify(pg) }; n++; } });
+    return n || w.order.before.join() !== w.order.after.join() ? w : null;
+  }
+  function wholeStep(w, label) {
+    return {
+      label: label || 'Change pages', whole: w,
+      undo: function () { return runWhole(w, 'before'); }, redo: function () { return runWhole(w, 'after'); }
+    };
+  }
+  /* Take in what others changed. The step it became, or null. */
+  function reconcile(label) {
+    if (BUSY || !C || !proj() || OPEN.project !== proj() || C.S.preview) return null;
+    var w = changedPages(false), h = C.scene._hist, sel;
+    if (!w) { FRESH = 0; return null; }
+    if (FRESH && h && h.undo.length) {
+      h.uSel = h.uSel || [];
+      sel = h.uSel[h.undo.length - 1] = (h.uSel[h.undo.length - 1] || []).slice();
+      sel.whole = w;
+      remember();
+      return w;
+    }
+    push(wholeStep(w, label));
+    return w;
+  }
+  function reconcileSoon() {
+    if (SOON || BUSY) return;
+    SOON = true;
+    Promise.resolve().then(function () { SOON = false; reconcile(); });
+  }
+  /* The page list as it was on one side of a change; the page `keep` stays the object it is. */
+  function wholeList(w, side, objs, keep) {
+    var by = {}, other = side === 'before' ? 'after' : 'before', out, seen = {};
+    objs.forEach(function (pg) { by[pg._k] = pg; });
+    out = w.order[side].map(function (k) {
+      var t = w.pages[k] && w.pages[k][side], pg;
+      seen[k] = 1;
+      if (!t || (k === keep && by[k])) return by[k];
+      pg = JSON.parse(t); setKey(pg, k);
+      return pg;
+    }).filter(Boolean);
+    objs.forEach(function (pg) { if (!seen[pg._k] && w.order[other].indexOf(pg._k) < 0) out.push(pg); });
+    return out;
+  }
+  function setPages(list) { var ps = pages(); ps.length = 0; list.forEach(function (pg) { ps.push(pg); }); }
+  function runWhole(w, side) {
+    sync();
+    var list = wholeList(w, side, pages().slice(), null), has = {}, k = w.at[side], hit;
+    if (!list.length) return false;
+    list.forEach(function (pg) { has[pg._k] = 1; });
+    if (!has[k] || !w.pages[k]) {
+      hit = Object.keys(w.pages).filter(function (x) { return has[x]; });
+      if (hit.length) k = hit.indexOf(OPEN.key) >= 0 ? OPEN.key : hit[0]; else if (!has[k]) k = has[OPEN.key] ? OPEN.key : list[0]._k;
+    }
+    setPages(list);
+    land(k, w.pages[k] ? null : OPEN.key);
+    setPages(list);   /* a module that follows the page may have put its own copy of the list in */
+    proj().activePage = idxOf(k);
+    selectOnly(k);
+    C.S.pageThumbs = {};
+    return true;
+  }
+  function toldElsewhere(w) {
+    var ks = Object.keys(w.pages).filter(function (k) { return idxOf(k) >= 0 && k !== OPEN.key; });
+    if (ks.length) C.toast(ks.length === 1 ? 'Undone on page ' + (idxOf(ks[0]) + 1) : 'Undone on every page');
+  }
+
+  /* --- one step back, one step on --- */
+  function toPage(k) {
+    var i = idxOf(k);
+    if (i < 0) return false;
+    if (k !== OPEN.key) { sync(); selectOnly(k); C.loadPage(i); C.markDirty(); }
+    return true;
+  }
   function runEntry(e, which) {
-    HIST.busy = true;
     var ok = false;
+    flush();
+    BUSY = true;
     try { ok = e[which]() !== false; } catch (err) { console.error(err); }
-    HIST.busy = false;
-    return ok;
-  }
-  function undo() {
-    var e = HIST.undo.pop();
-    if (!e) return false;
-    if (runEntry(e, 'undo')) { HIST.redo.push(e); announce('Undid ' + e.label.toLowerCase()); }
-    else C.toast('That page change can no longer be undone.');
+    BUSY = false;
+    remember();
+    if (ok) {
+      (which === 'undo' ? FUTURE : PAST).push(e);
+      announce((which === 'undo' ? 'Undid ' : 'Redid ') + e.label.toLowerCase());
+      if (which === 'undo' && e.whole) toldElsewhere(e.whole);
+    } else C.toast('That page change can no longer be ' + (which === 'undo' ? 'undone.' : 'redone.'));
+    trim();
     histChanged();
-    return true;
   }
-  function redo() {
-    var e = HIST.redo.pop();
-    if (!e) return false;
-    if (runEntry(e, 'redo')) { e.depth = depth(); HIST.undo.push(e); announce('Redid ' + e.label.toLowerCase()); }
+  function stepScene(which, f, args) {
+    var sc = C.scene, h = sc._hist, back = which === 'undo', from = back ? h.uSel : h.rSel, n = (back ? h.undo : h.redo).length - 1;
+    var w = (from && from[n] && from[n].whole) || null, objs = w ? pages().slice() : null, was = w ? sc._snapshot() : '', r, ks;
+    BUSY = true;
+    try {
+      r = f.apply(sc, args);
+      if (w) {
+        var to = back ? h.rSel : h.uSel, at = (back ? h.redo : h.undo).length - 1;
+        if (to && to[at]) to[at].whole = w;
+        setPages(wholeList(w, back ? 'before' : 'after', objs, OPEN.key));
+        proj().activePage = Math.max(0, idxOf(OPEN.key));
+        C.S.pageThumbs = {};
+        C.markDirty(); C.renderFoot(); refresh();
+        if (back) toldElsewhere(w);
+      }
+    } finally { BUSY = false; }
+    remember();
+    if (w && sc._snapshot() === was) {   /* nothing on the open page: show one that did change */
+      ks = Object.keys(w.pages).filter(function (k) { return idxOf(k) >= 0; });
+      if (ks.length && ks.indexOf(OPEN.key) < 0) toPage(ks[0]);
+    }
+    trim();
     histChanged();
-    return true;
+    return r;
+  }
+  function go1(which, f, args) {
+    var sc = C.scene, back = which === 'undo', line = back ? PAST : FUTURE, h, e;
+    if (C.modes && C.modes.history && C.modes.history(which)) return;   /* a mode with steps of its own (a cut-out's strokes) */
+    if (BUSY || C.S.preview || !proj() || OPEN.project !== proj()) return f.apply(sc, args);
+    if (sc._endGesture) sc._endGesture();
+    if (sc._crop && back) return f.apply(sc, args);   /* Undo while cropping takes the crop back */
+    if (sc._crop) sc._applyCrop();
+    if (sc._editing) sc._commitEdit(true);
+    reconcile();
+    h = sc._hist;
+    if (!(back ? h.undo : h.redo).length) {
+      for (e = line.pop(); e; e = line.pop()) {
+        if (!e.snap) { C.S.jumpAt = Date.now(); runEntry(e, which); return; }
+        BUSY = true;
+        try { if (!toPage(e.k)) continue; } finally { BUSY = false; }
+        h = sc._hist;
+        h[back ? 'undo' : 'redo'] = [e.snap];
+        h[back ? 'uSel' : 'rSel'] = [e.sel];
+        break;
+      }
+      if (!e) { histChanged(); return; }
+    }
+    return stepScene(which, f, args);
   }
   function wrapScene() {
     var sc = C.scene;
     if (sc.__lePages) return;
     sc.__lePages = true;
-    var u0 = sc.undo, r0 = sc.redo;
-    sc.undo = function () { if (!sc._crop && !sc._editing && undoDue()) { undo(); return; } return u0.apply(sc, arguments); };
-    sc.redo = function () {
-      if (!sc._crop && !sc._editing && redoDue()) { redo(); return; }
-      HIST.redoing = true;
-      try { return r0.apply(sc, arguments); } finally { HIST.redoing = false; }
+    var u0 = sc.undo, r0 = sc.redo, p0 = sc._pushUndo, l0 = sc.load, s0 = sc.historyUses;
+    sc.undo = function () { return go1('undo', u0, arguments); };
+    sc.redo = function () { return go1('redo', r0, arguments); };
+    /* A new step ends the chance to redo, and the oldest steps of the line make room for it. */
+    sc._pushUndo = function () { var r = p0.apply(sc, arguments); FUTURE.length = 0; FRESH++; trim(); return r; };
+    sc.load = function () { OPEN.last = proj() && OPEN.project === proj() && !C.S.preview ? bare(sc.toJSON()) : null; return l0.apply(sc, arguments); };
+    if (s0) sc.historyUses = function (key) {
+      var q = JSON.stringify(key);
+      return s0.apply(sc, arguments) || lineText().some(function (t) { return t.indexOf(q) >= 0; });
     };
+  }
+  /* Everything the line holds, as texts (photo names in it are still needed). */
+  function lineText() {
+    var out = [];
+    var add = function (w) { if (w) Object.keys(w.pages).forEach(function (k) { ['before', 'after'].forEach(function (s) { if (w.pages[k][s]) out.push(w.pages[k][s]); }); }); };
+    PAST.concat(FUTURE).forEach(function (e) {
+      if (e.snap) { out.push(e.snap); add(e.sel && e.sel.whole); }
+      else { add(e.whole); if (e.held) out.push(JSON.stringify(e.held() || [])); }
+    });
+    var h = C.scene._hist;
+    (h.uSel || []).concat(h.rSel || []).forEach(function (x) { add(x && x.whole); });
+    return out;
+  }
+  function openedPage() {
+    var p = proj(), w;
+    if (OPEN.project !== p) {   /* another design, or this one read again from the store */
+      PAST = []; FUTURE = [];
+      TH = {}; TQ = []; pending = {}; SEL = { keys: [], anchor: '', focus: '' };
+    } else if (C.scene._hist !== OPEN.hist) {
+      w = BUSY || LANDING ? null : changedPages(true);
+      flush();
+      if (w) { FUTURE.length = 0; PAST.push(wholeStep(w)); trim(); }
+    } else if (!BUSY && !LANDING) { reconcile(); return; }
+    OPEN = { key: activeKey(), hist: C.scene._hist, last: null, project: p };
+    remember();
+    histChanged();
   }
 
   /* ---------- Structural primitives (every caller has synced the scene into the project first) ---------- */
@@ -157,7 +388,10 @@
       C.renderFoot();
       if (C.paintChips) C.paintChips();
       refresh();
-    } else C.loadPage(i);
+    } else {
+      LANDING = true;
+      try { C.loadPage(i); } finally { LANDING = false; }
+    }
     C.markDirty();
   }
   function remap(d) {
@@ -172,6 +406,7 @@
     var removed = null;
     return push({
       label: label,
+      held: function () { return (removed || []).map(function (r) { return r.page; }); },
       undo: function () {
         sync();
         var shown = activeKey();
@@ -242,12 +477,13 @@
     land(next, shown);
     var entry = {
       label: keys.length > 1 ? 'Delete ' + keys.length + ' pages' : 'Delete page',
+      held: function () { return removed.map(function (r) { return r.page; }); },
       undo: function () {
         sync();
         var sh = activeKey();
         insertPages(removed);
         SEL.keys = keys.slice(); SEL.anchor = keys[0]; SEL.focus = keys[0];
-        land(keys.indexOf(shown) >= 0 ? shown : sh, sh);
+        land(keys.indexOf(shown) >= 0 ? shown : keys[0], sh);
         return true;
       },
       redo: function () {
@@ -264,7 +500,7 @@
     push(entry);
     var msg = keys.length > 1 ? keys.length + ' pages deleted' : 'Page ' + (first + 1) + ' deleted';
     announce(msg);
-    if (!opts.quiet) C.toast(msg, { action: { label: 'Undo', fn: function () { if (HIST.undo[HIST.undo.length - 1] === entry) { HIST.undo.pop(); if (runEntry(entry, 'undo')) HIST.redo.push(entry); histChanged(); } } } });
+    if (!opts.quiet) C.toast(msg, { action: { label: 'Undo', fn: function () { if (top() === entry) C.scene.undo(); } } });
     return true;
   }
   /* Insert ready-made pages (another module's: le-studio-resizecopy.js) after index `after`, current and selected, as one
@@ -281,10 +517,8 @@
     var e = recordInsert(label || (list.length > 1 ? 'Add ' + list.length + ' pages' : 'Add page'), keys);
     announce(list.length > 1 ? 'Added ' + list.length + ' pages' : 'Added page ' + (after + 2));
     return { keys: keys, undo: function () {
-      if (HIST.undo[HIST.undo.length - 1] !== e) return false;
-      HIST.undo.pop();
-      if (runEntry(e, 'undo')) HIST.redo.push(e);
-      histChanged();
+      if (top() !== e) return false;
+      C.scene.undo();
       return true;
     } };
   }
@@ -305,8 +539,8 @@
     var lbl = moving.length > 1 ? 'Move ' + moving.length + ' pages' : 'Move page';
     push({
       label: lbl,
-      undo: function () { sync(); var sh = activeKey(); applyOrder(before); land(sh, sh); return true; },
-      redo: function () { sync(); var sh = activeKey(); applyOrder(after); land(sh, sh); return true; }
+      undo: function () { sync(); var sh = activeKey(); applyOrder(before); land(moving.indexOf(sh) >= 0 ? sh : moving[0], sh); return true; },
+      redo: function () { sync(); var sh = activeKey(); applyOrder(after); land(moving.indexOf(sh) >= 0 ? sh : moving[0], sh); return true; }
     });
     var ni = idxOf(moving[0]) + 1;
     announce((moving.length > 1 ? moving.length + ' pages moved to position ' : 'Page moved to position ') + ni + ' of ' + after.length);
@@ -331,6 +565,14 @@
     C.markDirty();
     refresh();
   }
+  function toMeta(map) {
+    sync();
+    var ks = Object.keys(map).filter(function (k) { return idxOf(k) >= 0; }), sh = activeKey();
+    if (!ks.length) return false;
+    applyMeta(map);
+    if (ks.indexOf(sh) < 0) land(ks[0], sh);
+    return true;
+  }
   function setMeta(keys, fn, label) {
     if (!proj()) return;
     sync();
@@ -347,7 +589,7 @@
     });
     if (!changed) return;
     applyMeta(after);
-    push({ label: label, undo: function () { sync(); applyMeta(before); return true; }, redo: function () { sync(); applyMeta(after); return true; } });
+    push({ label: label, undo: function () { return toMeta(before); }, redo: function () { return toMeta(after); } });
   }
   function setHidden(keys, on) {
     setMeta(keys, function (m) { m.hidden = on; }, (on ? 'Hide ' : 'Show ') + (keys.length > 1 ? keys.length + ' pages' : 'page'));
@@ -418,8 +660,14 @@
     var d = cur ? C.doc() : pages()[i];
     var sc = Math.min(1, 240 / Math.max(d.width, d.height));
     var r;
-    try { r = cur ? C.scene.render(sc, { includeBackground: true }) : C.hiddenRender(d, sc, { small: true }); } catch (e) { r = Promise.reject(e); }
+    try { r = cur ? livePicture(job.k, sc) : C.hiddenRender(d, sc, { small: true }); } catch (e) { r = Promise.reject(e); }
     Promise.resolve(r).then(function (cv) {
+      if (!cv) { setTimeout(queueThumbs, 400); return; }   /* a picture on the page is still being made: asked again */
+      var x = cv.getContext('2d');   /* white paper: a JPEG shows a see-through page as black */
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalCompositeOperation = 'destination-over';
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, cv.width, cv.height);
       var url = cv.toDataURL('image/jpeg', 0.82);
       try { cv.width = 1; cv.height = 1; } catch (e) {}
       TH[job.k] = { sig: job.sig, url: url };
@@ -428,6 +676,15 @@
       if (pending[job.k] === job.sig) delete pending[job.k];
       tBusy = false;
       setTimeout(pump, 16);
+    });
+  }
+  /* The open page, small, from the pictures the screen already holds: every photo used to be processed again at full size
+     for a 240 px picture. Drawn the full way only if the scene cannot. */
+  function livePicture(k, sc) {
+    return C.scene.prepare(sc).then(function () {
+      if (idxOf(k) !== active()) return false;
+      var cv = C.scene.thumb(240, true);
+      return cv === null ? C.scene.render(sc, { includeBackground: true }) : cv;
     });
   }
   function paintThumb(k) {
@@ -944,7 +1201,7 @@
     if (C === c && STRIP) return;
     C = c;
     wrapScene();
-    c.S.pageHist = { canUndo: function () { return HIST.undo.length > 0; }, canRedo: function () { return HIST.redo.length > 0; } };
+    c.S.pageHist = { canUndo: function () { return PAST.length > 0; }, canRedo: function () { return FUTURE.length > 0; }, state: lineText };
     /* The studio's own entry points (toolbar, menus, other modules) get the undoable versions. */
     c.addPage = function (dup) { if (!proj()) return; if (dup) duplicate([activeKey()]); else addBlank(active()); };
     c.deletePage = function (i) {
@@ -953,7 +1210,7 @@
       del([keyOf(ps[Math.max(0, Math.min(i, ps.length - 1))])], { quiet: true });
     };
     c.pages = api;
-    if (proj() && !HIST.pid) HIST.pid = proj().id;
+    if (proj()) openedPage();
     buildStrip();
     histChanged();
     refresh();
@@ -963,7 +1220,7 @@
     if (!C) init(c);
     var p = proj();
     if (!p) return;
-    if (HIST.pid !== p.id) { HIST.pid = p.id; HIST.undo = []; HIST.redo = []; TH = {}; TQ = []; pending = {}; SEL = { keys: [], anchor: '', focus: '' }; histChanged(); }
+    openedPage();
     cleanSel();
     if (SEL.keys.length <= 1) selectOnly(activeKey());
     refresh();
@@ -976,22 +1233,18 @@
     clearTimeout(liveT);
     liveT = setTimeout(function () { if (!proj() || !anyVisible()) return; want(activeKey(), sigOf(C.doc(), true), true); }, 600);
   });
-  /* A new edit on the canvas ends the chance to redo a page change (as any new step does). */
-  hook('history', function () {
-    if (!C) return;
-    var d = depth();
-    if (d > HIST.last && !HIST.busy && !HIST.redoing && HIST.redo.length) HIST.redo.length = 0;
-    HIST.last = d;
-  });
+  /* A step on the canvas may have come with changes to other pages (see reconcile). */
+  hook('history', function () { if (C && FRESH) reconcileSoon(); });
   hook('resize', function () { refresh(); });
   window.addEventListener('resize', function () { if (C) refresh(); });
 
   /* For tests and other modules: the same operations the strip uses, by page index. */
+  function labels(line) { return line.filter(function (e) { return e.label; }).map(function (e) { return e.label; }); }
   var api = {
     state: function () {
       cleanSel();
       return { pages: pages().map(function (pg, i) { return { i: i, name: pg.name || '', hidden: !!pg.hidden, w: pg.width, h: pg.height }; }), active: active(),
-        selected: sortedSel().map(idxOf), strip: stripOn(), undo: HIST.undo.map(function (e) { return e.label; }), redo: HIST.redo.map(function (e) { return e.label; }) };
+        selected: sortedSel().map(idxOf), strip: stripOn(), undo: labels(PAST), redo: labels(FUTURE) };
     },
     select: function (list) { var ps = pages(); SEL.keys = (list || []).map(function (i) { return keyOf(ps[i]); }).filter(Boolean); SEL.anchor = SEL.keys[0] || ''; SEL.focus = SEL.keys[0] || ''; paintSel(); },
     add: function (after) { return addBlank(after == null ? active() : after); },
@@ -1001,9 +1254,21 @@
     move: function (list, to) { return moveTo(list.map(function (i) { return keyOf(pages()[i]); }), to); },
     rename: function (i, name) { setName(keyOf(pages()[i]), name); },
     hide: function (list, on) { setHidden(list.map(function (i) { return keyOf(pages()[i]); }), on !== false); },
-    undo: undo, redo: redo, refresh: doRefresh,
+    undo: function () { C.scene.undo(); }, redo: function () { C.scene.redo(); }, refresh: doRefresh,
+    /* Take in a change just made to pages that are not open, as one step with the canvas step it came with; settle() returns
+       it, and newest() is the change of the newest step, so a caller can tell whether Undo still means its own change. */
+    settle: function (label) { return reconcile(label); },
+    newest: function () { var h = C.scene._hist, n = h.undo.length, s = n ? (h.uSel || [])[n - 1] : top(); return (s && s.whole) || null; },
     /* A page's thumbnail picture (a data URL) when one is made already, else null (Present's All pages reuses them). */
     thumb: function (i) { var pg = pages()[i], t = pg && TH[keyOf(pg)]; return t && t.url ? t.url : null; },
-    forget: function () { HIST.undo = []; HIST.redo = []; histChanged(); }
+    forget: function () { PAST = []; FUTURE = []; histChanged(); },
+    /* No step of the design is left, on this page or any other: what they held is gone (Hide for good). */
+    wipe: function () {
+      var h = C.scene._hist;
+      PAST = []; FUTURE = [];
+      h.undo = []; h.redo = []; h.uSel = []; h.rSel = []; h.key = null; h.base = null; h.baseSel = []; h.pushed = false;
+      OPEN.last = null; TH = {}; TQ = []; pending = {};
+      remember(); histChanged(); refresh();
+    }
   };
 })();

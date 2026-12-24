@@ -339,6 +339,7 @@
     var a = el('a', 'cvf-inline', text);
     a.href = root() + 'pdf-studio/?panel=' + (panel || 'export-office') + (job ? '&job=' + job : '');
     if (job) a.setAttribute('data-cvf', 'studio');
+    else { a.setAttribute('data-cvf', 'studio-go'); a.setAttribute('data-panel', panel || 'export-office'); }   /* the PDF comes along */
     return a;
   }
   function showResult(res, t, ms) {
@@ -533,7 +534,7 @@
       else if (a === 'cancel') { if (S.signal) S.signal.aborted = true; E.statusL.textContent = 'Stopping…'; }
       else if (a === 'again' && S.last && global.IT && IT.download) IT.download(S.last.blob, S.last.name, { quiet: true });
       else if (a === 'studio') toStudio(b, e);
-      else if (a === 'studio-go') studioGo(b);
+      else if (a === 'studio-go') { e.preventDefault(); studioGo(b); }
       else if (a === 'share') share();
     });
 

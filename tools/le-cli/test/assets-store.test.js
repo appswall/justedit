@@ -70,6 +70,7 @@ const cases = {
     assert.deepStrictEqual(heavy.slice(0, 5), [], 'heavy files in the package');
     assert.ok(names.includes('site/assets/data/asset-store.json'), 'the asset manifest ships');
     assert.ok(names.includes('site/studio/index.html'));
+    assert.ok(!names.some((n) => /^site\/help\//.test(n)), 'the help pages stay on the site');
     assert.ok(names.some((n) => /^site\/assets\/fonts\/[^/]+\.woff2$/.test(n)), 'the default fonts ship');
     assert.ok(!names.some((n) => /(^|\/)(secrets|dist)\//.test(n)));
     console.log('       packed ' + (info.size / 1048576).toFixed(1) + ' MB, unpacked ' + (info.unpackedSize / 1048576).toFixed(1) + ' MB, ' + info.entryCount + ' files');
@@ -79,6 +80,15 @@ const cases = {
     assert.ok(!names.some((n) => /^site\/assets\/vendor\/ort(-webgpu)?\/.*\.wasm$|^site\/assets\/img\/makers\//.test(n)), 'no full engine file, no maker pictures');
     assert.ok(info.size < 28 * 1048576, 'packed size ' + info.size);
     assert.ok(names.length < 2000);
+  },
+  async 'a help link goes on to the same page on justedit.io, and only a help link'() {
+    const site = makeSite();
+    await withServer({ LE_SITE_ROOT: site, LE_ASSETS_DIR: tmp(), LE_ASSETS_ORIGIN: origin, LE_CHECKOUT: site, LE_OFFLINE: null }, async (base) => {
+      const at = async (u) => { const r = await fetch(base + u, { redirect: 'manual' }); return r.status + ' ' + (r.headers.get('location') || ''); };
+      assert.strictEqual(await at('/help/'), '302 https://justedit.io/help/');
+      assert.strictEqual(await at('/help/sign-a-pdf/'), '302 https://justedit.io/help/sign-a-pdf/');
+      for (const u of ['/help/x.js', '/help//evil.example/', '/help/a/b/', '/nothing/']) assert.ok(/^404 /.test(await at(u)), u + ' ' + await at(u));
+    });
   },
   async 'on-demand fetch with sha check, then served from the store'() {
     const site = makeSite(), store = tmp();

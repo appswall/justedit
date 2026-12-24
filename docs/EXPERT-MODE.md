@@ -96,7 +96,8 @@ Parameter types: `number`, `bool`, `choice`, `color`, `point`, `angle`, `curve` 
 
 - A switch in the studio header: **Simple | Expert**, remembered per device, also `?mode=expert`. Switching never changes the document.
 - **Layout on a computer:** tool strip on the left; canvas; on the right a develop panel of collapsible sections with a histogram on top, and a layers panel below it with blend mode, opacity, mask and effect rows. Before/after compare. Scopes: histogram, waveform, vectorscope with a skin-tone line.
-- **Layout on a tablet or phone:** the same sections in the bottom sheet, tools in a strip above it. Usable, but the workspace is designed for a larger screen and says so.
+- **Layout on a tablet:** the same sections in the floating panel, tools in a strip beside it.
+- **Layout on a phone (19 December 2026):** its own layout, made for a finger: the photo, a tab bar (Light, Colour, Looks, Retouch, Mask, Effects, More) and a compact sheet with one control at a time; press and hold the photo for the original; every panel and tool one tap deeper. See docs/EXPERT-UI.md, "Phone".
 - **Control kit** shared by every section: slider with number scrubbing and double-click reset, curve editor, colour wheels, hue-band grid, point and angle pickers on the canvas, mask manager, brush options.
 - **Brush engine** for masks, retouch, dodge and burn, liquify: size, hardness, flow, spacing, pressure from pointer events, a size cursor, GPU stamping.
 - **Shortcuts** follow the conventions professionals know (`[` `]` brush size, `X` swap, space to pan, `\\` before/after, letter keys for tools), listed in a shortcut sheet.

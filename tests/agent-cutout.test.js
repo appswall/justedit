@@ -238,7 +238,8 @@ async function toolsCase(browser, base, h, vp) {
   await page.mouse.click(box.x, box.y);
   h.assert((await page.evaluate(() => LEStudioCutoutTools.state())).sample, 'a click picks the colour');
   await page.evaluate(() => LEStudioCutoutTools.set({ tolerance: 14 }));
-  const ab = await page.evaluate(() => { const r = document.querySelector('.sxk-act [data-k="apply"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, in: r.right <= innerWidth && r.bottom <= innerHeight && r.width > 0 }; });
+  /* (phones: Apply is in the dock under the photo, not over it; tests/cutout-touch.test.js) */
+  const ab = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, in: r.right <= innerWidth && r.bottom <= innerHeight && r.width > 0 }; }, vp === 'phone' ? '#sx-tool .sxk-dock [data-cmd="cutk:apply"]' : '.sxk-act [data-k="apply"]');
   h.assert(ab.in && ab.h >= 44, 'Apply is on screen with a 44 px target: ' + JSON.stringify(ab));
   await page.mouse.click(ab.x, ab.y);
   await page.waitForFunction(() => !LEStudioCutoutTools.state().busy && !LEStudioCutoutTools.state().sample);

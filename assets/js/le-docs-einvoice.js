@@ -545,7 +545,7 @@
   function facturx(doc, opts) {
     opts = opts || {};
     var R = LE.docsRender, m = model(doc), xml = cii(m, { profile: 'EN 16931' }), chk = checkCii(xml);
-    return R.layout(doc, opts).then(function (res) {
+    return R.layout(R.honest(doc), opts).then(function (res) {
       var warnings = res.warnings.slice();
       if (res.fonts && res.fonts.std) warnings.push({ id: 'pdfa-fonts', text: 'A standard font was used, which PDF/A does not allow: this file is not PDF/A conformant.' });
       return R.toPDF(res, {

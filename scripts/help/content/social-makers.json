@@ -205,7 +205,7 @@
           "title": "See the form",
           "text": [
             "The form opens in the **All fields** view with sample words, so the preview is already a finished card. The pale orange note reminds you that these are sample words. Choose **Clear the sample** to empty them all, or just type over a field.",
-            "Every maker form has two modes at the top right: **Guided** asks one question at a time, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
+            "Every maker form has two modes at the top right: **Guided** goes in three steps, look, words and finish, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
           ],
           "shot": {
             "name": "quote-form",
@@ -321,7 +321,7 @@
           "title": "Look at the form",
           "text": [
             "The form opens with a sample review and a finished preview. Choose **Clear the sample** to empty the sample words, or type over them. **Review** and **Name** are the two required boxes.",
-            "Every maker form has two modes at the top right: **Guided** asks one question at a time, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
+            "Every maker form has two modes at the top right: **Guided** goes in three steps, look, words and finish, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
           ],
           "shot": {
             "name": "review-form",
@@ -427,7 +427,7 @@
           "title": "Say who it is for",
           "text": [
             "The form opens with a sample baby card. Under **For**, choose **Baby**, **Pet**, **Couple**, **Sobriety**, **Work anniversary** or **Something else**. This changes the wording, such as \"old\", \"together\" or \"and counting\", and the colours.",
-            "Every maker form has two modes at the top right: **Guided** asks one question at a time, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
+            "Every maker form has two modes at the top right: **Guided** goes in three steps, look, words and finish, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
           ],
           "shot": {
             "name": "milestone-form",
@@ -529,7 +529,7 @@
           "title": "Look at the form",
           "text": [
             "The form opens with a sample receipt called \"My 2026\". Only **Title** is required. Choose **Clear the sample** to start empty.",
-            "Every maker form has two modes at the top right: **Guided** asks one question at a time, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
+            "Every maker form has two modes at the top right: **Guided** goes in three steps, look, words and finish, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
           ],
           "shot": {
             "name": "receipt-form",
@@ -640,7 +640,7 @@
           "title": "Look at the form",
           "text": [
             "The form opens with a sample for a software project. Only **Title** is required.",
-            "Every maker form has two modes at the top right: **Guided** asks one question at a time, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
+            "Every maker form has two modes at the top right: **Guided** goes in three steps, look, words and finish, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
           ],
           "shot": {
             "name": "linkcard-form",
@@ -738,7 +738,7 @@
           "title": "Look at the form",
           "text": [
             "The form opens with a sample set of screens. Only **Screens** is required.",
-            "Every maker form has two modes at the top right: **Guided** asks one question at a time, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
+            "Every maker form has two modes at the top right: **Guided** goes in three steps, look, words and finish, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
           ],
           "shot": {
             "name": "appshots-form",
@@ -1067,7 +1067,7 @@
           "title": "Look at the form",
           "text": [
             "The form opens with a sample poster. Only **Headline** is required.",
-            "Every maker form has two modes at the top right: **Guided** asks one question at a time, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
+            "Every maker form has two modes at the top right: **Guided** goes in three steps, look, words and finish, and **All fields** shows everything at once. Both make the same design. How the form works is explained in [Quick makers](help:quick-makers)."
           ],
           "shot": {
             "name": "chartposter-form",

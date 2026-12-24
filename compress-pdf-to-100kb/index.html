@@ -52,7 +52,7 @@
               <h1 class="k-display" id="pg-title">Compress a PDF to 100 KB, <em>without uploading it.</em></h1>
               <p class="pg-lead">Many application forms and government portals accept files only up to 100 KB.</p>
               <div class="k-actions hp-cta">
-              <a class="btn btn-gold btn-lg" href="#tool">Compress a PDF now<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <a class="btn btn-gold btn-lg" href="#tool" data-tw-pick>Compress a PDF now<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
               <p class="pg-ph-alt"><a class="pg-ph-link" href="../pdf-studio/?panel=bulk&job=compress&target=100kb">Open the PDF Studio<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
               <p class="pg-promise"><svg data-icon="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><b>Free, no account.</b> Works offline. Your bills, IDs, and photos never leave your device.</span></p>
@@ -73,7 +73,18 @@
         
         <section class="pg-sec pg-short" aria-label="In short">
           <p class="k-label pg-short-k">In short</p>
-          <p class="pg-answer">Many application forms and government portals accept files only up to 100 KB. Open the PDF and the compressor works towards 100 KB: first a lossless clean-up, then lighter photos and scans one step at a time, stopping as soon as the file fits. It tells you the final size. It is free, needs no account and runs in your browser, so your files are never uploaded.</p>
+          <p class="pg-answer" id="pg-answer">Many application forms and government portals accept files only up to 100 KB. Open the PDF and the compressor works towards 100 KB: first a lossless clean-up, then lighter photos and scans one step at a time, stopping as soon as the file fits. It tells you the final size. It is free, needs no account and runs in your browser, so your files are never uploaded.</p>
+          <button type="button" class="pg-readmore" data-pg-more aria-controls="pg-answer" aria-expanded="false" hidden>Read more</button>
+          <nav class="pg-jump" aria-label="On this page">
+            <ul>
+              <li><a href="#pg-does-title">What it does</a></li>
+              <li><a href="#pg-flow-title">How it works</a></li>
+              <li><a href="#pg-clip-title">See it work</a></li>
+              <li><a href="#pg-vault-title">Privacy</a></li>
+              <li><a href="#pg-faq-title">Questions</a></li>
+              <li><a href="#pg-rel-title">Related</a></li>
+            </ul>
+          </nav>
         </section>
         
         <section class="pg-sec pg-does" aria-labelledby="pg-does-title">
@@ -82,12 +93,12 @@
             <h2 class="k-title pg-h2" id="pg-does-title">What can compress PDF to 100 KB do?</h2>
             
           </div>
-          <ul class="k-grid pg-bal pg-does-list" data-n="5" style="--k-min:250px">
-            <li class="k-card"><span class="k-icon" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Aims under 100,000 bytes, so the file also passes a site that counts 1 KB as 1,024 bytes</p></li>
-            <li class="k-card"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Tidies the file first without any change in quality</p></li>
-            <li class="k-card"><span class="k-icon k-icon--3" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Then lowers the resolution and quality of photos and scans one step at a time, stopping at the first that fits</p></li>
-            <li class="k-card"><span class="k-icon" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Text and drawings stay sharp and selectable</p></li>
-            <li class="k-card"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>If text-only compression cannot reach 100 KB, it says so and offers to turn pages into pictures, only if you choose</p></li>
+          <ul class="pg-does-list pg-ticks" data-n="5">
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Aims under 100,000 bytes, so the file also passes a site that counts 1 KB as 1,024 bytes</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Tidies the file first without any change in quality</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Then lowers the resolution and quality of photos and scans one step at a time, stopping at the first that fits</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>Text and drawings stay sharp and selectable</p></li>
+            <li><span class="pg-tk" aria-hidden="true"><svg data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><p>If text-only compression cannot reach 100 KB, it says so and offers to turn pages into pictures, only if you choose</p></li>
           </ul>
         </section>
         <section class="pg-sec pg-flow" aria-labelledby="pg-flow-title">
@@ -96,10 +107,10 @@
             <h2 class="k-title pg-h2" id="pg-flow-title">How does it work?</h2>
             
           </div>
-          <ol class="pg-flow-list">
-            <li class="k-card k-card--hue" id="pg-step-1"><span class="k-icon" aria-hidden="true">1</span><p>Drop the PDF on this page: Under 100 KB is already chosen.</p></li>
-            <li class="k-card k-card--hue" id="pg-step-2"><span class="k-icon k-icon--2" aria-hidden="true">2</span><p>It is compressed at once. Check the size it reached and the note.</p></li>
-            <li class="k-card k-card--hue" id="pg-step-3"><span class="k-icon k-icon--3" aria-hidden="true">3</span><p>Download the smaller PDF, or open it in the PDF Studio to do several at once.</p></li>
+          <ol class="pg-flow-list pg-line">
+            <li id="pg-step-1"><span class="pg-step-n" aria-hidden="true">1</span><p>Drop the PDF on this page: Under 100 KB is already chosen.</p></li>
+            <li id="pg-step-2"><span class="pg-step-n" aria-hidden="true">2</span><p>It is compressed at once. Check the size it reached and the note.</p></li>
+            <li id="pg-step-3"><span class="pg-step-n" aria-hidden="true">3</span><p>Download the smaller PDF, or open it in the PDF Studio to do several at once.</p></li>
           </ol>
         </section>
         <section class="pg-sec pg-clip" aria-labelledby="pg-clip-title">
@@ -128,9 +139,11 @@
               <p><b>No.</b> Works offline. Your bills, IDs, and photos never leave your device. The PDF is read and rewritten by your browser on this device. It is never uploaded, so it is fine for payslips, ID copies and signed contracts. Once the app is installed it works offline.</p>
               <a class="pg-link" href="../privacy-proof/">Check it yourself<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">0</span><span class="k-stat__label">bytes of your files uploaded</span><div class="k-meter" style="--v:0.02" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Free</span><span class="k-stat__label">No account, nothing to sign up for</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
-            <div class="k-card k-stat pg-stat"><span class="k-stat__value">Here</span><span class="k-stat__label">The work happens in this browser</span><div class="k-meter" style="--v:1" aria-hidden="true"><i></i></div></div>
+            <ul class="pg-facts" aria-label="In three facts">
+              <li><b>0 bytes</b><span>of your files uploaded</span></li>
+              <li><b>Free</b><span>No account, nothing to sign up for</span></li>
+              <li><b>On this device</b><span>The work happens in this browser</span></li>
+            </ul>
           </div>
         </section>
         <section class="pg-sec pg-faq" aria-labelledby="pg-faq-title">
@@ -151,14 +164,14 @@
             <h2 class="k-title pg-h2" id="pg-rel-title">What goes well with it?</h2>
             
           </div>
-          <ul class="k-related pg-bal pg-related" data-n="4">
+          <ul class="k-related pg-bal pg-related pg-swipe" data-n="4">
             <li><a class="k-card" href="../compress-pdf/"><span class="k-icon" aria-hidden="true"><svg data-icon="compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></span><h3>Compress PDF</h3><p>“Under 2 MB” in one step</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../merge-pdf/"><span class="k-icon k-icon--2" aria-hidden="true"><svg data-icon="merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h10a2 2 0 0 1 2 2v12"/><rect x="2" y="2" width="12" height="16" rx="2"/></svg></span><h3>Merge PDF</h3><p>Combine multiple PDFs into one in the order you choose.</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../compress-image-to-100kb/"><span class="k-icon k-icon--3" aria-hidden="true"><svg data-icon="compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></span><h3>Compress image to 100 KB</h3><p>A JPG under 100 KB for ID photos and uploads</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li><a class="k-card" href="../resize-signature/"><span class="k-icon" aria-hidden="true"><svg data-icon="stamp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14M19.3 14.3A2 2 0 0 0 18 14H6a2 2 0 0 0-2 2v2h16v-2a2 2 0 0 0-.7-1.7zM14 14V9.5a4 4 0 1 0-4 0V14"/></svg></span><h3>Resize signature</h3><p>A clean signature JPG at 140 × 60, under 20 KB</p><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
           </ul>
           <h3 class="pg-sub">More in compress to a size</h3>
-          <ul class="pg-pgrid pg-pgrid--sm pg-bal" data-n="6">
+          <ul class="pg-pgrid pg-pgrid--sm pg-bal pg-swipe" data-n="6">
             <li class="pg-pc"><a class="k-card pg-pcard" href="../compress-pdf-to-50kb/"><span class="pg-pc-pic"><img src="../assets/photos/pages/card/compress-pdf-50kb.webp" width="480" height="300" alt="" loading="lazy" decoding="async"></span><span class="k-icon pg-pc-ic" aria-hidden="true"><svg data-icon="compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></span><span class="pg-pc-t"><b>Compress PDF to 50 KB</b><small>Get a PDF under 50 KB for forms and job portals</small></span><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li class="pg-pc"><a class="k-card pg-pcard" href="../compress-pdf-to-200kb/"><span class="pg-pc-pic"><img src="../assets/photos/pages/card/compress-pdf-200kb.webp" width="480" height="300" alt="" loading="lazy" decoding="async"></span><span class="k-icon k-icon--2 pg-pc-ic" aria-hidden="true"><svg data-icon="compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></span><span class="pg-pc-t"><b>Compress PDF to 200 KB</b><small>Get a PDF under 200 KB for applications and uploads</small></span><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
             <li class="pg-pc"><a class="k-card pg-pcard" href="../compress-pdf-to-300kb/"><span class="pg-pc-pic"><img src="../assets/photos/pages/card/compress-pdf-300kb.webp" width="480" height="300" alt="" loading="lazy" decoding="async"></span><span class="k-icon k-icon--3 pg-pc-ic" aria-hidden="true"><svg data-icon="compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></span><span class="pg-pc-t"><b>Compress PDF to 300 KB</b><small>Get a PDF under 300 KB for forms and job portals</small></span><svg class="k-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
@@ -177,6 +190,7 @@
             <div class="k-actions"><a class="btn btn-gold btn-lg k-btn-on-deep" href="../pdf-studio/?panel=bulk&job=compress&target=100kb">Compress to 100 KB<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
           </div>
         </section>
+        <div class="pg-stick" data-pg-stick hidden><a class="btn btn-gold btn-lg" href="#tool" data-tw-pick>Compress a PDF now<svg data-icon="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
         <!-- BEGIN site footer -->
         <footer class="hp-foot lh-mega">
           <div class="lh-sky lh-deco" aria-hidden="true"></div>
@@ -224,6 +238,20 @@
 <script src="../assets/js/le-footer.js" defer></script>
 <script>(function(){var v=document.querySelector('[data-pg-video]');if(!v)return;var b=document.querySelector('[data-pg-vbtn]'),f=v.parentNode,io='IntersectionObserver' in window,auto=io&&!!b&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData),m=auto&&!!v.getAttribute('data-m')&&matchMedia('(max-width: 600px)').matches,p=false,ready=false;function rdy(){f.classList.add('is-ready')}f.classList.add('pg-fade');v.addEventListener('loadeddata',rdy);setTimeout(rdy,3000);function poster(){if(!v.getAttribute('poster')){v.setAttribute('poster',m?v.getAttribute('data-mp'):v.getAttribute('data-poster'));var im=new Image();im.onload=rdy;im.src=v.getAttribute('poster')}if(m)f.classList.add('is-m')}function go(){if(p)return;if(!ready){ready=true;}v.play().catch(function(){})}if(!io){poster();return}new IntersectionObserver(function(x,o){if(x[0].isIntersecting){poster();o.disconnect()}},{rootMargin:'600px 0px'}).observe(v);if(!auto)return;v.removeAttribute('controls');b.hidden=false;function t(){b.setAttribute('aria-pressed',p?'true':'false');b.lastChild.textContent=p?'Play':'Pause';f.classList.toggle('is-paused',p)}b.addEventListener('click',function(){p=!p;if(p)v.pause();else go();t()});new IntersectionObserver(function(x){x.forEach(function(i){if(i.isIntersecting)go();else v.pause()})},{threshold:0.35}).observe(v);t()})();</script>
 <script>(function(){var a=document.querySelector('[data-ph-art]');if(!a||!('IntersectionObserver' in window))return;new IntersectionObserver(function(x){a.classList.toggle('is-off',!x[0].isIntersecting)},{threshold:0.05}).observe(a)})();</script>
+<script>(function(){var d=document,ph=window.matchMedia&&matchMedia('(max-width: 719px)');
+var a=d.getElementById('pg-answer'),m=d.querySelector('[data-pg-more]');
+var rm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||d.documentElement.classList.contains('lh-still'),open=false,an;
+if(a&&m&&ph&&ph.matches){a.classList.add('is-clamp');if(a.scrollHeight>a.clientHeight+8){m.hidden=false;m.addEventListener('click',function(){var h0=a.offsetHeight;if(an)an.cancel();open=!open;a.classList.toggle('is-clamp',!open);var h1=a.offsetHeight;m.setAttribute('aria-expanded',open?'true':'false');m.textContent=open?'Show less':'Read more';
+if(rm||!a.animate||h0===h1)return;a.classList.remove('is-clamp');a.style.overflow='hidden';var me=an=a.animate([{height:h0+'px'},{height:h1+'px'}],{duration:260,easing:'cubic-bezier(0.23,1,0.32,1)'});
+me.onfinish=me.oncancel=function(){if(an!==me)return;an=null;a.style.overflow='';a.classList.toggle('is-clamp',!open)}})}else a.classList.remove('is-clamp')}
+if(!('IntersectionObserver' in window))return;
+if(!rm){var io=new IntersectionObserver(function(xs){xs.forEach(function(x){if(!x.isIntersecting)return;var t=x.target;io.unobserve(t);t.classList.add('is-in');setTimeout(function(){t.classList.remove('pg-rv','is-in')},600)})},{rootMargin:'0px 0px -8% 0px'});
+[].forEach.call(d.querySelectorAll('main .pg-sec, main .pg-endwrap'),function(t){if(t.getBoundingClientRect().top>innerHeight+80){t.classList.add('pg-rv');io.observe(t)}})}
+var s=d.querySelector('[data-pg-stick]');if(!s)return;
+var seen={},els=[['.pg-hero .k-actions','cta'],['#tool','tool'],['.pg-endwrap','end'],['footer','foot']],past=false;
+function up(){var on=past&&!seen.cta&&!seen.tool&&!seen.end&&!seen.foot;s.classList.toggle('is-on',on);if(on)s.removeAttribute('inert');else s.setAttribute('inert','')}
+s.hidden=false;s.setAttribute('inert','');
+els.forEach(function(p){var el=d.querySelector(p[0]);if(!el)return;new IntersectionObserver(function(x){seen[p[1]]=x[0].isIntersecting;if(p[1]==='cta'&&!x[0].isIntersecting&&x[0].boundingClientRect.top<0)past=true;if(p[1]==='cta'&&x[0].isIntersecting)past=false;up()},{threshold:0}).observe(el)})})();</script>
 <script>(function(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var S='.pg-sec .k-section-head,.pg-sec .k-card,.pg-sec .k-frame,.pg-sec .k-faq,.pg-sec .pg-sample-parts,.pg-group .k-card',vh=innerHeight,els=[].filter.call(document.querySelectorAll(S),function(el){return !el.closest('.pg-hx,.pg-hero,.hp-dir-list')&&!(el.parentElement&&el.parentElement.closest(S))&&el.getBoundingClientRect().top>vh*0.92});if(!els.length)return;var io=new IntersectionObserver(function(x){var k=0;x.forEach(function(i){if(!i.isIntersecting)return;var el=i.target;io.unobserve(el);el.style.transitionDelay=Math.min(k++,6)*50+'ms';el.classList.add('is-in');setTimeout(function(){el.classList.remove('pg-rv','is-in');el.style.transitionDelay=''},1500)})},{threshold:0.1,rootMargin:'0px 0px -6% 0px'});els.forEach(function(el){el.classList.add('pg-rv');io.observe(el)})})();</script>
 </body>
 </html>

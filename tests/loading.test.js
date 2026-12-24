@@ -171,6 +171,37 @@ cases['home: no late stylesheet shifts the layout; install and storage code load
 
 /* le-pwa.js keeps install state, the worker and update safety; the storage manager and the install chooser (le-pwa-more.js)
    arrive on first use. The housekeeping pass (every 6 hours, when idle) is the only other thing that asks for them. */
+cases['home, phone: the pictures behind the tool groups download when the list is near, one group at a time; with scripts off they are there'] = async ({ browser, base, h }) => {
+  const watch = (page) => { const seen = []; page.on('request', (r) => { const m = /landing\/(gg-(?:studios|image|pdf|text|dev))\.webp/.exec(r.url()); if (m && !seen.includes(m[1])) seen.push(m[1]); }); return seen; };
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 } });
+  try {
+    const page = await ctx.newPage(), seen = watch(page);
+    await page.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
+    await page.goto(base + '/', { waitUntil: 'load' });
+    await page.waitForTimeout(1500);
+    h.assert.equal(seen.join(' '), '', 'nothing without scrolling');
+    const at = await page.evaluate(() => { const top = document.querySelector('[data-tool-dir]').getBoundingClientRect().top; window.scrollTo(0, top - window.innerHeight - 700); return top; });
+    h.assert(at > 3000, 'the list starts far down: ' + at);
+    await page.waitForFunction(() => document.querySelector('[data-dir-group="popular"]').classList.contains('is-near'));
+    await page.waitForTimeout(600);
+    h.assert(seen.every((x) => x === 'gg-studios'), 'only the group shown, before it is on screen: ' + seen.join(' '));
+    await page.evaluate(() => document.querySelector('[data-tool-dir]').scrollIntoView());
+    await page.click('[data-dir-cat="pdf"]');
+    h.assert(await page.evaluate(() => document.querySelector('[data-dir-group="pdf"]').classList.contains('is-near')), 'another tab asks for its picture at once');
+    await page.waitForTimeout(600);
+    h.assert(seen.includes('gg-pdf') && !seen.includes('gg-text') && !seen.includes('gg-dev') && !seen.includes('gg-image'), 'and only for its own: ' + seen.join(' '));
+    h.assert(await page.evaluate(() => window.__cls) < 0.02, 'nothing moves');
+  } finally { await ctx.close(); }
+  const off = await browser.newContext({ viewport: { width: 360, height: 740 }, javaScriptEnabled: false });
+  try {
+    const page = await off.newPage(), seen = watch(page);
+    await page.goto(base + '/', { waitUntil: 'load' });
+    await page.locator('[data-dir-group="pdf"]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    h.assert(seen.includes('gg-pdf'), 'scripts off: the pictures are there: ' + seen.join(' '));
+  } finally { await off.close(); }
+};
+
 cases['home: the storage manager and the install chooser are not requested before use; Storage and Install app load them'] = async ({ browser, base, h }) => {
   const page = await openPage(browser, base, h, '/', { waitUntil: 'load', route: (p) => p.addInitScript(() => { try { localStorage.setItem('le-pwa', JSON.stringify({ enforcedAt: Date.now() })); } catch (e) {} }) });
   await page.waitForFunction(() => window.LEPwa && LEPwa.openStorage && LEPwa.updateReady, null, { timeout: 15000 });
@@ -197,7 +228,7 @@ cases['studio triggers: a panel, a command, the first selection and Download eac
   let before = await loadedIds(page);
   h.assert(await page.evaluate(() => { LEStudio.openPanel('recipes'); return !!document.querySelector('#sx-panel-body .le-load-wait .skel') && !document.getElementById('sx-panel').hidden; }), 'the panel frame shows a skeleton at once');
   await page.waitForSelector('#sx-panel-body .pk-empty, #sx-panel-body .pk-seg', { timeout: 15000 });   /* Edit photo (module photo) answers; the Looks list waits for a photo */
-  h.assert.equal(JSON.stringify(newIds(before, await loadedIds(page))), JSON.stringify(['photo']), 'Edit photo and nothing else');
+  h.assert.equal(JSON.stringify(newIds(before, await loadedIds(page))), JSON.stringify(['photo', 'photoauto', 'recipelist']), 'Edit photo, with the Auto it shares with Adjust and the recipes of its quick looks, and nothing else');
   /* A new design, then the first selection: the selection tools (and their libraries) arrive; the toolbar is redrawn. */
   await page.evaluate(() => LEStudio.closePanel());
   await page.evaluate(() => LEStudio.newDesign(1080, 1080, 'Test'));
@@ -211,7 +242,7 @@ cases['studio triggers: a panel, a command, the first selection and Download eac
   before = await loadedIds(page);
   await page.evaluate(() => LEStudio.cmd('agentMode'));
   await page.waitForFunction(() => LE.modules.loaded('agentui') && window.LEAgent && !LEAgent.__leStub, null, { timeout: 20000 });
-  h.assert.equal(JSON.stringify(newIds(before, await loadedIds(page))), JSON.stringify(['agent', 'agentui', 'design']), 'agent mode and what it needs (makers came with the start screen)');
+  h.assert.equal(JSON.stringify(newIds(before, await loadedIds(page))), JSON.stringify(['agent', 'agentui', 'design', 'names']), 'agent mode and what it needs (makers came with the start screen)');
   await page.evaluate(() => { LEStudio.closePop(); LEStudio.closeModal && LEStudio.closeModal(); });
   /* Download: the panel and ctx.exportImage wait for the module once. */
   before = await loadedIds(page);
@@ -381,13 +412,13 @@ cases['the worker downloads on two lanes while a page says it is busy, six other
   };
   const sandbox = {
     self, URL, Promise, Date, Math, JSON, Object, Array, String, Error, setTimeout, clearTimeout, console,
-    caches: { open: async () => cache, keys: async () => [], delete: async () => true, match: async () => undefined },
+    caches: { open: async () => cache, keys: async () => [], has: async () => true, delete: async () => true, match: async () => undefined }, Headers,
     Request: function (u) { this.url = typeof u === 'string' ? u : u.url; },
     Response: function (b, o) { this.body = b; this.status = (o && o.status) || 200; this.ok = true; this.headers = (o && o.headers) || {}; },
     MessageChannel: function () { this.port1 = {}; this.port2 = {}; },
     fetch: (req) => new Promise((resolve) => {
       asked.push(req.url); active++; peak = Math.max(peak, active);
-      waiting.push(() => { active--; resolve({ ok: true, status: 200, statusText: 'OK', headers: {}, redirected: false, blob: async () => ({ size: 1 }) }); });
+      waiting.push(() => { active--; resolve({ ok: true, status: 200, statusText: 'OK', headers: {}, redirected: false, arrayBuffer: async () => new ArrayBuffer(1) }); });
     })
   };
   vm.createContext(sandbox);
@@ -459,6 +490,7 @@ cases['a panel registered by a deferred module opens through its placeholder; in
   });
   h.assert(/Opening/.test(await page.textContent('#sx-panel-body')), 'placeholder shows while the module downloads');
   await page.waitForSelector('#sx-panel-body .le-load-real', { timeout: 10000 });
+  await page.waitForSelector('[data-panel-btn="loadtest"]', { state: 'attached', timeout: 2000 }).catch(() => {});   /* the rail waits up to 400 ms for a burst of modules (le-load.js, chromeSoon) */
   const r = await page.evaluate(() => ({ init: window.__loadTestInit, ctx: window.__loadTestCtx, files: window.__loadTestFiles, rail: !!document.querySelector('[data-panel-btn="loadtest"]') }));
   h.assert.equal(r.init, 1, 'the module\'s init hook ran once');
   h.assert(r.ctx, 'with the studio context');

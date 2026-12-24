@@ -161,7 +161,14 @@
   function sizeText(id, sep) {
     var D = window.LE && LE.downloads;
     var a = D && D.apps ? D.apps().filter(function (x) { return x.id === id; })[0] : null;
-    return a ? 'About ' + fmt(a.raw) + ' on this device' + (sep || '') : '';
+    /* The size to download (packs.json "transfer"), and on a phone what that phone really downloads. The space it takes
+       once saved is in the "Space on this device" disclosure under the list. */
+    return a ? 'About ' + fmt(a.bytes) + ' to download' + (sep || '') : '';
+  }
+  function spaceHTML(id) {
+    var D = window.LE && LE.downloads;
+    var a = D && D.apps ? D.apps().filter(function (x) { return x.id === id; })[0] : null;
+    return a && D.spaceHTML ? D.spaceHTML(a, 'lp-space') : '';
   }
   function goInstall(app) {
     var start = APPS[app].start;
@@ -186,6 +193,7 @@
           '<small>' + esc(a.about) + '</small>' +
           '<small class="lp-app-mb"><span data-lp-size="' + id + '">' + (has ? 'Installed on this device · ' : esc(sizeText(id, ' · '))) + '</span>shows as <span class="lp-nw">“' + esc(a.short) + '”</span></small></span></label>';
       }).join('') + '</div>' +
+      '<div data-lp-space>' + (installed.indexOf(pick) < 0 ? spaceHTML(pick) : '') + '</div>' +
       '<div class="lp-how" data-lp-how hidden></div>' +
       '<p class="lp-note lp-choose-msg" data-lp-msg role="status" aria-live="polite"></p>' + LEGAL +
       '<div class="lp-actions"><button type="button" class="lp-btn" data-lp-close>Not now</button><button type="button" class="lp-btn lp-primary" data-lp-go>Install</button></div>';
@@ -220,7 +228,16 @@
       how.innerHTML = stepsHTML(info) + (info.note ? '<p class="lp-note">' + esc(info.note) + '</p>' : '');
       go.textContent = 'Got it'; go.setAttribute('data-lp-close', '');
     }
-    d.addEventListener('change', function (e) { if (e.target && e.target.name === 'lp-app') paintHow(); });
+    /* The disclosure follows the choice and stays open or closed as the person left it. */
+    function paintSpace() {
+      var host = d.querySelector('[data-lp-space]');
+      if (!host) return;
+      var was = host.querySelector('details'), open = !!(was && was.open);
+      host.innerHTML = installed.indexOf(chosen()) < 0 ? spaceHTML(chosen()) : '';
+      var now = host.querySelector('details');
+      if (now && open) now.open = true;
+    }
+    d.addEventListener('change', function (e) { if (e.target && e.target.name === 'lp-app') { paintHow(); paintSpace(); } });
     go.addEventListener('click', function () {
       if (go.hasAttribute('data-lp-close')) return; /* "Got it": bindClose closes it */
       var app = chosen();
@@ -254,6 +271,7 @@
     whenDownloads(function (D) {
       (D.ready || Promise.resolve()).then(function () {
         APP_IDS.forEach(function (id) { var el = d.querySelector('[data-lp-size="' + id + '"]'); if (el && installed.indexOf(id) < 0) el.textContent = sizeText(id, ' · '); });
+        paintSpace();
       });
     });
     paintHow();
@@ -523,15 +541,25 @@
     });
   }
 
+  /* PDFs the PDF Studio keeps (le-pdf-keep.js, in the "localeditor" store). Looked at without making the store; null when there are none. */
+  function keptPdfs() {
+    var none = function () { return null; }, f = window.indexedDB;
+    if (!f || !window.LE || !LE.safe) return Promise.resolve(null);
+    return (f.databases ? f.databases().then(function (l) { return l.some(function (x) { return x.name === 'localeditor'; }); }, function () { return true; }) : Promise.resolve(true)).then(function (there) {
+      if (!there) return null;
+      return C.need('assets/js/le-pdf-keep.js', function () { return !!LE.pdfKeep; }).then(function () { return LE.pdfKeep.list(); }).then(function (rows) { return rows.length ? rows : null; });
+    }).catch(none);
+  }
+
   /* ---------- The report: every place JustEdit stores something ---------- */
-  var COLORS = { gallery: '#3A9D7A', app: '#9E9E9E', fonts: '#4C6FD8', packs: '#7C5CD6', photos: '#D45D79', models: '#0E8A93', projects: '#3F67D9', versions: '#81A6FE', unused: '#D9822B', settings: '#5B8C9A', other: '#C7C7C7' };
+  var COLORS = { gallery: '#3A9D7A', app: '#9E9E9E', fonts: '#4C6FD8', packs: '#7C5CD6', photos: '#D45D79', models: '#0E8A93', projects: '#3F67D9', pdfs: '#C2503F', versions: '#81A6FE', unused: '#D9822B', settings: '#5B8C9A', other: '#C7C7C7' };
   function report() {
     var est = navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(function () { return {}; }) : Promise.resolve({});
     var pers = navigator.storage && navigator.storage.persisted ? navigator.storage.persisted().catch(function () { return false; }) : Promise.resolve(null);
     var appP = Promise.all([versions(), appCacheNames()]).then(function (r) {
       return Promise.all(r[1].map(function (n) { return entries(n).then(function (list) { return { name: n, list: list }; }); })).then(function (all) { return { v: r[0], caches: all }; });
     });
-    return Promise.all([est, pers, appP, fontEntries(), entries(CACHES.assets), entries(CACHES.photos), entries(CACHES.models), entries(CACHES.share), designs(), packNames(), galleryUse()]).then(function (r) {
+    return Promise.all([est, pers, appP, fontEntries(), entries(CACHES.assets), entries(CACHES.photos), entries(CACHES.models), entries(CACHES.share), designs(), packNames(), galleryUse(), keptPdfs()]).then(function (r) {
       var e = r[0] || {}, app = r[2], fonts = r[3], assets = r[4], photos = r[5], models = r[6], share = r[7], d = r[8], names = r[9];
       var packsUsed = lsGet(KEY.packs, {}) || {};
       var cats = [];
@@ -605,6 +633,16 @@
         });
       }
 
+      if (r[11]) {
+        cats.push({
+          id: 'pdfs', name: 'Recent PDFs', color: COLORS.pdfs, bytes: sum(r[11], 'bytes'), count: r[11].length, unit: 'PDF', precious: true,
+          about: 'PDFs you opened in the PDF Studio, with your marks and answers, so you can carry on later. Kept only on this device. Files you downloaded are not affected.',
+          items: r[11].map(function (p) {
+            return { id: p.id, name: p.name, detail: plural(p.pages, 'page') + ' · ' + ago(p.at) + (p.edited ? ' · Not downloaded yet' : ''), bytes: p.bytes, at: p.at, pdf: true, edited: p.edited };
+          })
+        });
+      }
+
       if (d) {
         cats.push({
           id: 'projects', name: 'Your designs', color: COLORS.projects, bytes: d.projectBytes, count: d.projects.length, unit: 'design', precious: true,
@@ -673,6 +711,7 @@
       try { var keep = ['le-pwa-limits']; Object.keys(localStorage).forEach(function (k) { if (keep.indexOf(k) < 0) localStorage.removeItem(k); }); } catch (e) {}
       return Promise.resolve(0).then(done);
     }
+    if (id === 'pdfs') return keptPdfs().then(function (rows) { return LE.pdfKeep.remove((rows || []).map(function (x) { return x.id; })).then(function () { return sum(rows || [], 'bytes'); }); }).then(done);
     return Promise.reject(new Error('Designs are never cleared in one tap. Delete them one by one.'));
   }
   function forgetPacks(ids) {
@@ -688,6 +727,7 @@
     if (item.entries) return removeEntries(item.entries).then(function (n) { if (item.pack) forgetPacks([item.id]); emit('storage-change', { category: cat.id }); return n; });
     if (cat.id === 'app') return caches.delete(item.id).then(function () { emit('storage-change', { category: 'app' }); return item.bytes; });
     if (item.project) return deleteProject(item.id).then(function () { emit('storage-change', { category: 'projects' }); return item.bytes; });
+    if (item.pdf) return LE.pdfKeep.remove([item.id]).then(function () { emit('storage-change', { category: 'pdfs' }); return item.bytes; });
     if (item.setting) { try { localStorage.removeItem(item.id); } catch (e) {} emit('storage-change', { category: 'settings' }); return Promise.resolve(item.bytes); }
     return Promise.resolve(0);
   }
@@ -785,33 +825,66 @@
   }
 
   /* ---------- Keep my work safe ---------- */
-  /* Everything, as it is: this file is for the person's own safe keeping, so nothing is left out (unlike a design pack to send). */
-  function backup() {
-    return Promise.all([needProject().then(function () { return LE.project.gate(); }), needZip()]).then(function () { return allRows('projects'); }).then(function (rows) {
+  /* le-restore.js: "Back up everything", "Restore a backup" and the settings/ part of a backup. Loaded on first use. */
+  var restorer = null;
+  function restorePart() {
+    if (!restorer) restorer = Promise.all([needProject(), C.need('assets/js/le-restore.js', function () { return !!(window.LE && LE.restore && LE.restore.read); })]).then(function () { return LE.restore; }, function (err) { restorer = null; throw err; });
+    return restorer;
+  }
+  function late(run) { return restorePart().then(run).catch(function (err) { console.warn(err); toast((err && err.message && !/^Could not load/.test(err.message) && err.message) || 'That did not open. Check your connection and try again.'); return null; }); }
+  function restore(file, opts) { return late(function (R) { return R.open(file, opts); }); }
+  function saveBackup() { return late(function (R) { return R.saveBackup(); }); }
+  /* A design that has lost a photo is still packed, without that photo: the rest of the work matters more. → { blob, partial } */
+  function packDesign(rec, thumb) {
+    var o = thumb && thumb.arrayBuffer ? { thumb: thumb } : {};
+    return LE.project.exportFile(rec.doc, o).then(function (blob) { return { blob: blob, partial: false }; }, function (err) {
+      var doc = JSON.parse(JSON.stringify(rec.doc)), gone = 0;
+      return Promise.all(Object.keys(doc.assets || {}).map(function (id) {
+        return LE.project.getAsset(id).catch(function () { return null; }).then(function (b) { if (!b) { gone++; delete doc.assets[id]; } });
+      })).then(function () {
+        if (!gone) throw err;
+        return LE.project.exportFile(doc, o).then(function (blob) { return { blob: blob, partial: true }; });
+      });
+    });
+  }
+  /* Everything, as it is: this file is for the person's own safe keeping, so nothing is left out (unlike a design pack to
+     send). Business details are the one exception: only with opts.details, which the person ticks (le-restore.js).
+     opts.brand adds the brand kit. → { blob, designs, recipes, extras, failed: [name], partial: [name] } */
+  function backup(opts) {
+    opts = opts || {};
+    var thumbs = {}, failed = [], partial = [];
+    return Promise.all([needProject().then(function () { return LE.project.gate(); }), needZip()]).then(function () {
+      return LE.project.cardRows('cards').then(function (l) { (l || []).forEach(function (c) { if (c.thumb) thumbs[c.id] = c.thumb; }); }, function () {});
+    }).then(function () { return allRows('projects'); }).then(function (rows) {
       var enc = new TextEncoder();
       var files = [];
       var used = {};
       var chain = Promise.resolve();
       rows.forEach(function (rec) {
         chain = chain.then(function () {
-          return LE.project.exportFile(rec.doc).then(function (blob) { return blob.arrayBuffer(); }).then(function (buf) {
+          return packDesign(rec, thumbs[rec.id] || rec.thumb).then(function (x) { if (x.partial) partial.push(rec.name || 'design'); return x.blob.arrayBuffer(); }).then(function (buf) {
             var base = String(rec.name || 'design').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 60) || 'design';
             var name = base;
             for (var n = 2; used[name]; n++) name = base + '-' + n;
             used[name] = 1;
             files.push({ name: 'designs/' + name + LE.files.KINDS.pack.ext, data: new Uint8Array(buf) });
-          }).catch(function (err) { files.push({ name: 'designs/' + rec.id + '-could-not-export.txt', data: enc.encode(String(err && err.message || err)) }); });
+          }).catch(function (err) { failed.push(rec.name || 'design'); files.push({ name: 'designs/' + rec.id + '-could-not-export.txt', data: enc.encode(String(err && err.message || err)) }); });
         });
       });
       return chain.then(function () {
-        var recipes = lsGet('le-user-recipes', []) || [];
+        return opts.brand || opts.details ? restorePart().then(function (R) { return R.extras(opts); }) : [];
+      }).then(function (extra) {
+        var recipes = [].concat(lsGet('le-user-recipes', []) || [], lsGet('le-user-recipes-2', []) || []);
+        files = files.concat(extra);
         recipes.forEach(function (r, i) {
           var id = (r && r.metadata && r.metadata.id ? String(r.metadata.id) : 'recipe-' + i).replace(/[^\w-]+/g, '-').slice(0, 60);
           if (r && LE.files.is(r, 'recipe')) r = Object.assign({}, r, { format: LE.files.KINDS.recipe.id });
+          while (used['r/' + id]) id += '-2';
+          used['r/' + id] = 1;
           files.push({ name: 'recipes/' + id + LE.files.KINDS.recipe.ext, data: enc.encode(JSON.stringify(r, null, 1)) });
         });
-        files.unshift({ name: 'README.txt', data: enc.encode('JustEdit backup, ' + new Date().toISOString() + '\n\n' + rows.length + ' designs in designs/ (open each .jepack in the Design Studio).\n' + recipes.length + ' recipes in recipes/ (open each .jerecipe in Recipes).\n') });
-        return { blob: new Blob([LE.zip(files)], { type: 'application/zip' }), designs: rows.length, recipes: recipes.length };
+        files.unshift({ name: 'README.txt', data: enc.encode('JustEdit backup, ' + new Date().toISOString() + '\n\nTo put it all back, open JustEdit, go to Storage and choose Restore a backup. Pick this .zip as it is.\n\n' + (rows.length - failed.length) + ' designs in designs/ (each .jepack also opens by itself in the Design Studio).\n' + recipes.length + ' recipes in recipes/ (each .jerecipe also opens by itself in Recipes).\n' + (opts.details ? 'settings/ holds your business details. Keep this file private.\n' : '')) });
+        return { blob: new Blob([LE.zip(files)], { type: 'application/zip' }), designs: rows.length - failed.length, recipes: recipes.length, extras: extra.length, failed: failed, partial: partial };
       });
     });
   }
@@ -925,8 +998,8 @@
       (window.LE && LE.downloads ? '<section class="lp-sec" id="downloads" data-lp-downloads></section>' : '') +
       '<section class="lp-sec lp-safe"><h3>Keep my work safe</h3>' +
         '<div class="lp-persist" data-lp-persist>' + persistHTML(r.persisted) + '</div>' +
-        '<div class="lp-row-btns"><button type="button" class="lp-btn" data-lp-backup>' + ICON.install + 'Back up everything</button><button type="button" class="lp-btn lp-danger-ghost" data-lp-erase>Erase everything on this device</button></div>' +
-        '<p class="lp-sub">The backup is one .zip with every design and saved recipe. Erasing removes all of it from this browser and cannot be undone.</p>' +
+        '<div class="lp-row-btns"><button type="button" class="lp-btn" data-lp-backup>' + ICON.install + 'Back up everything</button><button type="button" class="lp-btn" data-lp-restore>' + ICON.restore + 'Restore a backup</button><button type="button" class="lp-btn lp-danger-ghost" data-lp-erase>Erase everything on this device</button></div>' +
+        '<p class="lp-sub">The backup is one .zip with every design, saved recipe and your brand kit. Restore it here or on another device. Erasing removes all of it from this browser and cannot be undone.</p>' +
       '</section>' +
       '<section class="lp-sec"><h3>This device</h3>' + memoryHTML(mem, r) + '</section>';
     bindStorage(d, body, r);
@@ -1007,8 +1080,8 @@
         var id = b.getAttribute('data-lp-clear');
         if (id === 'app-old') { busyBtn(b, 'Removing…'); after(staleAppCaches().then(function (l) { return Promise.all(l.map(function (c) { return caches.delete(c.name); })).then(function () { return sum(l, 'bytes'); }); }), function (n) { return 'Freed ' + fmt(n); }); return; }
         var c = cats[id];
-        var warn = id === 'settings' ? 'Your theme, preferences, saved recipes and any API keys are reset. Designs are not affected.' : id === 'app' ? 'JustEdit will not open offline until it downloads its files again.' : 'They download again when you need them.';
-        confirmBox({ title: id === 'settings' ? 'Reset all settings?' : 'Clear ' + c.name.toLowerCase() + '?', text: esc(warn) + (c.bytes ? ' Frees about <b>' + fmt(c.bytes) + '</b>.' : ''), ok: id === 'settings' ? 'Reset' : 'Clear', danger: id === 'settings' }).then(function (yes) {
+        var warn = id === 'settings' ? 'Your theme, preferences, saved recipes and any API keys are reset. Designs are not affected.' : id === 'app' ? 'JustEdit will not open offline until it downloads its files again.' : id === 'pdfs' ? 'They are removed from this device for good' + (c.items.some(function (x) { return x.edited; }) ? ', with changes that were not downloaded yet.' : '.') + ' Files you downloaded stay where they are.' : 'They download again when you need them.';
+        confirmBox({ title: id === 'settings' ? 'Reset all settings?' : 'Clear ' + c.name.toLowerCase() + '?', text: esc(warn) + (c.bytes ? ' Frees about <b>' + fmt(c.bytes) + '</b>.' : ''), ok: id === 'settings' ? 'Reset' : 'Clear', danger: id === 'settings' || id === 'pdfs' }).then(function (yes) {
           if (!yes) return;
           busyBtn(b, 'Clearing…');
           after(clearCategory(id), function (n) { return n ? 'Freed ' + fmt(n) : 'Done'; });
@@ -1023,6 +1096,10 @@
           confirmBox({ title: 'Delete “' + it.name + '”?', text: 'This design and its version history are removed from this device. This cannot be undone. Photos it shares with other designs are kept.', ok: 'Delete design', danger: true }).then(function (yes) {
             if (yes) after(removeItem(c, it), 'Deleted “' + it.name + '”');
           });
+          return;
+        }
+        if (it.pdf && it.edited) {
+          confirmBox({ title: 'Remove “' + it.name + '”?', text: 'Its changes were not downloaded yet. Removing it from this device deletes them for good.', ok: 'Remove', danger: true }).then(function (yes) { if (yes) after(removeItem(c, it), 'Removed “' + it.name + '”'); });
           return;
         }
         if (it.id === 'le-stock-keys' || it.id === 'le-user-recipes') {
@@ -1083,14 +1160,13 @@
     [].forEach.call(body.querySelectorAll('[data-lp-backup]'), function (b) {
       b.onclick = function () {
         busyBtn(b, 'Packing…');
-        backup().then(function (x) {
-          b.disabled = false; b.innerHTML = b._label;
-          if (!x.designs && !x.recipes) { toast('Nothing to back up yet.'); return; }
-          download(x.blob, 'justedit-backup-' + new Date().toISOString().slice(0, 10) + '.zip');
-          toast('Backed up ' + plural(x.designs, 'design') + (x.recipes ? ' and ' + plural(x.recipes, 'recipe') : ''));
-        }).catch(function (err) { b.disabled = false; b.innerHTML = b._label; toast((err && err.message) || 'The backup could not be made.'); });
+        saveBackup().then(function () { b.disabled = false; b.innerHTML = b._label; });
       };
     });
+    /* The part is fetched while the button is on screen, so the file chooser opens from the tap itself. */
+    var back = body.querySelector('[data-lp-restore]');
+    restorePart().catch(function () {});
+    back.onclick = function () { if (window.LE && LE.restore && LE.restore.choose) LE.restore.choose(); else late(function (R) { R.choose(); }); };
     body.querySelector('[data-lp-erase]').onclick = function () { eraseFlow(d, r); };
     var ib = body.querySelector('[data-lp-install]');
     if (ib) ib.onclick = function () { d.close(); install(); };
@@ -1146,6 +1222,6 @@
   window.LEPwa._more = {
     openInstallHelp: openInstallHelp, openChooser: openChooser, openStorage: openStorage, closeStorage: function () { if (openSheet) openSheet.close(); },
     report: report, plan: plan, freeUpSpace: freeUpSpace, clearCategory: clearCategory, trimVersions: trimVersions, enforceLimits: enforceLimits,
-    backup: backup, eraseEverything: eraseEverything, askShared: askShared, repairAppFiles: repairAppFiles
+    backup: backup, saveBackup: saveBackup, restore: restore, ui: { sheet: sheet, showModal: showModal, headHTML: headHTML, bindClose: bindClose, tx: tx }, eraseEverything: eraseEverything, askShared: askShared, repairAppFiles: repairAppFiles
   };
 })();

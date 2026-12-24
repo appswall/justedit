@@ -245,7 +245,7 @@
   async function loadDoc(bytes) {
     if (!bytes || !bytes.length) throw new Error('The file is empty');
     if (bytes.length > MAX_BYTES) throw new Error('The file is larger than 200 MB');
-    var doc = await P().PDFDocument.load(bytes.slice(0), { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false });
+    var doc = await P().PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false });
     var ctx = doc.context;
     if (!ctx.trailerInfo.Root || !isDict(deref(ctx, ctx.trailerInfo.Root))) throw new Error('Invalid PDF: no document catalog');
     return { doc: doc, ctx: ctx, encrypted: !!ctx.trailerInfo.Encrypt, catalog: deref(ctx, ctx.trailerInfo.Root) };
@@ -317,7 +317,8 @@
     res.xrefTables = (text.match(/(^|[\r\n])xref[\r\n ]/g) || []).length;
     res.xrefStreams = (text.match(/\/Type\s*\/XRef\b/g) || []).length;
     res.objStms = (text.match(/\/Type\s*\/ObjStm\b/g) || []).length;
-    res.prevLinks = (text.match(/\/Prev\s+\d+/g) || []).length;
+    /* an earlier version is a plain number; "/Prev 12 0 R" is a bookmark pointing at the one before it */
+    res.prevLinks = (text.match(/\/Prev\s+\d+\b(?!\s+\d+\s+R\b)/g) || []).length;
     res.linearized = /\/Linearized\s/.test(text.slice(0, 2048));
     res.headerAt = text.indexOf('%PDF-');
     var lastEof = res.eofs.length ? res.eofs[res.eofs.length - 1] : text.length;
@@ -2330,6 +2331,33 @@
   }
 
 
+  /* Bookmarks are part of the file and not of a page: one that shows a hidden word gets its page number as its name, the
+     same rule as Save PDF (carryDocument in le-pdf.js). A page without text (a scan) cannot say what was hidden, so its
+     bookmarks are renamed too. Answers how many. What this misses, verifyBytes still finds. */
+  async function renameBookmarks(doc, pdf, byPage, plan) {
+    var C = LE.pdfCopy, words = {}, scans = {}, n = 0;
+    if (!C || !doc.catalog.has(N('Outlines'))) return 0;
+    var pages = Object.keys(byPage).map(Number).filter(function (p) { return p >= 0 && p < pdf.numPages; });
+    for (var i = 0; i < pages.length; i++) {
+      var page = await pdf.getPage(pages[i] + 1);
+      var got = await C.coveredWords(page, page.getViewport({ scale: 1 }), byPage[pages[i]]);
+      Object.assign(words, got.words);
+      if (!got.text) scans[pages[i]] = 1;
+      page.cleanup();
+    }
+    var flat = function (s) { return String(s || '').replace(/\s+/g, ' '); };
+    var strings = plan.strings.map(flat).filter(function (s) { return s.replace(/\s+/g, '').length >= 3; });
+    var shows = function (s) { s = flat(s); return !!s && (C.hasWord(s, words) || strings.some(function (x) { return s.indexOf(x) >= 0; })); };
+    (function level(list) {
+      list.forEach(function (o) {
+        if (shows(o.title) || (o.index != null && scans[o.index])) { o.dict.set(N('Title'), P().PDFHexString.fromText(o.index != null ? 'Page ' + (o.index + 1) : 'Bookmark')); n++; }
+        if (o.uri && shows(o.uri)) o.dict.delete(N('A'));
+        level(o.kids);
+      });
+    })(C.outlineOf(doc));
+    return n;
+  }
+
   /* "Keep text selectable" redaction for one page. Supported only when everything a box touches is plain text
      drawn directly by the page in a font whose widths we know: those glyphs are removed and replaced by equal
      spacing, and a black box is drawn on top. Anything else under a box (pictures, drawings, form drawings,
@@ -2380,6 +2408,24 @@
     var boxFill = Array.isArray(boxColor) && boxColor.length === 3 ? boxColor.map(fmt).join(' ') + ' rg' : '0 g';
     var draw = 'Q\n'.repeat(depth) + 'Q\nq ' + boxFill + '\n' + boxes.map(function (b) { return [b[0], b[1], b[2] - b[0], b[3] - b[1]].map(fmt).join(' ') + ' re'; }).join('\n') + '\nf\nQ\n';
     var resDict = ownResources(ctx, pg);
+    /* a label in letters the standard font lacks is drawn by the browser: white on nothing, over the box */
+    var own = {}, plainLabel = LE.pdfText ? LE.pdfText.winAnsiOk : function () { return true; };
+    for (var li = 0; label && li < rects.length; li++) {
+      var said = rects[li].label || label;
+      if (plainLabel(said) || own[said]) continue;
+      var lc = global.document.createElement('canvas'), lg = lc.getContext('2d'), lf = '600 96px Helvetica, Arial, sans-serif';
+      lg.font = lf;
+      lc.width = Math.min(4000, Math.ceil(lg.measureText(said).width) + 8); lc.height = 140;
+      lg.font = lf; lg.fillStyle = '#fff'; lg.textBaseline = 'middle'; lg.textAlign = 'center';
+      lg.fillText(said, lc.width / 2, 70, lc.width);
+      var png = await new Promise(function (res) { lc.toBlob(res, 'image/png'); });
+      own[said] = { w: lc.width / 96, h: 140 / 96 };
+      lc.width = lc.height = 1;
+      if (!png) return { ok: false, reason: 'the label could not be drawn as text' };
+      var pic = await doc.embedPng(new Uint8Array(await png.arrayBuffer()));
+      await pic.embed();
+      own[said].name = addXObject(ctx, pg, pic.ref, 'LeRedactL');
+    }
     if (label) {
       var font = await doc.embedFont(P().StandardFonts.HelveticaBold);
       var fd = deref(ctx, resDict.get(N('Font')));
@@ -2390,7 +2436,14 @@
         var b = boxes[bi];
         var bw = (rot % 180) ? b[3] - b[1] : b[2] - b[0], bh = (rot % 180) ? b[2] - b[0] : b[3] - b[1];
         var size = Math.min(bh * 0.6, 12);
-        var text = r.label || label;
+        var text = r.label || label, art = own[text];
+        if (art) {
+          size = Math.min(size, (bw - 4) / art.w);
+          if (size < 4) return;
+          var aa = -rot * Math.PI / 180, ac = Math.cos(aa), as = Math.sin(aa), aw = art.w * size, ah = art.h * size;
+          draw += 'q ' + [aw * ac, aw * as, -ah * as, ah * ac, (b[0] + b[2]) / 2 - aw / 2 * ac + ah / 2 * as, (b[1] + b[3]) / 2 - aw / 2 * as - ah / 2 * ac].map(fmt).join(' ') + ' cm /' + art.name + ' Do Q\n';
+          return;
+        }
         while (text.length > 1 && font.widthOfTextAtSize(text, size) > bw - 4) text = text.slice(0, -1);
         if (size < 4 || text.length < 2) return;
         var tw = font.widthOfTextAtSize(text, size);
@@ -2503,6 +2556,7 @@
         await tick();
       }
       pruneFields(ctx, catalog, removedWidgets);
+      var renamed = opts.keepAnnots ? 0 : await renameBookmarks(doc, pdf, byPage, plan);
       if (catalog.has(N('StructTreeRoot'))) { catalog.delete(N('StructTreeRoot')); catalog.delete(N('MarkInfo')); }
       if (opts.removeMetadata !== false) {
         ctx.trailerInfo.Info = undefined;
@@ -2511,7 +2565,8 @@
       }
       var saved = await saveClean(doc);
       out = saved.bytes;
-      out.report = { ok: true, mode: opts.mode === 'searchable' ? 'searchable' : 'image', pageModes: pageModes, fallbacks: fallbacks, dpi: dpi, pages: pagesWith, annotationsRemoved: annotsRemoved, captured: plan.strings.slice(), plan: plan, warnings: [] };
+      out.report = { ok: true, mode: opts.mode === 'searchable' ? 'searchable' : 'image', pageModes: pageModes, fallbacks: fallbacks, dpi: dpi, pages: pagesWith, annotationsRemoved: annotsRemoved, captured: plan.strings.slice(), plan: plan, bookmarksRenamed: renamed, warnings: [] };
+      if (renamed) out.report.warnings.push(renamed + (renamed === 1 ? ' bookmark was renamed to its page number because it could show words you covered.' : ' bookmarks were renamed to their page number because they could show words you covered.'));
     } finally { try { pdf.destroy(); } catch (e) {} }
     if (opts.onProgress) opts.onProgress(pagesWith.length, pagesWith.length, 'Checking');
     var searchablePages = Object.keys(pageModes).filter(function (k) { return pageModes[k] === 'searchable'; }).map(Number);
@@ -2633,12 +2688,34 @@
     var info = ctx.trailerInfo.Info;
     if (info) where.set(info, 'in the file details');
     var meta = getRaw(L.catalog, 'Metadata'); if (meta) where.set(meta, 'in the hidden XML details');
-    var pageContent = new Set();
-    pageList(ctx).forEach(function (pg) {
+    var pageContent = new Set(), all = pageList(ctx), pageRefs = new Set(all.map(function (pg) { return pg.ref; }));
+    all.forEach(function (pg, pi) {
       var c = pg.dict.get(N('Contents'));
       (isArr(deref(ctx, c)) ? arr(ctx, c) : [c]).forEach(function (r) { if (isRef(r)) pageContent.add(r); });
-      arr(ctx, get(ctx, pg.dict, 'Annots')).forEach(function (r) { if (isRef(r)) where.set(r, 'in a comment or link'); });
+      arr(ctx, get(ctx, pg.dict, 'Annots')).forEach(function (r) {
+        var a = deref(ctx, r), kind = isDict(a) ? nameOf(get(ctx, a, 'Subtype')) : '';
+        var label = (kind === 'Widget' ? 'in a form field on page ' : kind === 'Link' ? 'in a link on page ' : 'in a comment on page ') + (pi + 1);
+        if (isRef(r)) where.set(r, label);
+        if (!isDict(a)) return;
+        /* what it draws, and the field or note window it belongs to */
+        var ap = [getRaw(a, 'AP'), getRaw(a, 'Popup')], guard = 0;
+        if (kind === 'Widget') ap.push(getRaw(a, 'Parent'));
+        while (ap.length && guard++ < 60) {
+          var x = ap.pop(), o = deref(ctx, x);
+          if (isRef(x) && !where.has(x) && !pageRefs.has(x)) where.set(x, label);
+          if (isDict(o) && !isRef(x)) o.entries().forEach(function (e) { ap.push(e[1]); });
+          else if (isDict(o) && guard < 12 && !o.has(N('Subtype'))) o.entries().forEach(function (e) { if (['N', 'R', 'D'].indexOf(nameOf(e[0])) >= 0) ap.push(e[1]); });
+        }
+      });
     });
+    var marks = [getRaw(L.catalog, 'Outlines')], seenMarks = 0;
+    while (marks.length && seenMarks++ < 20000) {
+      var mr = marks.pop(), md = deref(ctx, mr);
+      if (!isDict(md) || !isRef(mr) || where.has(mr)) continue;
+      where.set(mr, 'in a bookmark');
+      if (getRaw(md, 'First')) marks.push(getRaw(md, 'First'));
+      if (getRaw(md, 'Next')) marks.push(getRaw(md, 'Next'));
+    }
     var needles = [];
     strings.forEach(function (s) { needles.push({ s: s, b: latin1Bytes(s) }); needles.push({ s: s, b: utf16be(s) }); });
     var hits = {};
@@ -2875,6 +2952,7 @@
     async function currentSource() {
       if (isPlain()) {
         var id = docIds()[0];
+        if (S.docs[id].encrypted && PS.unlockFor) await PS.unlockFor('to do this');
         return { bytes: S.docs[id]._bytes, name: S.docNames[id] || S.docs[id].name, uids: S.pages.map(function (r) { return r.uid; }), edited: false };
       }
       if (PS.commitEditing) { try { PS.commitEditing(); } catch (e) {} }
@@ -3374,7 +3452,7 @@
       var n = countMarks();
       if (!n.boxes) return;
       var body = el('div', 'sec-confirm');
-      body.innerHTML = '<p>' + esc(plural(n.boxes, 'box', 'boxes') + ' on ' + plural(n.pages, 'page') + ' will be removed from a new copy of the file. Your original stays as it is.') + '</p><p class="ps-note">Pages with boxes become pictures of the page, so their text cannot be selected afterwards. Comments, links and form fields under a box are removed too.</p>';
+      body.innerHTML = '<p>' + esc(plural(n.boxes, 'box', 'boxes') + ' on ' + plural(n.pages, 'page') + ' will be removed from a new copy of the file. Your original stays as it is.') + '</p><p class="ps-note">' + (SEC.keepText ? 'The rest of the text on those pages stays selectable where the boxes cover only plain text. A page where they cover a picture or a drawing becomes a picture.' : 'Pages with boxes become pictures of the page, so their text cannot be selected afterwards.') + ' Comments, links and form fields under a box are removed too.</p>';
       var ok = PS.dialog ? await PS.dialog({ title: 'Redact for good?', body: body, ok: 'Redact and verify' }) : true;
       if (!ok) return;
       var sig = null;
@@ -3400,7 +3478,7 @@
       var card = el('div', 'sec-card ' + (v.ok ? 'sec-card-ok' : 'sec-card-err'), ic(v.ok ? 'check' : 'alert') + '<div><strong>' + (v.ok ? 'Verified: the hidden content is no longer in this file' : 'Not verified: do not send this file') + '</strong><p>' + (v.ok ? 'The saved file was opened again and searched. Nothing from under the boxes was found.' : 'The saved file still holds something from under the boxes:') + '</p></div>');
       card.setAttribute('data-verified', String(!!v.ok));
       w.appendChild(card);
-      if (!v.ok) { var pl = el('ul', 'sec-problems'); v.problems.forEach(function (p) { pl.appendChild(el('li', null, esc(p))); }); w.appendChild(pl); }
+      if (!v.ok) { var pl = el('ul', 'sec-problems'); v.problems.forEach(function (p) { pl.appendChild(el('li', null, esc(p))); }); w.appendChild(pl); if (v.problems.some(function (p) { return /still stored in a (form field|comment|link)/.test(p); })) w.appendChild(el('p', 'ps-note', 'Go back to the boxes, put a box over it on that page too, then redact again.')); }
       var modes = res.report.pageModes || {};
       var reasons = {};
       (res.report.fallbacks || []).forEach(function (f) { reasons[f.page] = f.reason; });
@@ -3414,7 +3492,7 @@
       }
       w.appendChild(el('h4', 'sec-sub', 'What was checked'));
       w.appendChild(checkList(v.checks));
-      (v.warnings || []).forEach(function (t) { w.appendChild(el('p', 'ps-note ps-warn', ic('alert') + '<span>' + esc(t) + '</span>')); });
+      (res.report.warnings || []).concat(v.warnings || []).forEach(function (t) { w.appendChild(el('p', 'ps-note ps-warn', ic('alert') + '<span>' + esc(t) + '</span>')); });
       if (res.report.captured && res.report.captured.length) {
         w.appendChild(el('p', 'sec-small', 'Removed text that was checked for: ' + res.report.captured.length + ' piece' + (res.report.captured.length === 1 ? '' : 's') + '.'));
       }
@@ -3455,7 +3533,7 @@
         b.style.left = pct(m.x, size.w); b.style.top = pct(m.y, size.h); b.style.width = pct(m.w, size.w); b.style.height = pct(m.h, size.h);
         b.setAttribute('data-mark', m.id);
         if (SEC.label) b.appendChild(el('span', 'sec-mark-l', esc(SEC.label)));
-        var x = button('sec-mark-x', ic('cross'), { 'aria-label': 'Remove this box', 'data-mark-x': m.id });
+        var x = button('sec-mark-x' + ((m.x + m.w) / size.w > 0.93 ? (m.x / size.w > 0.07 ? ' is-left' : ' is-in') : ''), ic('cross'), { 'aria-label': 'Remove this box', 'data-mark-x': m.id });
         b.appendChild(x);
         slot.appendChild(b);
       });
@@ -3483,6 +3561,11 @@
       var x = e.target.closest && e.target.closest('[data-mark-x]');
       if (!x) return;
       e.preventDefault(); e.stopPropagation();
+      /* boxes on neighbouring lines: the buttons can touch, so the nearest one is meant */
+      if (e.detail && x.closest('.pv-page')) {
+        var near = Infinity;
+        [].slice.call(x.closest('.pv-page').querySelectorAll('[data-mark-x]')).forEach(function (o) { var r = o.getBoundingClientRect(), far = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (far < near) { near = far; x = o; } });
+      }
       var id = x.getAttribute('data-mark-x');
       Object.keys(SEC.marks).forEach(function (u) { SEC.marks[u] = SEC.marks[u].filter(function (m) { return m.id !== id; }); if (!SEC.marks[u].length) delete SEC.marks[u]; });
       refreshMarks();

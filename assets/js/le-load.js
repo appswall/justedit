@@ -179,7 +179,7 @@
       });
       chromeSoon(m);
       var open = c.S && c.S.panel;
-      if (open && (m.panels[open] || m.rerender.indexOf(open) >= 0 || m.wrap[open]) && c.renderPanel) try { c.renderPanel(true); } catch (e) { console.error(e); }
+      if (open && (m.panels[open] || m.rerender.indexOf(open) >= 0 || m.wrap[open]) && c.renderPanel) try { c.renderPanel(true, 'code'); } catch (e) { console.error(e); }
     }
     markSeen();
     m.buffered = null;

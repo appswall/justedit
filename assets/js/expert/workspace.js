@@ -2,7 +2,8 @@
  * tablet and phone panel, before/after, mask overlays, keyboard routing, and the asset helpers the tools use.
  *   desktop (>= 1024 px): tool strip | canvas | right column (scopes on top, develop, layers), resizable and collapsible
  *   tablet (768–1023 px): tool strip | canvas; develop, layers and scopes in the studio's floating panel
- *   phone (< 768 px): compact strip over the canvas; the same panels in the bottom sheet; Expert tabs in the tab bar */
+ *   phone (< 768 px): the photo and Expert's own tab bar (Light, Colour, Looks, Retouch, Mask, Effects, More); each tab opens a
+ *   compact sheet with one control at a time (phone.js, fetched only at this size); the full panels are one tap deeper */
 (function (global) {
   'use strict';
   var LE = global.LE, X = LE && LE.expert;
@@ -83,6 +84,7 @@
     if (!maskView || !maskView.mask || !maskView.layerId) { X.canvas.maskOverlay && X.canvas.maskOverlay(null, null, null); return; }
     X.cancelIdle(maskJob);
     maskJob = X.idle(function () {
+      if (!maskView) return;   /* the panel closed while this waited */
       var l = c && c.scene.layer(maskView.layerId); if (!l) return;
       var edge = X.scopes && X.scopes.interactive ? 200 : 480;
       var s = edge / Math.max(l.w, l.h), w = Math.max(8, Math.round(l.w * s)), hh = Math.max(8, Math.round(l.h * s));
@@ -158,11 +160,11 @@
     }
     root.classList.toggle('xp-cmp-on', mode !== 'off');
     root.setAttribute('data-xp-compare', mode);
-    if (mode === 'off') { cmp.el.remove(); cmp.key = ''; if (was === 'side') c.fit(); paintCompareBtn(); return mode; }
+    if (mode === 'off') { cmp.el.remove(); if (was === 'side') { cmp.key = ''; c.fit(); } paintCompareBtn(); return mode; }
     if (!cmp.el.isConnected) c.E.stage.appendChild(cmp.el);
     cmp.el.setAttribute('data-mode', mode);
     if (mode === 'side') sideFit(); else if (was === 'side') c.fit();
-    cmp.key = '';
+    if (mode === 'side' || was === 'side') cmp.key = '';   /* the page changed size; otherwise the same before picture is shown again at once (a phone's press and hold) */
     cmpRender();
     paintCompareBtn();
     return mode;
@@ -295,14 +297,16 @@
     root.appendChild(t);
   }
   function markTabs() {
+    if (size === 'phone' && X.phone && X.phone.mark) { X.phone.mark(); return; }
     [].forEach.call(document.querySelectorAll('[data-xp-tab]'), function (b) {
       var id = b.getAttribute('data-xp-tab');
       var pressed = (id === 'more' && c.S.panel && c.S.panel !== 'expert') || (c.S.panel === 'expert' && (c.S.panelOpts.tab || 'adjust') === id);
       b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
     });
   }
-  function openPanelTab(tab) {
-    c.openPanel('expert', { tab: tab === 'mask' ? 'adjust' : tab, mask: tab === 'mask' });
+  function openPanelTab(tab, more) {
+    if (size === 'phone' && X.phone && tab === 'mask') { c.openPanel('expert', { ph: 'mask' }); markTabs(); return; }
+    c.openPanel('expert', Object.assign({ tab: tab === 'mask' ? 'adjust' : tab, mask: tab === 'mask' }, more || {}));
     markTabs();
   }
 
@@ -330,10 +334,11 @@
   }
   function panelSpec() {
     return {
-      title: function (cc, o) { return { adjust: 'Develop', layers: 'Layers', scopes: 'Scopes' }[o.tab || 'adjust'] || 'Develop'; },
-      eyebrow: 'Expert', sheet: function (cc, o) { return o.tab === 'scopes' ? 'peek' : 'half'; },
+      title: function (cc, o) { if (o.ph && X.phone) return X.phone.title(o); return { adjust: 'Develop', layers: 'Layers', scopes: 'Scopes' }[o.tab || 'adjust'] || 'Develop'; },
+      eyebrow: 'Expert', peekMax: 0.46, sheet: function (cc, o) { return o.ph && X.phone ? X.phone.sheet(o) : o.tab === 'scopes' ? 'peek' : 'half'; },
       render: function (cc, body, o) {
         destroyPanelComp();
+        if (o.ph && X.phone && size === 'phone') { panelComp = X.phone.render(cc, body, o); markTabs(); return; }
         var tab = o.tab || 'adjust';
         var row = h('<div class="sx-tabs-row is-fill xp-ptabs" role="tablist"></div>');
         [['adjust', 'Develop'], ['layers', 'Layers'], ['scopes', 'Scopes']].forEach(function (t) {
@@ -356,6 +361,9 @@
         else {
           panelComp.develop = X.develop(host);
           if (o.mask) panelComp.develop.open('Mask', true);
+          /* A phone's short panels lead here for depth: straight to a category, or to one effect's card. */
+          if (o.cat && panelComp.develop.cats().indexOf(o.cat) >= 0) panelComp.develop.cat(o.cat);
+          if (o.reveal && panelComp.develop.reveal) { panelComp.develop.syncNow(); panelComp.develop.reveal(o.reveal, false); }
         }
         host.addEventListener('keydown', function (e) { if (e.key === 'Backspace' || e.key === 'Delete') e.stopPropagation(); });
         markTabs();
@@ -375,7 +383,7 @@
     add('page', function () { if (comp.develop) comp.develop.rebuild(); if (panelComp && panelComp.develop) panelComp.develop.rebuild(); });
     add('zoom', function () { viewChanged(); });
     add('resize', function () { viewChanged(); });
-    add('toolbar', function (kind) { if (kind === 'crop') return; var s = X.tools.optionsHtml(); return s || undefined; });
+    add('toolbar', function (kind) { if (kind === 'crop' || size === 'phone') return; var s = X.tools.optionsHtml(); return s || undefined; });   /* a phone shows a tool's options in the sheet (phone.js) */
     add('toolbar-add', function (kind) { if (kind === 'crop' && X.tools.active() === 'crop') return X.tools.optionsHtml(); });
     add('panel-close', function (id) { if (id === 'expert') destroyPanelComp(); setTimeout(markTabs, 0); });
     P.expert = panelSpec();
@@ -423,7 +431,13 @@
     ['develop', 'layers'].forEach(function (k) { if (comp[k]) comp[k].destroy(); });
     comp = {};
     ['right', 'strip', 'tabs'].forEach(function (k) { if (E[k]) E[k].remove(); E[k] = null; });
+    if (X.phone && X.phone.teardown) X.phone.teardown();
   }
+  /* Settled once the layout for this screen is built. The phone's is a file of its own: a link or a Simple button that
+     opened a tool before it was there found nobody listening. Settled too when that file fails, and on leaving. */
+  var laid = null;
+  function layStart() { laid = {}; laid.p = new Promise(function (res) { laid.done = res; }); }
+  W.ready = function () { return laid ? laid.p : Promise.resolve(); };
   function relayout() {
     var reopen = c.S.panel === 'expert' ? Object.assign({}, c.S.panelOpts) : null;
     var was = size;
@@ -432,9 +446,16 @@
     root.setAttribute('data-xp-size', size);
     if (size === 'desktop') { buildStrip(false); buildRight(); }
     else if (size === 'tablet') { buildStrip(false); }
-    else { buildStrip(true); buildTabs(); }
-    if (size !== 'desktop' && (reopen || !relayout.done || was === 'desktop')) openPanelTab((reopen && reopen.tab) || 'adjust');
+    else if (X.phone) X.phone.build({ ctx: c, root: root, open: function (o) { c.openPanel('expert', o); markTabs(); }, classic: function (tab, more) { openPanelTab(tab, more); } });
+    else {
+      /* The phone layout is its own file, fetched the first time Expert opens at this size. */
+      var at = size;
+      LE.lazy(X.base + 'phone.js').then(function () { if (on && size === at && X.phone) relayout(); }, function (err) { console.error(err); if (on && size === at) { buildStrip(true); buildTabs(); openPanelTab('adjust'); laid.done(); } });
+    }
+    if (size === 'phone') { if (reopen && X.phone) { c.openPanel('expert', reopen); markTabs(); } }
+    else if (size !== 'desktop' && (reopen || !relayout.done || was === 'desktop')) openPanelTab((reopen && reopen.tab) || 'adjust');
     relayout.done = true;
+    if (size !== 'phone' || X.phone) laid.done();
     X.scopes.request();
     setTimeout(function () { c.fit(); viewChanged(); }, 30);
   }
@@ -462,13 +483,12 @@
     X.tools.mount({ ctx: c, stage: c.E.stage, toDoc: toDoc, zoom: function () { return c.scene.zoom(); }, target: target, box: box });
     onView(function () { X.tools.placeOverlays(); if (X.scopes.clipOn) X.scopes.paintClip(); if (maskView) paintMask(); cmpPlace(); });
     relayout.done = false;
+    layStart();
+    /* A phone has one sheet: the Simple panel this was opened from goes, Expert's own comes. */
+    if (sizeClass() === 'phone' && c.S.panel && c.S.panel !== 'expert') c.closePanel();
     relayout();
     var R = X.registry && X.registry();
     if (!R && LE.fxBoot && typeof LE.fxBoot.load === 'function') { try { LE.fxBoot.load().then(function () { if (on) relayout(); }); } catch (e) {} }
-    if (size === 'phone' && !X.lsGet('le-expert-phone-note', 0)) {
-      X.lsSet('le-expert-phone-note', 1);
-      c.toast('Expert mode is designed for a larger screen. Everything works here, with tighter panels.', { ms: 6000 });
-    }
     c.renderToolbar();
     X.emit('enter');
   };
@@ -483,6 +503,7 @@
     X.scopes.clipOn = false; if (X.scopes._ov) X.scopes._ov.hidden = true;
     maskView = null;
     on = false;
+    laid.done();
     root.classList.remove('is-expert');
     root.removeAttribute('data-xp-size');
     document.body.classList.remove('xp-body');

@@ -29,7 +29,7 @@ Files:
       { key: 'photo', label: 'Photo', type: 'photo' }
     ],
     styles: [{ id: 'clean', name: 'Clean' }, { id: 'dark', name: 'Dark' }, { id: 'bold', name: 'Bold' }, { id: 'soft', name: 'Soft' }],
-    sample: { values: { name: 'Ada Lovelace', role: 'Analyst', photo: 'sample:people-03' } },
+    sample: { values: { name: 'Ada Lovelace', role: 'Analyst', photo: 'sample:portrait-02' } },
     build: function (v, env) {
       var dark = env.style === 'dark';
       var bg = dark ? '#141318' : '#FFFFFF', ink = env.color.readable(bg, ['#16131C']);
@@ -86,15 +86,15 @@ Unknown keys, wrong types and over-long values are errors. Script-like text is v
 
 Every maker's form has two modes, generated from its inputs (`le-studio-makers.js`, nothing per maker):
 
-- **Guided** (`wizard`): a start screen (the preview is already a finished design; *Guide me* or *Show all fields*),
-  then at most five question screens (one question each, big fields, Back · Skip · Next, a progress bar, *Skip to the
-  look*), then **Pick a look**: the style picker (Your brand first) and the size, and Make it. Enter goes to the next
-  question; Next checks that screen's answers.
+- **Guided** (`wizard`): three steps. **Look**: the style picker beside a live preview. **Words**: the plan's questions
+  on one screen, a heading for each group, then the folds. **Finish**: size, colours, QR style, brand colours and one for
+  each row of a list. The numbered steps in the header go to any step; Make it is there on all three. Enter goes to the
+  next field; Next checks the words. `?style=` opens on Words with that look chosen.
 - **Full** (`full`): the essentials open, then the look and size, then two folds: **More details** (common) and **More
   options** (advanced). Inputs the business does not need are hidden behind one button.
 
 The mode is switchable in the header and remembered per maker (`localStorage` `le-makers-mode`: `{ <id>: 'wizard' |
-'full', '*': last choice }`). A first visit starts with the guided start screen; the last choice carries over to makers
+'full', '*': last choice }`). A first visit opens on the looks; the last choice carries over to makers
 not opened yet; Edit details and `&v=` links open the full form; `beautify`, `photobooth` and `recap` (camera, paste,
 photo piles) open full by default (`M.fullFirst`). A maker's own `ui` extras live in the full form. The tests' harness
 seeds `{"*":"full"}`; `tests/makers-wizard.test.js` covers the guided form.
@@ -127,10 +127,27 @@ The form shows styles as a gallery of real thumbnails (`stylePicker` in `assets/
 `assets/css/studio-makers.css`). Each card is the maker's own `build` with the person's current values, at the chosen size,
 rendered at thumbnail size with `renderPage`. Cards are drawn only when on screen (IntersectionObserver), one at a time,
 cached by maker, style, size and values (up to 360 pictures), and redrawn 650 ms after the values change. The section
-order: `group: 'luxury'` first (open), then one `<details class="le-fold" data-le-fold="mk-styles-<maker>-<group>">` per
-other group and a "More styles" fold for the rest; the fold holding the chosen style opens. With 8 styles or fewer there
-are no folds. A new size redraws the cards in that shape. Nothing a maker does is needed for this beyond `group` and
-`hint`; it works for every maker.
+order: **Best picks** (styles with `featured: 1` to `6`, else the maker's `featured` group, else its first six, luxury
+aside), then `modern`, then the other groups in the maker's order. With 8 styles or fewer there is one grid and no
+headings. Filter chips come from each style's `tags` (minimal, bold, elegant, colourful, dark, photo, playful, classic; a
+style without tags is looked up in `LOOK_TAGS`); a chip shows only when three looks have it. The full form shows the best
+picks and **Show all N looks**. Arrow keys, the bar under the preview and a sideways swipe on it choose the next look. A
+new size redraws the cards in that shape.
+
+A business card and a loyalty card show front and back: the fifth value of their `STYLE_THUMBS` entry is 1, and
+`<style>-<size>-back.webp` sits beside each front (`TWO_SIDED` in `scripts/maker-style-thumbs.js`). Without a back
+picture the card shows the front alone.
+
+**The finished piece.** Every picture for choosing and previewing (the preview, look cards, both thumbnail scripts) is
+drawn with `renderPage(doc, { finished: true })`: cut to the trim read from the crop marks, without marks or bleed, with a
+hairline edge on pages meant for paper. The made page and its file are untouched. A maker whose sizes carry bleed is also
+named in `BLEED` (`le-studio-makers.js`), so its cards have the right shape before they load.
+
+**The look's own colour.** A colour field left alone shows the colour the design is drawn with (`ownColour`): the page is
+built once more with a marker colour, and the strongest colour that changed is shown.
+
+**The picture and the fields.** `layerKey` finds the input a layer shows (its id, else the input whose words it holds), so
+tapping a word in the preview opens its field, and the field in use lights its place. Nothing a maker does is needed.
 
 Help ids: each gallery card carries `data-le-help="maker-<id>"`; the picker `maker-style-picker`, its Luxury heading `maker-looks-luxury`, and each style card `mk-style-<maker>-<style>`. Any other plain field on a style (strings, numbers, booleans) is kept by `register`.
 
@@ -157,7 +174,7 @@ Write the entries for your styles in your agent's file under `assets/data/help/`
 
 ### Style pictures (ready-made style cards)
 
-A maker listed in `STYLE_THUMBS` in `assets/js/le-studio-makers.js` (maker -> [version, [size ids], source hash, first style]) has a
+A maker listed in `STYLE_THUMBS` in `assets/js/le-studio-makers.js` (maker -> [version, [size ids], source hash, first look, 1 when two-sided]) has a
 ready-made picture of every style at every size: `assets/img/makers/styles/<maker>/<style>-<size>.webp`, 216 px wide,
 drawn from that style's own sample (`sample.values` with `sample.styles[<style>]` on top), about 5 KB each. For such a
 maker:
@@ -186,6 +203,27 @@ form's looks (Safari has no anchoring and never did it). Nothing in the form cal
 only a field taking focus, the keyboard (`watchView`) and a new guided screen scroll it. `tests/makers-quote.test.js`
 scrolls with a real wheel and real touches and fails on any move backwards.
 
+### On a phone: the first field in view
+
+Up to 559 px wide (`phoneMaker()`), at 360x740 the first thing to fill in is above Make it for every maker:
+
+- The business button and Guided / All fields share one row (two rows under 340 px).
+- The profile card or bar comes after the first group of fields, since the business button is already in the header.
+  One of the two shows, never both.
+- The sample notice is one line with **Clear**.
+- **Make one for each row of a list** and **RSVP and calendar** go under the last field (`placeMany()`); wider screens
+  keep them beside Make it and above the form. There is no Cancel: Close is at the top.
+- Once the person scrolls, the preview is 150 px high with **See it larger** (`sizePreview()`). The form does not move:
+  `studio-makers.css` gives the freed height back as a margin (`--mk-pv` full, `--mk-ps` small, `--mk-pl` large). The large one lies over
+  the form until the next scroll. The button is a sibling of the scroller, so giving it focus never scrolls the form.
+
+### The keyboard on a phone held sideways
+
+With under 260 px left (`.is-tight`, set by `watchView()` from the window or `visualViewport` height), the header, the
+preview and the foot step aside: the form has the whole height and a small **Done** beside it, and `reveal()` puts the
+field and its label in the middle. All of it is back in the frame after the keyboard goes. When the preview stands
+beside the form, `reveal()` scrolls the form itself and no longer counts the preview's lower edge as the top of the space.
+
 ## Luxury looks (print and identity set)
 
 `assets/js/makers/luxe.js` (listed in `FILES`, registers nothing; publishes `LE.makers.luxe` and then runs
@@ -213,6 +251,35 @@ fonts and weights, `caps`, `track`, `orn`, `left`, `airy`, `grain`). Helpers:
 Rules the looks follow: text colours come from `C.ensure`/`C.readable` against `X.under`, so worst-case values and a
 custom accent stay at 4.5:1; dark looks print a letterhead's band on light paper (letters are written on paper); QR codes
 always sit on a white tile; no real brand names, crests or trademarks (the crest carries the issuer's own initials).
+
+## Modern designs (`makers/modern.js`)
+
+The eight print makers (business card, letterhead, loyalty card, gift voucher, certificate, ID badge, flyer, ticket) carry
+11 to 21 designs each with `group: 'modern'`, 106 in all. They are drawn from composition, not from a colour table: each
+must be recognisable at 200 px with its name hidden. If two can be swapped by changing a palette, one goes.
+
+- **The kit** is `M.modern` (`MODERN` in `DEPS`): `new D.Side(env, K, vals)` collects one side's layers with `t` (one text,
+  by `top`, `mid` or `base`), `big` (the size that fills a box), `stack`, `turn` (sideways), `rect`, `rule`, `vrule`,
+  `draw`, `mesh`, `tiles`, `qr`. `D.sheets` lays pieces on A4 or Letter. A null spec is safe in `stack`, not in `t`.
+- **One entry per design** in the maker's own `MODERN` list: `id`, `name`, `tags`, `hint`, and where it differs from the
+  shared family, `f` (typeface), `pal` (colours) and `sample` (its own invented business). `D.family(MODERN)` fills the
+  rest, so a card, a letterhead and a voucher in one design belong together. `buildModern` draws it; the original styles
+  keep their own code and their exact output.
+- **`tags`**: from minimal, bold, elegant, colourful, dark, photo, playful, classic. Every style of these makers has them.
+- **`featured`**: 1 to 6, the maker's best six in order (in `META`).
+- **`near`**: the id of the look this one repeats in other colours. The picker shows these last in
+  their group and under a filter, never hidden.
+- **A name is never cut.** Large names sit inside the trim: `S.over(z, upper)` gives how far accents and tails reach past
+  the measured block (`up`, `dn`), so leave that much room. Only decoration (a giant initial, a repeated word) may bleed,
+  and only when the whole name is also printed on that side.
+- **Times and dates stay on one line.** The kit moves "7" down to its "pm" (or "5" to its "September") by narrowing the
+  wrap or stepping the size down. The text in the layer is always what the person typed.
+- **The default** stays each maker's first style; `D.styles(list, modern, META)` puts the modern ones right after it.
+- **Nothing may leave a piece to the left or upward.** A sheet is laid left to right and top to bottom, so only what runs
+  off the right or bottom edge is covered by the next piece. Start text at x 0 or more; clip a photo with `maskPath`.
+- **Full forms**: a flyer measures how much there is to say (`dens`) and gives its photo's room to the headline.
+
+Check a new design with sample, minimal and worst-case values at every size, front, back and sheet, and scan its code.
 
 ## The `env` helpers
 
@@ -479,7 +546,7 @@ if (M.kit) go(M.kit); else (M.kitWait = M.kitWait || []).push(go);
 | `trimMarks(env, bleedPx, { color, guides, safe })` | Crop ticks in the four corners of the bleed (group "Crop marks"), and with `guides` dashed trim and safe-area outlines (group "Trim and safe guides"). |
 | `grid(paper, w, h, gap, margin)` (pure), `sheet`, `sheets(env, o)`, `copy` | Pieces n-up on A4 or Letter, upright or turned, whichever holds more; `back` is where each piece lands when the sheet is turned over (`flip`: `long` for a tall sheet, `short` for a wide one). `sheets` returns one sheet page per side, with cut marks outside the bleed and a note in the margin that names the flip edge. |
 | `qrTile`, `vcard` (`LE.makers.vcardPayload`), `link`, `logo`, `seal`, `initials` | A code on a white tile; a vCard 3.0 payload; a typed address as a link; a logo slot that takes the picture's shape; a rosette seal as one SVG layer. |
-| `many(id, rows, fill, page)` | The maker's `ui`: adds **Make one for each row of a list** beside Make it. It makes the design, moves to the page that carries the fields (`page`), opens Create many (`?tool=bulk`) with `rows` (the example list, first row the column names) loaded and its columns matched. `fill` names form inputs that are only fields when filled in; left empty they take the first example row. The lists are `LE.makers.lists[id]`, published as `assets/samples/<id>-list.csv` for the quick pages (`tests/makers-print.test.js` checks they are the same). |
+| `many(id, rows, fill, page, count)` | `count` (`{ input, key, start, noun, nouns, always }`: tickets, vouchers, badges) adds "How many? Start at" to the Finish step. The maker's `ui`: adds **Make one for each row of a list** beside Make it. It makes the design, moves to the page that carries the fields (`page`), opens Create many (`?tool=bulk`) with `rows` (the example list, first row the column names) loaded and its columns matched. `fill` names form inputs that are only fields when filled in; left empty they take the first example row. The lists are `LE.makers.lists[id]`, published as `assets/samples/<id>-list.csv` for the quick pages (`tests/makers-print.test.js` checks they are the same). |
 
 Rules this set adds:
 

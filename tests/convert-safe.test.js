@@ -99,4 +99,69 @@ cases['archives are measured while they unpack, not by what they claim'] = async
   h.assert(!r.ok && /too large/i.test(r.message) && r.ms < 15000, 'Word: ' + JSON.stringify(r));
 };
 
+/* Plain text, RTF and spreadsheets have PDF writers of their own. They printed Hindi, Tamil, Bengali and Urdu as empty
+   boxes while the page said the text could be searched. Boxes look the same for any word, so two different words of the
+   same length must not draw the same page. */
+cases['Hindi, Tamil, Bengali and Urdu in .csv, .txt, .rtf and .xlsx are drawn, not printed as boxes, and the result says pictures'] = async ({ browser, base, h }) => {
+  const page = await open(browser, base, h);
+  const W = { hi: ['\u0928\u092e\u0938\u094d\u0924\u0947', '\u0915\u093f\u0924\u093e\u092c\u0947'], ta: ['\u0bb5\u0ba3\u0b95\u0bcd\u0b95\u0bae\u0bcd', '\u0baa\u0bc1\u0ba4\u0bcd\u0ba4\u0b95\u0bae'], bn: ['\u09a8\u09ae\u09b8\u09cd\u0995\u09be\u09b0', '\u09ac\u0987\u0997\u09c1\u09b2\u09cb\u09b0'], ur: ['\u0633\u0644\u0627\u0645', '\u06a9\u062a\u0627\u0628'] };
+  const rtf = (w) => '{\\rtf1\\ansi Name: ' + w.split('').map((c) => '\\u' + c.charCodeAt(0) + '?').join('') + '\\par}';
+  const cell = (r, t) => '<c r="' + r + '" t="inlineStr"><is><t>' + t + '</t></is></c>';
+  const make = {
+    'names.csv': async (w) => Buffer.from('Name,City\n' + w + ',Pune\nAsha,Delhi\n'),
+    'letter.txt': async (w) => Buffer.from('Dear friend,\n' + w + '\nThank you\n'),
+    'note.rtf': async (w) => Buffer.from(rtf(w)),
+    'list.xlsx': async (w) => xlsx('<row r="1">' + cell('A1', 'Name') + cell('B1', 'Qty') + '</row><row r="2">' + cell('A2', w) + '<c r="B2"><v>12</v></c></row>'),
+  };
+  const draw = (name, buf) => page.evaluate(async ([n, b]) => {
+    const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], n), r = await LE.convert.toPDF(f, {}), list = await LE.convert.previewPages(f, {}), c = list[0];
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0, sum = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 420) { ink++; sum = (sum * 31 + i) >>> 0; }
+    return { mode: r.mode || 'text', searchable: r.textLayer, warnings: r.warnings, pages: r.pageCount, ink, sum };
+  }, [name, Buffer.from(buf).toString('base64')]);
+  let k = 0;
+  for (const name of Object.keys(make)) {
+    const lang = Object.keys(W)[k++], a = await draw(name, await make[name](W[lang][0])), b = await draw(name, await make[name](W[lang][1]));
+    h.assert.equal(a.mode, 'picture', name + ' (' + lang + ')');
+    h.assert(a.searchable === false && a.warnings.some((w) => /^Saved as pictures: this document uses/.test(w)), name + ' says why: ' + JSON.stringify(a.warnings));
+    h.assert(a.pages === 1 && a.ink > 60 && a.sum !== b.sum, name + ' draws the word itself: ' + JSON.stringify([a.ink, a.sum, b.sum]));
+  }
+  /* Latin and Greek text is still written as text. */
+  for (const name of Object.keys(make)) h.assert.equal((await draw(name, await make[name]('\u03ba\u03b1\u03bb\u03b7'))).mode, 'text', name + ' in Greek');
+  /* What the person reads on the page. */
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.cv-drop')]);
+  await fc.setFiles({ name: 'names.csv', mimeType: 'text/csv', buffer: await make['names.csv'](W.hi[0]) });
+  await page.waitForSelector('.cv-result', { timeout: 30000 });
+  const said = await page.evaluate(() => [].map.call(document.querySelectorAll('.cv-result'), (x) => x.textContent));
+  h.assert(said.length && said.every((t) => t === 'Pages are pictures'), 'the page does not promise searchable text: ' + said.join(' | '));
+  await page.context().close();
+};
+
+cases['a long text file in another script keeps every line, one page picture in memory at a time'] = async ({ browser, base, h }) => {
+  const page = await open(browser, base, h);
+  const r = await page.evaluate(async () => {
+    const live = new Set(), was = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width'); let most = 0;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'width', { configurable: true, get() { return was.get.call(this); }, set(v) { was.set.call(this, v); if (v > 400) live.add(this); else live.delete(this); most = Math.max(most, live.size); } });
+    const lines = []; for (let i = 1; i <= 260; i++) lines.push(i + ' \u0928\u092e\u0938\u094d\u0924\u0947');
+    const res = await LE.convert.toPDF(new File([lines.join('\n')], 'long.txt'), {});
+    return { mode: res.mode, pages: res.pageCount, most, warnings: res.warnings };
+  });
+  h.assert.equal(r.mode, 'picture');
+  h.assert(r.pages >= 4 && r.pages < 12, 'pages: ' + JSON.stringify(r));
+  h.assert(r.most <= 3, 'large canvases alive at once: ' + r.most + ' for ' + r.pages + ' pages');
+  await page.context().close();
+};
+
+cases['two different files with the same name are both converted (no page of the first in place of the second)'] = async ({ browser, base, h }) => {
+  const page = await open(browser, base, h);
+  const r = await page.evaluate(async () => {
+    const text = async (bytes) => { const d = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise; let s = ''; for (let i = 1; i <= d.numPages; i++) s += (await (await d.getPage(i)).getTextContent()).items.map((x) => x.str).join(''); return s; };
+    const a = new File(['first letter'], 'scan.txt', { lastModified: 1 }), b = new File(['other letter'], 'scan.txt', { lastModified: 2 });
+    await LE.convert.previewPages(a, {});
+    return [await text((await LE.convert.toPDF(a, {})).bytes), await text((await LE.convert.toPDF(b, {})).bytes), await text((await LE.convert.many([a, b], {})).bytes)];
+  });
+  h.assert(/first/.test(r[0]) && /other/.test(r[1]) && /first letter.*other letter/.test(r[2]), JSON.stringify(r));
+  await page.context().close();
+};
+
 module.exports = cases;

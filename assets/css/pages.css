@@ -680,6 +680,8 @@
   .pg-kit .pg-hero-copy > :nth-child(3) { animation-delay: 80ms; }
   .pg-kit .pg-hero-copy > :nth-child(4) { animation-delay: 120ms; }
   .pg-kit .pg-hero-copy > :nth-child(n + 5) { animation-delay: 160ms; }
+  /* the headline and the main button rise but never fade, so the largest paint and the first tap are not delayed */
+  .pg-kit .pg-hero-copy > :is(h1, .k-actions) { animation-name: pg-rise-solid; }
   .pg-kit .pg-hero-art img, .pg-kit .pg-stage { animation: pg-lift 560ms var(--k-ease) 40ms both; }
   .pg-kit .pg-ph-art { animation: pg-settle 560ms var(--k-ease) both; }
   .pg-kit .pg-ph-img { animation: pg-drift 7s ease-in-out 600ms infinite alternate; }
@@ -689,6 +691,7 @@
   html.lh-still .pg-kit .pg-ph :is(.pg-hero-copy > *, .pg-ph-art, .pg-ph-img, .pg-chip, .pg-cut) { animation: none; }
 }
 @keyframes pg-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pg-rise-solid { from { transform: translateY(12px); } }
 @keyframes pg-lift { from { opacity: 0; transform: translateY(22px) scale(0.985); } }
 @keyframes pg-settle { from { transform: translateY(18px) scale(0.975); } }
 @keyframes pg-drift { from { translate: 0 3px; } to { translate: 0 -7px; } }
@@ -1088,4 +1091,221 @@
   .pg-hero-copy:has(> .k-actions) > .pg-answer { order: 2; margin-top: 16px; font-size: 16px; line-height: 1.55; }
   .pg-hero-copy:has(> .k-actions) > .k-trust { order: 1; }
   .pg-hero-copy > .k-actions { margin-top: 18px; }
+}
+
+/* ==========================================================================
+   Feature pages, the phone pass (December 2026)
+   Most visitors are on a phone and many never scroll past the first screen, so below the hero the page is short and
+   easy to scan: the answer (its first lines on a phone, "Read more" for the rest), the page's overview as chips, one
+   list of what it does, the steps on one line, the recording, the privacy card with three facts in a strip, the
+   questions, and related pages as rows you swipe. One labelled button stays at the foot of a phone screen once the
+   hero's has scrolled away. Tokens only; every static rule is the finished state (reduced motion changes nothing else).
+   Markup: answerHTML, flowHTML, privacyHTML, featurePage and FEAT_JS in scripts/build-pages.js.
+   ========================================================================== */
+
+/* In short, then the overview */
+.pg-kit .pg-short { gap: var(--k-s-3); max-width: none; }
+.pg-kit .pg-short .pg-answer { max-width: 74ch; }
+.pg-kit .pg-answer.is-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.pg-kit .pg-readmore { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0 0; padding: 0; border: 0; background: none; color: var(--k-accent); font: 650 var(--k-fs-md)/1.2 var(--k-font-body); cursor: pointer; -webkit-user-select: none; user-select: none; border-radius: var(--k-r-xs); }
+.pg-kit .pg-readmore::after { content: ""; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--k-dur-2) var(--k-ease); }
+.pg-kit .pg-readmore[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(-135deg); }
+.pg-kit .pg-readmore:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-card-bg), 0 0 0 4px var(--k-focus); }
+.pg-kit .pg-readmore[hidden] { display: none; }
+.pg-kit .pg-jump { min-width: 0; margin-top: var(--k-s-2); }
+.pg-kit .pg-jump ul { display: flex; flex-wrap: wrap; gap: var(--k-s-2); margin: 0; padding: 0; list-style: none; }
+.pg-kit .pg-jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--k-s-4); border-radius: var(--k-r-chip); border: var(--k-bw) solid var(--k-chip-border); background: var(--k-chip-bg); color: var(--k-chip-ink); font: 600 var(--k-fs-sm)/1 var(--k-font-body); text-decoration: none; white-space: nowrap; -webkit-user-select: none; user-select: none; transition: background-color var(--k-dur-1) var(--k-ease), border-color var(--k-dur-1) var(--k-ease), transform var(--k-dur-1) var(--k-ease); }
+.pg-kit .pg-jump a:active { transform: var(--k-press); }
+.pg-kit .pg-jump a:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-card-bg), 0 0 0 4px var(--k-focus); }
+@media (hover: hover) and (pointer: fine) { .pg-kit .pg-jump a:hover { background: var(--k-accent-soft); border-color: color-mix(in srgb, var(--k-accent) 40%, transparent); } }
+@media (max-width: 719px) {
+  /* one row to swipe; it runs to the screen's edges so the cut-off chip says there is more */
+  .pg-kit .pg-jump { margin-inline: calc(-1 * var(--gutter)); }
+  .pg-kit .pg-jump ul { flex-wrap: nowrap; overflow-x: auto; padding: 2px var(--gutter); scroll-padding-inline: var(--gutter); scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .pg-kit .pg-jump ul::-webkit-scrollbar { display: none; }
+  .pg-kit .pg-jump li { flex: none; scroll-snap-align: start; }
+}
+.pg-kit .pg-h2 { scroll-margin-top: calc(var(--header-h, 64px) + var(--k-s-6)); }
+
+/* What it does: one list on one surface, hairlines between the lines (two columns from 760 px) */
+.pg-kit .pg-ticks { display: grid; margin: 0; padding: var(--k-s-1) var(--k-s-5); list-style: none; border-radius: var(--k-r-lg); border: var(--k-bw) solid var(--k-card-border); background: var(--k-card-bg); box-shadow: var(--k-card-shadow); }
+.pg-kit .pg-ticks > li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--k-s-3); padding: var(--k-s-4) 0; min-width: 0; }
+.pg-kit .pg-ticks > li + li { border-top: var(--k-bw) solid var(--k-line); }
+.pg-kit .pg-ticks p { margin: 0; font-size: var(--k-fs-md); line-height: 1.5; color: var(--k-ink); text-wrap: pretty; }
+.pg-kit .pg-tk { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--k-accent-soft); color: var(--k-accent); }
+.pg-kit .pg-tk svg { width: 14px; height: 14px; stroke-width: 2.4; }
+:root[data-skin="contrast"] .pg-kit .pg-tk { background: none; box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); }
+:root:is([data-skin="graphite"], [data-skin="folio"]) .pg-kit .pg-tk { border-radius: var(--k-r-xs); }
+@media (min-width: 760px) {
+  .pg-kit .pg-ticks { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--k-s-7); padding: var(--k-s-3) var(--k-s-6); }
+  .pg-kit .pg-ticks > li:nth-child(2) { border-top: 0; }
+  .pg-kit .pg-ticks[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--k-s-6); }
+  .pg-kit .pg-ticks[data-n="3"] > li { border-top: 0; }
+}
+@media (min-width: 1000px) {
+  /* the heading on the left, the list on the right, like the questions */
+  .pg-kit .pg-does { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--k-s-7) var(--k-s-8); align-items: start; }
+  .pg-kit .pg-does .pg-head { margin-bottom: 0; }
+  .pg-kit .pg-does .pg-ticks[data-n="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--k-s-7); }
+  .pg-kit .pg-does .pg-ticks[data-n="3"] > li:nth-child(3) { border-top: var(--k-bw) solid var(--k-line); }
+}
+
+/* How it works: numbers on one line that joins them */
+.pg-kit .pg-line { position: relative; display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.pg-kit .pg-line > li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; align-content: start; gap: var(--k-s-4); padding: 0 0 var(--k-s-5); min-width: 0; scroll-margin-top: calc(var(--header-h, 64px) + var(--k-s-5)); }
+.pg-kit .pg-line > li:last-child { padding-bottom: 0; }
+.pg-kit .pg-line > li:not(:last-child)::before { content: ""; position: absolute; left: 19px; top: 44px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--k-line); }
+.pg-kit .pg-step-n { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--k-icon-bg); color: var(--k-icon-ink); box-shadow: var(--k-icon-shadow); font: 700 var(--k-fs-md)/1 var(--k-font-label); font-variant-numeric: tabular-nums; }
+.pg-kit .pg-line > li:nth-child(3n+2) .pg-step-n { background: var(--k-icon-bg-2); color: var(--k-icon-ink-2); }
+.pg-kit .pg-line > li:nth-child(3n+3) .pg-step-n { background: var(--k-icon-bg-3); color: var(--k-icon-ink-3); }
+:root:is([data-skin="graphite"], [data-skin="folio"]) .pg-kit .pg-step-n { border-radius: var(--k-icon-radius); }
+.pg-kit .pg-line p { margin: 0; padding-top: 8px; font-size: var(--k-fs-md); line-height: 1.5; color: var(--k-ink); text-wrap: pretty; }
+@media (min-width: 760px) {
+  .pg-kit .pg-line { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--k-s-6); }
+  .pg-kit .pg-line > li { grid-template-columns: minmax(0, 1fr); gap: var(--k-s-4); padding: 0; }
+  .pg-kit .pg-line > li:not(:last-child)::before { left: 52px; right: calc(-1 * var(--k-s-6) + 12px); top: 19px; bottom: auto; width: auto; height: 2px; }
+  .pg-kit .pg-line p { padding-top: 0; max-width: 34ch; }
+}
+
+/* Privacy: the answer in one card, three facts in a strip */
+.pg-kit .pg-vault-grid { grid-template-columns: minmax(0, 1fr); gap: var(--k-s-3); }
+.pg-kit .pg-facts { display: grid; margin: 0; padding: 0 var(--k-s-5); list-style: none; border-radius: var(--k-r-lg); border: var(--k-bw) solid var(--k-card-border); background: var(--k-card-bg); box-shadow: var(--k-card-shadow); }
+.pg-kit .pg-facts > li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: var(--k-s-3); min-height: 56px; padding: var(--k-s-3) 0; }
+.pg-kit .pg-facts > li + li { border-top: var(--k-bw) solid var(--k-line); }
+.pg-kit .pg-facts b { font: var(--k-title-weight) var(--k-fs-lg)/1.15 var(--k-font-display); letter-spacing: -0.015em; color: var(--k-ink); font-variant-numeric: tabular-nums; }
+.pg-kit .pg-facts span { font-size: var(--k-fs-sm); line-height: 1.4; color: var(--k-muted); }
+@media (min-width: 600px) {
+  .pg-kit .pg-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--k-s-4) 0; }
+  .pg-kit .pg-facts > li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-s-1); min-height: 0; padding: var(--k-s-1) var(--k-s-5); }
+  .pg-kit .pg-facts > li + li { border-top: 0; border-left: var(--k-bw) solid var(--k-line); }
+  .pg-kit .pg-facts b { font-size: var(--k-fs-xl); }
+}
+
+/* Related pages on a phone: rows you swipe, the next card showing at the edge */
+@media (max-width: 599px) {
+  .pg-kit .pg-swipe { display: flex; grid-template-columns: none; gap: var(--k-s-3); margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) var(--k-s-3); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .pg-kit .pg-swipe::-webkit-scrollbar { display: none; }
+  .pg-kit .pg-swipe > li { flex: 0 0 78%; max-width: 300px; scroll-snap-align: start; display: flex; }
+  .pg-kit .pg-swipe[data-n="1"] > li { flex-basis: 100%; max-width: none; }
+  .pg-kit .pg-swipe > li > .k-card { width: 100%; }
+  .pg-kit .pg-related.pg-swipe .k-card { grid-template-columns: auto minmax(0, 1fr); align-content: start; }
+  .pg-kit .pg-related.pg-swipe .k-card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* picture cards keep their picture in a swipe row (the stacked hub lists use thumbnails instead) */
+  .pg-kit .pg-pgrid.pg-swipe > li:not(.pg-pc--big) { flex-basis: 62%; max-width: 240px; }
+  .pg-kit .pg-pgrid.pg-swipe > li:not(.pg-pc--big) > .pg-pcard { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+  .pg-kit .pg-pgrid.pg-swipe > li:not(.pg-pc--big) > .pg-pcard .pg-pc-pic { width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 0; }
+  .pg-kit .pg-pgrid.pg-swipe > li:not(.pg-pc--big) > .pg-pcard .pg-pc-t { padding: 12px 40px 14px 14px; }
+  .pg-kit .pg-pgrid.pg-swipe > li:not(.pg-pc--big) > .pg-pcard .k-card__arrow { top: auto; bottom: 16px; right: 14px; margin-top: 0; }
+  .pg-kit .pg-related + .pg-sub { margin-top: var(--k-s-4); }
+  .pg-kit .pg-rel .pg-sub { margin-bottom: var(--k-s-3); }
+  .pg-kit .pg-rel .pg-also { margin-top: var(--k-s-3); }
+}
+
+/* The phone's bottom action: one labelled button, only under 720 px, only while FEAT_JS says so */
+.pg-kit .pg-stick { display: none; }
+@media (max-width: 719px) {
+  .pg-kit .pg-stick:not([hidden]) { display: block; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; padding: var(--k-s-3) var(--gutter) calc(var(--k-s-3) + env(safe-area-inset-bottom, 0px)); background: var(--bar-bg, var(--k-card-bg)); -webkit-backdrop-filter: var(--bar-filter, none); backdrop-filter: var(--bar-filter, none); border-top: var(--k-bw) solid var(--bar-border, var(--k-line)); box-shadow: 0 -14px 32px -18px var(--pg-amb); transform: translateY(100%); visibility: hidden; transition: transform 280ms var(--pg-drawer), visibility 0s linear 280ms; }
+  .pg-kit .pg-stick.is-on { transform: none; visibility: visible; transition: transform 280ms var(--pg-drawer), visibility 0s; }
+  .pg-kit .pg-stick .btn { display: flex; width: 100%; min-height: 52px; justify-content: center; }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pg-kit .pg-stick:not([hidden]) { background: var(--bar-solid, var(--k-card-bg)); } }
+}
+@media (prefers-reduced-motion: reduce) { .pg-kit .pg-stick, .pg-kit .pg-stick.is-on, .pg-kit .pg-readmore::after, .pg-kit .pg-jump a { transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .pg-kit .pg-stick:not([hidden]) { background: var(--bar-solid, var(--k-card-bg)); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media print { .pg-kit .pg-stick, .pg-kit .pg-jump, .pg-kit .pg-readmore { display: none !important; } .pg-kit .pg-answer.is-clamp { display: block; } }
+
+/* ==========================================================================
+   Feature pages, the polish pass (December 2026): depth, type and motion
+   Depth is layered: the card's own shadow, one soft ambient layer (--pg-amb) and a hairline of light on the top edge
+   (--pg-hi). On a phone the hero's picture is the main thing in the first screen: eyebrow, headline, line, the picture,
+   then the button under the thumb and the privacy line (the copy's children are laid out in the hero's grid and ordered;
+   the markup and the reading order for assistive tech are unchanged). Makers (.mp-hero) keep
+   their own order: the words and the button first, then the moving wall. Motion is transform and opacity only, on two curves:
+   --pg-out (0.23, 1, 0.32, 1) for things that arrive and --pg-drawer (0.32, 0.72, 0, 1) for the bottom bar. Sections reveal
+   once as they come in: FEAT_JS adds .pg-rv only to sections below the first screen, so without script everything is
+   simply there. Under reduced motion nothing moves. No new fonts, pictures or libraries.
+   ========================================================================== */
+.pg-kit { --pg-out: cubic-bezier(0.23, 1, 0.32, 1); --pg-drawer: cubic-bezier(0.32, 0.72, 0, 1); --pg-amb: rgba(16, 22, 48, 0.13); --pg-hi: rgba(255, 255, 255, 0.7); }
+:root[data-theme="dark"] .pg-kit { --pg-amb: rgba(0, 0, 0, 0.55); --pg-hi: rgba(255, 255, 255, 0.06); }
+:root:is([data-skin="contrast"], [data-skin="graphite"]) .pg-kit { --pg-amb: transparent; --pg-hi: transparent; }
+
+/* the hero: a light mesh behind it, a tighter headline, a button with weight */
+.pg-kit .pg-hero-feat::before { inset: -120px -30% -4%; background:
+  radial-gradient(44% 34% at 50% 66%, color-mix(in srgb, var(--k-accent) 15%, transparent), transparent 72%),
+  radial-gradient(34% 28% at 14% 20%, color-mix(in srgb, var(--k-hue-2, var(--k-accent)) 10%, transparent), transparent 72%),
+  radial-gradient(36% 30% at 88% 26%, color-mix(in srgb, var(--k-hue-3, var(--k-accent)) 10%, transparent), transparent 72%); }
+.pg-kit .pg-hero-feat h1 { letter-spacing: -0.04em; }
+.pg-kit .pg-hero-feat .pg-eyebrow { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-accent) 16%, transparent); }
+.pg-kit .pg-hero-feat .hp-cta .btn-gold { transition: transform 160ms var(--pg-out), background-color 160ms var(--pg-out), box-shadow 160ms var(--pg-out); }
+:root:not([data-skin="contrast"]):not([data-skin="graphite"]) .pg-kit .pg-hero-feat .hp-cta .btn-gold { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 1px 2px var(--pg-amb), 0 14px 26px -12px color-mix(in srgb, var(--k-accent) 62%, transparent); }
+.pg-kit .pg-hero-feat .hp-cta .btn:active, .pg-kit .pg-stick .btn:active, .pg-kit .pg-jump a:active, .pg-kit .pg-readmore:active { transform: scale(0.97); }
+.pg-kit .pg-ph-art--own::before { content: ""; position: absolute; z-index: -1; left: 12%; right: 12%; bottom: -3%; height: 16%; border-radius: 50%; background: radial-gradient(closest-side, var(--pg-amb), transparent); }
+@media (min-width: 900px) {
+  .pg-kit .pg-hero-feat::before { inset: -140px calc(50% - 50vw) -8%; background:
+    radial-gradient(40% 46% at 72% 52%, color-mix(in srgb, var(--k-accent) 15%, transparent), transparent 72%),
+    radial-gradient(30% 34% at 8% 12%, color-mix(in srgb, var(--k-hue-2, var(--k-accent)) 9%, transparent), transparent 72%),
+    radial-gradient(26% 30% at 96% 8%, color-mix(in srgb, var(--k-hue-3, var(--k-accent)) 10%, transparent), transparent 72%); }
+  .pg-kit .pg-hero-feat h1 { line-height: 1; }
+  /* bolder on a wide screen: a larger headline and a larger picture of the result */
+  .pg-kit .pg-hero-feat:not(.pg-ph--long):not(.pg-alt-hero, .mp-hero) h1 { font-size: clamp(3.25rem, 0.4rem + 4.5vw, 5rem); }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-ph-art { max-width: 640px; }
+  .pg-kit .pg-hero-feat.pg-hero-tool .pg-ph-art--own { max-width: 580px; }
+}
+/* phone and tablet: the picture is the main thing, the button sits under it (not on a phone on its side:
+   there the words and the button keep the first screen) */
+@media (max-width: 899px) and (min-height: 501px), (max-width: 559px) {
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-grid { gap: 0; padding-top: clamp(14px, 4vw, 28px); }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-copy { display: contents; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-copy > * { order: 6; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-copy > .pg-eyebrow { order: 1; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-copy > h1 { order: 2; margin-top: 12px; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-copy > .pg-lead { order: 3; margin-top: 12px; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-ph-art { order: 4; margin: 20px auto 0; width: fit-content; max-width: 100%; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-ph-art .pg-ph-img { width: auto; height: clamp(200px, 36svh, 340px); max-width: calc(100vw - 2 * var(--gutter, 16px)); object-fit: contain; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-copy > .hp-cta { order: 5; margin-top: 20px; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-copy > .pg-ph-alt { margin: 4px 0 -8px; }
+  .pg-kit .pg-hero-feat:not(.pg-alt-hero, .mp-hero) .pg-hero-copy > .pg-promise { order: 7; margin-top: 14px; }
+}
+
+/* chips, lists and steps: a hairline of light, a soft seat, numbers that sit on their line */
+.pg-kit .pg-jump a { box-shadow: inset 0 1px 0 var(--pg-hi), 0 1px 2px var(--pg-amb); transition: background-color var(--k-dur-1) var(--pg-out), border-color var(--k-dur-1) var(--pg-out), transform 160ms var(--pg-out); }
+@media (hover: hover) and (pointer: fine) { .pg-kit .pg-jump a:hover { transform: translateY(-1px); } .pg-kit .pg-jump a:hover:active { transform: scale(0.97); } }
+.pg-kit .pg-ticks, .pg-kit .pg-facts { box-shadow: var(--k-card-shadow), 0 30px 56px -40px var(--pg-amb), inset 0 1px 0 var(--pg-hi); background-image: linear-gradient(180deg, color-mix(in srgb, var(--k-accent) 3%, transparent), transparent 55%); }
+.pg-kit .pg-tk { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-accent) 18%, transparent); }
+.pg-kit .pg-step-n { box-shadow: var(--k-icon-shadow), 0 0 0 4px var(--k-page); }
+.pg-kit .pg-line > li:not(:last-child)::before { background: linear-gradient(180deg, var(--k-line), color-mix(in srgb, var(--k-line) 35%, transparent)); }
+@media (min-width: 760px) { .pg-kit .pg-line > li:not(:last-child)::before { background: linear-gradient(90deg, var(--k-line), color-mix(in srgb, var(--k-line) 35%, transparent)); } }
+.pg-kit .pg-facts b { letter-spacing: -0.025em; }
+.pg-kit .pg-sec > .pg-head .pg-h2, .pg-kit .pg-does .pg-h2 { letter-spacing: -0.03em; text-wrap: balance; }
+:root[data-skin="contrast"] .pg-kit :is(.pg-ticks, .pg-facts) { background-image: none; }
+
+/* sections reveal once as they enter (FEAT_JS adds .pg-rv, then .is-in, then takes both away) */
+.pg-rv { opacity: 0; transform: translateY(12px); }
+.pg-rv.is-in { opacity: 1; transform: none; transition: opacity 480ms var(--pg-out), transform 480ms var(--pg-out); }
+@media (prefers-reduced-motion: reduce) {
+  .pg-rv, .pg-rv.is-in { opacity: 1; transform: none; transition: none; }
+  .pg-kit .pg-hero-feat .hp-cta .btn, .pg-kit .pg-jump a { transition: none !important; }
+  .pg-kit .pg-hero-feat .hp-cta .btn:active, .pg-kit .pg-stick .btn:active, .pg-kit .pg-jump a:active, .pg-kit .pg-jump a:hover, .pg-kit .pg-readmore:active { transform: none; }
+}
+html.lh-still .pg-rv { opacity: 1; transform: none; transition: none; }
+@media print { .pg-rv { opacity: 1 !important; transform: none !important; } }
+
+/* A phone on its side (or a laptop at 200% zoom): the main button is on the first screen. The same condition in home.css,
+   pages.css, tools.css, recipes-landing.css and gallery.css. */
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 1023px) {
+  .pg-kit .pg-ph .pg-hero-grid { padding-top: 10px; }
+  .pg-kit .pg-ph .pg-hero-copy { gap: 8px; }
+  .pg-kit .pg-hero.pg-ph h1 { font-size: 2.125rem; line-height: 1.08; }
+  .pg-kit .pg-ph .pg-lead { max-width: 60ch; font-size: 1rem; line-height: 1.4; }
+  .pg-kit .pg-ph .hp-cta { margin: 0; }
+  .pg-kit .pg-ph .hp-cta .btn { min-height: 48px; }
+  .pg-kit .pg-ph .pg-ph-alt { margin: 0; }
+}
+/* A folded phone (under 320 px): columns shrink to the screen and button words wrap, so nothing is cut at the right. */
+@media (max-width: 319px) {
+  .pg-kit .pg-hero-grid, .pg-kit .pg-hero-copy, .pg-end-copy { grid-template-columns: minmax(0, 1fr); }
+  .pg-kit .pg-end { grid-template-columns: minmax(0, 1fr); }
+  .pg-end-copy { min-width: 0; }
+  .pg-kit .pg-hero.pg-ph h1 { font-size: 1.875rem; }
+  .pg-kit :is(.pg-hero, .pg-end) .btn { width: 100%; padding-inline: 14px; white-space: normal; }
+  .pg-kit :is(.pg-hero, .pg-end) :is(h1, h2, p, .k-actions) { min-width: 0; max-width: 100%; }
 }

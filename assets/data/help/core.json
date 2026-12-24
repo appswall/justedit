@@ -103,9 +103,9 @@
   "demo": "adjust:hue=60"
  },
  "adjust.rotate": {
-  "title": "Rotate",
+  "title": "Turn right",
   "short": "Turns the photo a quarter turn.",
-  "long": "Each press turns the photo 90 degrees clockwise. For a small tilt, use Rotation in Effects.",
+  "long": "Each press turns the photo 90 degrees clockwise. A photo that fills the page turns the page and everything on it too. For a small tilt, use Rotation in Effects.",
   "where": [
    "A phone photo that came out sideways",
    "Turning a portrait shot into landscape"
@@ -666,7 +666,7 @@
  "bulk.match": {
   "title": "Match",
   "short": "Choose which column fills each field.",
-  "long": "Columns with the same name as a field are matched for you. You can leave a field empty or use the same text for every row.",
+  "long": "Columns that mean the same as a field are matched for you: Date goes to Date awarded, Student name to Name. For the rest you can leave it empty, keep the words on the design, or use the same text for every row.",
   "where": [
    "A spreadsheet with different column names",
    "Adding the same event date to every badge"
@@ -2028,7 +2028,7 @@
  "pdf.bulk.compress": {
   "title": "Compress to a size",
   "short": "Makes a PDF small enough to email, keeping text sharp.",
-  "long": "Set a target size and the studio finds the lightest compression that reaches it, turning only heavy pages into images.",
+  "long": "Set a target size and the studio makes the photos inside lighter, step by step, until the file fits. Pages become pictures only if you allow it.",
   "where": [
    "Email limits of 10 or 25 MB",
    "Upload portals with a size cap"
@@ -2561,7 +2561,7 @@
  "pdf.pages.bookmarks": {
   "title": "Bookmarks",
   "short": "Jump straight to a chapter using the document's own outline.",
-  "long": "Many long PDFs carry a list of chapters and sections. They appear here so you can jump to any of them. For now they help you move around in the studio; the saved copy does not keep them yet.",
+  "long": "Many long PDFs carry a list of chapters and sections. They appear here so you can jump to any of them. The saved copy keeps them, without the ones for pages you deleted.",
   "where": [
    "Finding a clause in a long agreement",
    "Moving between chapters of a manual"
@@ -2951,7 +2951,7 @@
  "pdf.tools.compress": {
   "title": "Compress",
   "short": "Makes the saved PDF smaller.",
-  "long": "Balanced and Smallest turn heavy pages, usually scans and photos, into JPEG images; pages that are already small stay as sharp vector text. Original changes nothing. Estimate size tells you the result before you save.",
+  "long": "Balanced and Smallest make the photos inside the PDF lighter. Text and drawings are not touched, so they stay sharp and can still be selected. For scans, “Also turn pages into pictures” can go much smaller, but the text can no longer be selected. Original changes nothing.",
   "where": [
    "Getting under an email attachment limit",
    "Uploading to a portal with a size cap",
@@ -2961,7 +2961,7 @@
  "pdf.tools.estimate": {
   "title": "Estimate size",
   "short": "Shows how small the file will be before you save.",
-  "long": "Estimate size builds a compressed copy on this device and tells you the before and after size, and how many pages became images. You can download that copy straight away.",
+  "long": "Estimate size builds a compressed copy on this device and tells you the before and after size, and how many pictures became lighter. You can download that copy straight away.",
   "where": [
    "Checking a file will fit a 10 MB limit",
    "Comparing Balanced with Smallest"

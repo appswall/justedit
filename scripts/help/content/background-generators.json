@@ -16,6 +16,9 @@
       "keywords": [
         "pattern",
         "seamless pattern",
+        "pattern studio",
+        "stripes",
+        "polka dots",
         "repeat",
         "wallpaper",
         "icon pattern",
@@ -83,6 +86,13 @@
       ],
       "sections": [
         {
+          "title": "The Pattern studio: every kind of pattern on one page",
+          "text": [
+            "You do not need a design open to make a pattern. The [Pattern studio](/pattern-maker/studio/) has the icon patterns from this guide together with stripes, polka dots, gingham, tiles and patterns from nature.",
+            "Pick one, change its colours and size, then download the tile or a finished picture. **Add to design** opens the pattern in the Design Studio."
+          ]
+        },
+        {
           "title": "The library: Patterns, Icon sets and Icons",
           "text": [
             "The three buttons at the top of the library change what you pick from. **Patterns** are finished looks to start from. **Icon sets** fill the pattern with a themed collection at once. **Icons** lets you search the icons, emoji and shapes and tap to add or take out single ones.",
@@ -106,7 +116,7 @@
           "title": "Layout, spacing, size and rotation",
           "bullets": [
             "**Arrangement**: **Grid**, **Brick**, **Half-drop** or **Scatter**. **More arrangements** adds **Diamond**, **Random**, **Diagonal rows**, **Wave rows**, **Concentric** and **Honeycomb**.",
-            "**New arrangement** moves only the random parts, such as where icons land, their turns and their sizes.",
+            "**New arrangement** puts the same icons in new places. In **Scatter** and **Random** they land somewhere new; in the other layouts they change places with each other.",
             "**Space between icons** and **Margin at the edges** under **Spacing**.",
             "**Icon size** and **Size variety** under **Size**. Size variety makes some icons bigger and some smaller.",
             "**How icons turn** under **Rotation**: **Same angle** or **Random turns**, with an **Angle** slider, and **Alternate flip**, which mirrors every other icon."

@@ -52,7 +52,8 @@ and clearing, backup, erase and the install chooser are `le-pwa-more.js` (20 KB)
 app, Storage, `?storage=1`, `#storage`, a low-space notice's buttons, or a call to `LEPwa.openStorage`, `openChooser`, `report`,
 `plan`, `freeUpSpace`, `clearCategory`, `trimVersions`, `enforceLimits`, `backup`, `eraseEverything`, `repairAppFiles` (each
 answers with the same promise as before; `install()` now answers once the chooser is open). The housekeeping pass (limits, at
-most every 6 hours, when idle) also loads it. The code was moved, not rewritten; the update functions are untouched. They load at once for `?install=`, `?storage=1`, `#storage`, `?share-target=`,
+most every 6 hours, when idle) also loads it. `le-restore.js` (Back up everything, Restore a backup, the
+`settings/` part of a backup) loads when the Storage sheet opens, or with `LEPwa.saveBackup()` and `LEPwa.restore(file)`. The code was moved, not rewritten; the update functions are untouched. They load at once for `?install=`, `?storage=1`, `#storage`, `?share-target=`,
 `?shared=`, or when Install app / Storage is tapped before they arrived (the tap is then carried out). The install prompt is still
 caught early by `app.js`; the worker registers a moment later than before; update safety is untouched.
 
@@ -120,6 +121,7 @@ Sizes are gzip, script + CSS.
 | `fontlib`, `fontorig` | `le-fonts.js`, `le-fonts-originals.js` | 15, 4 | first edit or selection; Text panel; a document with text (scene redrawn after) | 0 |
 | `assets` | `le-assets.js` | 19 | first edit or selection; Elements panel; a document with icons, stickers or library shapes | 0 |
 | `export` | `le-studio-export.js` + css | 23+3 | Download panel; `ctx.exportImage`; a carousel document | 0 |
+| `fxpanel` | `le-studio-effects.js` (the Effects panel and the pieces of a photo frame, moved from `le-studio-panels.js` 23 Dec 2026) | 8 | comes with `tools`, which adds its presets to the panel; Elements › Frames asks for it alone | with `tools` |
 | `tools` | `le-studio-tools.js` + css (moved from studio.css) | 15+2 | first selection; format painter, QR, rulers commands; shortcuts (replayed); rulers left on; a document with frames | 1 |
 | `pages` | `le-studio-pages.js` + `studio-pages.css` (the page strip, the Pages panel grid, page menus, page undo; docs/PANEL-UX.md "Pages") | about 12+2 | the first page shown (any design); before the first draw of a multi-page design; the footer Page button (`pages` command); the Pages panel | 0 |
 | `ctxmenu` | `le-studio-ctxmenu.js` + css (round 4: right-click menu, long press, Shift+F10; "change all" suggestion) | 10+1 | first selection; a right-click on the canvas (a stub in the map listens from the start); Cut, Copy, Paste, Select all commands; Shift+F10 and Ctrl+A (replayed) | 1 |
@@ -146,6 +148,8 @@ Sizes are gzip, script + CSS.
 | `cutout` | `le-studio-cutout.js` + css | 26+3 | first selection; Remove background; Apps → Thumbnail; its commands; a document with cut-outs | 6 |
 | (worker) | `le-kit-worker.js` (not in the map: a worker script) | 4 | started by `le-cutout-kit.js` the first time a touch-up (Refine hair, Clean colour, edges, hints, colour, outline) or the Precise tools preview runs where OffscreenCanvas can encode; it loads `le-cutout-kit.js` itself. Pixel reads, the mask operation, statistics and both PNG encodes run there (docs/AI-FLUID.md). Lets go of the photo it keeps 30 s after its last job | on use |
 | `aishimmer` | `le-ai-shimmer.js` + `le-ai-shimmer.css` | 10+7 (raw KB) | the "working on this device" overlay (a dotted veil of CSS layers that the compositor moves, with a progress pill; pages with `le-feedback.js` show the shared wave instead) over a photo while an AI tool runs: Remove background and the AI tools cards (`le-studio-cutout.js` run), Upscale, the Text behind subject preview. `LE.aiWorking(el, opts)` / `LE.aiWorkingLayer(c, id, opts)` answer at once and attach when it arrives. While one shows, nothing is fetched ahead of use: the warm-up and `LE.modules.warm` prefetches wait for the end of the job (`LE.modules.hold()`, le-load.js), since each style sheet they add restyles the whole page (docs/AI-FLUID.md). The recipe studio loads the same file with `LE.lazy` the first time a look or a download takes a moment; its Download panel (`le-recipes-export.js`) loads on the first Download or Batch tab | — |
+| `recipelist` | `le-recipes-builtin.js` (the built-in recipes, data; fills `LE.recipes.builtins`) | 24 raw | a dependency of `photo` (its quick looks), `recipes2`, `recipepacks` and `design` (so also of agents); a help card that shows a recipe. The recipe studio and the gallery have it as a tag, `le-embed.js` loads it | with `photo` |
+| `homeresults` | `le-studio-home-results.js` (the results page of the start screen's search) | 21 raw | Enter or Search in the start screen's search, `/studio/?q=`; the page's frame is drawn at once with row shapes, and Try again if it does not download | 9 |
 | `recipes2` | `le-recipes-v2.js` | 7 | with `recipes` (its dependency): the reader for recipes 2.0, shared with the recipes page | — |
 | `recipepacks` | `le-recipes-packs.js` | 5 | with `recipes` (its dependency): the occasion recipes (wedding, holidays, travel, corporate, party, family), shared with the recipe studio | — |
 | `recipes` | `le-studio-recipes.js` + css | 17+4 | Recipes panel (`.jerecipe` launches queue onto it); Apps → Batch when the wizard is not registered; a document with a recipe look | 7 |
@@ -159,11 +163,14 @@ Sizes are gzip, script + CSS.
 | `folders` | `le-studio-folders.js` + `studio-folders.css` (folders on this device as a photo source: Add folder in Photos and the large gallery, "Your folders", thumbnails cached in IndexedDB `le-folders`) | 20+2 | the pointer nearing Add folder (the folder chooser needs the click itself); the Photos panel or the large gallery opening when folders were added before (localStorage `le-folders`); the gallery's "Your folders" list | never warmed |
 | `design` | `le-design.js` + css | 37+1 | `#d=` template links (also on hashchange); Open/Save design file; Share as template link; dropping a `.jedesign.json` | 10 |
 | `chartslib`, `charts` | `le-charts.js`, `le-studio-charts.js` + css | 52, 10+2 | the Chart panel (Elements → Chart from your numbers, Apps → Chart, `?tool=chart`, the Edit chart chip); `chart.*` operations in agent mode; a design file with a chart group that has no drawn layers; the chart poster maker's first build; the command-line engine (`LE_AGENT_HEADLESS`). A design that contains a chart draws without them | never warmed |
-| `agent`, `agentui`, `link` | `le-agent.js`, `le-studio-agent.js` + css, `le-link.js` | 37, 14+3, 18 | `?agent`, `#ops=`, `?link=`, a session to resume, `LE_AGENT_HEADLESS` (the command-line engine; it also loads `link`), File → Agent mode…, any call on `window.LEAgent` | never warmed |
+| `agentexport` | `le-agent-export.js` | 7 | An assistant asks for a GIF, an MP4, every size, a picture under a file size, or `catalog("animations")` |
+| `names`, `agent`, `agentui`, `link` | `le-names.js` (papers, everyday words, did you mean), `le-agent.js`, `le-studio-agent.js` + css, `le-link.js` | 3, 37, 14+3, 18 | `?agent`, `#ops=`, `?link=`, a session to resume, `LE_AGENT_HEADLESS` (the command-line engine; it also loads `link`), File → Agent mode…, any call on `window.LEAgent` | never warmed |
 | `panelux` | `le-panelux.js` + `le-panelux.css` (both studios; docs/PANEL-UX.md) | 11+3 | after the first paint: idle about 2 s after the studio is interactive, or the first tap or key. Folds work natively before it arrives (their resting look is in `studio.css` / `pdf-studio.css`); the help files (`assets/data/help/`, about 40 KB gzip) load when idle after it | — (own trigger) |
 | `trust`, `trustbrief` | `le-trust.js` + `le-trust.css`, `le-trust-brief.js` (both studios; also `/privacy-proof/` and `/it-teams/`) | 21+10, 18 | after the first paint, like `panelux`, so opening Private by design requests nothing. The header badge is drawn by the map; the request counter reads Resource Timing (buffered) plus the recorder at the top of `app.js` | — (own trigger) |
 | `start` | `le-start.js` + `le-start.css` ("What are you making?", both studios) | 26+7 | `?start=<job>`, the header Start button (`startChooser`), a first-run tile. The first-run tiles themselves are drawn by the map (no request on the first visit) | never warmed |
 | `animate`, `gif` | `le-studio-animate.js` + `studio-animate.css` (round 7: entrance animations, Play, Download › Video & GIF; docs/PANEL-UX.md "Animate"), `le-gif.js` (own GIF encoder; needs nothing) | 17+3, 4 | the Animate panel; `animate`, `animPreview`; Download › Video & GIF (a skeleton until it arrives); a document with `anim` on a layer or page. `gif` only when a GIF is made | — |
+| `mp4` | `le-mp4.js` (the browser's own H.264 frames put into an MP4; needs nothing) | 9 | Download › Video opened, or a video made. Without `VideoEncoder` the tab records with `MediaRecorder` | — |
+| `sizeencode` | `le-size-encode.js` (a picture under a file size; the same file is its own worker; the upload-size pages load it as a plain script) | 14 | Download › Keep the file small, `export({ maxBytes })` | — |
 | `present` | `le-studio-present.js` + `studio-present.css` (round 7: the pages full screen as a slideshow; docs/PANEL-UX.md "Present") | 49+10 (15+2.6 gzip) | the `present` command (the strip's and Pages panel's Present, Download's Present row, the menu's View › Present; Ctrl+Alt+P through a stub in the map, which also asks for full screen inside the tap); `?present=1` | — |
 | `lineslib`, `draw` | `le-lines.js`, `le-studio-draw.js` + `studio-draw.css` (round 5: lines, arrows and pens; docs/PANEL-UX.md "Draw") | 8, 18+2 | the Draw panel (`P` too); Elements › Lines & arrows ("Draw your own", a placeholder until it arrives); selecting a line; Edit for a line or a stroke; a document with a line; its toolbar commands. `le-lines.js` also loads on its own (`le-objects.js`) the first time a page or an export draws a line, a pencil or a calligraphy stroke | 6 |
 | `vector` | `le-vector.js` (27 KB raw; docs/VECTOR.md) | never warmed | A dependency of the vector modules below (the shared path geometry, `LE.vector`). Drawing a vector shape needs none of it: `le-objects.js` draws it | on use |
@@ -179,6 +186,10 @@ Stubs kept in the core (each is replaced when its module arrives): `LE.design` (
 `P._sizes`, `P._sizeHistory`, one-line panel specs (title and eyebrow) for panels a module draws (`fonts`, `background`, `layers`,
 `recipes`, `projects`, `history`, `export`, `settings`),
 the command stubs above, and the Apps → Thumbnail entry (registration data stays in the core).
+
+`resize` (`le-resize.js`, 23 Dec 2026) is the layout for another page size. `c.size.apply`, `preview` and `reset` run at once when it is
+there; else they load it and run once it has arrived (they answer `true`, or a promise of it; the newest press wins, and a cancel, another page
+or another design drops it). `c.size.compute` is synchronous: call it after `await c.size.ready()`. Opening Design → Resize starts the download.
 
 ## The PDF Studio's map (`assets/js/le-pdf-studio-lazy.js`)
 
@@ -307,8 +318,8 @@ go in `cmds`; hooks it needs to see from the start become triggers (`on`) or `re
 
 | File | KB | Why it is core |
 |---|---|---|
-| `le-studio.js`, `le-studio-panels.js` | 53, 20 | The editor and the everyday panels. Elements, Effects and Uploads stay: other modules wrap them (`wrap`, `P._u`), so they cannot become placeholders without changing those modules. |
-| `le-objects.js`, `le-engine.js` | 45, 29 | The scene and the adjust/filter pipeline draw the first photo. `le-engine.js` also carries the recipe catalogue and helpers for the tool pages. |
+| `le-studio.js`, `le-studio-panels.js` | 53, 20 | The editor and the everyday panels. Elements and Uploads stay: other modules wrap them (`wrap`, `P._u`), so they cannot become placeholders without changing those modules. |
+| `le-objects.js`, `le-engine.js` | 45, 29 | The scene and the adjust/filter pipeline draw the first photo. `le-engine.js` also carries the recipe reader and helpers for the tool pages (the built-in recipes are `le-recipes-builtin.js`). |
 | `le-project.js` | 17 | Autosave, restore and the start screen's "Your designs"; `le-studio.js` will not start without it. |
 | `app.js`, `app.css` | 14, 24 | The shell and the five themes on every page. |
 | `studio.css` | 18 | The shell and core panels; rules for deferred modules' own elements moved out. |
@@ -519,6 +530,7 @@ live. A tile shows its average colour at first paint (inline), then its picture;
 | Background > Gradient, Elements > Gradients | `assets/img/tiles/gradients-<n>.webp`, one per preset (181, 240 px square, stretched to the tile like the live picture; median 2 KB, 827 KB in all) | `node scripts/tile-pics.js gradients` | a gradient you made, the editor's previews |
 | Background > Patterns, ready-made grid | `assets/img/tiles/patterns-<n>.webp`, 24 tiles to a sheet (2 sheets, 58 KB) | `node scripts/tile-pics.js patterns` | My patterns, the hero and current-pattern cards, Elements pattern tiles (square) |
 | Looks page (`/recipes/studio/`) before a photo is open | `assets/photos/looks/<id>.webp` 180 x 135 and `@2x` 360 x 270, each built-in look on its own sample (92 looks; 1x about 6 KB, 2x about 19 KB, 2.2 MB in all) | `node scripts/look-samples.js` | your own looks, and every card once a photo is open (as before) |
+| Looks page, Lighting tab | `assets/photos/lighting/<id>.webp` 180 x 135 and `@2x` 360 x 270, each lighting look on one sample (17 looks, 420 KB in all) | `node scripts/lighting-samples.js` | nothing: the live photo shows the chosen look (docs/LIGHTING.md) |
 
 - The maps live in the modules between `tilepics:start/end` (le-studio-gradients.js, le-studio-patterns.js) and
   `lookpics:start/end` (le-recipes-ui.js), with a source hash; `tests/tile-pics.test.js` fails when a preset or look
@@ -551,8 +563,9 @@ A picture that cannot load falls back to the live drawing, so nothing is missing
 | `wordart` | `assets/img/previews/wordart/<style>-<look>.webp`, 96, 280 on the long edge | `le-wordart-studio.js` | Word art studio, every style's Ready-made looks (Rebus keeps its poster pictures) |
 | `charts` | `assets/img/previews/charts/<type>.webp`, 23, 360 x 240 | `le-studio-charts.js` | Chart › Try one with example data, in the Clean theme without a brand kit |
 | `patterns` | `assets/img/previews/patterns/<id>.webp`, 24, 240 x 180 | `le-pattern-maker.js` | "Made from our icons" in Background › Patterns and the pattern maker's library |
+| `patterntiles` | `assets/img/previews/patterntiles/<id>.webp`, 52, 240 x 180 | `le-pattern-tiles.js` (`LE.patternTiles.pics`) | Pattern studio library, the quick pattern maker, the pattern rows of the search |
 
-Make them with `node scripts/preview-pics.js [gradients] [shapes] [wordart] [charts] [patterns]` (all without arguments) after
+Make them with `node scripts/preview-pics.js [gradients] [shapes] [wordart] [charts] [patterns] [patterntiles]` (all without arguments) after
 changing a library's looks or the engine that draws them; `tests/preview-pics.test.js` fails while a map is older than its looks
 (source hash), a file is missing, larger than its budget or not a WebP. Each map entry is `[hash, colour, width, height]`, the
 URL `?v=<hash>`. The folder is outside `ON_DEMAND` in `scripts/build.js`, so the offline worker precaches the pictures with the
@@ -649,17 +662,17 @@ A desktop's processor and connection make the on-demand path fast enough; the pr
 skipped on cellular and data-saver connections.
 
 **The pages.** `studio/`, `pdf-studio/`, `recipes/studio/`, and the lab-shell studios `mockup-generator/studio/`,
-`gradient-maker/studio/`, `svg-shape-generator/studio/`. Each has one inline script right after the theme script that
+`gradient-maker/studio/`, `pattern-maker/studio/`, `svg-shape-generator/studio/`. Each has one inline script right after the theme script that
 adds `le-phone-gate.js` (async, `data-studio="design" | "pdf" | "recipes" | "lab"`) on a phone.
 
 **What "basic edits" means, and what each studio holds editing for** (`STUDIOS` in `le-phone-gate.js`):
 
 | Studio | Basic edits | Held for (besides the page's own files) | After editing starts (background) |
 |---|---|---|---|
-| Design Studio | open or drop a photo, adjust, filters, crop, text, shapes, undo, download (crop and undo are in the page) | modules `color`, `tools`, `ctxmenu`, `pages`, `photo`, `lookslib`, `looks`, `fontlib`, `fontorig`, `textlayouts`, `assets`, `elements`, `export`, `share`; the effect renderer (`fx/`, the Filters previews and looks; warmed, not essential); the default text face (Plus Jakarta Sans 700; not essential) | what the first selection asks for anyway: `collage`, `background`, `shapefill`, `variables`, `privacy`, `cutout` |
+| Design Studio | open or drop a photo, adjust, filters, crop, text, shapes, undo, download (crop and undo are in the page) | modules `color`, `ctxmenu`, `pages`, `photo`, `lookslib`, `looks`, `fontlib`, `fontorig`, `textlayouts`, `assets`, `elements`, `export`; the default text face (Plus Jakarta Sans 700; not essential) | what the first selection asks for anyway: `tools` (with `fxpanel`, the Effects panel), `collage`, `background`, `shapefill`, `variables`, `privacy`, `cutout`; `share`; then, in a quiet moment, the effect renderer (`fx/`, 0.9 MB: the looks in Filters, Expert effects); and `le-maps.js`, which only a photo that already has a depth or face map needs |
 | PDF Studio | open, view, edit text, sign, pages, download (sign and pages are in the page) | pdf.js (`LE.pdf.readyView`), its worker (`pdf.worker.min.js`, fetched so the reader's own request is a cache hit where the HTTP cache keeps it; not essential), modules `inspector`, `edittext`, `editable` | pdf-lib and fontkit (`LE.pdf.ready`): 1.3 MB that do not fit beside the reader under the 4 MB rule |
 | Recipe studio | load a photo, apply a look, Adjust, download | `le-recipes-export.js` (download), the effect renderer (Expert looks), `le-looks.js` and `le-ai-shimmer.js` (not essential) | nothing |
-| Mockup, gradient and shape studios | the default preset and its controls | the page's own files (all `defer`), the load event and the UI fonts (not essential, at most 8 s and 4 s), and the mockup studio's first scene (`LEMockupLab.ready`) | nothing |
+| Mockup, gradient, pattern and shape studios | the default preset and its controls | the page's own files (all `defer`), the load event and the UI fonts (not essential, at most 8 s and 4 s), and the mockup studio's first scene (`LEMockupLab.ready`) | nothing |
 
 "Not essential" means: if it fails or takes over its cap, editing starts without it (the studio's own on-demand path
 still asks for it later). If an essential file fails, the loader says which part did not download and offers **Try again**
@@ -669,8 +682,10 @@ over 45 s counts as failed.
 **Size.** The 4 MB rule above holds on phones for what is held: each studio's own scripts and styles plus its held set,
 raw, not counting what a page loads on its own once idle (as `tests/loading.test.js` does). Measured 15 Dec 2026:
 Design Studio 3.98 MB, PDF Studio 3.66 MB, recipe studio 1.87 MB, mockup 0.65 MB, gradient 0.75 MB, shape 0.78 MB
-(`tests/phone-preload.test.js` "size rule"). The Design Studio is close to the line: a module that grows the core or the
-held set has to give something back, or move a held module to the "after" lane. Everything held is part of the whole
+(`tests/phone-preload.test.js` "size rule"). On 23 Dec 2026 the Design Studio had grown to 4.06 MB; the Effects panel became a module, and `tools`, `share` and `le-maps.js`
+moved to after editing starts: 3.88 MB. Later the same day it was back at 3.99 MB and four parts
+moved ("Room at the start" below): 3.08 MB. A module that grows the core or the held set uses that room up again: give
+something back, or move a held module to the "after" lane. Everything held is part of the whole
 editor already, so the 40 MB rule is unchanged. The loader is one file, 24 KB raw (about 8 KB gzip), with its styles and
 pets inline; it is in the core app part, so it is kept offline with either studio.
 
@@ -683,6 +698,35 @@ Nothing waits on purpose: editing opens the moment the last held file is in, and
 fades (160 ms, nothing under it waits for that). While it shows, `document.body.inert` is set and the loader covers the
 screen, so no tap or key reaches the page. In WebKit nothing at all is painted until the page's own stylesheets are in;
 the race appears with the first paint after that.
+
+**The race is for the first load (19 Dec 2026).** Owner: "Sometimes like in the selection of the expert mode photo looks,
+the pets load again, try to see if we can avoid that." The gate used to decide afresh on every load of the page, so the
+race came back whenever a studio loaded again before the offline worker served it, and in three more cases:
+
+| What put the race back | Why |
+|---|---|
+| A link into the studio (the Expert links `/studio/?mode=expert…`, a look's link into the recipe studio, search), a reload, a tab the phone brought back | A page the worker does not serve yet showed the race 120 ms into every load. That is the whole first visit while the worker downloads the app, and every visit in a private tab, which has no worker |
+| The reload a new version makes (`le-pwa.js`, a page with nothing unsaved) | A held file the old version fetched on use is not in the new version's cache yet (a partly installed app, a file whose download failed at install), so the gate found it missing and showed the race after 700 ms |
+| A second studio (the recipe studio after the Design Studio) | Each studio counted as a first visit although most of its held files were on the device |
+| A held file that failed or timed out on a load with no race | The error screen is the race: it went over an editor already in use and made it inert |
+
+Now a studio whose basic set has been in once is written down on the device (`localStorage` key `le-gate-ready`,
+`{ design: time, recipes: time, … }`; `sessionStorage` when that is refused; with neither, every load is a first load as
+before). Erasing the site's data erases it too, and the next load is a first load again.
+
+- **This studio has been ready here before:** no race and no hold, whatever loads the page. The set comes in the
+  background. If it is still asking the network after 700 ms a 3 px bar at the top of the screen shows the progress
+  (`#le-gate-cue`, `role=status`, "Getting the rest of the editor ready. You can start editing.", `pointer-events: none`);
+  files the worker keeps show nothing. A file that fails puts no screen up: the tool that needs it asks again when it is
+  opened, with its own wait and Try again (`le-load.js`).
+- **Another studio has been ready here:** the shared files are on the device, so the race shows only for a long first
+  download: when the set is still not in 1500 ms after it was asked for (`window.LE_GATE_LONG_MS` in tests). The PDF
+  reader on a slow connection is the usual case.
+- **Nothing has:** as above (120 ms, or 700 ms on a page the worker serves with a file missing).
+
+Loads after the first one that a tap asks for (a panel, a look's renderer, a tool) never used the race: they show the
+panel's own skeleton and "Downloading …" line or the pressed control's wait (`le-load.js`, `le-feedback.js`).
+`tests/pets-replay.test.js` holds each case above with slowed downloads, on a phone and on a desktop.
 
 **How it looks.** Full screen, the site's tinted neutral (`#F6F6F4`, dark `#0F0F10`), safe-area padding on every side.
 A line naming the studio ("Getting the Design Studio ready", "Getting the PDF Studio ready", "Getting the recipe studio
@@ -699,8 +743,8 @@ line together. Under `prefers-reduced-motion` the pets stand still at the start 
 the parts that are not tags (the fetched PDF worker, the font face, the mockup's first scene). Work that arrives as tags
 it cannot see yet (the effect renderer's twelve files) holds its expected count until it is in, so the total does not jump.
 
-API: `LE.phoneGate.state()` → `{ phase: 'loading' | 'error' | 'done', done, total, shown, controlled, at, failed, essentials,
-after }`; `LE.phoneGate.done` resolves `{ shown, skipped, failed }` when editing starts.
+API: `LE.phoneGate.state()` → `{ phase: 'loading' | 'error' | 'done', done, total, shown, seen, known, controlled, at, failed,
+essentials, after }` (`seen`: this studio has been ready on this device before; `known`: some studio has); `LE.phoneGate.done` resolves `{ shown, skipped, failed }` when editing starts.
 
 ### Recipe studio sliders (the iPhone Contrast lag)
 
@@ -779,3 +823,105 @@ mostly the compositor taking the redrawn view canvas. In this WebKit build the f
 already reach 80 ms, and a bare redraw of the view canvas costs 20 to 35 ms a frame; the JavaScript of a move is 2 to 5 ms
 there. That build has no OffscreenCanvas, so its full picture after release (about 150 ms) still runs on the page; on an
 iPhone with iOS 16.4 or later it runs in the worker.
+
+## Phones: only what is opened (19 Dec 2026)
+
+Owner, 19 December 2026: "What is taking the 39 MB on the mobile if we do not have expert mode working in mobile devices
+yet?" A first visit used to download the whole editor on every device (both studios, every tool and page, the Expert
+workspace). On a phone it now downloads **the shared files and the part of the page that was opened**; every other part
+downloads the first time it is used and stays offline from then on, through every update. Nothing is removed: a part that
+is not here yet works online exactly as before, and is saved as it is used.
+
+**Which devices.** The same test as the phone gate above (coarse pointer, short side under 600 CSS px;
+`window.LE_PHONE_GATE` decides instead; off under automation unless it is `true`). **Desktops and tablets are unchanged**,
+and so is **every device that already had the app**: a phone with a worker from an earlier release keeps the whole editor
+(taking files away from someone who has them offline would be a removal, and the download is already paid for).
+
+**How the worker learns it.** The worker cannot see the device, and a page cannot be asked while a version installs. So a
+phone that has no worker yet writes `{ app: null, keep: [], light: true }` to `le-packs-v1` at `./__packs/app` just before
+it registers the worker (`lightFirst` in `app.js`). That is the entry a single-studio install already uses
+(docs/INSTALL.md), so the worker reads it the same way and it survives updates. Nothing is written when a registration or
+an entry exists.
+
+**What the worker does with it** (`swMain` in `scripts/build.js`, "Phones: only what is opened"):
+
+| When | What happens |
+|---|---|
+| A version installs | The parts of the pages open now join `keep` (`lightInstall`), then the version downloads the shared files and the kept parts, without the files that wait (below). `/studio/` gives `keep: ['design']`; the home page gives the shared files only |
+| A file or page of a part that is not kept is asked for (a cache miss in `app()`), or the page loaded one before the worker was in charge (`le-keep`) | The part joins `keep`, the rest of it downloads in the background (three at a time, no progress chip), and open pages are told (`le-light`, which `LE.downloads` copies into its mirror) |
+| A later version installs | It downloads the kept parts, so what was used once stays offline |
+| "Keep everything offline", "Download now: Basic editor", or installing the whole JustEdit | The entry is removed: the device keeps everything, like any other |
+
+**What waits on a phone even inside the Design Studio**: the Expert workspace (`assets/js/expert/**`, `assets/css/expert.css`;
+`LIGHT_LATER` in `scripts/build.js`, `PARTS.later` in the worker, `parts.design.later` in `packs.json`). The first time one
+of its files is asked for, the worker stores `./__packs/expert` and downloads the rest; every later version includes it.
+The effect renderer (`assets/js/fx/**`) does **not** wait: Filters and looks use it for the basic edits, and the phone gate
+holds editing for it.
+
+**Sizes** (19 Dec 2026, `node scripts/build.js`): a phone opening `/studio/` downloaded 13.9 MB (38.6 MB on the device);
+it now downloads about 8.9 MB (23.3 MB on the device). The PDF Studio adds 1.2 MB (4.2 MB) the first time it is opened,
+the tools and pages 3.6 MB (10.6 MB), the Expert workspace 0.2 MB (0.5 MB). `tests/phone-light.test.js` prints the
+current figures.
+
+**Updates reach everyone, as before.** One worker at the root, the same install rules (a missing must-have file fails it,
+and so does a line that goes dead halfway, see "Updates" below), the first install takes over at once and a later version takes over by itself unless a tab has unsaved work. Nobody
+is asked to clear anything, and no cache is deleted by this change. `tests/phone-light.test.js` installs the last
+committed `sw.js`, then this one over it, on a phone.
+
+**Sizes on screen** (`LE.downloads.apps()`, `parts()`, `firstDownload()`, `spaceHTML()`): every size shown for the app is
+the size to download (`transfer` in `packs.json`), for example "About 9 MB to download". The space it takes once saved is
+behind a **Space on this device** disclosure (`<details class="ld-space">`) with one row per part; on a phone the figures
+leave out what waits and name it ("Expert mode workspace (0.2 MB to download) is saved the first time you use it."). The
+install chooser (`le-pwa-more.js`) and the Downloads sheet (`le-downloads.js`, "Kept offline") both use it. The
+"Ready to use offline." notice no longer carries a size; Manage storage shows what is really stored.
+
+## Room at the start (23 Dec 2026)
+
+What the size rule counts on a phone went from 3.99 to 3.08 MB for the Design Studio. Moved, nothing removed:
+
+| Part | Raw | Now loads |
+| --- | --- | --- |
+| The effect renderer on phones (`fx/`, 12 files) | 867 KB | After editing starts, once nothing is downloading and nobody has touched the editor for 5 s, or at once when something needs it: a look card in Filters (its loading shape stays until then), a look or effect on a photo, Expert mode, agents, a saved design with effects. Classic filters and Adjust never needed it |
+| The site's search window (`le-site-search.js`, `le-site-search.css`, from `app.js` and `app.css`) | 36 KB, every page | On a site page when it is idle, or when a pointer comes down on Search. The studios have their own search and ask for this one only if theirs cannot load |
+| The built-in recipes (`le-recipes-builtin.js`, from `le-engine.js`) | 24 KB, every page with the engine | With the modules that show recipes. They were also checked twice at every start of the studio; now once, when they load |
+| The start screen's results page (`le-studio-home-results.js`) | 21 KB | The first search opened as a page |
+
+`tests/start-room.test.js` presses each of them on a slow line.
+
+## Updates: only the files that changed (23 Dec 2026)
+
+`scripts/build.js` writes into `sw.js` the first 12 hex digits of the SHA-256 of every file the app keeps (`workerSums`),
+and one short sum for the site's response header rules (`infra/cloudfront/response-headers-policy*.json`: a stored page
+keeps its security policy, so new rules count as a change to every file). When the worker stores a file it downloaded and
+the bytes are the built ones, the entry carries that sum in the header `x-le-file`. The next version looks at each file it
+needs:
+
+| The file | What happens |
+| --- | --- |
+| is in this version's own cache with the right mark (a download that was cut off) | kept, nothing is asked for |
+| is in the version in use with the right mark | copied |
+| anything else: changed, lost, never marked, or a copy whose bytes were not the built ones | downloaded with `cache: 'reload'` |
+
+The mark is on the entry itself, so there is no list that could disagree with the cache. Versions before this one left no
+marks: the first update after them downloads everything once. `le-installed` carries `fetched` and `reused`. **Repair**
+(`le-precache`) always downloads every file.
+
+**A line that goes dead.** What failed is asked for once more. If files are still missing and the server cannot be reached
+at all, an update is not installed: the version in use is whole and stays, what arrived is kept, and the next check goes
+on from there. A file that fails while the line works (blocked, or missing on the server) never holds an update back.
+
+**Pages opened before.** A tool page outside the download list is kept in the version's own cache when it is opened, and
+that cache goes with the version. So before it goes, the worker lists the visited pages and their files, newest first (at
+most 60 pages), at `./__packs/visited` in `le-packs-v1`, and three seconds after the next page opens it saves them again as
+the new release has them: two at a time, up to 40 MB, not on Save-Data, not on a device short of space. The list survives
+being cut off. A page the site no longer has is dropped.
+
+`tests/updates.test.js` counts what the server is asked for, from the last committed `sw.js` too.
+
+## Home: the tool groups' pictures (23 Dec 2026)
+
+The five `gg-*.webp` pictures behind the tool groups (about 360 KB) download when their group is within 1,200 px of the
+screen, or at once when a tab, a search or a jump link shows it (`le-home.js` adds `.is-near`). Until then the group has
+the picture's average colour (`--gg-flat`, `home-tools.css`). The rule that holds them back is inside
+`@media (scripting: enabled)`, so with scripts off, or in a browser without that query, they load with the page as before.
+What it saves is early traffic and time to the load event, not first paint.

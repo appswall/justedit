@@ -56,12 +56,16 @@ cases['style cards show their ready-made picture and never redraw; the big previ
       /* What the preview holds, in order, from the moment the form opens. */
       window.__seen = [];
       new MutationObserver(() => { const n = document.querySelector('.mk-canvas > *'); const k = n ? n.tagName + (n.classList.contains('mk-render-first') ? ':first' : '') : ''; if (k && window.__seen[window.__seen.length - 1] !== k) window.__seen.push(k); }).observe(document.body, { childList: true, subtree: true });
-      window.__builds = 0;
-      const b = LE.makers.build; LE.makers.build = function () { window.__builds++; return b.apply(this, arguments); };
+      /* Builds for a picture. The one that looks up the look's own colour for the open colour field draws nothing: it is
+         counted apart, and happens once a look. */
+      window.__builds = 0; window.__looked = 0;
+      const b = LE.makers.build; LE.makers.build = function (id, v) { if (v && v.accent === '#13A57E') window.__looked++; else window.__builds++; return b.apply(this, arguments); };
       LEStudioMakers.open('quote', { mode: 'full', values: { quote: 'My own words go here.', author: 'Me' } });
     });
     await page.waitForFunction(() => document.querySelector('.mk-canvas canvas.mk-render'), null, { timeout: 60000 });
-    await page.waitForFunction(() => document.querySelectorAll('.mk-style-thumb.is-ready').length >= 3, null, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelectorAll('.mk-style-thumb.is-ready').length >= 2, null, { timeout: 30000 });
+    h.assert.equal(await page.evaluate(() => document.querySelectorAll('.mk-style').length), 6, vp + ': the full form shows the six best picks');
+    await page.click('.mk-all-looks');
     await page.waitForTimeout(2000);   /* the old picker began drawing cards 1.2 s after opening */
     let r = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.mk-style')];
@@ -74,7 +78,7 @@ cases['style cards show their ready-made picture and never redraw; the big previ
     h.assert.equal(r.live, 0, vp + ': no card was drawn live');
     h.assert.equal(r.builds, 1, vp + ': only the big preview was built (' + r.builds + ' builds)');
     h.assert.equal(r.seen.join(' > '), 'IMG:first > CANVAS', vp + ': the preview showed the style’s picture, then the real drawing: ' + r.seen.join(' > '));
-    h.assert(/^Featured/.test(r.heads[1] || r.heads[0]), vp + ': the featured looks lead: ' + r.heads.join(' | '));
+    h.assert(/^Best picks/.test(r.heads[0]), vp + ': the best picks lead: ' + r.heads.join(' | '));
     /* Typing never brings the ready-made picture back and never redraws a card. */
     await page.fill('.mk-field[data-key="quote"] textarea', 'Other words now.');
     await page.waitForTimeout(1600);
@@ -82,6 +86,7 @@ cases['style cards show their ready-made picture and never redraw; the big previ
     h.assert.equal(r.seen.join(' > '), 'IMG:first > CANVAS', vp + ': typing keeps the live drawing: ' + r.seen.join(' > '));
     h.assert.equal(r.live, 0, vp + ': the cards were not redrawn with the typed words');
     h.assert(r.builds <= 3, vp + ': typing built the preview only (' + r.builds + ')');
+    h.assert(await page.evaluate(() => window.__looked) <= 1, vp + ': typing never looks the colour up again');
     /* Another style: its picture at once, then the drawing with the person's words. */
     await page.evaluate(() => { window.__seen = []; const b = document.querySelector('.mk-style[data-style="groovy"]'); b.scrollIntoView({ block: 'center' }); b.click(); });
     await page.waitForFunction(() => window.__seen.length >= 2 && document.querySelector('.mk-canvas canvas.mk-render'), null, { timeout: 60000 });
@@ -115,27 +120,17 @@ async function scrollDown(page, h, touch, times) {
   }, sel);
 }
 
-cases['a maker’s form never scrolls by itself: wheel and touch past More styles while cards are drawn, picking a style, opening a fold'] = async ({ browser, base, h }) => {
+cases['a maker’s form never scrolls by itself: wheel and touch past the looks while cards are drawn, picking a style'] = async ({ browser, base, h }) => {
   /* The quote card (ready-made cards) and the review card (cards may be drawn live, which is what pulled the list back
-     in Chromium through scroll anchoring), in the guided form's last step and in the full form. */
+     in Chromium through scroll anchoring), in the guided form's first step and in the full form. */
   for (const [vp, id, mode] of [['desktop', 'review', 'wizard'], ['phone', 'review', 'wizard'], ['desktop', 'quote', 'wizard'], ['phone', 'quote', 'full']]) {
     const page = await studio(h, browser, base, vp);
     await page.evaluate(([id, mode]) => LE.makers.ready([id]).then(() => LEStudioMakers.open(id, { mode })), [id, mode]);
     await page.waitForFunction(() => LEStudioMakers.form() && document.querySelector('.mk-sheet .mk-form'), null, { timeout: 30000 });
-    if (mode === 'wizard') await page.evaluate(() => LEStudioMakers.step(99));
+    if (mode === 'wizard') await page.evaluate(() => LEStudioMakers.step(0));
     await page.waitForFunction(() => document.querySelector('.mk-stylebox .mk-style'), null, { timeout: 30000 });
     await page.waitForTimeout(400);
-    /* A closed fold of styles opens where it is: the list does not jump to it or away from it. */
-    const fold = await page.evaluate(() => {
-      const d = [...document.querySelectorAll('.mk-stylebox details.mk-style-fold')].filter((x) => !x.open)[0];
-      if (!d) return null;
-      const f = document.querySelector('.mk-form'), sc = getComputedStyle(f).overflowY === 'auto' && f.scrollHeight > f.clientHeight + 4 ? f : document.querySelector('.mk-body');
-      d.querySelector('summary').scrollIntoView({ block: 'center' });
-      const before = sc.scrollTop;
-      d.querySelector('summary').click();
-      return new Promise((res) => setTimeout(() => res({ before, after: sc.scrollTop, open: d.open }), 700));
-    });
-    if (fold) h.assert(fold.open && Math.abs(fold.after - fold.before) <= 1, vp + ' ' + id + ': opening a fold moved the list from ' + fold.before + ' to ' + fold.after);
+    if (mode === 'full') await page.click('.mk-all-looks');
     await page.evaluate(() => { const f = document.querySelector('.mk-form'); f.scrollTop = 0; document.querySelector('.mk-body').scrollTop = 0; });
     const r = await scrollDown(page, h, vp === 'phone', 34);
     h.assert.equal(r.back.length, 0, vp + ' ' + id + ' ' + mode + ': the list moved back by itself ' + r.back.length + ' times (' + r.back.slice(0, 4).join(', ') + ')');

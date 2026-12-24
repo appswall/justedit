@@ -76,10 +76,13 @@ Class names for anything built by hand: `.sx-lab-pane-top`, `.sx-lab-search`, `.
 
 ## Pages on the shell
 
-Two studios stand on the shell as pages of their own, with their own header and footer around the same panes:
+Three studios stand on the shell as pages of their own, with their own header and footer around the same panes:
 
 - **Shape studio** `/svg-shape-generator/studio/` (`le-shape-studio.js`, `shape-studio.css`, docs/SHAPES.md). It is also the Design
   Studio's Shape studio dialog.
+- **Pattern studio** `/pattern-maker/studio/` (`le-pattern-studio.js`, `pattern-studio.css`, docs/PATTERNS.md). Geometric, tile and icon
+  patterns in one library; the settings follow the kind on the stage. A pane part that must not stretch the phone sheet when it is
+  measured carries `data-no-measure`.
 - **Gradient studio** `/gradient-maker/studio/` (`le-gradient-studio.js`, `gradient-studio.css`). It draws with `LE.grad`
   (`le-gradients.js`) and edits with the shared gradient controls (`LEGradEditor`, `le-grad-editor.js`), the same ones the quick
   maker on `/gradient-maker/` and the Design Studio's Gradient maker use. Library: Gradients (35 ready-made, shown as ready-made pictures:

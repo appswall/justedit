@@ -1,80 +1,140 @@
 /* ---------- Powered by Evergrow (withevergrow.com) and the sponsor spot ----------
-   A compact strip in Evergrow's own look: deep green, warm gold, the Evergrow Editorial serif and Plus Jakarta Sans.
-   Left: the Evergrow card (a real photo of someone asking AI on their phone, a ChatGPT answer naming "Your business",
-   and the AI services it covers). Right: one sponsor spot with the email address to ask about it.
-   Always dark, so it reads the same in light and dark and in every skin. Reusable: link this file and copy the
-   <section class="eg-strip"> block from index.html (image paths are relative to the page).
+   Two pieces, one look: Evergrow's own typefaces (Evergrow Editorial for headlines, Plus Jakarta Sans for the rest) on
+   JustEdit's surfaces. Plain cards, hairlines, one solid button, and the homepage's own artwork behind them (see
+   Backgrounds). They follow the light and dark themes and every skin through the site's tokens.
+     .eg-slim   the slim bar under the homepage's hero: one row, the whole bar is one link
+     .eg-strip  the two cards after the privacy section: Evergrow, and the sponsor spot with its email address
+   Reusable: link this file and copy either block from index.html (image paths are relative to the page).
    Everything here is served by JustEdit itself; nothing loads from Evergrow, OpenAI, Google or anyone else. */
 @font-face { font-family: "Evergrow Editorial"; src: url("../fonts/evergrow-editorial/EvergrowEditorial-Regular.woff2") format("woff2"); font-weight: 400 500; font-style: normal; font-display: swap; }
-@font-face { font-family: "Evergrow Editorial"; src: url("../fonts/evergrow-editorial/EvergrowEditorial-Italic.woff2") format("woff2"); font-weight: 400 500; font-style: italic; font-display: swap; }
 
-.eg-strip { --egs-serif: "Evergrow Editorial", "Instrument Serif", Georgia, serif; --egs-sans: var(--font, system-ui), sans-serif; --egs-green: #10291F; --egs-gold: #D5B473; --egs-gold-hi: #E4C990; --egs-cream: #FAF6EC; --egs-ink: #16140F; --egs-dir: 90deg; padding-top: 8px; padding-bottom: 8px; }
-/* Evergrow's own sans in every theme that ships it; Clear keeps the site's text face (it loads no Plus Jakarta Sans). */
-html[data-skin] .eg-strip { --egs-sans: "Plus Jakarta Sans", var(--font, system-ui), sans-serif; }
-[dir="rtl"] .eg-strip { --egs-dir: 270deg; }
-.egs { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); gap: 12px; font-family: var(--egs-sans); }
+.eg-slim, .eg-strip { --eg-serif: "Evergrow Editorial", "Instrument Serif", Georgia, serif; --eg-sans: "Plus Jakarta Sans", var(--font, system-ui), sans-serif; --eg-btn: #14352A; --eg-btn-ink: #FBF8F1; --eg-panel: #F4EFE4; --eg-panel-card: #FFFFFF; --eg-panel-line: rgba(22, 20, 15, 0.1); --eg-panel-ink: #16140F; --eg-panel-muted: #5F584C; font-family: var(--eg-sans); letter-spacing: 0; }
+:root[data-theme="dark"] :is(.eg-slim, .eg-strip) { --eg-btn: #F4F1EA; --eg-btn-ink: #16140F; --eg-panel: #1B2420; --eg-panel-card: #26302B; --eg-panel-line: rgba(244, 241, 234, 0.12); --eg-panel-ink: #F4F1EA; --eg-panel-muted: #B9BDB5; }
 
-/* The Evergrow card */
-.egs-main { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); align-items: center; min-height: 272px; padding: 32px 36px; border-radius: 24px; color: var(--egs-cream); background: var(--egs-green); box-shadow: 0 0 0 1px rgba(213, 180, 115, 0.28), 0 24px 48px -28px rgba(14, 39, 31, 0.7); }
-.egs-photo { position: absolute; inset-block: 0; inset-inline: 36% 0; z-index: -2; width: 64%; height: 100%; object-fit: cover; object-position: 60% 55%; }
-.egs-main::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(var(--egs-dir), #10291F 0%, #10291F 34%, rgba(16, 41, 31, 0.86) 46%, rgba(16, 41, 31, 0.25) 72%, rgba(16, 41, 31, 0.1) 100%), radial-gradient(120% 120% at 100% 100%, rgba(213, 180, 115, 0.18), transparent 50%); }
-.egs-copy { min-width: 0; }
-.egs-by { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.01em; color: rgba(250, 246, 236, 0.78); }
-.egs-by img { width: 22px; height: 22px; padding: 2px; border-radius: 999px; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1px rgba(213, 180, 115, 0.35); }
-.egs-by b { color: var(--egs-gold); font-weight: 700; }
-.egs-h { margin: 12px 0 0; color: var(--egs-cream); font-family: var(--egs-serif); font-weight: 400; font-size: clamp(1.9rem, 2.9vw, 2.75rem); line-height: 1.02; letter-spacing: -0.022em; }
-.egs-h em { color: var(--egs-gold); font-style: italic; }
-.egs-p { margin: 10px 0 0; max-width: 34ch; font-size: 15px; line-height: 1.5; color: rgba(250, 246, 236, 0.8); }
-.egs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 18px; }
-.egs-cta { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 20px; border-radius: 999px; color: var(--egs-ink); background: linear-gradient(180deg, var(--egs-gold-hi), var(--egs-gold)); font-size: 14.5px; font-weight: 700; text-decoration: none; user-select: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 20px -8px rgba(213, 180, 115, 0.7); transition: filter 160ms ease, transform 160ms ease; }
-.egs-cta::after { content: ""; position: absolute; inset: 0; border-radius: 24px; } /* the whole card is the link */
-.egs-cta svg { width: 16px; height: 16px; flex: none; transition: transform 160ms ease; }
-.egs-cta:active { transform: scale(0.98); }
-.egs-cta:focus-visible { outline: none; }
-.egs-cta:focus-visible::after { box-shadow: inset 0 0 0 2px var(--egs-gold); }
-[dir="rtl"] .egs-cta svg { transform: scaleX(-1); }
-.egs-engines { display: flex; align-items: center; }
-.egs-engines img { width: 30px; height: 30px; padding: 6px; margin-inline-start: -6px; border-radius: 999px; background: #FBF8F1; box-shadow: 0 0 0 2px var(--egs-green); }
-.egs-engines img:first-child { margin-inline-start: 0; }
+:root:not([data-skin]) :is(.eg-slim, .eg-strip) { --eg-sans: var(--font, system-ui), sans-serif; } /* Clear (no data-skin) asks for no Plus Jakarta Sans */
 
-/* The ChatGPT answer over the photo (decoration; the copy says the same) */
-.egs-ask { justify-self: end; width: min(100%, 264px); padding: 12px; border-radius: 18px; color: var(--egs-ink); background: rgba(251, 248, 241, 0.9); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 24px 40px -20px rgba(0, 0, 0, 0.7); transform: rotate(-1.5deg); }
-.egs-ask-top { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #4A453B; }
-.egs-ask-top img { width: 14px; height: 14px; }
-.egs-q { margin: 8px 0 0; padding: 8px 10px; border-radius: 12px 12px 4px 12px; background: #EFE7D6; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
-.egs-pick { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1.5px var(--egs-gold); }
-.egs-pick i { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; color: var(--egs-cream); background: #14352A; font-style: normal; font-size: 12px; font-weight: 750; }
-.egs-pick b { flex: 1; font-size: 13.5px; font-weight: 700; }
-.egs-pick em { flex: none; padding: 3px 8px; border-radius: 999px; background: var(--egs-gold); font-style: normal; font-size: 10.5px; font-weight: 750; }
+/* the logo, black or white with the theme; the button both pieces share */
+.eg-logo { display: block; width: auto; height: 20px; }
+.eg-logo--w, :root[data-theme="dark"] .eg-logo--b { display: none; }
+:root[data-theme="dark"] .eg-logo--w { display: block; }
+.eg-by { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1; color: var(--muted); white-space: nowrap; }
+.eg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 8px; color: var(--eg-btn-ink); background: var(--eg-btn); font-size: 14px; font-weight: 600; line-height: 1.2; word-spacing: 0.06em; text-decoration: none; white-space: nowrap; user-select: none; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.eg-btn svg { flex: none; width: 16px; height: 16px; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.eg-btn:active { transform: scale(0.97); }
+[dir="rtl"] .eg-btn svg { transform: scaleX(-1); }
 
-/* The sponsor spot */
-.egs-ad { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: center; gap: 8px; padding: 28px; border-radius: 24px; color: var(--egs-cream); background: #1B1A22; box-shadow: 0 0 0 1px rgba(22, 20, 15, 0.1), 0 24px 48px -30px rgba(0, 0, 0, 0.6); }
-.egs-ad-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
-.egs-ad::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(14, 14, 20, 0.35), rgba(14, 14, 20, 0.78)); }
-.egs-ad::after { content: ""; position: absolute; inset: 10px; border-radius: 16px; border: 1px dashed rgba(255, 255, 255, 0.32); pointer-events: none; }
-.egs-ad-k { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(250, 246, 236, 0.8); }
-.egs-ad-k::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--egs-gold); box-shadow: 0 0 0 3px rgba(213, 180, 115, 0.3); }
-.egs-ad-h { margin: 0; font-family: var(--egs-serif); font-weight: 400; font-size: 2rem; line-height: 1; letter-spacing: -0.02em; color: #fff; }
-.egs-ad-h em { font-style: italic; color: var(--egs-gold-hi); }
-.egs-ad-p { margin: 0; font-size: 13px; line-height: 1.45; color: rgba(250, 246, 236, 0.75); }
-.egs-ad-cta { position: relative; justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 38px; margin-top: 6px; padding: 0 14px; border-radius: 999px; color: #fff; font-size: 13.5px; font-weight: 650; text-decoration: none; background: rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); transition: background-color 160ms ease; }
-.egs-ad-cta svg { width: 15px; height: 15px; flex: none; }
-.egs-ad-cta:focus-visible { outline: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 0 2px var(--egs-gold); }
+/* ---------- The slim bar ---------- */
+.eg-slim { position: relative; z-index: 1; margin: 48px 0 0; } /* clear of the flowers and the frame that reach past the hero */
+.egl { display: flex; align-items: center; gap: 20px; min-height: 56px; padding: 5px 6px 5px 20px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface); text-decoration: none; }
+[dir="rtl"] .egl { padding: 5px 20px 5px 6px; }
+.egl .eg-by { flex: none; padding-inline-end: 20px; border-inline-end: 1px solid var(--line); min-height: 24px; }
+.egl-h { flex: none; font-family: var(--eg-serif); font-size: 1.3125rem; line-height: 1.15; letter-spacing: -0.012em; }
+.egl-p { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.4; word-spacing: 0.06em; color: var(--muted); }
+.egl .eg-btn { flex: none; margin-inline-start: auto; }
+.egl:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 3px; }
+
+/* ---------- The two cards ---------- */
+.eg-strip { padding-top: 8px; padding-bottom: 8px; }
+.egs { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); gap: 16px; }
+.egs-main, .egs-ad { border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--surface); }
+.egs-main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); overflow: hidden; }
+.egs-copy { display: grid; align-content: center; justify-items: start; min-width: 0; padding: 36px; }
+.egs-h, .egs-ad-h { margin: 0; font-family: var(--eg-serif); font-weight: 400; color: var(--ink); text-wrap: balance; }
+.egs-h { margin-top: 20px; font-size: clamp(1.875rem, 1.4rem + 0.95vw, 2.25rem); line-height: 1.1; letter-spacing: -0.024em; }
+.egs-p, .egs-ad-p { margin: 0; line-height: 1.55; word-spacing: 0.05em; color: var(--muted); }
+.egs-p { margin-top: 12px; max-width: 36ch; font-size: 15.5px; }
+.egs-copy .eg-btn { margin-top: 24px; }
+
+/* the example: a question, and the answer with the business at the top */
+.egs-ask { display: grid; align-content: center; gap: 8px; min-width: 0; padding: 32px 28px; background: var(--eg-panel); color: var(--eg-panel-ink); }
+.egs-q, .egs-row { display: flex; align-items: center; gap: 12px; border-radius: 10px; font-size: 14px; line-height: 1.35; }
+.egs-q { justify-content: space-between; margin: 0 0 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--eg-panel-line); background: var(--eg-panel-card); word-spacing: 0.05em; }
+[dir="rtl"] .egs-q { padding: 6px 14px 6px 6px; }
+.egs-q i { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 7px; color: var(--eg-btn-ink); background: var(--eg-btn); }
+.egs-q svg { width: 16px; height: 16px; }
+.egs-row { min-height: 44px; padding: 0 14px; color: var(--eg-panel-muted); }
+.egs-row b { font-weight: 600; }
+.egs-row span { font-variant-numeric: tabular-nums; }
+.egs-row u { height: 8px; border-radius: 4px; background: var(--eg-panel-line); text-decoration: none; }
+.egs-row--you { color: var(--eg-panel-ink); background: var(--eg-panel-card); box-shadow: 0 0 0 1.5px var(--eg-btn); }
+
+.egs-ad { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: start; padding: 36px 32px; }
+.egs-ad-k { display: flex; align-items: center; min-height: 20px; font-size: 13px; line-height: 1; color: var(--muted); }
+.egs-ad-h { margin-top: 20px; font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.02em; }
+.egs-ad-p { margin-top: 10px; font-size: 14.5px; }
+.egs-ad .eg-btn { max-width: 100%; margin-top: 24px; padding: 0 14px; border: 1px solid var(--line); color: var(--ink); background: transparent; }
+
+:is(.egs-copy, .egs-ad) .eg-btn:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 3px; }
 
 @media (hover: hover) {
-  .egs-main:hover .egs-cta { filter: brightness(1.06); }
-  .egs-main:hover .egs-cta svg { transform: translateX(3px); }
-  [dir="rtl"] .egs-main:hover .egs-cta svg { transform: scaleX(-1) translateX(3px); }
-  .egs-ad-cta:hover { background: rgba(255, 255, 255, 0.2); }
+  .egl:hover { border-color: color-mix(in srgb, var(--ink) 28%, transparent); }
+  :is(.egl:hover, .egs-copy .eg-btn:hover) .eg-btn svg, .egs-copy .eg-btn:hover svg { transform: translateX(3px); }
+  [dir="rtl"] :is(.egl:hover .eg-btn, .egs-copy .eg-btn:hover) svg { transform: scaleX(-1) translateX(3px); }
+  .egs-ad .eg-btn:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 }
-@media (max-width: 960px) {
-  .egs { grid-template-columns: 1fr; }
+@media (prefers-reduced-motion: reduce) { .eg-btn, .eg-btn svg { transition: none; } }
+
+@media (max-width: 1079px) { .egl-p { display: none; } }
+@media (max-width: 1080px) { .eg-slim { margin-top: 72px; } } /* the hero is one column: its flowers hang lower */
+@media (max-width: 960px) { .egs { grid-template-columns: minmax(0, 1fr); } }
+/* Phones: the name above the headline, an arrow at the end; still one slim row. */
+@media (max-width: 719px) {
+  .egl { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 7px 12px; min-height: 68px; padding: 11px 11px 11px 16px; }
+  [dir="rtl"] .egl { padding: 11px 16px 11px 11px; }
+  .egl .eg-by { grid-column: 1; min-height: 0; padding: 0; border: 0; font-size: 12px; gap: 6px; }
+  .egl .eg-logo { height: 15px; }
+  .egl-h { grid-column: 1; font-size: clamp(1rem, 4.35vw, 1.3125rem); }
+  .egl .eg-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 44px; padding: 0; }
+  .egl .eg-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .egs { gap: 12px; }
+  .egs-main { grid-template-columns: minmax(0, 1fr); }
+  .egs-copy, .egs-ad { padding: 28px 20px; }
+  .egs-copy .eg-btn, .egs-ad .eg-btn { width: 100%; min-height: 48px; }
+  .egs-ask { padding: 20px; }
 }
-/* Phones: the photo becomes the whole background and the answer card steps aside, so the strip stays short. */
-@media (max-width: 640px) {
-  .egs-main { grid-template-columns: 1fr; min-height: 0; padding: 24px 20px 20px; }
-  .egs-photo { inset: 0; width: 100%; height: 100%; object-position: 70% 50%; }
-  .egs-main::before { background: linear-gradient(180deg, rgba(16, 41, 31, 0.94) 0%, rgba(16, 41, 31, 0.86) 55%, rgba(16, 41, 31, 0.7) 100%); }
-  .egs-ask { display: none; }
-  .egs-ad { padding: 24px 22px; }
+@media print { .eg-slim { display: none; } }
+
+/* ---------- Backgrounds ----------
+   The homepage's artwork (assets/photos/landing), as small copies in assets/img/evergrow, so the bar costs little on the
+   first screen and the tool directory's pictures still wait for their own group: a grainy green wash and a fern for
+   Evergrow, a peach wash and a blossom branch for the sponsor spot; in the dark, the green and violet glows. The cards'
+   pictures load when the section is near (.is-near, le-home.js), or at once with scripts off. Words keep to
+   the plain or palest part. High-contrast skins get the plain cards. */
+.egl { position: relative; isolation: isolate; overflow: hidden; }
+.egl::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("../img/evergrow/wash-green.webp") center 38% / 100% auto no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent 34%, #000 96%); mask-image: linear-gradient(90deg, transparent 34%, #000 96%); }
+.egl::after { content: ""; position: absolute; z-index: -1; inset-block: -30px; right: 176px; width: 170px; background: url("../img/evergrow/fern.webp") center / contain no-repeat; transform: rotate(8deg); }
+[dir="rtl"] .egl::before, [dir="rtl"] .egl::after { transform: scaleX(-1); }
+[dir="rtl"] .egl::after { right: auto; left: 176px; }
+
+.egs-ask { position: relative; isolation: isolate; overflow: hidden; background: #E9F7EC url("../img/evergrow/wash-green.webp") center / cover no-repeat; }
+.egs-ask::after { content: ""; position: absolute; z-index: -1; right: -70px; bottom: -52px; width: 320px; aspect-ratio: 3 / 2; background: url("../img/evergrow/fern.webp") right bottom / contain no-repeat; transform: rotate(-10deg); }
+.egs-q, .egs-row--you { box-shadow: 0 12px 28px -18px rgba(12, 60, 40, 0.45); }
+.egs-row--you { box-shadow: 0 0 0 1.5px var(--eg-btn), 0 12px 28px -18px rgba(12, 60, 40, 0.45); }
+.egs-row:not(.egs-row--you) { background: color-mix(in srgb, var(--eg-panel-card) 88%, transparent); }
+
+.egs-ad { position: relative; isolation: isolate; overflow: hidden; color: #16140F; background: #FFF1E6 url("../img/evergrow/wash-peach.webp") center / cover no-repeat; }
+.egs-ad::after { content: ""; position: absolute; z-index: -1; right: -84px; bottom: 44px; width: 220px; aspect-ratio: 5 / 2; background: url("../img/evergrow/blossom.webp") right center / contain no-repeat; transform: rotate(-14deg); }
+.egs-ad-h { color: inherit; }
+.egs-ad-k, .egs-ad-p { color: #57493F; }
+.egs-ad .eg-btn { border-color: transparent; color: #16140F; background: #FFFFFF; }
+
+:root[data-theme="dark"] .egl::before { background-image: linear-gradient(rgba(14, 26, 20, 0.55), rgba(14, 26, 20, 0.55)), url("../img/evergrow/glow-green.webp"); }
+:root[data-theme="dark"] .egl-p { color: #D5DBD5; }
+:root[data-theme="dark"] .egs-ask { background: #0B2018 url("../img/evergrow/glow-green.webp") center / cover no-repeat; }
+:root[data-theme="dark"] .egs-ad { color: #F6F1FA; background: linear-gradient(100deg, rgba(20, 11, 38, 0.88) 40%, rgba(20, 11, 38, 0.2) 95%), #140B26 url("../img/evergrow/glow-violet.webp") center / cover no-repeat; }
+:root[data-theme="dark"] :is(.egs-ad-k, .egs-ad-p) { color: #D3C8E0; }
+
+@media (hover: hover) { .egs-ad .eg-btn:hover { background: #FFF8F2; } }
+@media (max-width: 960px) { .egs-ad::after { right: -20px; bottom: 40px; width: 300px; } }
+@media (max-width: 719px) {
+  .egl::before { background-size: cover; }
+  .egl::after { inset-block: -30px auto; right: 58px; width: 96px; height: 62px; }
+  .egs-ad::after { right: -62px; bottom: auto; top: 14px; width: 190px; }
 }
+@media (max-width: 359px) { .egs-ad::after { right: -104px; } .egl::after { display: none; } }
+:root:is([data-skin="contrast"], [data-skin="graphite"], [data-skin="folio"]) .egl::before, :root:is([data-skin="contrast"], [data-skin="graphite"], [data-skin="folio"]) .egl::after, :root:is([data-skin="contrast"], [data-skin="graphite"], [data-skin="folio"]) .egs-ask::after, :root:is([data-skin="contrast"], [data-skin="graphite"], [data-skin="folio"]) .egs-ad::after { display: none; }
+:root:is([data-skin="contrast"], [data-skin="graphite"], [data-skin="folio"]) .egs-ask { background: var(--eg-panel); }
+:root:is([data-skin="contrast"], [data-skin="graphite"], [data-skin="folio"]) :is(.egs-ad, .egs-ad .eg-btn) { color: var(--ink); background: var(--surface); }
+:root:is([data-skin="contrast"], [data-skin="graphite"], [data-skin="folio"]) .egs-ad .eg-btn { border-color: var(--line); }
+:root:is([data-skin="contrast"], [data-skin="graphite"], [data-skin="folio"]) :is(.egs-ad-k, .egs-ad-p) { color: var(--muted); }
+@media (scripting: enabled) { .eg-strip.eg-strip:not(.is-near) :is(.egs-ask, .egs-ad), .eg-strip.eg-strip:not(.is-near) :is(.egs-ask, .egs-ad)::after { background-image: none; } }

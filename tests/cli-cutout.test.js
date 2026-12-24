@@ -94,6 +94,24 @@ cases['cutout writes a see-through PNG with a report, and an issue\'s operation 
   h.assert(r.code === 0 && /person\.png$/.test(r.json.files[0].file) && r.json.files[0].cutout, r.stdout.slice(0, 300));
 };
 
+cases['cutout --frame writes centred shop pictures; each photo of a run is read by itself; an unknown preset names the presets'] = async ({ h }) => {
+  if (!haveModels()) return;
+  const dir = workdir('frame');
+  fs.copyFileSync(path.join(ROOT, 'assets', 'photos', 'stock', 'product-tech', 'product-tech-001.webp'), path.join(dir, 'phone.webp'));
+  let r = await run(['cutout', 'phone.webp', '-o', 'one', '--frame', 'white-square'], dir);
+  h.assert(r.code === 0 && /phone\.jpg$/.test(r.json.files[0].file) && r.json.files[0].width === 2000 && r.json.files[0].height === 2000, r.stdout + r.stderr);
+  const one = r.json.files[0].frame;
+  h.assert(one.subject.h === 1700 && Math.abs(one.subject.x + one.subject.w / 2 - 1000) <= 1 && one.background === '#FFFFFF' && one.upscaled === false, JSON.stringify(one));
+  /* the same photo as the second of a run (another shape before it) gets the same place */
+  r = await run(['cutout', 'person.webp', 'phone.webp', '-o', 'two', '--frame', 'white-square', '--auto'], dir);
+  h.assert(r.code === 0 && JSON.stringify(r.json.files[1].frame) === JSON.stringify(one), 'same place in a run: ' + JSON.stringify(r.json.files && r.json.files[1].frame));
+  h.assert(r.json.files.every((f) => f.auto && Array.isArray(f.auto.words)), 'auto says what it did');
+  r = await run(['cutout', 'phone.webp', '-o', 'x', '--frame', 'nope'], dir);
+  h.assert(r.code === 1 && /white-square, white-shadow, tall-3x4, soft-colour/.test(r.stdout), r.stdout);
+  r = await run(['batch', 'phone.webp', '-o', 'b', '--auto'], dir);
+  h.assert(r.code === 0 && r.json.files[0].auto && /phone\.webp$/.test(r.json.files[0].file) && !r.json.files[0].frame, r.stdout.slice(0, 400));
+};
+
 cases['apply cuts out without a mask, keeps the mask in the file, and edits it with cutout.brush and cutout.clean'] = async ({ h }) => {
   if (!haveModels()) return;
   const dir = workdir('apply');

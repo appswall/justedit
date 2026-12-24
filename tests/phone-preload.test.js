@@ -9,11 +9,12 @@ const ROOT = path.join(__dirname, '..');
 const cases = {};
 
 const STUDIOS = [
-  { url: '/studio/', kind: 'design', title: 'Getting the Design Studio ready', mods: ['color', 'tools', 'ctxmenu', 'pages', 'photo', 'lookslib', 'looks', 'fontlib', 'fontorig', 'textlayouts', 'assets', 'elements', 'export', 'share'] },
+  { url: '/studio/', kind: 'design', title: 'Getting the Design Studio ready', mods: ['color', 'ctxmenu', 'pages', 'photo', 'lookslib', 'looks', 'fontlib', 'fontorig', 'textlayouts', 'assets', 'elements', 'export'] },
   { url: '/pdf-studio/', kind: 'pdf', title: 'Getting the PDF Studio ready', mods: ['inspector', 'edittext', 'editable'], check: () => !!window.pdfjsLib },
   { url: '/recipes/studio/', kind: 'recipes', title: 'Getting the recipe studio ready', check: () => !!(window.LE.recipesExport && window.LE.fx) },
   { url: '/mockup-generator/studio/', kind: 'lab', title: 'Getting the studio ready' },
   { url: '/gradient-maker/studio/', kind: 'lab', title: 'Getting the studio ready' },
+  { url: '/pattern-maker/studio/', kind: 'lab', title: 'Getting the studio ready' },
   { url: '/svg-shape-generator/studio/', kind: 'lab', title: 'Getting the studio ready' }
 ];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };

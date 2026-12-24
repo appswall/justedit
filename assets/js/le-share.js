@@ -2,7 +2,8 @@
    fallbacks. Used by the Design Studio's Download panel, the PDF Studio's Save & export panel and Documents.
    See docs/DOWNLOADS.md "Sharing files".
 
-   LE.share.send(items, opts)  → Promise<'shared' | 'cancelled' | 'downloaded' | 'sheet'>
+   LE.share.send(items, opts)  → Promise<'shared' | 'cancelled' | 'downloaded'>
+       (what really happened, through the sheets below too: a sheet closed without sharing is 'cancelled')
        items: File, Blob, { blob, name } or a list of them. opts: { title, text (the caption), zipName, guard (default
        true: the WhatsApp size check), say(msg), download(blob, name) }.
        1. Over WhatsApp's limits → a sheet: "Make it smaller" (PDF compression, image resize), "Share anyway", "Download".
@@ -162,7 +163,7 @@
       return attempt().then(function (b) { if (img.close) img.close(); return new File([b], fileName(file.name, ext), { type: type }); });
     });
   }
-  /* PDF: LE.pdf.compress (pages with big pictures become JPEG pages; text-only pages stay as they are), balanced first,
+  /* PDF: LE.pdf.compress (the pictures inside get lighter; text is not touched), balanced first,
      then smallest if that is still over. */
   function smallerPdf(file, target, onStep) {
     return file.arrayBuffer().then(function (buf) {
@@ -298,7 +299,7 @@
      'large' (fine, but heavy for a chat). Resolves when the sheet closes with what happened. */
   function showSheet(mode, files, opts) {
     return new Promise(function (resolve) {
-      var result = mode === 'fallback' ? 'downloaded' : 'sheet';
+      var result = mode === 'fallback' ? 'downloaded' : 'cancelled', going = null;
       var guard = whatsapp(files);
       var can = supported(files);
       var dl = sheet(mode === 'fallback' ? 'Downloaded' : mode === 'ready' ? 'Ready to share' : 'File size');
@@ -352,7 +353,8 @@
           return;
         }
         if (act === 'share') {
-          shareNow(files, opts).then(function (r) {
+          going = shareNow(files, opts);
+          going.then(function (r) {
             if (r === 'shared') { result = 'shared'; say(opts, 'Shared'); dl.close(); }
             else if (r === 'cancelled') status.textContent = 'Not shared. Tap Share to try again.';
             else { status.textContent = 'Sharing did not work here. Use Download instead.'; }
@@ -379,7 +381,8 @@
           }, function (err) { busy(b, false); status.textContent = (err && err.message) || 'That could not be made smaller here.'; });
         }
       });
-      dl.addEventListener('close', function () { resolve(result); });
+      /* the system's share sheet may still be open when ours closes: wait for its answer */
+      dl.addEventListener('close', function () { if (going && result !== 'shared') going.then(function (r) { resolve(r === 'shared' ? r : result); }); else resolve(result); });
       if (opts.smallerFrom) status.textContent = 'Made smaller: ' + fmt(opts.smallerFrom) + ' → ' + fmt(total) + '.';
       show(dl);
       try { global.dispatchEvent(new CustomEvent('le-share:sheet', { detail: { mode: mode } })); } catch (e) {}

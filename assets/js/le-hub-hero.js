@@ -417,7 +417,8 @@
   var bq = $('[data-hs-pillbar] input[type="search"]');
   if (hq && bq) (function () {
     var hint = $('[data-hs-hfound]', hero);
-    var shown = function () { return $$(page === 'tools' ? '.tl-grid > li' : 'li[data-hc]').filter(function (li) { return !li.hidden && !li.closest('[hidden]'); }).length; };
+    var none = $('[data-dir-empty]');
+    var shown = function () { return page === 'tools' && none && !none.hidden ? 0 : $$(page === 'tools' ? '.tl-grid > li, .tl-more-l > li' : 'li[data-hc]').filter(function (li) { return !li.hidden && !li.closest('[hidden]'); }).length; };
     function sayCount() {
       if (!hint) return;
       var v = hq.value.trim();
@@ -430,19 +431,92 @@
       hint.appendChild(doc.createTextNode(n === 1 ? ' tool matches. ' : ' tools match. '));
       if (n) { var k = doc.createElement('kbd'); k.textContent = 'Enter'; hint.appendChild(doc.createTextNode('Press ')); hint.appendChild(k); hint.appendChild(doc.createTextNode(' to see them')); }
     }
+    /* Phones: the matches are listed right under the box while typing. The page's own results start below the drop card,
+       out of sight behind the keyboard; the card and the pet step aside (.is-finding, hub-hero.css) until the box is empty. */
+    var wrap = hq.closest('.hs-dropwrap'), small = W.matchMedia ? W.matchMedia('(max-width: 559px)') : { matches: false }, list = null, ranked = null;
+    var SHOWN = 6;
+    function headH() { return parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--header-h')) || 64; }
+    function rowsNow(v) {
+      /* /tools/: the site's own ranking once its index is here, so the best match is the first row. */
+      if (ranked) return W.LEFind.search(ranked, v, { limit: 40 }).items.filter(function (e) { return e.kind !== 'guide' && e.kind !== 'hub'; }).map(function (e) { return { href: /^https?:/.test(e.href) ? e.href : '../' + e.href, t: e.name, d: e.desc }; });
+      if (page === 'tools' && none && !none.hidden) return [];
+      return $$(page === 'tools' ? '.tl-more-l > li, .tl-grid > li' : 'li[data-hc]').filter(function (li) { return !li.hidden && !li.closest('[hidden]'); }).map(function (li) {
+        var a = $('a[href]', li), t = a && ($('h3, h4, b, strong', li) || a), d = a && $('p, small', li);
+        return a ? { href: a.getAttribute('href'), t: t.textContent.trim(), d: d && d !== t ? d.textContent.trim() : '' } : null;
+      }).filter(Boolean).map(function (r, i) {
+        /* Tools named by the word first: "merge" is Merge PDF, not a PDF pack that mentions merging. */
+        var n = ' ' + r.t.toLowerCase(), q = ' ' + v.toLowerCase();
+        r.k = (n.indexOf(q) === 0 ? 0 : n.indexOf(q) > 0 ? 1 : 2) * 1000 + i;
+        return r;
+      }).sort(function (a, b) { return a.k - b.k; });
+    }
+    function toResults() {
+      var pinEl = $('[data-hs-pin]');
+      if (pinEl) W.scrollTo(0, Math.max(0, pinEl.getBoundingClientRect().top + W.pageYOffset - headH() - 8));
+      try { bq.focus({ preventScroll: true }); var l = bq.value.length; bq.setSelectionRange(l, l); } catch (err) { bq.focus(); }
+    }
+    function underBox() {
+      if (!wrap) return;
+      askRank();
+      var v = hq.value.trim(), on = !!v && small.matches, was = wrap.classList.contains('is-finding');
+      if (!on) { if (was) { wrap.classList.remove('is-finding'); list.hidden = true; } return; }
+      if (!list) {
+        list = doc.createElement('div');
+        list.className = 'hs-hits';
+        hq.closest('.hs-hsearch').appendChild(list);
+      }
+      var seen = {}, rows = rowsNow(v).filter(function (r) { if (seen[r.href]) return false; seen[r.href] = 1; return true; });
+      list.textContent = '';
+      list.hidden = false;
+      if (!rows.length) { var p = doc.createElement('p'); p.textContent = page === 'tools' && asked && !ranked ? 'Looking…' : 'Nothing matches “' + v + '”. Try a simpler word.'; list.appendChild(p); }
+      else {
+        var ul = doc.createElement('ul');
+        ul.setAttribute('aria-label', 'Matching tools');
+        rows.slice(0, SHOWN).forEach(function (r) {
+          var li = doc.createElement('li'), a = doc.createElement('a'), b = doc.createElement('b');
+          a.href = r.href; b.textContent = r.t; a.appendChild(b);
+          if (r.d) { var s = doc.createElement('span'); s.textContent = r.d; a.appendChild(s); }
+          li.appendChild(a); ul.appendChild(li);
+        });
+        list.appendChild(ul);
+        if (rows.length > SHOWN) {
+          var more = doc.createElement('button');
+          more.type = 'button'; more.className = 'hs-hits-all'; more.textContent = 'See all matches';
+          more.addEventListener('click', toResults);
+          list.appendChild(more);
+        }
+      }
+      if (!was) {
+        wrap.classList.add('is-finding');
+        /* Once, at the first letter: the box goes up under the header, so the matches fit above the keyboard. */
+        var top = hq.getBoundingClientRect().top;
+        if (top > headH() + 24) W.scrollTo(0, W.pageYOffset + top - headH() - 16);
+      }
+    }
     hq.addEventListener('input', function () {
       bq.value = hq.value;
       bq.dispatchEvent(new Event('input', { bubbles: true }));
-      setTimeout(sayCount, 0);
+      setTimeout(function () { sayCount(); underBox(); }, 0);
     });
     bq.addEventListener('input', function (e) { if (e.isTrusted && hq.value !== bq.value) hq.value = bq.value; if (e.isTrusted) sayCount(); });
+    bq.addEventListener('le-dir', function () { setTimeout(sayCount, 20); });   /* the site's index arrived (app.js) and the matches changed */
+    /* /tools/: the same index as the header search (app.js may have it already). */
+    var asked = false;
+    function askRank() {
+      if (asked || page !== 'tools' || !small.matches) return;
+      asked = true;
+      var go = function () { if (W.LEFind) W.LEFind.load('../').then(function (ix) { ranked = ix; underBox(); }, function () { asked = false; }); };
+      if (W.LEFind) { go(); return; }
+      var sc = doc.createElement('script');
+      sc.src = '../assets/js/le-find.js'; sc.onload = go; sc.onerror = function () { asked = false; };
+      doc.head.appendChild(sc);
+    }
+    hq.addEventListener('focus', askRank);   /* the site's index arrived (app.js) and the matches changed */
     hq.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && hq.value) { hq.value = ''; bq.value = ''; bq.dispatchEvent(new Event('input', { bubbles: true })); sayCount(); return; }
+      if (e.key === 'Escape' && hq.value) { hq.value = ''; bq.value = ''; bq.dispatchEvent(new Event('input', { bubbles: true })); sayCount(); underBox(); return; }
       if (e.key !== 'Enter' || !hq.value.trim()) return;
       e.preventDefault();
-      var pinEl = $('[data-hs-pin]');
-      if (pinEl) W.scrollTo(0, Math.max(0, pinEl.getBoundingClientRect().top + W.pageYOffset - (parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--header-h')) || 64) - 8));
-      try { bq.focus({ preventScroll: true }); var l = bq.value.length; bq.setSelectionRange(l, l); } catch (err) { bq.focus(); }
+      toResults();
     });
     if (bq.value && !hq.value) hq.value = bq.value;
   })();
@@ -454,13 +528,15 @@
   var pin = $('[data-hs-pin]'), sbar = $('[data-hs-pillbar]');
   var topBar = doc.querySelector('.le-top');
   if (pin && sbar && topBar) (function () {
-    var root = doc.documentElement, lastY = W.pageYOffset, raf = 0;
+    var root = doc.documentElement, lastY = null, raf = 0;
     root.classList.add('hs-bars');
     var headH = function () { return parseFloat(getComputedStyle(root).getPropertyValue('--header-h')) || 64; };
     function menuOpen() { return !!topBar.querySelector('[aria-expanded="true"]') || topBar.contains(doc.activeElement); }
     function tick() {
       raf = 0;
-      var y = W.pageYOffset, dy = y - lastY;
+      var y = W.pageYOffset, dy;
+      if (lastY == null) lastY = y;
+      dy = y - lastY;
       var stuck = pin.getBoundingClientRect().top < headH() + 8 + 0.5;
       sbar.classList.toggle('is-stuck', stuck);
       if (!stuck || menuOpen()) root.classList.remove('hs-nav-off');
@@ -470,7 +546,7 @@
     }
     W.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
     topBar.addEventListener('focusin', function () { root.classList.remove('hs-nav-off'); });
-    tick();
+    requestAnimationFrame(function () { setTimeout(tick, 0); });   /* measured once the page is on screen, not while its scripts run */
   })();
 
   /* ---------- The pet: the footer's own drawing (assets/js/pets/cat.js), rising from behind the drop card ----------

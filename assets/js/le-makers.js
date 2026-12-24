@@ -16,7 +16,7 @@
     /* Data: a headline, a chart drawn to scale, a note and a source line (docs/CHARTS.md). */
     'chartposter',
     /* Print and identity set (printkit is their shared helper, not a maker). */
-    'printkit', 'luxe', 'certificate', 'businesscard', 'idbadge', 'letterhead', 'voucher', 'ticket', 'loyaltycard', 'flyer', 'resume', 'greetingcard',
+    'printkit', 'luxe', 'modern', 'certificate', 'businesscard', 'idbadge', 'letterhead', 'voucher', 'ticket', 'loyaltycard', 'flyer', 'resume', 'greetingcard',
     /* Shop counter: printable UPI payment displays (table tents, posters, standees, stickers). */
     'paycounter',
     /* Weddings: the RSVP payload kit (not a maker) and the wedding suite (docs/MAKERS.md, "Wedding suite"). */
@@ -95,11 +95,13 @@
         return inp;
       }),
       /* group: 'luxury' puts a style in the picker's Luxury section (shown first); any other short word names a fold
-         of its own; no group lands in "More styles". */
+         of its own; no group lands in "More looks". featured: 1 to 6 puts it in Best picks; tags: words for the filters. */
       styles: (def.styles || [{ id: 'default', name: 'Default' }]).map(function (s) {
         /* Other plain fields a maker adds to a style are kept (strings, numbers, booleans). */
         var o = {};
         Object.keys(s || {}).forEach(function (k) { var x = s[k]; if (!BAD[k] && /^[a-zA-Z]\w{0,31}$/.test(k) && (typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean')) o[k] = x; });
+        /* tags: short words the picker filters by (docs/MAKERS.md, "Modern designs"). */
+        if (Array.isArray(s && s.tags)) o.tags = s.tags.map(function (t) { return word(t, 24).toLowerCase(); }).filter(Boolean).slice(0, 8);
         return Object.assign(o, { id: word(s.id, 40), name: String(s.name || s.id), hint: String(s.hint || '').slice(0, 200), group: word(s.group, 24).toLowerCase() });
       }),
       sample: def.sample || { values: {} },
@@ -262,15 +264,15 @@
   var readyP = null, fileP = {};
   /* The shared helpers (print kit, luxury looks, RSVP kit) register nothing: a maker that needs them waits in M.kitWait /
      M.luxeWait / M.rsvpWait. */
-  var HELPERS = ['printkit', 'luxe', 'rsvpkit'];
+  var HELPERS = ['printkit', 'luxe', 'modern', 'rsvpkit'];
   /* The other files each maker reads (required or optional), so one maker downloads on its own and builds exactly as it
      does when all of them are loaded: M.kit (printkit), M.luxe (luxe), M.rsvp (rsvpkit), and the style pack M.lux, which
      lives in flyer.js. Keep this in step with the makers' own code: tests/makers.test.js reads their sources and fails when
      a maker uses a helper that is not listed here. */
-  var PRINT = ['printkit', 'luxe'];
+  var PRINT = ['printkit', 'luxe'], MODERN = PRINT.concat('modern');
   var DEPS = {
-    certificate: PRINT, businesscard: PRINT, idbadge: PRINT, letterhead: PRINT, voucher: PRINT, ticket: PRINT, loyaltycard: PRINT,
-    menu: PRINT, flyer: ['printkit'], resume: ['printkit', 'flyer'], greetingcard: ['printkit', 'flyer'],
+    certificate: MODERN, businesscard: MODERN, idbadge: MODERN, letterhead: MODERN, voucher: MODERN, ticket: MODERN, loyaltycard: MODERN,
+    menu: PRINT, flyer: ['printkit', 'modern'], resume: ['printkit', 'flyer'], greetingcard: ['printkit', 'flyer'],
     calendar: ['flyer'], labels: ['flyer'], wifisign: ['flyer'], qrinvite: ['flyer', 'rsvpkit'], eventkit: ['flyer', 'rsvpkit'],
     weddingsuite: ['rsvpkit', 'luxe']
   };
@@ -306,8 +308,8 @@
     readyP = Promise.all(FILES.map(loadFile)).then(function () { return list(); });
     return readyP;
   }
-  /* The makers on the start screen's row (the first six in FILES, as list() orders them). */
-  var START = FILES.filter(function (f) { return HELPERS.indexOf(f) < 0; }).slice(0, 6);
+  /* The makers on the start screen's row: the ones most people come for. */
+  var START = ['businesscard', 'flyer', 'menu', 'certificate', 'qrinvite', 'quote'];
 
   /* ---------- Values ---------- */
   var DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -323,6 +325,27 @@
     return s.replace(/[ \t]+$/gm, '').replace(/^\s+|\s+$/g, '');
   }
   function maxOf(inp, d) { return inp.max != null ? inp.max : d; }
+  /* The columns of a list or table input as [{ key, label, aliases }]; a list names its columns by label only. */
+  function columnsOf(inp) { return (inp.columns || []).map(function (c) { return typeof c === 'string' ? { key: c, label: c } : c; }); }
+  /* One row written as an object, { "name": "Tea", "price": "2.50" } → { cells } in column order, or { error }. Names match by
+     key, label and the aliases a pasted sheet may use ("cost" for price); a name that fits no column is an error. */
+  function rowCells(inp, row, n) {
+    var cols = columnsOf(inp), heads = Object.keys(row), at = (inp.label || inp.key) + ' row ' + n, names = cols.map(function (c) { return c.key; }).join(', ');
+    var nested = heads.filter(function (h) { return Array.isArray(row[h]) && row[h].some(function (x) { return x && typeof x === 'object'; }); })[0];
+    if (nested) return { error: at + ' holds a list of rows in "' + nested.slice(0, 32) + '". Give one flat list, one row each. Columns: ' + names + '.' };
+    var m = tableMatch(cols, [heads]).map, used = {};
+    cols.forEach(function (c) { if (m[c.key] >= 0) used[m[c.key]] = 1; });
+    var odd = heads.filter(function (h, i) { return !used[i] || !normHead(h); })[0];
+    if (odd != null || !heads.length || !tableMatch(cols, [heads]).header) return { error: at + (odd != null ? ' has "' + odd.slice(0, 32) + '", which is not a column.' : ' is empty.') + ' Columns: ' + names + '.' };
+    var bad = null, cells = cols.map(function (c) {
+      var v = m[c.key] >= 0 ? row[heads[m[c.key]]] : '';
+      if (Array.isArray(v)) v = v.join(', ');
+      if (v != null && typeof v === 'object') bad = c.key;
+      return v == null ? '' : v;
+    });
+    return bad ? { error: at + ': "' + bad + '" must be text.' } : { cells: cells };
+  }
+  function isRow(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   /* Checks one value; returns { value, error }. value is the cleaned value (or undefined when empty). */
   function checkValue(inp, v) {
     var label = inp.label || inp.key;
@@ -380,6 +403,7 @@
         for (var r = 0; r < v.length; r++) {
           var row = v[r];
           if (cols > 1) {
+            if (isRow(row)) { var named = rowCells(inp, row, r + 1); if (named.error) return named; row = named.cells; }
             if (!Array.isArray(row) || row.length > cols) return { error: label + ' row ' + (r + 1) + ' must have ' + cols + ' parts.' };
             var cells = [];
             for (var c = 0; c < cols; c++) {
@@ -402,8 +426,14 @@
       case 'table': {
         /* Rows as arrays of cells, or the packed form stored in doc.maker (strings of tab/newline separated rows). */
         if (!Array.isArray(v)) return { error: label + ' must be a table.' };
-        var tcols = inp.columns || [];
-        var trows = tableUnpack(v, 0);
+        var tcols = inp.columns || [], flat = [];
+        for (var tr = 0; tr < v.length; tr++) {
+          var tw = v[tr];
+          if (isRow(tw)) { var nr = rowCells(inp, tw, tr + 1); if (nr.error) return nr; tw = nr.cells; }
+          else if (Array.isArray(tw) && tw.some(function (x) { return x && typeof x === 'object'; })) return { error: label + ' row ' + (tr + 1) + ' must hold text, one cell a column: ' + tcols.map(function (c) { return c.key; }).join(', ') + '.' };
+          flat.push(tw);
+        }
+        var trows = tableUnpack(flat, 0);
         var tmax = maxOf(inp, 300);
         if (trows.length > tmax) return { error: label + ' takes at most ' + tmax + ' rows.' };
         for (var ti = 0; ti < trows.length; ti++) {
@@ -810,12 +840,15 @@
   }
   function mw(ctx, text, spacing) {
     if (!text) return 0;
+    if (LE.Scene) return LE.Scene.textWidth(ctx, text, spacing);   /* measured as the page draws it */
     if (!spacing) return ctx.measureText(text).width;
     var w = 0;
     for (var i = 0; i < text.length; i++) w += ctx.measureText(text.charAt(i)).width + spacing;
     return Math.max(0, w - spacing);
   }
   function wrap(ctx, text, maxW, spacing) {
+    var info = { broke: false };
+    if (LE.Scene) { info.lines = LE.Scene.wrapText(ctx, text, maxW, spacing, info); return info; }
     var paras = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
     var lines = [];
     var broke = false;
@@ -876,6 +909,7 @@
     return true;
   }
   function fontMeta(name) {
+    if (LE.fonts && LE.fonts.one) return LE.fonts.one(name);   /* a menu asks hundreds of times: not the whole list each time */
     var l = (LE.fonts && LE.fonts.list) ? LE.fonts.list() : [];
     for (var i = 0; i < l.length; i++) if (l[i].family === name) return l[i];
     return null;
@@ -1791,14 +1825,50 @@
   }
 
   /* Renders a page off-screen with LE.Scene. images: { assetId: canvas|img }. Returns a canvas. */
+  /* The finished piece of a page that carries bleed: where the cut falls, in page pixels, read from its crop marks
+     (printkit trimMarks: the first tick stands on the left trim line). null for a page without them. */
+  function trimBox(doc) {
+    var m = (doc.layers || []).filter(function (l) { return l.type === 'svg' && /^crop-marks(-\d+)?$/.test(l.groupId || ''); })[0];
+    var at = m && /d="M([\d.]+) /.exec(m.svg || ''), b = at ? m.x + +at[1] : 0;
+    return b > 0 && b < Math.min(doc.width, doc.height) / 4 ? { x: b, y: b, w: doc.width - 2 * b, h: doc.height - 2 * b } : null;
+  }
+  /* opts.finished: a picture for choosing and previewing, not for print. The page is cut to its trim, without crop marks
+     or bleed, and a page meant for paper gets a hairline edge, so a white card shows on a light ground. The page itself is
+     not changed. The canvas says what was kept in _trim. */
+  function finishedPage(doc, opts) {
+    var t = trimBox(doc), page = doc, o = Object.assign({}, opts, { finished: false });
+    if (t) {
+      page = Object.assign({}, doc, { layers: doc.layers.filter(function (l) { return !/^crop-marks(-\d+)?$/.test(l.groupId || '') && !/^crop-marks(-\d+)?$/.test(l.id); }) });
+      o.scale = opts.scale || Math.min(1, (opts.maxEdge || 640) / Math.max(t.w, t.h));
+    }
+    return renderPage(page, o).then(function (cv) {
+      var out = cv, k = cv.width / doc.width;
+      if (t) {
+        out = document.createElement('canvas');
+        out.width = Math.max(1, Math.round(t.w * k)); out.height = Math.max(1, Math.round(t.h * k));
+        out.getContext('2d').drawImage(cv, t.x * k, t.y * k, t.w * k, t.h * k, 0, 0, out.width, out.height);
+        out._trim = t;
+        cv.width = cv.height = 0;
+      }
+      if (doc.print) {
+        var g = out.getContext('2d'), n = Math.max(1, Math.round(Math.max(out.width, out.height) / 700));
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        g.strokeStyle = 'rgba(120,120,128,0.42)'; g.lineWidth = n;
+        g.strokeRect(n / 2, n / 2, out.width - n, out.height - n);
+      }
+      return out;
+    });
+  }
   function renderPage(doc, opts) {
     opts = opts || {};
+    if (opts.finished && global.document) return finishedPage(doc, opts);
     if (!LE.Scene || !global.document) return Promise.reject(new Error('Rendering needs LE.Scene in a browser.'));
     var host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:-10000px;top:0;width:64px;height:64px;pointer-events:none;';
     host.setAttribute('aria-hidden', 'true');
     document.body.appendChild(host);
-    var sc = new LE.Scene({ el: host, width: doc.width, height: doc.height });
+    var sc = new LE.Scene({ el: host, width: doc.width, height: doc.height, still: true });   /* a picture only: graphics are not drawn for a screen as well */
     Object.keys(opts.images || {}).forEach(function (k) { if (opts.images[k]) sc.addAsset(k, opts.images[k]); });
     sc.load(doc);
     var scale = opts.scale || Math.min(1, (opts.maxEdge || 640) / Math.max(doc.width, doc.height));

@@ -435,7 +435,7 @@
       return false;
     }
     var G = {
-      layers: L, info: info, bg: T.card,
+      layers: L, info: info, bg: T.card, src: {},
       width: function (str, o) { o = o || {}; var st = style(o), s = String(str == null ? '' : str); return width(o.upper ? s.toUpperCase() : s, st.font, st.weight, o.size || 16, o.track ? o.track * (o.size || 16) : 0); },
       rect: function (x, y, w, h, fill, o) {
         o = o || {};
@@ -531,6 +531,7 @@
         if (o.upper) l.uppercase = true;
         if (rot) l.rotation = rot;
         l = push(l);
+        if (o.src) G.src[l.id] = o.src;   /* which piece of the chart's data these words are (adopt) */
         info.texts.push({ i: L.length - 1, on: on, box: box });
         box.w = ink; box.h = h; box.top = ly; box.bottom = ly + h; box.count = lines.length; box.layer = l;
         return box;
@@ -551,11 +552,11 @@
       x += pad; y += pad * 0.9; w -= pad * 2; h -= pad * 1.8;
     }
     var bottom = y + h, t;
-    if (o.title) { t = G.text(o.title, x, y, { role: 'title', size: S * 1.25, max: w, lines: 2, lh: 1.15, name: 'Chart title' }); y = t.bottom + S * 0.15; }
-    if (o.subtitle) { t = G.text(o.subtitle, x, y, { size: S * 0.82, color: T.muted, max: w, lines: 2, name: 'Chart subtitle' }); y = t.bottom + S * 0.15; }
+    if (o.title) { t = G.text(o.title, x, y, { src: ['opt', 'title'], role: 'title', size: S * 1.25, max: w, lines: 2, lh: 1.15, name: 'Chart title' }); y = t.bottom + S * 0.15; }
+    if (o.subtitle) { t = G.text(o.subtitle, x, y, { src: ['opt', 'subtitle'], size: S * 0.82, color: T.muted, max: w, lines: 2, name: 'Chart subtitle' }); y = t.bottom + S * 0.15; }
     if (o.title || o.subtitle) y += S * 0.45;
-    if (o.source) { t = G.text(o.source, x, bottom, { size: Math.max(8, S * 0.6), color: T.muted, max: w, lines: 2, base: 'bottom', name: 'Source' }); bottom = t.top - S * 0.2; }
-    if (o.note) { t = G.text(o.note, x, bottom, { size: Math.max(9, S * 0.7), color: T.muted, max: w, lines: 3, base: 'bottom', name: 'Note' }); bottom = t.top - S * 0.2; }
+    if (o.source) { t = G.text(o.source, x, bottom, { src: ['opt', 'source'], size: Math.max(8, S * 0.6), color: T.muted, max: w, lines: 2, base: 'bottom', name: 'Source' }); bottom = t.top - S * 0.2; }
+    if (o.note) { t = G.text(o.note, x, bottom, { src: ['opt', 'note'], size: Math.max(9, S * 0.7), color: T.muted, max: w, lines: 3, base: 'bottom', name: 'Note' }); bottom = t.top - S * 0.2; }
     if (o.source || o.note) bottom -= S * 0.3;
     return { x: x, y: y, w: Math.max(10, w), h: Math.max(10, bottom - y) };
   }
@@ -1462,6 +1463,16 @@
       if (cg != null) G.text((cg > 0 ? '+' : '') + format(cg, pf), r.x + r.w, cy, { size: ls * 0.9, align: 'right', base: 'middle', color: ensure(cg >= 0 ? T.up : T.down, T.card, 4.5), name: 'Change' });
     });
   };
+  /* The letter size a caller asks a table to keep (typed): null for the usual, as large as the box allows. */
+  function ctxTable(env) { return env.table || null; }
+  function plainText(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  /* How many lines G.text makes of these words in this width. */
+  function linesIn(str, max, W) {
+    if (!str || W(str) <= max + 0.05) return 1;
+    var n = 1, cur = '';
+    str.split(' ').forEach(function (word) { var t = cur ? cur + ' ' + word : word; if (!cur || W(t) <= max) cur = t; else { n++; cur = word; } });
+    return n;
+  }
   R.table = function (env) {
     var G = env.G, T = env.T, S = env.S, o = env.o, r = env.plot, data = env.chart.data, P = env.P;
     var colsAll = data.columns.map(function (c, i) { return i; }), cols = colsAll.slice(0, 8), rows = P.rows;
@@ -1469,20 +1480,48 @@
     if (colsAll.length > 8) env.notes.push('Only the first 8 of ' + colsAll.length + ' columns are drawn.');
     var rowH = clamp(r.h / (rows.length + 1), S * 1.3, S * 2.1), fit = Math.max(1, Math.min(Math.floor(r.h / rowH) - 1, Math.floor(230 / cols.length)));
     if (rows.length > fit) { env.notes.push('Showing the first ' + fit + ' of ' + rows.length + ' rows.'); rows = rows.slice(0, fit); }
-    rowH = Math.min(S * 2.1, r.h / (rows.length + 1));
-    var size = Math.min(S * 0.78, rowH * 0.5), pad = size * 0.7, hl = highlightOf(o);
-    var want = cols.map(function (c) { var w = G.width(data.columns[c], { role: 'label', size: size }); rows.forEach(function (row) { w = Math.max(w, G.width(cell(row[c]), { size: size })); }); return Math.min(w, r.w * 0.5) + pad * 2; });
-    var tot = sum(want), widths = want.map(function (w) { return tot > r.w ? Math.max(pad * 3, w * r.w / tot) : w + (r.w - tot) / cols.length; }), x = r.x;
+    /* Words wrap in their column and their row grows. The letters are as large as the box allows (never larger than one line
+       a row would have them); a column is never narrower than its longest word while there is room. */
+    var LH = 1.2, set = ctxTable(env), lay = function (size) {
+      var pad = size * 0.7, min = [], want = cols.map(function (c) {
+        var w = 0, m = 0, one = function (str, opt) { w = Math.max(w, G.width(str, opt)); str.split(' ').forEach(function (word) { m = Math.max(m, G.width(word, opt)); }); };
+        one(plainText(data.columns[c]), { role: 'label', size: size });
+        rows.forEach(function (row) { one(plainText(cell(row[c])), { size: size }); });
+        min.push(m + pad * 2);
+        return Math.max(m, Math.min(w, r.w * 0.5)) + pad * 2;
+      });
+      var tot = sum(want), least = sum(min);
+      var widths = tot <= r.w ? want.map(function (w) { return w + (r.w - tot) / cols.length; }) : least <= r.w ? want.map(function (w, j) { return min[j] + (w - min[j]) * (r.w - least) / (tot - least); }) : min.map(function (w) { return w * r.w / least; });
+      var count = function (str, w, opt) { return linesIn(plainText(str), w - pad * 2, function (t) { return G.width(t, opt); }); };
+      var heights = [data.columns].concat(rows).map(function (row, i) {
+        return size * 2 + size * LH * (Math.max.apply(null, cols.map(function (c, j) { return count(cell(row[c]), widths[j], i ? { size: size } : { role: 'label', size: size }); })) - 1);
+      });
+      return { size: size, pad: pad, widths: widths, heights: heights, need: sum(heights), split: least > r.w + 0.5 };
+    };
+    var most = Math.min(S * 0.78, r.h / (rows.length + 1) * 0.5), L = lay(set ? set.size : most);
+    if (!set && (L.need > r.h + 0.5 || L.split)) {
+      var lo = Math.min(most, Math.max(5, most * 0.3)), hi = most, small = lay(lo);
+      if (small.need > r.h + 0.5 || small.split) L = small;
+      else { for (var t = 0; t < 12; t++) { var mid = (lo + hi) / 2, M = lay(mid); if (M.need <= r.h + 0.5 && !M.split) { lo = mid; small = M; } else hi = mid; } L = small; }
+      if (L.need > r.h + 0.5) {   /* too much for the box even in the smallest letters */
+        var all = rows.length;
+        while (rows.length > 1 && L.need > r.h + 0.5) { rows = rows.slice(0, -1); L = lay(lo); }
+        env.notes.push('Showing the first ' + rows.length + ' of ' + all + ' rows.');
+      }
+    }
+    env.G.info.table = { size: L.size, most: most, need: L.need, room: r.h };
+    var size = L.size, pad = L.pad, hl = highlightOf(o), widths = L.widths, x = r.x, y0 = r.y, slack = Math.max(0, r.h - L.need) / (rows.length + 1);
+    var hs = L.heights.map(function (h) { return h + slack; }), ys = hs.map(function (h) { var q = y0; y0 += h; return q; });   /* the rows fill the box, so what is selected is the table and no empty card */
     var xs = widths.map(function (w) { var q = x; x += w; return q; }), right = cols.map(function (c) { return P.A[c] && P.A[c].numeric; });
-    cols.forEach(function (c, j) { G.text(data.columns[c], right[j] ? xs[j] + widths[j] - pad : xs[j] + pad, r.y + rowH / 2, { role: 'label', size: size, align: right[j] ? 'right' : 'left', base: 'middle', max: widths[j] - pad * 2, name: 'Header' }); });
-    G.line(r.x, r.y + rowH, r.x + r.w, r.y + rowH, T.ink, Math.max(1.5, env.k * 2.5), { name: 'Header rule' });
+    cols.forEach(function (c, j) { G.text(data.columns[c], right[j] ? xs[j] + widths[j] - pad : xs[j] + pad, r.y + hs[0] / 2, { src: ['head', c], role: 'label', size: size, align: right[j] ? 'right' : 'left', base: 'middle', max: widths[j] - pad * 2, lines: 40, lh: LH, name: 'Header' }); });
+    G.line(r.x, r.y + hs[0], r.x + r.w, r.y + hs[0], T.ink, Math.max(1.5, env.k * 2.5), { name: 'Header rule' });
     rows.forEach(function (row, i) {
-      var y = r.y + rowH * (i + 1), hot = hl.any && hl.has(cell(row[P.map.category >= 0 ? P.map.category : cols[0]])), bg = hot ? mix(T.accent, T.card, 0.86) : i % 2 && o.zebra !== false ? mix(T.card, T.ink, 0.035) : null;
+      var y = ys[i + 1], rowH = hs[i + 1], hot = hl.any && hl.has(cell(row[P.map.category >= 0 ? P.map.category : cols[0]])), bg = hot ? mix(T.accent, T.card, 0.86) : i % 2 && o.zebra !== false ? mix(T.card, T.ink, 0.035) : null;
       if (bg) G.rect(r.x, y, r.w, rowH, bg, { flat: true, name: hot ? 'Highlighted row' : 'Row band' });
       if (i && !bg && o.zebra === false) G.line(r.x, y, r.x + r.w, y, T.grid, Math.max(1, env.k), { name: 'Rule' });
-      cols.forEach(function (c, j) { var s = cell(row[c]); if (s) G.text(s, right[j] ? xs[j] + widths[j] - pad : xs[j] + pad, y + rowH / 2, { size: size, role: hot ? 'value' : 'body', align: right[j] ? 'right' : 'left', base: 'middle', max: widths[j] - pad * 2, on: bg || T.card, free: true, name: data.columns[c] }); });
+      cols.forEach(function (c, j) { var s = cell(row[c]); if (s) G.text(s, right[j] ? xs[j] + widths[j] - pad : xs[j] + pad, y + rowH / 2, { src: ['cell', data.rows.indexOf(row), c], size: size, role: hot ? 'value' : 'body', align: right[j] ? 'right' : 'left', base: 'middle', max: widths[j] - pad * 2, lines: 40, lh: LH, on: bg || T.card, free: true, name: data.columns[c] }); });
     });
-    G.line(r.x, r.y + rowH * (rows.length + 1), r.x + r.w, r.y + rowH * (rows.length + 1), T.grid, Math.max(1, env.k * 1.5), { name: 'Rule' });
+    G.line(r.x, y0, r.x + r.w, y0, T.grid, Math.max(1, env.k * 1.5), { name: 'Rule' });
   };
 
   /* ---------- the catalogue: types, their options, sample data ---------- */
@@ -1536,9 +1575,19 @@
     pictogram: { data: { columns: ['Answer', 'People'], rows: [['Walk', 14], ['Cycle', 9], ['Bus', 21], ['Car', 6]] } },
     stat: { data: { columns: ['Measure', 'Value', 'Change'], rows: [['Visitors', 48200, '12%'], ['Orders', 1930, '4%'], ['Refunds', 41, '-9%'], ['Rating', 4.7, '2%']] }, options: { changeLabel: 'vs last month' } },
     sparkline: { data: { columns: ['Product', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], rows: [['Coffee', 120, 132, 128, 140, 162, 190, 171], ['Tea', 60, 58, 63, 61, 66, 80, 77], ['Juice', 44, 40, 38, 35, 41, 52, 39], ['Cake', 30, 33, 37, 36, 48, 71, 64]] } },
-    table: { data: { columns: ['Plan', 'Price', 'Storage', 'Seats'], rows: [['Free', '$0', '5 GB', 1], ['Solo', '$8', '100 GB', 1], ['Team', '$20', '1 TB', 10], ['Company', '$45', '5 TB', 50]] }, options: { highlight: 'Team' } }
+    table: { data: { columns: ['Service', 'Time', 'Price'], rows: [['Haircut', '30 min', 25], ['Hair wash', '15 min', 10], ['Colour', '90 min', 60], ['Beard trim', '20 min', 15]] }, options: { highlight: 'Haircut' } }
   };
-  function sample(type, theme) { var s = SAMPLES[type] || SAMPLES.bar; return sanitize({ v: 1, type: SAMPLES[type] ? type : 'bar', data: clone(s.data), map: clone(s.map || {}), theme: theme || 'clean', options: clone(s.options || {}) }); }
+  /* Prices in the person's own money ('INR'), at about what they are there. */
+  var ABOUT = { INR: 20, PKR: 40, BDT: 20, LKR: 60, NPR: 30, JPY: 100, KRW: 1000, IDR: 4000, VND: 10000, PHP: 20, THB: 20, RUB: 40, TRY: 20, MXN: 10, ZAR: 10, NGN: 400, KES: 40, EGP: 10, BRL: 3, SEK: 10, NOK: 10, DKK: 10, CZK: 20, HUF: 200, PLN: 4, CNY: 4, HKD: 8, TWD: 20, AED: 4, SAR: 4, CLP: 500, COP: 2000, ARS: 500 };
+  function money(v, cur) {
+    cur = /^[A-Z]{3}$/.test(cur || '') ? cur : 'USD';
+    try { return new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(v * (ABOUT[cur] || 1)).replace(/\u00a0/g, ' '); } catch (e) { return '$' + v; }
+  }
+  function sample(type, theme, cur) {
+    var s = SAMPLES[type] || SAMPLES.bar;
+    if (type === 'table') { s = clone(s); s.data.rows.forEach(function (r) { r[2] = money(r[2], cur); }); }
+    return sanitize({ v: 1, type: SAMPLES[type] ? type : 'bar', data: clone(s.data), map: clone(s.map || {}), theme: theme || 'clean', options: clone(s.options || {}) });
+  }
   function types() { return TYPES.map(function (t) { return { id: t.id, name: t.name, group: t.group, needs: t.needs, options: t.options }; }); }
 
   /* ---------- build ---------- */
@@ -1555,14 +1604,39 @@
       if (contrast(T.neutral, bg) < 1.25) T.neutral = mix(bg, T.ink, 0.28);
     }
     var S = clamp(Math.min(box.w / 30, box.h / 15), 8, 40) * clamp(Number(o.textScale) || 1, 0.6, 1.8), k = S / 36;
-    var G = Builder(T, ctx, typeof ctx.id === 'string' ? ctx.id : ''), P = prepare(chart), notes = P.notes.slice();
-    var env = { P: P, G: G, T: T, S: S, k: k, o: o, chart: chart, notes: notes, box: box };
-    env.plot = frame(G, box, o, T, S, k);
+    var G, P, notes, env, begin = function () {
+      G = Builder(T, ctx, typeof ctx.id === 'string' ? ctx.id : ''); P = prepare(chart); notes = P.notes.slice();
+      env = { P: P, G: G, T: T, S: S, k: k, o: o, chart: chart, notes: notes, box: box, table: ctx.table || null };
+      env.plot = frame(G, box, o, T, S, k);
+    };
+    if (type === 'table' && ctx.table) { S = ctx.table.S; k = S / 36; }
+    begin();
+    if (type === 'table' && !ctx.table) {
+      /* A table whose rows wrap is taller for the same letters: its title keeps in step with them, not with the box. */
+      try { R.table(env); } catch (e) { G.info.table = null; }
+      var tb = G.info.table;
+      if (tb && tb.size < tb.most * 0.97) { S = Math.max(5, S * tb.size / tb.most); k = S / 36; }
+      begin();
+    }
     if (chart.type !== type) notes.push('"' + chart.type + '" is not a chart type here; it is drawn as bars.');
     try { R[type](env); } catch (e) { emptyNote(env, 'This chart could not be drawn from these numbers.'); }
     if (G.layers.length > CAP.layers) { notes.push('This chart has more parts than a page keeps; ' + (G.layers.length - CAP.layers) + ' were left out. Use fewer rows.'); G.layers.length = CAP.layers; }
-    return { layers: G.layers, notes: notes, info: G.info, theme: T };
+    if (isObj(o.words)) eachWord(G.layers, function (l, key) {
+      if (typeof o.words[key] !== 'string') return;
+      var w0 = l.w;
+      l.text = o.words[key];
+      var wide = function () { return Math.max(20, Math.ceil(G.width(l.text, { font: l.font, weight: l.weight, size: l.size }) * 1.03 + l.size * 0.5)); };
+      l.w = wide();
+      /* longer than the room up to the chart's edge: the words get smaller, they never hang out of it */
+      var toL = l.x - box.x, toR = box.x + box.w - l.x, room = l.align === 'right' ? toL + w0 : l.align === 'center' ? 2 * Math.min(toL + w0 / 2, toR - w0 / 2) : toR;
+      if (l.w > room && room > 20) { l.size = Math.max(6, Math.floor(l.size * room / l.w * 100) / 100); l.w = Math.min(room, wide()); }
+      l.x = r2(l.align === 'right' ? l.x + w0 - l.w : l.align === 'center' ? l.x + (w0 - l.w) / 2 : l.x);
+    });
+    if (G.info.table) G.info.table.S = S;
+    return { layers: G.layers, notes: notes, info: G.info, theme: T, src: G.src };
   }
+  /* Every text of a drawn chart with a name that lasts: what it is and which one of its kind ("Value-2"). */
+  function eachWord(layers, fn) { var n = {}; layers.forEach(function (l) { if (l.type !== 'text') return; var k = String(l.name).replace(/[^a-zA-Z]+/g, '-').replace(/^-+/, '').slice(0, 24) || 'Label'; n[k] = (n[k] || 0) + 1; fn(l, k + '-' + n[k]); }); }
   function build(chart, box, ctx) { return render(chart, box, ctx).layers; }
   /* The font faces a chart's theme uses, and a loader for them (so text is measured with the real fonts). */
   function fontsOf(chart, ctx) { var T = themeOf(chart && chart.theme, ctx), out = [[T.body, 400], [T.body, T.vw], [T.head, T.hw]]; return out.filter(function (f, i) { return out.findIndex(function (g) { return g[0] === f[0] && g[1] === f[1]; }) === i; }); }
@@ -1759,7 +1833,105 @@
     var res = render(g.chart, { x: g.x, y: g.y, w: g.w, h: g.h }, Object.assign({ background: pageBg(page) }, ctx || {}, { id: gid }));
     var out = [];
     layers.forEach(function (l) { if (l.groupId === gid) return; if (l.id === gid) res.layers.forEach(function (c) { if (g.visible === false) c.visible = false; out.push(c); }); out.push(l); });
-    return { layers: out, notes: res.notes, info: res.info };
+    return { layers: out, notes: res.notes, info: res.info, src: res.src };
+  }
+  /* A table after its words changed: the letters stay the size they were, words wrap in their column and rows that need it
+     get taller, and the table with them, down to the edge of the page. `was` is the table as it stood (its group's box is
+     used). Any other chart, or a table with room to spare, is simply regenerated. */
+  function reflow(page, gid, was, ctx) {
+    var g = (page.layers || []).filter(function (l) { return l.id === gid && l.type === 'group' && l.chart; })[0], c0, t0, t1;
+    if (g && g.chart.type === 'table' && was && was.type === 'table') {
+      c0 = Object.assign({ background: pageBg(page) }, ctx || {}, { id: gid });
+      t0 = render(was, g, c0).info.table;
+      if (t0) {
+        t1 = render(g.chart, g, Object.assign({}, c0, { table: { size: t0.size, S: t0.S } })).info.table;
+        if (t1 && t1.need > t1.room + 0.5) {
+          var h = r2(g.h + t1.need - t1.room + 0.5), H = Number(page.height) || 0, most = g.y + g.h <= H ? Math.max(g.h, H - g.y) : h;
+          g.h = Math.min(h, most);
+        }
+      }
+    }
+    return regenerate(page, gid, ctx);
+  }
+  /* Words were just typed into one text of a chart group on the page. A table takes them into its data and is laid out again;
+     what was changed by hand on its other parts (a colour, a weight, a part moved) goes with them. Returns { layers, id: the
+     edited text's id now, n } or null when there is nothing to do. The page passed in is not changed. */
+  var LAID = { id: 1, text: 1, x: 1, y: 1, w: 1, h: 1, size: 1, lineHeight: 1, groupId: 1, name: 1, type: 1 };
+  function typed(page, gid, edited, ctx) {
+    var doc = clone(page), g = doc.layers.filter(function (l) { return l.id === gid && l.type === 'group' && l.chart; })[0];
+    if (!g || g.chart.type !== 'table') return null;
+    var a = adopt(doc, gid, ctx), old = sanitize(g.chart);
+    if (!a.n) return null;
+    var was = regenerate(clone(doc), gid, ctx), mine = {}, drawn = {}, order = [];
+    doc.layers.forEach(function (l) { if (l.groupId === gid) mine[l.id] = l; });
+    was.layers.forEach(function (l) { if (l.groupId === gid) { drawn[l.id] = l; order.push(l); } });
+    g.chart = a.chart;
+    var now = reflow(doc, gid, old, ctx), kids = now.layers.filter(function (l) { return l.groupId === gid; });
+    var keyOf = function (l, src) { return src[l.id] ? 's' + JSON.stringify(src[l.id]) : ''; }, bySrc = {}, plain = {}, n = {};
+    kids.forEach(function (l) { var k = keyOf(l, now.src); if (k) bySrc[k] = l; else { n[l.type + l.name] = (n[l.type + l.name] || 0) + 1; plain[l.type + l.name + n[l.type + l.name]] = l; } });
+    n = {};
+    var id = '';
+    order.forEach(function (w) {
+      var k = keyOf(w, was.src), m = mine[w.id], to;
+      if (k) to = bySrc[k]; else { n[w.type + w.name] = (n[w.type + w.name] || 0) + 1; to = plain[w.type + w.name + n[w.type + w.name]]; }
+      if (!m || !to || m.type !== w.type) return;
+      if (m.id === edited) id = to.id;
+      Object.keys(Object.assign({}, m, w)).forEach(function (p) {
+        if (LAID[p] || JSON.stringify(m[p]) === JSON.stringify(w[p])) return;
+        if (m[p] === undefined) delete to[p]; else to[p] = clone(m[p]);
+      });
+      if (m.text === w.text && m.w === w.w && m.h === w.h) { to.x = r2(to.x + m.x - w.x); to.y = r2(to.y + m.y - w.y); }
+    });
+    return { layers: now.layers, id: id, n: a.n };
+  }
+  /* ---------- Words typed on the page ----------
+     A chart is redrawn from its data, so a word typed into one of its texts would go at the next redraw. This reads them
+     back first: the chart is drawn from its data as it stands and compared with what is on the page. A changed table cell,
+     heading, title or label that is one value of the data becomes that value; any other changed text (a worked-out number)
+     is kept as typed in options.words until it is let go of. Nothing is stored when somebody types, so one Undo takes back
+     the page and with it what the table says. Texts are paired by their id, and by place in a copied or an older chart.
+     Returns { chart, n }: a new chart, and how many words were taken in. */
+  function adopt(page, gid, ctx) {
+    var layers = page.layers || [], g = layers.filter(function (l) { return l.id === gid && l.type === 'group' && l.chart; })[0], chart = g && sanitize(g.chart);
+    var mine = layers.filter(function (l) { return l.groupId === gid && l.type === 'text'; });
+    if (!chart || !mine.length) return { chart: chart, n: 0 };
+    var res = render(chart, { x: g.x, y: g.y, w: g.w, h: g.h }, Object.assign({ background: pageBg(page) }, ctx || {}, { id: gid }));
+    var n = 0, d = chart.data, o = chart.options, drawn = [], byId = {}, taken = {}, pairs = [], rest = [];
+    eachWord(res.layers, function (l, key) { var r = { l: l, key: key, src: res.src[l.id] }; drawn.push(r); byId[l.id] = r; });
+    var flat = function (s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); };
+    mine.forEach(function (l) { var r = byId[l.id]; if (r && r.l.name === l.name && !taken[r.l.id]) { taken[r.l.id] = 1; pairs.push([l, r]); } else rest.push(l); });
+    rest.forEach(function (l) {
+      var best = null, bd = Infinity;
+      drawn.forEach(function (r) {
+        var q = r.l;
+        if (taken[q.id] || q.name !== l.name) return;
+        var dy = Math.abs(q.y + q.h / 2 - l.y - l.h / 2), dd = dy * 3 + Math.min(Math.abs(q.x + q.w / 2 - l.x - l.w / 2), Math.abs(q.x - l.x), Math.abs(q.x + q.w - l.x - l.w));
+        if (dy < q.h && dd < bd) { bd = dd; best = r; }
+      });
+      if (best) { taken[best.l.id] = 1; pairs.push([l, best]); }
+    });
+    var follow = function (was, now) { if (o.highlight === was) o.highlight = now; else if (Array.isArray(o.highlight)) o.highlight = o.highlight.map(function (v) { return v === was ? now : v; }); };
+    pairs.forEach(function (p) {
+      var now = flat(p[0].text), was = flat(p[1].l.text), key = p[1].key, src = p[1].src, words = isObj(o.words) ? o.words : null;
+      if (now === was) return;
+      n++;
+      if (words && typeof words[key] === 'string') { words[key] = now; return; }
+      if (!src) {   /* a label: one value of the data, or something worked out */
+        var at = [];
+        d.columns.forEach(function (c, i) { if (flat(c) === was) at.push(['head', i]); });
+        d.rows.forEach(function (r, i) { r.forEach(function (v, j) { if (flat(v) === was) at.push(['cell', i, j]); }); });
+        if (at.length === 1 && (at[0][0] === 'head' || !numberOf(d.rows[at[0][1]][at[0][2]]) || numberOf(now))) src = at[0];
+      }
+      if (src && src[0] === 'opt') o[src[1]] = now;
+      else if (src && src[0] === 'head') {
+        var old = d.columns[src[1]];
+        d.columns[src[1]] = now;
+        Object.keys(chart.map).forEach(function (k) { var v = chart.map[k]; if (v === old) chart.map[k] = now; else if (Array.isArray(v)) chart.map[k] = v.map(function (q) { return q === old ? now : q; }); });
+        follow(old, now);
+      } else if (src && d.rows[src[1]]) { var pv = cell(d.rows[src[1]][src[2]]); d.rows[src[1]][src[2]] = now; follow(pv, now); }
+      else { o.words = words || {}; o.words[key] = now; }
+    });
+    return { chart: n ? sanitize(chart) : chart, n: n };
   }
   /* Draws every chart group that has no children yet (a design file that only says { "type": "group", "chart": {…} }). */
   function expand(page, ctx) {
@@ -1790,7 +1962,10 @@
         if (!data) return fail('"chart.add" needs data: "data": { "columns", "rows" }, "rows" (arrays or objects) or "csv".', '/data');
         var sg = op.type ? null : suggest(data)[0];
         chart = sanitize({ v: 1, type: op.type || sg.type, data: data, map: isObj(op.map) ? op.map : (sg ? sg.map : {}), theme: op.theme || 'clean', options: Object.assign({}, sg ? sg.options : {}, isObj(op.options) ? op.options : {}) });
-        var b = isObj(op.box) ? op.box : {}, bw = clamp(Number(b.w) || W * 0.84, 60, 20000), bh = clamp(Number(b.h) || Math.min(H * 0.62, bw * 0.68), 60, 20000);
+        var b = isObj(op.box) ? op.box : {}, bw = clamp(Number(b.w) || W * 0.84, 60, 20000), most = Math.min(H * 0.62, bw * 0.68);
+        /* a table with no height asked for is as tall as its rows need, not as a chart */
+        if (chart.type === 'table') most = Math.min(most, bw * (0.07 * (chart.data.rows.length + 1) + (chart.options.title ? 0.16 : 0.06)));
+        var bh = clamp(Number(b.h) || most, 60, 20000);
         var id = typeof op.id === 'string' && /^[\w:.-]{1,40}$/.test(op.id) ? op.id : uniqueId(layers, 'chart');
         if (layers.some(function (l) { return l.id === id; })) return fail('The id "' + id + '" is already used on this page.', '/id');
         g = groupLayer(id, text(op.name || (chart.options.title || 'Chart'), 120), { x: b.x == null ? r2((W - bw) / 2) : Number(b.x) || 0, y: b.y == null ? r2((H - bh) / 2) : Number(b.y) || 0, w: r2(bw), h: r2(bh) }, chart);
@@ -1799,7 +1974,7 @@
         var ref = String(op.layer == null ? '' : op.layer), hits = layers.filter(function (l) { return l.type === 'group' && l.chart && (l.id === ref || l.name === ref); });
         if (!ref && layers.filter(function (l) { return l.type === 'group' && l.chart; }).length === 1) hits = layers.filter(function (l) { return l.type === 'group' && l.chart; });
         if (hits.length !== 1) return fail(hits.length ? 'More than one chart is called "' + ref + '"; use its id.' : 'No chart layer "' + ref + '" on this page. "layer" is the id or name of a chart group.', '/layer', 'not-found');
-        g = hits[0]; chart = sanitize(g.chart) || sample('bar');
+        g = hits[0]; chart = adopt(doc, g.id, ctx).chart || sample('bar');
         if (op.op === 'chart.data') { if (!data) return fail('"chart.data" needs "data", "rows" or "csv".', '/data'); chart.data = data; if (isObj(op.map)) chart.map = op.map; else chart.map = remap(g.chart, data); }
         else {
           if (data) chart.data = data;
@@ -1853,7 +2028,7 @@
     build: build, render: render, types: types, themes: themes, theme: themeOf, suggest: suggest, summary: summary, sample: sample,
     sanitize: sanitize, analyse: analyse, prepare: prepare, fromTable: fromTable, fit: fit, autoMap: autoMap,
     format: format, ticks: ticks, scale: scale, number: function (v) { var d = numberOf(v); return d ? d.v : null; }, numberOf: numberOf, date: dateOf, color: color,
-    fonts: fontsOf, ready: ready, regenerate: regenerate, expand: expand, ops: ops, catalog: catalog, groupLayer: groupLayer, uniqueId: uniqueId
+    fonts: fontsOf, ready: ready, regenerate: regenerate, reflow: reflow, typed: typed, adopt: adopt, expand: expand, ops: ops, catalog: catalog, groupLayer: groupLayer, uniqueId: uniqueId
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LE.charts;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

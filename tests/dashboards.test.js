@@ -205,22 +205,23 @@ cases['PDF Studio start: LE.start.pdfHome draws one drop zone, six job tiles and
   h.assert.noErrors(page);
 };
 
-/* The landing (R7b, 20 Nov 2026): hero with the live editor demo, templates, making, studios, privacy, tools, questions, closing call. */
+/* The landing (R7b, 20 Nov 2026; reordered Dec 2026): hero with the live editor demo, making, templates, studios, the no-catch band, privacy, tools, questions, closing call. */
 cases['home page: eight sections, each tool group a full bento until See all, SEO text kept, hero is the one filled button'] = async ({ browser, base, h }) => {
   const page = await h.open(browser, base, '/', 'desktop');
   await page.waitForTimeout(400);
   const r = await page.evaluate(() => {
-    const secs = [...document.querySelectorAll('.home > section.hp-hero, .home > section.nx-catch, .home > section.hp-section')].map((s) => (s.id && s.id !== 'no-catch' ? s.id : '') || s.className.split(' ').filter((c) => /^lh-(?!off$)|^nx-|^hp-faq|^eg-strip$/.test(c))[0]);   /* lh-off is added to sections out of view */
-    return { secs, h1: document.querySelector('h1').textContent, text: document.body.innerText, starts: [...document.querySelectorAll('.hp-start b')].map((b) => b.textContent), jobs: document.querySelectorAll('.hp-alljobs .ls-tile').length, tools: [...document.querySelectorAll('[data-tool-dir] .hp-tool')].filter((a) => a.offsetParent).length, height: document.documentElement.scrollHeight, faq: document.querySelectorAll('.faq details').length };
+    const secs = [...document.querySelectorAll('.home > section.hp-hero, .home > section.hp-section')].map((s) => (s.id && s.id !== 'no-catch' ? s.id : '') || s.className.split(' ').filter((c) => /^lh-(?!off$)|^nx-|^hp-faq|^eg-strip$/.test(c))[0]);   /* lh-off is added to sections out of view */
+    return { secs, h1: document.querySelector('h1').textContent, text: document.body.innerText, starts: [...document.querySelectorAll('.hp-start b')].map((b) => b.textContent), jobs: document.querySelectorAll('.hp-alljobs .ls-tile').length, tools: [...document.querySelectorAll('[data-tool-dir] .hp-tool')].filter((a) => a.offsetParent).length, height: document.documentElement.scrollHeight, faq: document.querySelectorAll('.faq details').length, old: document.querySelectorAll('.nx-catch, .nx-cost').length };
   });
   /* Dec 2026: the coding-agent block sits with the developer section after the questions; everyday visitors meet templates, jobs, studios and tools first. */
-  h.assert.equal(r.secs.join(','), 'lh-hero,nx-catch,nx-cost,lh-tpl,lh-make,lh-feats,lh-priv,eg-strip,lh-pop,tools,hp-faq,lh-agent,lh-dev,lh-close', 'hero, the catch, what it costs, templates, making, studios, privacy, the sponsor strip, popular tools, tools, questions, the agent blocks, developers, closing call');
+  h.assert.equal(r.secs.join(','), 'lh-hero,lh-make,lh-tpl,lh-feats,nx-band,lh-priv,eg-strip,lh-pop,tools,hp-faq,lh-agent,lh-dev,lh-close', 'hero, making, templates, studios, the no-catch band, privacy, the sponsor strip, popular tools, tools, questions, the agent blocks, developers, closing call');
+  h.assert.equal(r.old, 0, 'the catch card and the cost cards are gone');
   h.assert(/no\s+catch/.test(r.h1), 'the headline is kept: ' + r.h1);
   h.assert.equal(r.starts.join(','), 'Open a photo,Invitation or card,Social post,Remove a background,Invoice or quote,Sign a PDF,Custom size');
   h.assert.equal(r.jobs, 8, 'the eight jobs stay behind All jobs');
   h.assert.equal(r.tools, 35, 'each group starts as a full bento (featured tools plus one row): 35 tools before See all (Compress PDF joined the PDF row)');
   h.assert.equal(r.faq, 9, 'nine questions, matching the FAQPage data (the catch homepage added two)');
-  h.assert(r.height < 19000, 'about 18,000 px at 1440 with the demo, the catch card and its costs, templates, studios, job cards, the agent section and the footer stage: ' + r.height);
+  h.assert(r.height < 17600, 'about 16,900 px at 1440 with the demo, job cards, templates, studios, the no-catch band, the agent section and the footer stage (18,300 before the catch card and its costs became one band): ' + r.height);
   ['Nothing is uploaded', 'without a connection', 'Works offline', 'quick makers'].forEach((t) => h.assert(new RegExp(t, 'i').test(r.text), 'text kept: ' + t));
   h.assert.noErrors(page);
 };

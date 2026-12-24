@@ -252,7 +252,7 @@
           return LE.fxBoot.load().then(function (FX) {
             var R2 = LE.recipes2, r = R2.resolve({ fx: fx }, FX);
             /* Face, depth and people maps come from models the gallery does not run: those effects are left out, and said so. */
-            var entries = r.entries.filter(function (e) { return !['depth', 'face', 'segments'].some(function (m) { return R2.needsMap(e, m); }); });
+            var entries = r.entries.filter(function (e) { return !['depth', 'face', 'segments', 'areas'].some(function (m) { return R2.needsMap(e, m); }); });
             if (entries.length < r.entries.length) st.notes.push('Some effects of this look need a map of the photo (face, depth or people) and were left out. Open the photo in the Design Studio for the full look.');
             (r.notes || []).forEach(function (n) { st.notes.push(n); });
             var dflt = full.parameters && full.parameters[0] && typeof full.parameters[0].default === 'number' ? full.parameters[0].default : 100;

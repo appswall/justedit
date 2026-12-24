@@ -411,7 +411,222 @@
     return { name: 'Flyer — ' + v.headline, pages: [page] };
   }
 
-  function go(K) {
+  /* ---------- Modern designs (docs/MAKERS.md, "Modern designs"). A flyer has a second to be read from a table or a
+     noticeboard: the headline (or the date) is the picture, and the facts keep to one place. ---------- */
+  function sam(headline, subline, points, when, where, cta, contact, photo) { return { headline: headline, subline: subline, points: points, when: when, where: where, cta: cta, contact: contact, link: 'https://' + contact.split('@')[1].split(' ')[0], photo: photo || '' }; }
+  var MODERN = [
+    { id: 'billboard', name: 'Billboard', tags: ['bold', 'minimal'], hint: 'The headline as tall as the page allows. No photo needed.', f: 'League Gothic', pal: { bg: '#FF4F1F', ink: '#1A0B05', a: '#1A0B05' }, sample: sam('Street food after dark', 'Twenty stalls, one long table', ['Free entry', 'Live brass from eight', 'Dogs welcome'], 'Friday 12 June, 6 to 11 pm', 'Canal Yard, Basin Street', 'Bring a friend', 'hello@canalyard.example') },
+    { id: 'burst', name: 'Burst', tags: ['playful', 'photo'], hint: 'A big photo with your call to action on a spiky star.', f: 'Bricolage Grotesque', pal: { bg: '#FFF4DF', ink: '#24130A', a: '#1F3FD6', c: '#FFD60A' }, sample: sam('Puppy school', 'Six gentle Saturdays for dogs under one year', ['Small groups of six', 'Treats included', 'Vet on hand'], 'Saturdays from 7 March, 10 am', 'Meadow Hall, 12 Park Road', 'First class free', 'woof@meadowhall.example', 'sample:pet-01') },
+    { id: 'arch', name: 'Arch', tags: ['photo', 'elegant'], hint: 'A tall photo in an arch, standing on the bottom edge.', f: 'Instrument Serif', pal: { bg: '#F6DCE0', ink: '#3B0F22', a: '#A3154A' }, sample: sam('Open garden day', 'Four walled gardens, open once a year', ['Tea and cake', 'Plant stall', 'Children free'], 'Sunday 17 May, 11 am to 4 pm', 'Aldous House, Mill Lane', 'Just turn up', 'garden@aldous.example', 'sample:soft-02') },
+    { id: 'round', name: 'Round', tags: ['photo', 'colourful'], hint: 'A huge round photo leaves the page at one corner.', f: 'Inter Tight', pal: { bg: '#0B5CFF', ink: '#FFFFFF', a: '#FFE14D' }, sample: sam('Harbour walk', 'Eight easy kilometres with a local guide', ['Free', 'All ages', 'Ends at the ferry'], 'Saturday 5 September, 9.30 am', 'Meet at the bridge steps', 'Come along', 'walk@harbourfriends.example', 'sample:travel-04') },
+    { id: 'repeat', name: 'Repeat', tags: ['bold', 'colourful'], hint: 'The headline printed over and over, once in the light.', f: 'Archivo', pal: { bg: '#3B0A24', ink: '#FFE9F0', a: '#FF8FB3' }, sample: sam('Record fair', 'Forty crates of vinyl under one roof', ['Free entry after two', 'Listening corner', 'Card and cash'], 'Sunday 8 November, 11 am', 'Late Shift, 40 Dock Street', 'Come and dig', 'crates@lateshift.example') },
+    { id: 'horizon', name: 'Horizon', tags: ['colourful', 'elegant'], hint: 'The headline inside a rising round of colour.', f: 'Instrument Serif', pal: { bg: '#FBD9C0', ink: '#3B1220', a: '#E4502A' }, sample: sam('Sunrise yoga', 'An hour on the grass before the city wakes', ['Mats to borrow', 'All levels', 'Tea after'], 'Daily in June, 6.15 am', 'East Lawn, Victoria Park', 'Join us', 'sun@solhouse.example') },
+    { id: 'blocks', name: 'Colour blocks', tags: ['colourful', 'photo'], hint: 'Flat blocks of colour, one for each thing to know.', f: 'Bricolage Grotesque', pal: { bg: '#F7C8D4', ink: '#1A1533', a: '#2338D6', c: '#F2542D' }, sample: sam('Slow Sunday reading', 'Bring a book, stay all morning', ['Coffee on us', 'No phones', 'Big chairs'], 'Sundays, 9 am to noon', 'Paper Moon Books, High Street', 'Save a chair', 'read@papermoon.example', 'sample:still-01') },
+    { id: 'spine', name: 'Spine', tags: ['bold', 'photo'], hint: 'The headline climbs one side in tall letters.', f: 'League Gothic', pal: { bg: '#EDE8DC', ink: '#14120F', a: '#C8231A' }, sample: sam('Life drawing', 'Untutored, unhurried, open to all', ['Easels provided', 'Two long poses', 'Bring paper'], 'Wednesdays, 7 to 9 pm', 'Studio 4, Tannery Row', 'Drop in', 'studio@tannery.example', 'sample:arch-01') },
+    { id: 'slant', name: 'Slant', tags: ['dark', 'photo'], hint: 'A photo cut on a slope, with the headline on the same slope.', f: 'Archivo', pal: { bg: '#10142B', ink: '#FFFFFF', a: '#C6F24E' }, sample: sam('Meteor watch', 'Lie back, look up, count out loud', ['Blankets to share', 'Hot chocolate', 'Telescopes set up'], 'Wednesday 12 August, 10 pm', 'Top Field, Kestrel Farm', 'Reserve a spot', 'night@kestrel.example', 'sample:street-04') },
+    { id: 'dateline', name: 'Date first', tags: ['minimal', 'bold'], hint: 'When it happens is the largest thing on the page.', f: 'Inter Tight', pal: { bg: '#F2F0EA', ink: '#10100E', a: '#0A7A4B' }, sample: sam('Repair café', 'Bring something broken, leave with it fixed', ['Bikes', 'Lamps and toasters', 'Clothes and bags'], 'Saturday 21 March', 'Old Fire Station, Queen Street, 10 am to 2 pm', 'Walk in', 'fix@oldstation.example') },
+    { id: 'ledger', name: 'Index', tags: ['minimal', 'classic'], hint: 'Fine lines, with each fact in its own labelled cell.', f: 'Geist', pal: { bg: '#E7EBE6', ink: '#17211B', a: '#17211B' }, sample: sam('Timber in the city', 'An evening of short talks on building with wood', ['Four speakers', 'Models on show', 'Open bar'], 'Thursday 15 October, 7 pm', 'Building Forum, Hall B', 'Get a seat', 'talks@forum.example') }
+  ];
+  var BYID = {}; MODERN.forEach(function (m) { BYID[m.id] = m; });
+  var META = { round: { featured: 1 }, billboard: { featured: 2 }, burst: { featured: 3 }, arch: { featured: 4 }, blocks: { featured: 5 }, repeat: { featured: 6 },
+    clean: { tags: ['minimal', 'photo'] }, bold: { tags: ['bold', 'photo'] }, poster: { tags: ['dark', 'photo'] }, editorial: { tags: ['classic', 'photo'] }, minimal: { tags: ['minimal'], near: 'clean' }, bright: { tags: ['playful', 'colourful'] },
+    maison: { tags: ['elegant', 'photo'] }, grandhotel: { tags: ['dark', 'elegant'] }, members: { tags: ['dark', 'elegant'], near: 'grandhotel' }, horloger: { tags: ['dark', 'elegant'], near: 'grandhotel' }, degustation: { tags: ['dark', 'elegant'] }, emerald: { tags: ['dark', 'elegant'], near: 'grandhotel' }, atelier: { tags: ['elegant'] }, noir: { tags: ['dark', 'elegant'], near: 'degustation' }, riviera: { tags: ['elegant', 'classic'] }, heritage: { tags: ['elegant', 'classic'], near: 'maison' },
+    swiss: { tags: ['bold', 'photo'] }, corporate: { tags: ['classic', 'photo'], near: 'clean' }, magazine: { tags: ['classic', 'photo'], near: 'clean' }, scandi: { tags: ['minimal', 'photo'] }, deco: { tags: ['elegant', 'classic'] }, botanical: { tags: ['elegant', 'classic'] }, retro: { tags: ['colourful', 'classic'] }, brutalist: { tags: ['bold'] }, candy: { tags: ['playful', 'colourful'] }, nocturne: { tags: ['dark', 'elegant'], near: 'grandhotel' }, mono: { tags: ['minimal'], near: 'scandi' }, bauhaus: { tags: ['colourful', 'playful'] }, aurora: { tags: ['dark', 'colourful'] }, terracotta: { tags: ['colourful', 'classic'] }, coastal: { tags: ['photo', 'classic'], near: 'clean' }, neon: { tags: ['dark', 'colourful'], near: 'aurora' }, retail: { tags: ['dark', 'bold'], near: 'poster' }, japandi: { tags: ['minimal'], near: 'scandi' }, letterpress: { tags: ['classic'] } };
+
+  function buildModern(v, env, K, D) {
+    var def = BYID[env.style], id = def.id, W = env.W, H = env.H, C = env.color, p = Object.assign({}, def.pal), head = def.f, u = W / 100, m = 7 * u, R = W - m, B = H - m;
+    if (v.accent) { if (id === 'billboard' || id === 'round') { p.bg = v.accent; p.ink = C.readable(v.accent, [p.ink, '#FFFFFF', '#111111']); p.a = id === 'round' ? C.ensure(p.a, p.bg, 4.6) : p.ink; } else p.a = v.accent; }
+    var hw = head === 'League Gothic' || head === 'Instrument Serif' ? 400 : 800, small = { 'League Gothic': 'Barlow', 'Instrument Serif': 'Jost' }[head] || head;
+    var P = new D.Side(env, K, {}), link = v.link ? K.link(v.link) : '', pts = (v.points || []).filter(Boolean).slice(0, 3), has = !!v.photo;
+    /* How much there is to say, 0 to 1: a full flyer gives its photo's room to the headline. */
+    var dens = Math.max(0, Math.min(1, ([v.headline, v.subline, v.when, v.where, v.cta, v.contact].concat(pts).join('').length - 230) / 200));
+    if (link.length > 160) env.warn('input', 'This link is long, so the code is dense and harder to scan from paper. A shorter link works better.', 'link');
+    function on(bg, pref) { return C.readable(bg, [].concat(pref || [], p.ink, '#FFFFFF', '#111111')); }
+    function soft(ink, bg) { return C.readable(bg, [C.mix(ink, bg, 0.2), ink]); }
+    function sm(lid, name, text, color, o) { return Object.assign({ id: lid, name: name, text: text, font: small, weight: 600, size: 3.4 * u, min: 2 * u, lines: 2, lh: 1.24, color: color, gap: 2.6 * u, input: lid }, o); }
+    function photo(x, y, w, h, o) { return P.push(env.photo(Object.assign({ id: 'photo', name: 'Photo', src: v.photo, x: x, y: y, w: w, h: h, label: 'Your photo', focus: { x: 0.5, y: 0.3 } }, o))); }
+    function code(x, y, q, bg, fg) { if (link) delete P.qr(link, x, y, q, { bg: bg, fg: fg }).l.bind; }
+    /* Words filling a box on as many lines as makes them largest. */
+    function fill(o) {
+      var spec = Object.assign({ id: 'headline', name: 'Headline', text: v.headline, font: head, weight: hw, lh: 0.92, tr: hw === 400 ? 0 : -0.045, lines: 4, min: (D.marked(v.headline) ? 3 : 5) * u, input: 'headline' }, o), s = P.big(spec);
+      if (o.cap) s = Math.min(s, o.cap * u);
+      var z = P.size(Object.assign({}, spec, { size: s, min: s }));
+      return P.t(Object.assign({}, spec, { size: s, min: s * 0.7 }, o.foot ? { top: null, base: o.top + o.h } : o.mid ? { top: o.top + (o.h - z.h) / 2, mid: null } : null));
+    }
+    function sub(color, o) { return Object.assign(sm('subline', 'Line under the headline', v.subline, color, { size: 4.4 * u, min: 2.6 * u, lines: 3, lh: 1.24, weight: 500, gap: 4.4 * u }), o); }
+    function points(color, o) { return pts.map(function (t, i) { return Object.assign(sm('point-' + (i + 1), 'Point ' + (i + 1), t, color, { size: 3.5 * u, gap: 2.4 * u, input: 'points' }), o); }); }
+    function when(color, o) { return sm('when', 'When', v.when, color, Object.assign({ size: 5 * u, min: 2.8 * u, weight: 700, lh: 1.12, gap: 3 * u }, o)); }
+    function where(color, o) { return sm('where', 'Where', v.where, color, Object.assign({ size: 3.8 * u, min: 2.4 * u, gap: 3 * u }, o)); }
+    function button(x, base, w, fillc, color, o) {
+      o = o || {}; if (!v.cta) return { top: base, w: 0 };
+      var h = (o.h || 9.4) * u, spec = { id: 'cta', name: 'Call to action', text: v.cta, font: small, weight: 700, size: h * 0.42, min: 2.3 * u, lines: 1, w: w - 8 * u, input: 'cta' }, z = P.size(spec), bw = Math.min(w, z.f.textWidth + h * 1.1);
+      if (o.right) x = x + w - bw;
+      P.rect(x, base - h, bw, h, fillc, { id: 'cta-bg', name: 'Button', radius: o.square ? 0 : h / 2 });
+      P.t(Object.assign({}, spec, { size: z.size, x: x, w: bw, al: 'center', mid: base - h / 2, color: color }));
+      return { top: base - h, w: bw };
+    }
+    function contact(color, o) { return v.contact ? P.t(sm('contact', 'Contact line', v.contact, color, Object.assign({ size: 2.9 * u, min: 1.9 * u, weight: 500 }, o))) : { top: o.base, base: o.base }; }
+    /* The facts in one corner: when and where, the button and the contact line, the code beside them. */
+    function foot(o) {
+      var q = link ? (o.q || 22) * u : 0, w = o.w - (q ? q + 6 * u : 0), c = contact(soft(o.color, o.bg), { x: o.x, w: w, base: o.base }), b = o.nobtn ? { top: v.contact ? c.top : o.base } : button(o.x, v.contact ? c.top - 4 * u : o.base, w, o.btn || o.color, on(o.btn || o.color, o.on || [o.bg]), o);
+      if (q) code(o.x + o.w - q, o.base - q, q, o.bg, on(o.bg));
+      var st = P.stack([when(o.color), where(o.color)], { x: o.x, w: w, base: b.top - (v.cta ? 5 * u : v.contact ? 5 * u : 0), h: 24 * u });
+      return Math.min(o.base - q, st.top);
+    }
+    /* The same in a row: when | where over a line, button and contact under it. */
+    function rowFoot(o) {
+      var q = link ? (o.q || 20) * u : 0, w = o.w - (q ? q + 6 * u : 0), c = contact(soft(o.color, o.bg), { x: o.x, w: w, base: o.base }), b = button(o.x, v.contact ? c.top - 4 * u : o.base, w, o.btn || o.color, on(o.btn || o.color, o.on || [o.bg]), o);
+      if (q) code(o.x + o.w - q, o.base - q, q, o.bg, on(o.bg));
+      var y = Math.min(b.top, o.base - q) - 5 * u, cw = (o.w - 6 * u) / 2, t = y;
+      if (v.when) t = Math.min(t, P.stack([when(o.color, { size: 4.4 * u, lines: 3 })], { x: o.x, w: v.where ? cw : o.w, base: y, h: 15 * u }).top);
+      if (v.where) t = Math.min(t, P.stack([when(o.color, { id: 'where', name: 'Where', text: v.where, input: 'where', size: 4.4 * u, lines: 3 })], { x: v.when ? o.x + cw + 6 * u : o.x, w: v.when ? cw : o.w, base: y, h: 15 * u }).top);
+      return t;
+    }
+    function dotted(color, o) { return pts.length ? sm('points', 'Points', pts.join('  ·  '), color, Object.assign({ size: 3.3 * u, min: 1.9 * u }, o)) : null; }
+    /* Points side by side in columns. */
+    function columns(o) {
+      var n = pts.length; if (!n) return o.base != null ? o.base : o.top;
+      var g = 4 * u, cw = (o.w - g * (n - 1)) / n, hh = 0, probe = new D.Side(env, K, {}), items = points(o.color, { size: 3.4 * u, lines: 3, w: cw, even: true });
+      items.forEach(function (it) { hh = Math.max(hh, probe.stack([Object.assign({}, it)], { x: 0, w: cw, top: 0 }).h); });
+      var top = o.base != null ? o.base - hh : o.top;
+      items.forEach(function (it, i) { P.stack([it], { x: o.x + i * (cw + g), w: cw, top: top }); });
+      if (o.rule) { P.rule(o.x, top - 3.6 * u, o.w, o.rule, 0.25 * u); top -= 3.6 * u; }
+      return o.base != null ? top : top + hh;
+    }
+
+    var DRAW = {
+      billboard: function () {
+        var t = foot({ x: m, w: W - 2 * m, base: B, color: p.ink, bg: p.bg, btn: p.a, square: 1 }), y = columns({ x: m, w: W - 2 * m, base: t - 9 * u, color: p.ink });
+        var top = m; if (has) { var ph = H * (0.24 - 0.1 * dens); photo(0, 0, W, ph); top = ph + 6 * u; }
+        var s = v.subline ? P.t(sub(p.ink, { x: m, w: W - 2 * m, top: top, lines: 2, weight: 600 })) : { base: top - 5 * u };
+        /* No points: one line, not two with nothing between them. */
+        if (y > t - 9.5 * u) y = t + 0.4 * u; else P.rule(m, y - 5 * u, W - 2 * m, p.ink, 0.5 * u);
+        P.rule(m, t - 4.6 * u, W - 2 * m, p.ink, 0.5 * u);
+        fill({ x: m, w: W - 2 * m, top: s.base + 5 * u, h: y - 9.4 * u - s.base - 5 * u, upper: true, lh: 0.87, tr: -0.005, mid: 1, lines: 5, color: p.ink });
+        return p.bg;
+      },
+      burst: function () {
+        var y1 = H * (0.42 - 0.17 * dens); photo(0, 0, W, y1);
+        var t = foot({ x: m, w: W - 2 * m, base: B, color: p.ink, bg: p.bg, btn: p.a, nobtn: 1, q: 20 });
+        var r = 17 * u, cx = W - r - 4 * u, cy = y1 - 9 * u, n = 18, d = '', i, ic = on(p.c, ['#111111']);
+        if (v.cta) {
+          for (i = 0; i < 2 * n; i++) { var q = i % 2 ? r * 0.84 : r, a = Math.PI * i / n; d += (i ? 'L' : 'M') + (cx + q * Math.cos(a)).toFixed(1) + ' ' + (cy + q * Math.sin(a)).toFixed(1); }
+          P.draw('burst', 'Star', cx - r, cy - r, 2 * r, 2 * r, '<path d="' + d + 'z" fill="' + p.c + '"/>');
+          fill({ id: 'cta', name: 'Call to action', text: v.cta, input: 'cta', x: cx - r * 0.66, w: r * 1.32, al: 'center', top: cy - r * 0.5, h: r, mid: 1, lines: 3, min: 2.6 * u, cap: 9, lh: 0.96, color: ic });
+        }
+        var low = P.stack([sub(p.ink, { size: 4.2 * u, lines: 2, gap: 4 * u }), dotted(p.ink)], { x: m, w: W - 2 * m, base: Math.min(t, B - 20 * u) - 8 * u, h: 17 * u }), top = y1 + (v.cta ? 10.5 : 7) * u;
+        fill({ x: m, w: W - 2 * m, top: top, h: low.top - 5 * u - top, lines: 2, mid: 1, color: C.ensure(p.a, p.bg, 4.6) });
+        return p.bg;
+      },
+      arch: function () {
+        var aw = 47 * u, ax = R - aw, ay = H * (0.42 - 0.04 * dens), r = aw / 2, h = H - ay, ac = C.ensure(p.a, p.bg, 4.6), cw = ax - m - 6 * u;
+        photo(ax, ay, aw, h, { maskPath: 'M0 ' + h + 'V' + r + 'A' + r + ' ' + r + ' 0 0 1 ' + aw + ' ' + r + 'V' + h + 'Z' });
+        var low = P.stack([sub(p.ink, { size: 4 * u, lines: 2, gap: 3.6 * u }), dotted(ac)], { x: m, w: W - 2 * m, base: ay - 5 * u, h: 16 * u });
+        fill({ x: m, w: W - 2 * m, top: m, h: low.top - m - 6 * u, lines: 2, lh: 0.9, tr: -0.015, mid: 1, color: ac });
+        var c = contact(p.ink, { x: m, w: cw, base: B, lines: 3 }), b = button(m, c.top - 4 * u, cw, p.a, on(p.a, ['#FFFFFF'])), y = b.top - 6 * u;
+        if (link) { var q = (18 - 4 * dens) * u; code(m, y - q, q, p.bg, on(p.bg)); y -= q + 7 * u; }
+        P.stack([when(p.ink, { size: 4.6 * u, lines: 4 }), where(p.ink, { lines: 4 })], { x: m, w: cw, top: ay + 5 * u, h: y - ay - 5 * u });
+        return p.bg;
+      },
+      round: function () {
+        var r = Math.min(43 * u, H * 0.29) * (1 - 0.32 * dens), cx = W - r * 0.66, cy = r * 0.42, x0 = cx - r, y1 = cy + r, ac = C.ensure(p.a, p.bg, 4.6);
+        photo(x0, 0, W - x0, y1, { maskPath: 'M0 ' + cy + 'A' + r + ' ' + r + ' 0 1 1 ' + 2 * r + ' ' + cy + 'A' + r + ' ' + r + ' 0 1 1 0 ' + cy + 'Z' });
+        var t = rowFoot({ x: m, w: W - 2 * m, base: B, color: p.ink, bg: p.bg, btn: ac, q: 17 }), low = P.stack([sub(p.ink, { size: 4.2 * u, lines: 2, gap: 4 * u }), dotted(ac)], { x: m, w: W - 2 * m, base: t - 6.4 * u, h: 17 * u });
+        fill({ x: m, w: W - 2 * m, top: y1 + 4 * u, h: low.top - y1 - 9 * u, lines: 2, foot: 1, weight: 900, color: ac });
+        return p.bg;
+      },
+      repeat: function () {
+        var txt = String(v.headline).toUpperCase(), ac = C.ensure(p.a, p.bg, 4.6), dim = C.mix(p.bg, p.a, 0.2), g = D.ink(txt, head, 900), s = (W - 2 * m) / (g.adv - 0.035 * txt.length), cap, top0 = has ? H * (0.2 - 0.09 * dens) : 0, area = H * (0.5 - 0.06 * dens) - top0;
+        if (has) photo(0, 0, W, top0);
+        var two = s < 9.5 * u && /\s/.test(txt), lineH;
+        if (two) { var spec = { text: v.headline, font: head, weight: 900, upper: true, tr: -0.035, lh: 0.9, lines: 2, w: W - 2 * m, h: area / 3.4 }; s = P.big(spec); }
+        cap = D.metrics({ font: head, weight: 900 }).cap * s; lineH = two ? P.size({ text: v.headline, font: head, weight: 900, upper: true, tr: -0.035, lh: 0.9, lines: 2, w: W - 2 * m, size: s, min: s }).h : cap;
+        var most = area / (two ? 3.6 : 4.4); if (lineH > most) { s *= most / lineH; cap *= most / lineH; lineH = most; }
+        var pit = lineH + (two ? 0.2 : 0.24) * cap, n = Math.max(3, Math.min(11, Math.floor(area / pit))), lit = Math.floor(n / 2), i, y = top0 + (area - n * pit) / 2 + (pit - lineH) / 2;
+        pit = area / n; y = top0 + (pit - lineH) / 2;
+        for (i = 0; i < n; i++) P.t({ id: i === lit ? 'headline' : 'echo', name: i === lit ? 'Headline' : 'Repeated headline', text: v.headline, font: head, weight: 900, upper: true, tr: -0.035, lh: 0.9, lines: two ? 2 : 1, x: m, w: W - 2 * m, size: s, min: s * 0.96, top: y + i * pit, color: i === lit ? ac : dim, ghost: i === lit ? 0 : 1, input: 'headline' });
+        var y0 = top0 + area, ink = on(p.a, [p.bg]); P.rect(0, y0, W, H - y0, p.a, { id: 'foot', name: 'Foot block' });
+        var t = foot({ x: m, w: W - 2 * m, base: B, color: ink, bg: p.a, btn: p.bg, q: 21, on: [p.a] });
+        P.stack([sub(ink, { size: 4.6 * u, lines: 2, weight: 700, gap: 4 * u }), dotted(ink)], { x: m, w: W - 2 * m, top: y0 + 7 * u, h: t - y0 - 11 * u });
+        return p.bg;
+      },
+      horizon: function () {
+        var y1 = H * 0.58, cy = y1 - 9 * u, r = Math.min(47 * u, cy - 25 * u), cx = W / 2, ink = on(p.a, ['#FFFFFF', p.ink]), hx = Math.sqrt(r * r - 81 * u * u), hh = y1 - cy + r;
+        P.draw('sun', 'Sun', cx - r, cy - r, 2 * r, hh, '<path d="M' + (cx - hx) + ' ' + y1 + 'A' + r + ' ' + r + ' 0 1 1 ' + (cx + hx) + ' ' + y1 + 'z" fill="' + p.a + '"/>');
+        if (has) photo(cx - r, cy - r, 2 * r, hh, { maskPath: 'M' + (r - hx) + ' ' + hh + 'A' + r + ' ' + r + ' 0 1 1 ' + (r + hx) + ' ' + hh + 'Z' });
+        P.stack([sub(p.ink, { lines: 2, balance: true, gap: 4 * u }), dotted(C.ensure(p.a, p.bg, 4.6), { lines: 1 })], { x: W * 0.12, w: W * 0.76, al: 'center', top: m, h: cy - r - m - 3 * u });
+        P.rect(0, y1, W, H - y1, p.ink, { id: 'ground', name: 'Ground' });
+        var ig = on(p.ink, [p.bg]), box = { x: cx - r * 0.78, w: r * 1.56, al: 'center', top: cy - r * 0.62, h: r * 0.62, lines: 2, lh: 0.84, tr: -0.02, mid: 1, color: ink };
+        if (has) { P.rect(cx - r * 0.86, y1 - r * 0.62, r * 1.72, r * 0.5, p.a, { id: 'panel', name: 'Headline panel' }); box.top = y1 - r * 0.55; box.h = r * 0.34; }
+        fill(box);
+        foot({ x: m, w: W - 2 * m, base: B, color: ig, bg: p.ink, btn: p.a, q: 21, on: ['#FFFFFF', p.ink] });
+        return p.bg;
+      },
+      blocks: function () {
+        var short = H < W * 1.32, y1 = H * (short ? 0.41 : 0.47), y2 = H * (short ? 0.655 : 0.72), xm = W * 0.52, ia = on(p.a, ['#FFFFFF']), ic = on(p.c, [p.ink]), id2 = on(p.ink, [p.bg]);
+        P.rect(0, 0, W, y1, p.a, { name: 'Headline block' }); if (has) photo(xm, y1, W - xm, y2 - y1); else P.rect(xm, y1, W - xm, y2 - y1, C.mix(p.bg, '#FFFFFF', 0.45), { name: 'Pale block' });
+        P.rect(0, y1, xm, y2 - y1, p.bg, { name: 'Side block' }); P.rect(0, y2, xm, H - y2, p.c, { name: 'Date block' }); P.rect(xm, y2, W - xm, H - y2, p.ink, { name: 'Dark block' });
+        var s = v.subline ? P.t(sub(ia, { x: m, w: W - 2 * m, base: y1 - m, lines: 2, size: 4.2 * u })) : { top: y1 - m + 4 * u };
+        fill({ x: m, w: W - 2 * m, top: m, h: s.top - m - 6 * u, lines: 3, lh: 0.9, color: ia });
+        P.stack(points(on(p.bg), { size: 4.2 * u, weight: 700, gap: 4.4 * u }), { x: m, w: xm - 2 * m + 2 * u, mid: (y1 + y2) / 2, h: y2 - y1 - 10 * u });
+        P.stack([when(ic, { size: 5.2 * u, lines: 4, gap: 4 * u }), where(ic, { lines: 4 })], { x: m, w: xm - 2 * m + 2 * u, top: y2 + 6 * u, h: H - y2 - 12 * u });
+        var x = xm + 5 * u, w = W - x - 5 * u, q = link ? Math.min(18 * u, H - y2 - 26 * u) : 0, c = contact(id2, { x: x, w: w, base: H - 5.4 * u, size: 2.6 * u, lines: 2 }), b = v.cta ? P.t(sm('cta', 'Call to action', v.cta, id2, { x: x, w: w, base: c.top - 3.4 * u, size: 4.6 * u, weight: 800, lines: 2, lh: 1.05 })) : c;
+        if (q) code(x, Math.min(y2 + 5 * u, b.top - 4 * u - q), q, p.ink, '#111111');
+        return p.a;
+      },
+      spine: function () {
+        var bw = W * 0.4, oa = on(p.a, ['#FFFFFF']), sp = { id: 'headline', name: 'Headline', text: v.headline, font: head, weight: 400, upper: true, lh: 0.88, lines: 3, color: oa, w: H - 12 * u, h: bw - 11 * u, input: 'headline', min: 5 * u }, s = P.big(sp), z = P.size(Object.assign({}, sp, { size: s, min: s }));
+        P.rect(0, 0, bw, H, p.a, { id: 'band', name: 'Column' }); P.turn(Object.assign({}, sp, { size: s, min: s }), { x: (bw - z.h) / 2, y: 6 * u, w: z.h, h: H - 12 * u });
+        var x = bw + 6.4 * u, w = R - x, y = m, ac = C.ensure(p.a, p.bg, 4.6);
+        if (has || !pts.length) { photo(bw, 0, W - bw, H * 0.31); y = H * 0.31 + 7 * u; }
+        var q = link ? 17 * u : 0, c = contact(p.ink, { x: x, w: w, base: B }), b = button(x, c.top - 4 * u, w, p.ink, on(p.ink, [p.bg]), { square: 1 }), yb = b.top - 7 * u;
+        if (q) { code(x, yb - q, q, p.bg, on(p.bg)); yb -= q + 7.5 * u; }
+        P.stack([sub(p.ink, { size: 4.2 * u, lines: 4, gap: 5.4 * u, weight: 600 }), when(ac, { lines: 3, size: 5 * u }), where(ac, { lines: 3, gap: 5.4 * u })].concat(points(p.ink, { size: 3.2 * u, gap: 2.2 * u })), { x: x, w: w, top: y, h: yb - y });
+        return p.bg;
+      },
+      slant: function () {
+        var y1 = H * 0.44, k = 0.17, dy = W * k, deg = -Math.atan(k) * 180 / Math.PI, ac = C.ensure(p.a, p.bg, 4.6), ia = on(p.a, ['#111111']);
+        photo(0, 0, W, y1, { maskPath: 'M0 0H' + W + 'V' + (y1 - dy) + 'L0 ' + y1 + 'Z' });
+        /* The headline on a solid band that climbs with the cut. */
+        var bh = 21 * u, long = String(v.headline).length > 15, spec = { id: 'headline', name: 'Headline', text: v.headline, font: head, weight: 900, upper: true, tr: -0.035, lh: 0.92, lines: long ? 2 : 1, w: W * 0.88, h: bh * (long ? 0.7 : 0.6), min: 4 * u, input: 'headline' }, s = P.big(spec), yc = y1 - dy / 2 - 1 * u;
+        P.draw('slab', 'Slanted band', 0, yc - dy / 2 - bh / 2, W, bh + dy, '<path d="M0 ' + (yc + dy / 2 - bh / 2) + 'L' + W + ' ' + (yc - dy / 2 - bh / 2) + 'V' + (yc - dy / 2 + bh / 2) + 'L0 ' + (yc + dy / 2 + bh / 2) + 'z" fill="' + p.a + '"/>');
+        var r = P.t(Object.assign({}, spec, { x: W * 0.06, size: s, min: s * 0.96, al: 'center', mid: yc, color: ia, flush: false })); r.l.rotation = deg;
+        var t = foot({ x: m, w: W - 2 * m, base: B, color: p.ink, bg: p.bg, btn: ac, q: 21 }), top = yc + bh / 2 + 5 * u;
+        P.stack([sub(p.ink, { size: 4.2 * u, lines: 3, gap: 3.6 * u }), dotted(ac, { size: 3 * u })], { x: W * 0.42, w: R - W * 0.42, al: 'right', top: top, h: Math.min(24 * u, t - top - 5 * u) });
+        return p.bg;
+      },
+      dateline: function () {
+        var ac = C.ensure(p.a, p.bg, 4.6), big = v.when || v.headline, yb, y = m, q = link ? 21 * u : 0;
+        if (has) { var ph = H * (0.24 - 0.13 * dens); photo(0, 0, W, ph); y = ph + 7 * u; }
+        var a = v.when ? P.stack([sm('headline', 'Headline', v.headline, p.ink, { size: 8 * u, min: 4 * u, weight: 800, tr: -0.035, lh: 1, lines: 2, gap: 4 * u }), sub(p.ink, { lines: 2 })], { x: m, w: W - 2 * m, top: y, h: (26 - 7 * dens) * u }) : { base: y - 8 * u };
+        var c = contact(p.ink, { x: m, w: W - 2 * m - (q ? q + 6 * u : 0), base: B }); button(m, c.top - 4 * u, W - 2 * m - (q ? q + 6 * u : 0), p.a, on(p.a, ['#FFFFFF'])); if (q) code(R - q, B - q, q, p.bg, on(p.bg)); yb = Math.min(c.top - 13.4 * u, B - q) - 8 * u;
+        var cw = (W - 2 * m - 6 * u) / 2, w1 = P.size(where(p.ink, { w: cw, lines: 4, size: 4.4 * u })).h, pt = points(p.ink, { size: 3.8 * u, gap: 3 * u, w: cw }), hh = Math.max(w1, pt.length ? new D.Side(env, K, {}).stack(pt.map(function (i) { return Object.assign({}, i); }), { x: 0, w: cw, top: 0 }).h : 0), sq = Math.min(hh, (26 - 11 * dens) * u), yt = yb - sq;
+        if (v.where) P.stack([where(p.ink, { lines: 4, size: 4.4 * u })], { x: m, w: cw, top: yt, h: sq }); P.stack(pt, { x: v.where ? m + cw + 6 * u : m, w: cw, top: yt, h: sq });
+        P.rule(m, yt - 5.6 * u, W - 2 * m, p.ink, 0.35 * u);
+        fill({ id: v.when ? 'when' : 'headline', name: v.when ? 'When' : 'Headline', text: big, input: v.when ? 'when' : 'headline', x: m, w: W - 2 * m, top: a.base + 7 * u, h: yt - 9.6 * u - a.base - 7 * u, lines: 5, weight: 900, lh: 0.88, tr: -0.055, mid: 1, color: ac });
+        return p.bg;
+      },
+      ledger: function () {
+        var t = 0.22 * u, lab = C.ensure('#5E6862', p.bg, 4.6), ac = C.ensure(p.a, p.bg, 4.6), xm = W * 0.5, y3 = H - 30 * u, y2 = y3 - 26 * u, y1 = y2 - (pts.length ? 17 : 0) * u, top = m;
+        function label(s, x, y) { P.t({ id: 'label', name: 'Label', text: s, font: 'Geist Mono', weight: 400, size: 2.2 * u, min: 1.8 * u, lines: 1, x: x, w: 36 * u, top: y + 3.4 * u, color: lab }); }
+        if (has) { var ph = H * (0.28 - 0.15 * dens); photo(0, 0, W, ph); P.rule(0, ph, W, p.ink, t); top = ph + 6 * u; }
+        [y1, y2, y3].forEach(function (y, i) { if (i || pts.length) P.rule(0, y, W, p.ink, t); }); P.vrule(xm, y2, H - y2, p.ink, t);
+        var s = v.subline ? P.t(sub(p.ink, { x: m, w: W * (0.66 + 0.2 * dens), base: y1 - (7 - 2 * dens) * u, size: (D.marked(v.headline) && H / W < 1.36 ? 3.2 : 4.4 - 0.8 * dens) * u, lines: 3, weight: 400 })) : { top: y1 };
+        fill({ x: m, w: W - 2 * m, top: top, h: s.top - top - (D.marked(v.headline) && H / W < 1.36 ? 3 : 8 - 2 * dens) * u, weight: 500, tr: -0.055, lh: 0.95, lines: 4, color: ac });
+        if (pts.length) pts.forEach(function (x, i) { var n = pts.length, c = W / n; if (i) P.vrule(i * c, y1, y2 - y1, p.ink, t); P.t(sm('point-' + (i + 1), 'Point ' + (i + 1), x, p.ink, { x: i ? i * c + 4 * u : m, w: c - (i ? 8 : m / u + 4) * u, mid: null, top: y1 + 5 * u, size: 3.2 * u, weight: 500, lines: 3, input: 'points' })); });
+        if (v.when) { label('When', m, y2); P.stack([when(p.ink, { weight: 500, size: 4.4 * u, min: 2.6 * u, lines: 2, comma: true })], { x: m, w: xm - m - 5 * u, top: y2 + 9.4 * u, h: 13 * u }); }
+        if (v.where) { label('Where', xm + 5 * u, y2); P.stack([where(p.ink, { weight: 500, size: 4.4 * u, lines: 3 })], { x: xm + 5 * u, w: R - xm - 5 * u, top: y2 + 9.4 * u, h: 13 * u }); }
+        var c2 = contact(p.ink, { x: m, w: xm - m - 5 * u, base: B, size: 2.6 * u, lines: 2 }); button(m, c2.top - 4 * u, xm - m - 5 * u, p.a, on(p.a, [p.bg]), { square: 1, h: 8.6 });
+        if (link) { var q = 20 * u; code(xm + 5 * u, y3 + (H - y3 - q) / 2, q, p.bg, on(p.bg)); P.t(sm('qr-caption', 'Code caption', 'Scan for details', p.ink, { x: xm + 30 * u, w: R - xm - 30 * u, base: B, size: 2.4 * u, weight: 500, lines: 3, input: null })); }
+        return p.bg;
+      }
+    };
+    var bg = DRAW[id](), page = env.page(bg);
+    page.layers = P.L;
+    return { name: 'Flyer — ' + v.headline, pages: [page] };
+  }
+
+  function go(K, MD) {
     M.register({
       id: 'flyer',
       name: 'Flyer',
@@ -431,12 +646,13 @@
         { key: 'photo', label: 'Photo', type: 'photo' },
         { key: 'accent', label: 'Colour', type: 'color' }
       ],
-      styles: M.lux.styles([{ id: 'clean', name: 'Clean' }, { id: 'bold', name: 'Bold' }, { id: 'poster', name: 'Photo poster' }, { id: 'editorial', name: 'Editorial' }, { id: 'minimal', name: 'Minimal' }, { id: 'bright', name: 'Bright' }],
-        ['swiss', 'corporate', 'magazine', 'scandi', 'deco', 'botanical', 'retro', 'brutalist', 'candy', 'nocturne', 'mono', 'bauhaus', 'aurora', 'terracotta', 'coastal', 'neon', 'retail', 'japandi', 'letterpress']),
+      styles: MD.styles(M.lux.styles([{ id: 'clean', name: 'Clean' }, { id: 'bold', name: 'Bold' }, { id: 'poster', name: 'Photo poster' }, { id: 'editorial', name: 'Editorial' }, { id: 'minimal', name: 'Minimal' }, { id: 'bright', name: 'Bright' }],
+        ['swiss', 'corporate', 'magazine', 'scandi', 'deco', 'botanical', 'retro', 'brutalist', 'candy', 'nocturne', 'mono', 'bauhaus', 'aurora', 'terracotta', 'coastal', 'neon', 'retail', 'japandi', 'letterpress']), MODERN.map(function (m) { return { id: m.id, name: m.name, hint: m.hint, tags: m.tags }; }), META),
       sample: { values: { headline: 'Summer pottery classes', subline: 'Six relaxed evenings for complete beginners', points: ['All clay and tools included', 'Small groups of eight', 'Take home everything you make'],
-        when: 'Tuesdays from 3 June, 6.30 pm', where: 'The Kiln Room, 5 Mill Lane', cta: 'Book your place', contact: 'hello@kilnroom.example · 020 7946 0155', link: 'https://kilnroom.example/classes', photo: 'sample:still-02' } },
+        when: 'Tuesdays from 3 June, 6.30 pm', where: 'The Kiln Room, 5 Mill Lane', cta: 'Book your place', contact: 'hello@kilnroom.example · 020 7946 0155', link: 'https://kilnroom.example/classes', photo: 'sample:still-02' }, styles: MODERN.reduce(function (o, m) { o[m.id] = m.sample; return o; }, {}) },
       build: function (v, env) {
         var W = env.W, H = env.H, C = env.color, style = env.style;
+        if (BYID[style]) return buildModern(v, env, K, MD);
         if (!S[style] && M.lux.THEMES[style]) return buildPack(v, env, K, M.lux.theme(style, C, v.accent));
         var T = Object.assign({}, S[style] || S.clean);
         if (v.accent) { if (style === 'bold' || style === 'bright') T.bg = v.accent; else T.accent = v.accent; }
@@ -501,5 +717,8 @@
       }
     });
   }
-  if (M.kit) go(M.kit); else (M.kitWait = M.kitWait || []).push(go);
+  /* Needs the print kit and the modern drawing kit; both load in any order. */
+  var started = false;
+  function boot() { if (started || !M.kit || !M.modern) return; started = true; go(M.kit, M.modern); }
+  (M.kitWait = M.kitWait || []).push(boot); (M.modernWait = M.modernWait || []).push(boot); boot();
 })();

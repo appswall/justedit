@@ -45,7 +45,12 @@
   }
   var BAD_KEYS = { __proto__: 1, constructor: 1, prototype: 1 };
   var ID_RE = /^[\w:.-]{1,48}$/;
-  var PAGE_KEYS = ['id', 'name', 'width', 'height', 'background', 'collage'];
+  /* Papers, everyday words and "did you mean" (le-names.js): on the page in the studio, next to this file in Node. */
+  function names() {
+    if (typeof window !== 'undefined' && window.LE && window.LE.names) return window.LE.names;
+    return typeof require === 'function' ? require('./le-names.js') : null;
+  }
+  var PAGE_KEYS = ['id', 'name', 'width', 'height', 'background', 'collage', 'carousel', 'print', 'anim'];
   var DOC_KEYS = ['name', 'variables', 'remix', 'notes', 'brand'];
 
   function OpError(code, message, path) { this.code = code; this.message = message; this.path = path || ''; }
@@ -100,9 +105,10 @@
     return null;
   }
   function layerOrFail(doc, id, path) {
-    if (typeof id !== 'string' || !id) throw new OpError('invalid', 'Name the layer with "id".', path + '/id');
+    if (!path || /(^|\/)(ops|recipe)\/\d+$/.test(path)) path += '/id';   /* else the caller already names the field ("/ops/0/photo") */
+    if (typeof id !== 'string' || !id) throw new OpError('invalid', 'Name the layer with "id".', path);
     var f = findLayer(doc, id);
-    if (!f) throw new OpError('not-found', 'There is no layer with the id "' + id.slice(0, 48) + '".' + (didYouMean(id, Object.keys(allIds(doc))) || ' Use find or show to list ids.'), path + '/id');
+    if (!f) throw new OpError('not-found', 'There is no layer with the id "' + id.slice(0, 48) + '".' + (didYouMean(id, Object.keys(allIds(doc))) || ' Use find or show to list ids.'), path);
     return f;
   }
   function allIds(doc) {
@@ -277,6 +283,21 @@
     return layer;
   }
   /* sizes for page.sizes: preset ids or names (catalog sizes), "WxH", or { w, h, name } / { width, height, name }. */
+  /* page.turn: by 90 (to the right, the usual), -90 or 270 (to the left), 180, or "right" / "left". */
+  function turnBy(op, path) {
+    var by = op.by == null ? 90 : op.by === 'right' ? 90 : op.by === 'left' ? -90 : op.by;
+    if ([90, 180, 270, -90, -180, -270].indexOf(by) < 0) throw new OpError('invalid', '"by" is 90 (to the right), -90 (to the left) or 180.', path + '/by');
+    return by;
+  }
+  function cannotTurn(page) {
+    return 'This page is ' + (page.collage ? 'a collage' : page.carousel ? 'a carousel' : 'made by a maker') + ', laid out for its shape, so it cannot be turned. Use page.resize for another shape.';
+  }
+  /* page.resize { size: "a5" | "ig-story" | "1200x628" } -> { w, h, print } (null without size) */
+  function resizeTo(op, path) {
+    if (op.size == null) return null;
+    if (op.width != null || op.height != null) throw new OpError('invalid', 'Give "size" or "width" and "height", not both.', path + '/size');
+    try { return sizeList([op.size], path + '/size')[0]; } catch (e) { if (e && e.path) e.path = path + '/size'; throw e; }
+  }
   function sizeList(v, path) {
     var list = Array.isArray(v) ? v : v != null ? [v] : [];
     if (!list.length) throw new OpError('invalid', '"sizes" lists the sizes to copy the page to: preset ids from catalog sizes ("story-reel", "youtube-thumbnail"), "1200x628", or { "w": 1200, "h": 628, "name": "Link preview" }.', path);
@@ -288,67 +309,52 @@
       if (isObj(z)) { w = z.w != null ? z.w : z.width; h = z.h != null ? z.h : z.height; name = typeof z.name === 'string' ? z.name.slice(0, 60) : null; }
       else if (typeof z === 'string') {
         var m = /^\s*(\d{2,5})\s*[x×]\s*(\d{2,5})\s*$/i.exec(z);
+        var pp = names().paper(z);
         if (m) { w = +m[1]; h = +m[2]; }
+        else if (pp && !table.some(function (s) { return s.id === z; })) { w = pp.width; h = pp.height; name = pp.name; }
         else {
           var k = slug(z), hit = table.filter(function (s) { return s.id === z || slug(s.name) === k || s.id === k; })[0];
           if (!hit) {
-            var near = table.filter(function (s) { return slug(s.name).indexOf(k) >= 0 || k.indexOf(s.id) >= 0; })[0];
-            throw new OpError('invalid', 'No size "' + String(z).slice(0, 40) + '".' + (near ? ' Did you mean "' + slug(near.name) + '"?' : '') + (table.length ? ' Sizes: catalog sizes.' : ' Give "WxH" here (preset names need the studio engine).'), path + '/' + i);
+            var near = names().nearSize(z, table);
+            throw new OpError('invalid', 'No size "' + String(z).slice(0, 40) + '".' + (near ? ' Did you mean "' + near + '"?' : '') + (table.length ? ' Sizes: catalog sizes.' : ' Give "WxH" here (preset names need the studio engine).'), path + '/' + i);
           }
           w = hit.w; h = hit.h; name = hit.name;
         }
       }
       if (typeof w !== 'number' || typeof h !== 'number' || w < 16 || h < 16 || w > 20000 || h > 20000) throw new OpError('invalid', 'A size is 16 to 20000 pixels a side: "1080x1920", a preset id, or { "w", "h" }.', path + '/' + i);
-      return { w: Math.round(w), h: Math.round(h), name: name };
+      return { w: Math.round(w), h: Math.round(h), name: name, print: typeof z === 'string' && names().paper(z) ? names().paper(z).print : null };
     });
   }
-  /* After a resize: a layer that touched page edges stays on them (a bottom band stays at the bottom, a full-width strip
-     stays full width). o: the layer before (page w0 × h0); l: after (page W × H). Text keeps its width. */
-  function pinEdges(o, l, w0, h0, W, H) {
-    if (typeof o.x !== 'number' || typeof o.y !== 'number' || typeof o.w !== 'number' || typeof o.h !== 'number' || typeof l.w !== 'number' || typeof l.h !== 'number') return;
-    var ex = w0 * 0.01, ey = h0 * 0.01, L = o.x <= ex, R = o.x + o.w >= w0 - ex, T = o.y <= ey, B = o.y + o.h >= h0 - ey, wide = l.type !== 'text' && l.type !== 'icon';
-    if (L && R && wide) { l.x = 0; l.w = W; } else if (L && !R) l.x = Math.round(o.x / w0 * W * 100) / 100; else if (R && !L) l.x = Math.round((W - l.w - (w0 - o.x - o.w) / w0 * W) * 100) / 100;
-    if (T && B && wide) { l.y = 0; l.h = H; } else if (T && !B) l.y = Math.round(o.y / h0 * H * 100) / 100; else if (B && !T) l.y = Math.round((H - l.h - (h0 - o.y - o.h) / h0 * H) * 100) / 100;
-  }
-  /* The studio's Resize rules on an open-format page (numbers only; "center", "50%" and similar already adapt). */
+  /* The page laid out for another size by the studio's own rule (LE.resize, le-resize.js). An open-format page may place
+     things by words and shares ("center", "50%") or leave a height out: those get numbers first. */
+  function window0() { return typeof window !== 'undefined' ? window : null; }
+  function resizer() { var G = window0(); return G && G.LE && G.LE.resize ? G.LE.resize : (typeof module === 'object' && module.exports && typeof require === 'function' ? require('./le-resize.js') : null); }
   function adaptPage(src, W, H) {
-    var pg = clone(src), w0 = pg.width || 1080, h0 = pg.height || 1080, s = Math.min(W / w0, H / h0);
-    var num = function (v) { return typeof v === 'number'; };
-    var groups = [];
-    (pg.layers || []).forEach(function (l, li) {
-      if (l.type === 'group') { groups.push(l); return; }
-      var o0 = src.layers[li];
-      var full = num(l.x) && num(l.y) && num(l.w) && num(l.h) && l.x <= w0 * 0.02 && l.y <= h0 * 0.02 && l.x + l.w >= w0 * 0.98 && l.y + l.h >= h0 * 0.98;
-      if (full && (l.type === 'image' || l.type === 'shape')) {   /* covers the page: cover the new one */
-        l.x = 0; l.y = 0; l.w = W; l.h = H;
-        if (l.type === 'image') { delete l.crop; if (!l.fit) l.fit = 'cover'; }
-        return;
+    var pg = clone(src), w0 = pg.width || 1080, h0 = pg.height || 1080;
+    var num = function (v) { return typeof v === 'number' && isFinite(v); };
+    var pct = function (v, of) { var m = typeof v === 'string' && /^\s*(-?[\d.]+)%\s*$/.exec(v); return m ? parseFloat(m[1]) / 100 * of : v; };
+    var given = {};
+    (pg.layers || []).forEach(function (l, i) {
+      if (l.type === 'group') return;
+      given[i] = { h: num(l.h) || typeof l.h === 'string', w: num(l.w) || typeof l.w === 'string' };
+      l.w = pct(l.w, w0); l.h = pct(l.h, h0); l.x = pct(l.x, w0); l.y = pct(l.y, h0);
+      if (!num(l.w) && num(l.h) && l.type !== 'text') l.w = l.h;
+      if (!num(l.w) && l.type === 'text') l.w = w0 * 0.8;
+      if (!num(l.h) && num(l.w)) {
+        if (l.type === 'text') { var per = Math.max(1, l.w / ((l.size || 48) * 0.55)), n = String(l.text || '').split('\n').reduce(function (t, p) { return t + Math.max(1, Math.ceil(p.length / per)); }, 0); l.h = n * (l.size || 48) * (l.lineHeight || 1.2); }
+        else l.h = l.w;
       }
-      /* text on a page that gets wider for its height re-flows (the studio's textReflow in le-studio.js) */
-      var sxr = W / w0, syr = H / h0, rf = l.type === 'text' && sxr > syr * 1.05, s0 = s;
-      if (rf) s = Math.min(Math.sqrt(sxr * syr), syr * 1.3, sxr);
-      if (num(l.x) && num(l.w)) { var cx = (l.x + l.w / 2) / w0 * W; l.w = r2(l.w * (rf ? sxr : s)); l.x = r2(cx - l.w / 2); }
-      else if (num(l.x)) l.x = r2(l.x / w0 * W);
-      if (num(l.y) && num(l.h)) { var cy = (l.y + l.h / 2) / h0 * H; l.h = r2(l.h * s); l.y = r2(cy - l.h / 2); }
-      else if (num(l.y)) l.y = r2(l.y / h0 * H);
-      if (l.type === 'text') { if (num(l.size)) l.size = r2(l.size * s); if (num(l.letterSpacing)) l.letterSpacing = r2(l.letterSpacing * s); if (isObj(l.stroke) && num(l.stroke.width)) l.stroke.width = r2(l.stroke.width * s); }
-      if (num(l.radius)) l.radius = r2(l.radius * s);
-      if (isObj(l.shadow)) ['blur', 'x', 'y'].forEach(function (k) { if (num(l.shadow[k])) l.shadow[k] = r2(l.shadow[k] * s); });
-      if (l.type === 'path' && Array.isArray(l.points)) l.points.forEach(function (pt) { var X = pt[0] / w0 * W, Y = pt[1] / h0 * H; pt[0] = r2(X); pt[1] = r2(Y); });
-      else pinEdges(o0, l, w0, h0, W, H);
-      s = s0;
+      if (num(l.w)) l.x = l.x == null || l.x === 'left' ? 0 : l.x === 'center' || l.x === 'middle' ? (w0 - l.w) / 2 : l.x === 'right' ? w0 - l.w : l.x;
+      if (num(l.h)) l.y = l.y == null || l.y === 'top' ? 0 : l.y === 'center' || l.y === 'middle' ? (h0 - l.h) / 2 : l.y === 'bottom' ? h0 - l.h : l.y;
     });
-    groups.forEach(function (g) {
-      var kids = pg.layers.filter(function (l) { return l.groupId === g.id && l.type !== 'group' && num(l.x) && num(l.y) && num(l.w) && num(l.h); });
-      if (!kids.length) return;
-      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      kids.forEach(function (k) { x0 = Math.min(x0, k.x); y0 = Math.min(y0, k.y); x1 = Math.max(x1, k.x + k.w); y1 = Math.max(y1, k.y + k.h); });
-      g.x = r2(x0); g.y = r2(y0); g.w = r2(x1 - x0); g.h = r2(y1 - y0);
-    });
-    pg.width = Math.round(W); pg.height = Math.round(H);
-    return pg;
+    pg.width = w0; pg.height = h0;
+    var G = window0(), fx = G && G.LE && G.LE.fx && typeof G.LE.fx.rescale === 'function' ? G.LE.fx.rescale : null;
+    var out = resizer().page(pg, W, H, { rescale: fx && function (l, k) { fx(l, k); } });
+    (out.layers || []).forEach(function (l, i) { if (given[i] && !given[i].h) delete l.h; });   /* a height that followed the words still does */
+    return out;
   }
 
+  var GROUP_SET = ['id', 'type', 'x', 'y', 'name', 'visible', 'locked', 'opacity', 'link'];
   var OPS = {
     'shape.generate': function (doc, op, path, ctx) {
       var l = shapeGenLayer(shapesLib(), op, path, function (c, m, p) { return new OpError(c, m, p); });
@@ -386,15 +392,21 @@
       var set = op.set != null ? op.set : (op.patch != null ? op.patch : op.props);
       if (set == null) { set = clone(op); ['op', 'id', 'ids', 'page'].forEach(function (k) { delete set[k]; }); }
       var ids = idList(op, path), auto = [];
+      if (ctx.strict && isObj(set) && !Object.keys(set).length) throw new OpError('invalid', '"set" is empty.', path + '/set');
       ids.forEach(function (id, i) {
         var f = layerIn(doc, id, op, Array.isArray(op.ids) ? path + '/ids/' + i : path, ctx);
+        if (ctx.strict && isObj(set)) {   /* what agent mode refuses, a file refuses too (LEAgent updateLayer) */
+          if (own(set, 'id') && set.id !== id) throw new OpError('invalid', 'Ids cannot be changed. Remove the layer and add a new one.', path + '/set/id');
+          if (f.layer.type === 'group' && !Object.keys(set).every(function (k) { return GROUP_SET.indexOf(k) >= 0; })) throw new OpError('invalid', 'A group only takes x, y, name, visible, locked, opacity and link; change its members instead.', path + '/set');
+        }
         if (isObj(set) && own(set, 'id') && set.id !== id) {
           if (ids.length > 1) throw new OpError('invalid', 'Rename one layer at a time.', path + '/set/id');
           if (typeof set.id !== 'string' || !ID_RE.test(set.id)) throw new OpError('invalid', 'Layer ids use 1–48 letters, digits, "-", "_", "." or ":".', path + '/set/id');
           if (findLayer(doc, set.id)) throw new OpError('invalid', 'The id "' + set.id + '" is already used.', path + '/set/id');
         }
-        var refit = autoHeight(f.layer, set, ctx);
+        var refit = autoHeight(f.layer, set, ctx), was = clone(f.layer);
         setProps(f.layer, set, path + '/set');
+        if (!refit) keepWords(f.layer, set, was, ctx);
         if (refit) { delete f.layer.h; auto.push(f.layer.id || id); }
         if (!f.layer.id) f.layer.id = id;
       });
@@ -544,12 +556,19 @@
     },
     'page.resize': function (doc, op, path, ctx) {
       var p = pageOf(doc, op, path, ctx);
-      var page = doc.pages[p];
+      var page = doc.pages[p], z = resizeTo(op, path);
+      if (z) op = Object.assign({}, op, { width: z.w, height: z.h });
       ['width', 'height'].forEach(function (k) { if (typeof op[k] !== 'number' || op[k] < 16 || op[k] > 20000) throw new OpError('invalid', k + ' must be a number of pixels from 16 to 20000.', path + '/' + k); });
       var W0 = page.width || 1080, H0 = page.height || 1080;
       var sx = op.width / W0, sy = op.height / H0, k = (Math.abs(sx) + Math.abs(sy)) / 2;
       var unscaled = 0;
-      if (op.scaleContent !== false) {
+      var RZ = op.scaleContent !== false && Math.abs(sx / sy - 1) > 0.01 ? resizer() : null;
+      if (RZ) {   /* another shape: laid out again, not pulled wide or high */
+        var np = adaptPage(page, op.width, op.height);
+        var knows = window0() && window0().LE && window0().LE.fx && window0().LE.fx.rescale;
+        if (!knows) (np.layers || []).forEach(function (l) { if ((Array.isArray(l.fx) && l.fx.length) || l.layerMask) unscaled++; });
+        doc.pages[p] = page = np;
+      } else if (op.scaleContent !== false) {
         /* Expert effects: lengths in document pixels (unit: 'px' parameters, mask blurs) follow the content, as the studio's
            resize does. Which parameters those are is the effect registry's knowledge, so it has to be loaded (LE.fxBoot.load()). */
         var G = typeof window !== 'undefined' ? window : null, rescale = G && G.LE && G.LE.fx && typeof G.LE.fx.rescale === 'function' ? G.LE.fx.rescale : null;
@@ -558,11 +577,23 @@
           ['x', 'w'].forEach(function (q) { if (typeof l[q] === 'number') l[q] = r2(l[q] * sx); });
           ['y', 'h'].forEach(function (q) { if (typeof l[q] === 'number') l[q] = r2(l[q] * sy); });
           if (l.type === 'text' && typeof l.size === 'number') l.size = Math.max(1, r2(l.size * k));
+          if (l.type === 'text') ['maxSize', 'minSize'].forEach(function (q) { if (typeof l[q] === 'number') l[q] = Math.max(1, r2(l[q] * k)); });
           if (l.type === 'path' && Array.isArray(l.points)) { l.points.forEach(function (pt) { pt[0] = r2(pt[0] * sx); pt[1] = r2(pt[1] * sy); }); if (typeof l.width === 'number') l.width = r2(l.width * k); }
         });
       }
       page.width = Math.round(op.width); page.height = Math.round(op.height);
+      if (z && z.print) page.print = z.print;
       return unscaled ? { page: p, unscaled: unscaled, note: 'Effect lengths on ' + unscaled + ' layer' + (unscaled > 1 ? 's were' : ' was') + ' not rescaled: the effect registry is not loaded here.' } : { page: p };
+    },
+    /* A quarter turn (LE.pageTurn, le-page-turn.js): the sides swap and every layer turns with the page. Nothing is resized. */
+    'page.turn': function (doc, op, path, ctx) {
+      var p = pageOf(doc, op, path, ctx), page = doc.pages[p], by = turnBy(op, path), G = typeof window !== 'undefined' ? window : null;
+      if (!G || !G.LE || !G.LE.pageTurn) throw new OpError('unsupported', 'Turning a page needs the app page (it is not loaded here).', path + '/op');
+      (page.layers || []).forEach(function (l) { if (['x', 'y', 'w', 'h'].some(function (k) { return typeof l[k] !== 'number'; })) throw new OpError('invalid', 'The layer "' + l.id + '" has no numbers for its place yet. Turn the page in a batch of its own.', path + '/page'); });
+      var turned = G.LE.pageTurn(page, by);
+      if (!turned) throw new OpError('unsupported', cannotTurn(page), path + '/page');
+      doc.pages[p] = turned;
+      return { page: p, width: turned.width, height: turned.height };
     },
     /* Copy to more sizes: one adapted copy of a page per size, after it (the studio's Resize rules: one scale for the
        content, centres kept in proportion, a photo that covers the page reframed to cover the new one). */
@@ -574,6 +605,7 @@
       sizes.forEach(function (z, i) {
         var pg = adaptPage(src, z.w, z.h);
         delete pg.id;
+        if (z.print) pg.print = z.print;
         pg.name = z.name ? z.name + ' · ' + z.w + ' × ' + z.h : z.w + ' × ' + z.h;
         var map = {};
         (pg.layers || []).forEach(function (l) { if (!l.id) return; var n = 2; while (taken[l.id + '-' + n]) n++; var nid = (l.id + '-' + n).slice(0, 48); taken[nid] = 1; map[l.id] = nid; });
@@ -635,7 +667,7 @@
           if (l.type !== 'text' || (only && only.indexOf(l.id) < 0 && only.indexOf(l.name) < 0)) return;
           var t = String(l.text || '');
           var n = t.replace(rx, function () { return op.replace; });
-          if (n !== t) { l.text = n; hit.push(l.id); }
+          if (n !== t) { var was = clone(l); l.text = n; keepWords(l, { text: n }, was, ctx); hit.push(l.id); }
         });
       });
       if (!hit.length) throw new OpError('invalid', 'No text contains "' + op.find.slice(0, 60) + '".', path + '/find');
@@ -911,12 +943,12 @@
     try { if (typeof module === 'object' && module && module.exports && typeof require === 'function' && typeof __dirname === 'string') return require(require('path').join(__dirname, 'le-cutout-kit.js')); } catch (e) { /* not in Node */ }
     return typeof window !== 'undefined' && window.LE && window.LE.cutoutKit ? window.LE.cutoutKit : null;
   }
-  ['image.crop', 'cutout.shape', 'cutout.brush', 'cutout.points', 'cutout.color', 'cutout.refine', 'cutout.clean'].forEach(function (name) {
+  ['image.crop', 'cutout.shape', 'cutout.brush', 'cutout.points', 'cutout.color', 'cutout.refine', 'cutout.clean', 'cutout.frame'].forEach(function (name) {
     OPS[name] = function (doc, op, path, ctx) {
       var K = cutKit();
       if (!K) throw new OpError('unsupported', '"' + name + '" needs the cut-out tools (le-cutout-kit.js): use agent mode (window.LEAgent) or the command line.', path + '/op');
       if (op.id == null && op.layer == null) throw new OpError('invalid', 'Give "id": the photo layer.', path + '/id');
-      var f = layerIn(doc, String(op.id != null ? op.id : op.layer), op, path + '/id', ctx), r = K.fileOp(name, f.layer, pbox(doc.pages[f.page], f.layer), op, path, function (code, m, p) { return new OpError(code, m, p); });
+      var f = layerIn(doc, String(op.id != null ? op.id : op.layer), op, path + '/id', ctx), r = K.fileOp(name, f.layer, pbox(doc.pages[f.page], f.layer), op, path, function (code, m, p) { return new OpError(code, m, p); }, doc.pages[f.page]);
       r.page = f.page;
       return r;
     };
@@ -928,13 +960,27 @@
   var ALIASES = { 'add-layer': 'add', set: 'update', patch: 'update', delete: 'remove', move: 'reorder', order: 'reorder', background: 'page.background',
     'replace-text': 'text.replace', fill: 'image.fill', 'add-page': 'page.add', 'update-page': 'page.update', 'remove-page': 'page.remove', 'resolve-note': 'note.resolve' };
 
-  /* applyOps(doc, ops, { partial }) → { ok, doc, results: [{ index, op, ok, id?, page?, code?, message?, path? }], errors, applied }
+  /* applyOps(doc, ops, { partial, strict }) → { ok, doc, results: [{ index, op, ok, id?, page?, code?, message?, path? }], errors, applied }
      Atomic by default: any failure leaves the input untouched and ok false. Every operation is still checked, so one
      answer lists every failing operation (later failures may follow from an earlier one: "after" names it). With
-     partial: true the operations that work are kept and the failures are listed. The input document is never mutated. */
+     partial: true the operations that work are kept and the failures are listed. strict: true (operations an agent wrote)
+     also refuses what would do nothing or break links: a new id, an empty "set", fields a group does not have. The input document is never mutated. */
   /* A text layer's "h" that was fitted to its text (it equals the measured height, within 4 %) is fitted again when the text,
      the width or the type changes and the batch does not set "h": the reader measures it anew. opts.measure(layer) → the
      text's height in px, from the page (Node has none: the height is kept, and check reports an overflow). */
+  /* Words that keep their box (overflow "shrink" with a maxSize: fit "shrink" in a design): when the words, the box or the type
+     change they get the largest size that fits again, as they do in the studio (Scene._patchWords). A new size alone is the new
+     full size, and the box grows if the words need it. opts.fitWords(layer, how) comes from the page; Node has none. */
+  function keepWords(l, set, was, ctx) {
+    if (!ctx.fitWords || !isObj(l) || !isObj(was) || l.type !== 'text' || set.h === 'auto' || own(set, 'fit') || typeof l.w !== 'number' || typeof l.h !== 'number') return false;
+    if (set.size != null && set.maxSize == null && was.maxSize > 0) {
+      if (set.w != null || set.h != null) { if (was.size > 0) { l.maxSize = r2(was.maxSize * l.size / was.size); if (was.minSize) l.minSize = r2(was.minSize * l.size / was.size); } return false; }
+      l.maxSize = l.size;
+      if (l.minSize > l.size) delete l.minSize;
+      return ctx.fitWords(l, 'box');
+    }
+    return REFIT.concat('h', 'overflow', 'maxSize', 'minSize').some(function (k) { return own(set, k); }) && ctx.fitWords(l, 'words');
+  }
   var REFIT = ['text', 'w', 'size', 'font', 'weight', 'lineHeight', 'letterSpacing', 'uppercase', 'italic'];
   function autoHeight(l, set, ctx) {
     if (!ctx.measure || !isObj(l) || l.type !== 'text' || !isObj(set) || own(set, 'h') || typeof l.h !== 'number') return false;
@@ -954,7 +1000,7 @@
     if (!isObj(doc)) doc = { pages: [] };
     var work = clone(doc);
     if (!Array.isArray(work.pages)) work.pages = [];
-    var ctx = { active: Math.max(0, Number(opts.page) || 0), measure: typeof opts.measure === 'function' ? opts.measure : null };
+    var ctx = { active: Math.max(0, Number(opts.page) || 0), strict: opts.strict === true, measure: typeof opts.measure === 'function' ? opts.measure : null, fitWords: typeof opts.fitWords === 'function' ? opts.fitWords : null };
     var firstBad = -1;
     ops.forEach(function (op, i) {
       if (out.errors.length >= 25) return;
@@ -1180,7 +1226,7 @@
     };
   }
 
-  var core = { applyOps: applyOps, diff: diff, merge: merge, outline: outline, keepIds: keepIds, canon: canon, same: same, findLayer: findLayer, closest: closest, canonical: function (name) { return ALIASES[name] || name; }, FILE_OPS: ['note.add', 'note.resolve', 'doc.update', 'page.update', 'page.move'], cleanNotes: function (l) { try { return { ok: true, notes: cleanNotes(l, '/notes') }; } catch (e) { return { ok: false, error: { path: e.path, message: e.message } }; } }, OPS: Object.keys(OPS), VERSION: 1 };
+  var core = { applyOps: applyOps, diff: diff, merge: merge, outline: outline, keepIds: keepIds, canon: canon, same: same, findLayer: findLayer, closest: closest, names: names, canonical: function (name) { return ALIASES[name] || name; }, FILE_OPS: ['note.add', 'note.resolve', 'doc.update', 'page.update', 'page.move'], turnBy: turnBy, cannotTurn: cannotTurn, cleanNotes: function (l) { try { return { ok: true, notes: cleanNotes(l, '/notes') }; } catch (e) { return { ok: false, error: { path: e.path, message: e.message } }; } }, OPS: Object.keys(OPS), VERSION: 1 };
 
   /* ================================================================== the tab client */
   /* The fragment a link URL carries. Local: #lt=<serve token>. Hosted (tools/le-cli/lib/serve.js urlFor):

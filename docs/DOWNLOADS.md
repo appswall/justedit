@@ -66,6 +66,7 @@ LE.downloads.renderSettings(el), studioRow(ctx, host), ready (Promise of packs),
 - **Auto mode**: silent when `bytes` ≤ 60 MB (5 MB when metered), it fits in free space and, for fonts (or `budget: true`), in the storage manager's download budget. Otherwise one sheet.
 - **Metered**: `navigator.connection.saveData`, `type === 'cellular'` or `effectiveType` of `slow-2g`, `2g` or `3g`. Where the API is missing (Safari, Firefox) the connection counts as unmetered.
 - **Space**: `navigator.storage.estimate()`. A download that would leave less than `min(20 MB, 5 % of the quota)` is refused with one polite sheet ("Not enough space … Free up space"), at most once per item per session.
+- **The app's own offline copy** (23 Dec 2026, `swMain` in `scripts/build.js`): browsers may hide the real limit from `estimate()` (Chrome does), so the refusal itself is the signal. On the first `QuotaExceededError` the download stops, files that are not must-haves are removed again, least important first, until a test write of a quarter of the copy (8 to 20 MB) succeeds, and that version stores nothing more by itself. The notice is then "Partly saved for offline use." and never "Ready to use offline." The state is `./__packs/rest/<version>` in `le-packs-v1` (`short`, `missing`, `again`). An update whose must-have files do not fit beside the version in use takes files from that version, up to 240, parts nobody has open first; after the takeover the rest is downloaded once more, with the same room left. An unread cached response keeps its entry's space taken after the entry is deleted: read it, or cancel its body. `tests/updates.test.js` runs both on a 30 MB device.
 - **Remembered**: "Download" is remembered per id (localStorage `le-downloads`); "Don't ask again for this kind" remembers the answer for the kind (feature, model, font, pack); "Not now" is remembered for the session (sessionStorage `le-downloads-session`) and the item is listed under "Waiting for your OK" in the settings, with a Download button.
 - **Ask mode**: one question per id, remembered; no background downloads.
 - **Chip**: one for the whole app, bottom left (above the studio's phone tab bar), appears only for downloads still running after one second, aggregates (`Downloading 2 items · 42%`), taps open a small list with Cancel, never a modal. Pack downloads run in the worker; a page opened meanwhile asks the worker (`le-pack-status`) and shows the same chip.
@@ -84,6 +85,8 @@ LE.downloads.renderSettings(el), studioRow(ctx, host), ready (Promise of packs),
 | Everything | Basic + Models + Expert, plus `LE.fonts.saveOffline('all')` (or `saveAllOffline`) and `LE.assets.saveStyleOffline('all')` |
 
 **Parts (docs/INSTALL.md).** `packs.json` also splits the Basic editor into `parts` (shared core, Design Studio, PDF Studio, tools and pages) and lists the three installable `apps` with their parts and sizes. A studio installed on its own keeps only the core and its part offline (`LE.downloads.keep()`, marker `./__packs/app` in `le-packs-v1`); the suite and a plain browser visit keep everything, as described here. The settings section shows "Kept offline" with one row per part.
+
+**Phones.** A phone's first visit keeps the shared core and the part it opened; the other parts, and the Expert workspace (`parts.design.later`), join the first time they are used (docs/LOADING.md, "Phones: only what is opened"). Every size shown is the size to download; the size on the device is behind "Space on this device".
 
 Not in any pack: labs pages, `pdf-lib-crypt`, the lucide/phosphor/emoji search data, collage sample photos and layouts (they stay on demand).
 
@@ -187,7 +190,7 @@ panel (**Share PDF**, **Share as images**), Documents (**Share** next to Downloa
 
 ```
 LE.share.send(items, { title, text, zipName, base, guard, say(msg), download(blob, name) })
-     → 'shared' | 'cancelled' | 'downloaded' | 'sheet'      (items: File, Blob, { blob, name }, or a list)
+     → 'shared' | 'cancelled' | 'downloaded': what really happened, also through the sheets below      (items: File, Blob, { blob, name }, or a list)
 LE.share.supported(files?)    navigator.share + navigator.canShare({ files }) (Web Share API level 2)
 LE.share.whatsapp(files)      → { ok, over, large, total, count, tooMany }
 LE.share.smaller(file, { target })   image: resize + JPEG 85 % (PNG when transparent), never under 1080 px long edge;

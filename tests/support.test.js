@@ -127,7 +127,13 @@ cases['verdict rules: missing need, unknown need, wants, memory, success and fai
     const ran = await p.evaluate(() => LE.support.gate('t.mem', { run: () => 'ran' }).then((x) => x + !!document.querySelector('dialog.ls-gate')));
     h.assert.equal(ran, 'ranfalse', 'runs at once');
     if (mem === 2) { h.assert.equal(v.status, 'limited'); h.assert(v.experimental && v.label === 'Experimental' && /^Experimental\. It may be slower on this phone\.$/.test(v.reasons.join(' ')), v.reasons.join(' ')); }
-    if (mem === undefined && ua === UA.iphone) h.assert(v.status === 'limited' && v.experimental, 'unknown memory on a phone is experimental: ' + v.status);
+    if (mem === undefined && ua === UA.iphone) {
+      /* Safari gives no figure: an iPhone counts as 6 GB (owner's rule, 20 Dec 2026), so 1000 MB is within a quarter of it
+         and 2000 MB (Object remover Best) is experimental. */
+      h.assert.equal(v.status, 'ok', 'an iPhone counts as 6 GB: ' + v.status);
+      const big = await p.evaluate(() => { LE.support.define({ id: 't.mem2', name: 'Large model', group: 'ai', needs: ['canvas-2d'], memoryMB: 2000 }); return LE.support.check('t.mem2'); });
+      h.assert(big.status === 'limited' && big.experimental, 'over a quarter of 6 GB on an iPhone is experimental: ' + big.status);
+    }
     if (mem === undefined && ua === UA.linux) h.assert.equal(v.status, 'ok', 'unknown memory on a computer is fine');
     await ctx.close();
   }

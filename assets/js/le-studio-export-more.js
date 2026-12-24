@@ -44,56 +44,10 @@
     return { r: r, g: g, b: b, a: m[4] == null ? 1 : +m[4], hex: '#' + h2(r) + h2(g) + h2(b) };
   }
 
-  /* ---------- Density metadata ---------- */
-  var crcTable = null;
-  function crc32(u8, from, to) {
-    if (!crcTable) { crcTable = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); crcTable[n] = c >>> 0; } }
-    var crc = 0xFFFFFFFF;
-    for (var i = from; i < to; i++) crc = crcTable[(crc ^ u8[i]) & 255] ^ (crc >>> 8);
-    return (crc ^ 0xFFFFFFFF) >>> 0;
-  }
-  /* PNG: a pHYs chunk (pixels per metre, unit 1) straight after IHDR; any pHYs already there is dropped. */
-  function pngDpi(u8, dpi) {
-    if (!(u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47) || !(dpi > 0)) return u8;
-    var ppm = Math.round(dpi / 0.0254), parts = [u8.subarray(0, 8)], pos = 8, done = false;
-    var chunk = new Uint8Array(21), dv = new DataView(chunk.buffer);
-    dv.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
-    dv.setUint32(17, crc32(chunk, 4, 17));
-    while (pos + 12 <= u8.length) {
-      var len = new DataView(u8.buffer, u8.byteOffset + pos, 4).getUint32(0);
-      var type = String.fromCharCode(u8[pos + 4], u8[pos + 5], u8[pos + 6], u8[pos + 7]);
-      var end = pos + 12 + len;
-      if (type !== 'pHYs') parts.push(u8.subarray(pos, end));
-      if (type === 'IHDR' && !done) { parts.push(chunk); done = true; }
-      pos = end;
-    }
-    var size = parts.reduce(function (a, p) { return a + p.length; }, 0), out = new Uint8Array(size), at = 0;
-    parts.forEach(function (p) { out.set(p, at); at += p.length; });
-    return out;
-  }
-  /* JPEG: the JFIF header's units (1 = per inch) and density; a header is added when the encoder wrote none. */
-  function jpegDpi(u8, dpi) {
-    if (!(u8[0] === 0xFF && u8[1] === 0xD8) || !(dpi > 0)) return u8;
-    var d = Math.min(65535, Math.round(dpi));
-    var has = u8[2] === 0xFF && u8[3] === 0xE0 && u8[6] === 0x4A && u8[7] === 0x46 && u8[8] === 0x49 && u8[9] === 0x46 && u8[10] === 0;
-    var out;
-    if (has) out = new Uint8Array(u8);
-    else {
-      out = new Uint8Array(u8.length + 18);
-      out.set(u8.subarray(0, 2), 0);
-      out.set([0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0], 2);
-      out.set(u8.subarray(2), 20);
-    }
-    out[13] = 1; out[14] = d >> 8; out[15] = d & 255; out[16] = d >> 8; out[17] = d & 255;
-    return out;
-  }
-  function withDpi(blob, dpi) {
-    if (!(dpi > 0) || !blob || (blob.type !== 'image/png' && blob.type !== 'image/jpeg')) return Promise.resolve(blob);
-    return blob.arrayBuffer().then(function (buf) {
-      var u8 = new Uint8Array(buf);
-      return new Blob([blob.type === 'image/png' ? pngDpi(u8, dpi) : jpegDpi(u8, dpi)], { type: blob.type });
-    });
-  }
+  /* ---------- Density metadata (le-dpi.js, shared with the passport photo page) ---------- */
+  function pngDpi(u8, dpi) { return LE.dpi.png(u8, dpi); }
+  function jpegDpi(u8, dpi) { return LE.dpi.jpeg(u8, dpi); }
+  function withDpi(blob, dpi) { return LE.dpi.withDpi(blob, dpi); }
 
   /* ---------- Sizes ---------- */
   function pageSizePt(d) {
@@ -116,7 +70,7 @@
     host.style.cssText = 'position:fixed;left:-10000px;top:0;width:96px;height:96px;pointer-events:none;';
     host.setAttribute('aria-hidden', 'true');
     document.body.appendChild(host);
-    var sc = new LE.Scene({ el: host, width: d.width, height: d.height });
+    var sc = new LE.Scene({ el: host, width: d.width, height: d.height, still: true });
     Object.keys(c.S.mem).forEach(function (id) { sc.addAsset(id, c.S.mem[id].canvas); });
     sc.load(d);
     function done() { try { sc.destroy(); } catch (e) { /* gone already */ } host.remove(); }
@@ -201,7 +155,6 @@
     return { kind: 'solid', c: color(f.color || cols[0]) };
   }
   function blendName(b) { return !b || b === 'normal' || b === 'source-over' ? '' : String(b); }
-  var PDF_BLEND = { multiply: 'Multiply', screen: 'Screen', overlay: 'Overlay', darken: 'Darken', lighten: 'Lighten', 'color-dodge': 'ColorDodge', 'color-burn': 'ColorBurn', 'hard-light': 'HardLight', 'soft-light': 'SoftLight', difference: 'Difference', exclusion: 'Exclusion' };
 
   function shapeGeometry(L) {
     var spec = LE.Scene.shapeSpec(L.shape);
@@ -249,6 +202,9 @@
     return { d: d, fill: null, stroke: { w: w, c: c, cap: 'round', join: 'round', dash: null } };
   }
 
+  /* Text the PDF writer cannot set (docs/FONTS.md, "PDF"): Indic and related scripts, which stopped the whole download, and
+     emoji, which came out as empty boxes. In a PDF these layers are pictures. */
+  var NOT_IN_PDF = /[\u0900-\u0dff\u0f00-\u109f\u1700-\u17ff\u1900-\u1cff\ua800-\uabff\ufe0f\ud83c-\ud83e]/;
   /* What a layer becomes: 'text' | 'vec' | 'svgimg' | 'img' (a picture of it) | null (nothing to draw). */
   function classify(sc, L, target) {
     var pdf = target === 'pdf';
@@ -256,7 +212,7 @@
     if (expert(L) || (pdf && L.shadow)) return { kind: 'img' };
     if (L.type === 'svg') return pdf || typeof sc._svgMarkup !== 'function' ? { kind: 'img' } : { kind: 'svgimg' };
     if (L.type === 'text') {
-      if (L.tfx || L.curve || L.background) return { kind: 'img' };
+      if (L.tfx || L.curve || L.background || (pdf && NOT_IN_PDF.test(L.text || ''))) return { kind: 'img' };
       var fk = fillKind(L.fill);
       if (fk === 'complex' || (pdf && (fk === 'gradient' || (L.stroke && L.stroke.width)))) return { kind: 'img' };
       return { kind: 'text' };
@@ -279,6 +235,36 @@
     return { kind: 'img' };
   }
 
+  /* Why a text layer is a picture in a PDF (told to agents, agentPdf below). */
+  function whyPicture(L) {
+    if (NOT_IN_PDF.test(L.text || '')) return /[\ufe0f\ud83c-\ud83e]/.test(L.text) ? 'emoji' : 'script';
+    return L.curve ? 'curve' : 'effect';
+  }
+  /* Would these words come out wrong as text? The font file is read and its letters are laid out as the PDF writer will do it:
+     no file, a missing letter, words of both directions in one line, or a line of another width -> the reason, else ''. */
+  var kits = {};
+  function cannotSet(ctx, L) {
+    var e = LE.fonts && LE.fonts.find ? LE.fonts.find(L.font || '') : null;
+    if (!e || !LE.fonts.bytes) return Promise.resolve('font');
+    var text = String(L.text); if (L.uppercase) text = text.toUpperCase();
+    if (/[\u0600-\u08ff\ufb50-\ufdff\ufe70-\ufefc]/.test(text)) return Promise.resolve('script');   /* dots of joined letters land wrong, and the words come out in pieces */
+    if (/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(text) && text.split('\n').some(function (t) { return /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(t) && /[0-9A-Za-z\u00c0-\u052f(){}[\]]/.test(t); })) return Promise.resolve('direction');
+    if (L.italic && !e.italic) return Promise.resolve('slant');
+    var size = L.size || 32, w = L.weight || 400, opsz = optical(L), key = [e.family, w, L.italic ? 1 : 0, opsz, text].join('|');
+    var lines = text.split('\n').map(function (t) { return t.trim(); }).filter(Boolean);
+    return (kits[key] || (kits[key] = Promise.all([maker(), (LE.fonts.bytesOnly || LE.fonts.bytes)(e.family, w, !!L.italic, text, opsz || undefined)]).then(function (r) {
+      return r[0].run('measure', { bytes: r[1] instanceof Uint8Array ? r[1] : new Uint8Array(r[1]), lines: lines });
+    }))).then(function (set) {
+      ctx.font = (L.italic ? 'italic ' : 'normal ') + w + ' ' + size + 'px ' + LE.Scene.fontFamily(L.font);
+      for (var i = 0; i < lines.length; i++) {
+        if (set[i].miss) return 'letters';
+        var seen = LE.Scene.textWidth(ctx, lines[i], 0);
+        if (Math.abs(seen - set[i].w * size) > Math.max(1, seen * 0.01)) return 'width';
+      }
+      return '';
+    }).catch(function () { delete kits[key]; return 'font'; });
+  }
+
   /* A picture canvas -> bytes: PNG when it has any transparency, JPEG otherwise. */
   function hasAlpha(cv) {
     var k = Math.min(1, 1024 / Math.max(cv.width, cv.height)), w = Math.max(1, Math.round(cv.width * k)), h = Math.max(1, Math.round(cv.height * k));
@@ -297,8 +283,53 @@
       return { bytes: new Uint8Array(buf), type: png ? 'png' : 'jpeg', w: cv.width, h: cv.height };
     });
   }
+  function rest() { return new Promise(function (r) { setTimeout(r, 0); }); }
+  /* breather()() lets the page answer when more than 30 ms went by since the last time. */
+  function breather() { var t = performance.now(); return function () { return performance.now() - t < 30 ? Promise.resolve() : rest().then(function () { t = performance.now(); }); }; }
   function release(cv) { if (cv && cv.getContext) { cv.width = 1; cv.height = 1; } }
 
+  /* The pictures at the bottom of a page, up to the last large one: { id: true }, or null when there is no large one. */
+  function floor(sc, d) {
+    var ids = {}, any = null;
+    for (var i = 0; i < d.layers.length; i++) {
+      var L = sc._filled(d.layers[i]);
+      if (!L || L.type === 'group' || sc._hidden(L) || !(sc._opacity(L) > 0)) continue;
+      if (L.type === 'text' || classify(sc, L, 'pdf').kind !== 'img') break;
+      ids[L.id] = true;
+      var b = aabb(L), w = Math.min(d.width, b.x1) - Math.max(0, b.x0), h = Math.min(d.height, b.y1) - Math.max(0, b.y0);
+      if (w > 0 && h > 0 && w * h > d.width * d.height * 0.4) any = Object.assign({}, ids);
+    }
+    return any;
+  }
+  function sameBytes(a, b) { if (!a || !b) return !a === !b; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }   /* of one length */
+  /* The same picture on many pages (a texture, a logo) is in the file once. seen: shared by the pages of one file. */
+  function once(img, seen) {
+    if (!seen) return img;
+    function parts(q) { return [q.bytes, q.pix && q.pix.z, q.mask && q.mask.z]; }
+    if ((img.pix && !img.pix.z) || (img.mask && !img.mask.z)) return img;
+    var mine = parts(img), key = [img.type, img.w, img.h].concat(mine.map(function (u) { return u ? u.length : 0; })).join(), list = seen[key] || (seen[key] = []);
+    for (var i = 0; i < list.length; i++) if (parts(list[i]).every(function (u, k) { return sameBytes(u, mine[k]); })) return list[i];
+    list.push(img);
+    return img;
+  }
+  /* A page, or what lies under its words, as one picture for a PDF. A large one is drawn in strips, so the page answers between them. */
+  function pageOp(c, doc, k, opts, back) {
+    var o = { quality: opts.quality, photo: true, edge: back };
+    function op(r) { return r && { kind: 'img', x: r.x / r.W * doc.width, y: r.y / r.H * doc.height, w: r.w / r.W * doc.width, h: r.h / r.H * doc.height, alpha: 1, blend: '', img: once(r.img, opts.seen) }; }
+    function whole(M) {
+      return c.hiddenRender(doc, k, { includeBackground: back }).then(function (cv) {
+        var W = cv.width, H = cv.height;
+        return M.picture(cv, o, opts.signal).then(function (r) { release(cv); return op(r && Object.assign(r, { W: W, H: H })); });
+      });
+    }
+    return maker().then(function (M) {
+      if (!M.canStrip() || doc.width * doc.height * k * k < 2e6) return whole(M);
+      var size = null;
+      return M.strips(function (each) {
+        return c.hiddenRender(doc, k, { includeBackground: back, strips: function (cv, y, w, h) { size = { W: w, H: h }; if (opts.part) opts.part(0.5 * y / h); return each(cv, y, w, h); } }).then(function (cv) { if (cv) return each(cv, 0, cv.width, cv.height).then(function () { size = { W: cv.width, H: cv.height }; release(cv); }); });
+      }, o, opts.signal).then(function (r) { return op(r && Object.assign(r, size)); }, function (err) { if (err && err.cancelled) throw err; return whole(M); });
+    });
+  }
   /* Everything one page needs: { W, H, bg, ops }.
      opts: { target: 'svg' | 'pdf', scale (pixels per page unit for pictures), quality, background, selection } */
   function describe(c, d0, opts) {
@@ -310,33 +341,55 @@
       var rscale = target === 'pdf' ? rs : rs;
       var vars = window.LE.varBoot && LE.varBoot.needs(d) ? LE.varBoot.ready(sc).then(function (V) { return V && V.prepare ? V.prepare(sc) : null; }, function () {}) : null;
       var ctx = document.createElement('canvas').getContext('2d');
-      return Promise.resolve(vars).then(function () { return sc._prepareFonts(); }).then(function () {
-        if (d.layers.some(function (l) { return l.type === 'adjust' || l.clip; })) {
-          /* An adjustment or clipping layer changes what lies beneath it: the page is one picture. */
-          return c.hiddenRender(base, rscale, { includeBackground: opts.background !== false }).then(function (cv) {
-            return encode(cv, opts.quality).then(function (img) { release(cv); plan.ops.push({ kind: 'img', x: 0, y: 0, w: W, h: H, alpha: 1, blend: '', img: img }); plan.whole = true; });
-          });
+      return Promise.resolve(vars).then(function () { return sc.letters(); }).then(function () {
+        if (d.layers.some(function (l) { return l.type === 'adjust' || l.clip || (l.redact && l.visible !== false); })) {
+          /* An adjustment or clipping layer changes what lies beneath it: the page is one picture. So is a page with a hidden
+             part (redact), in every PDF and SVG: the words and the photo under the cover must not be in the file. */
+          (opts.notes || []).push({ page: true, why: d.layers.some(function (l) { return l.redact; }) ? 'redact' : 'adjust', text: d.layers.some(function (l) { return l.type === 'text'; }) });
+          var unseen = target !== 'pdf' || d.layers.some(function (l) { return l.redact; }) ? null :
+            d.layers.map(function (l) { return sc._filled(l); }).filter(function (L) { return L && L.type === 'text' && !sc._hidden(L) && sc._opacity(L) > 0; }).map(function (L) { return wordsOf(ctx, L); });
+          return (target === 'pdf' ? pageOp(c, base, rscale, opts, opts.background !== false) : c.hiddenRender(base, rscale, { includeBackground: opts.background !== false }).then(function (cv) {
+            return encode(cv, opts.quality, opts.flat).then(function (img) { release(cv); return { kind: 'img', x: 0, y: 0, w: W, h: H, alpha: 1, blend: '', img: img }; });
+          })).then(function (op) { if (op) { op.words = unseen; plan.ops.push(op); } plan.whole = true; });
         }
+        /* A PDF: the photo or the texture that lies under everything else is one picture with the page behind it, not two. */
+        var under = target === 'pdf' && opts.background !== false ? floor(sc, d) : null;
         var bgJob = Promise.resolve();
         var bg = d.background || { type: 'color', color: '#ffffff' };
         if (opts.background !== false) {
-          if (bg.type === 'color' && !bg.spec) plan.bg = { kind: 'color', c: color(bg.color || '#ffffff') };
+          if (under) {
+            var low = Object.assign({}, base, { layers: base.layers.filter(function (l) { return under[l.id] || l.type === 'group'; }), print: null });
+            /* the pages of a set often lie on the same texture: it is drawn once */
+            var same = JSON.stringify([Object.assign({}, low, { id: 0, name: 0, layers: low.layers.filter(function (l) { return l.type !== 'group'; }).map(function (l) { return Object.assign({}, l, { id: 0, name: 0, groupId: 0 }); }), maker: 0 }), rscale]);
+            var pages = opts.seen ? (opts.seen.pages || (opts.seen.pages = {})) : {};
+            bgJob = (pages[same] || (pages[same] = pageOp(c, low, rscale, opts, true))).then(function (op) { if (op) plan.ops.push(Object.assign({}, op)); });
+          } else if (bg.type === 'color' && !bg.spec) plan.bg = { kind: 'color', c: color(bg.color || '#ffffff') };
           else if (bg.type === 'gradient' && target === 'svg' && !(bg.spec && bg.spec.kind === 'rich')) plan.bg = { kind: 'gradient', type: bg.kind === 'radial' ? 'radial' : 'linear', colors: (bg.colors || ['#ffffff', '#E7E5EB']).map(color), angle: num(bg.angle, 0) };
           else {
-            bgJob = c.hiddenRender(Object.assign({}, base, { layers: [], print: null }), rscale, { includeBackground: true }).then(function (cv) {
+            var bare = Object.assign({}, base, { layers: [], print: null });
+            bgJob = target === 'pdf' ? pageOp(c, bare, rscale, opts, true).then(function (op) { if (op) plan.ops.push(op); }) : c.hiddenRender(bare, rscale, { includeBackground: true }).then(function (cv) {
               return encode(cv, opts.quality).then(function (img) { release(cv); plan.bg = { kind: 'img', img: img }; });
             });
           }
         }
         return bgJob.then(function () {
-          return seq(d.layers, function (l) {
+          var air = breather();
+          return seq(d.layers, function (l, i) { return air().then(function () {
+            if (opts.part) opts.part(0.5 + 0.5 * i / d.layers.length);
             var L = sc._filled(l);
-            if (!L || L.type === 'group' || L.type === 'adjust' || sc._hidden(L)) return null;
+            if (!L || L.type === 'group' || L.type === 'adjust' || sc._hidden(L) || (under && under[L.id])) return null;
             var alpha = sc._opacity(L);
             if (!(alpha > 0)) return null;
             var kind = classify(sc, L, target);
             var common = { alpha: alpha, blend: blendName(L.blend), m: layerMatrix(L), w: L.w, h: L.h, shadow: L.shadow || null };
-            if (kind.kind === 'text') return textOp(ctx, L, common, plan, target);
+            if (target === 'pdf' && L.type === 'text' && String(L.text || '').trim()) {
+              return (kind.kind === 'text' ? cannotSet(ctx, L) : Promise.resolve(whyPicture(L))).then(function (why) {
+                if (!why) return textOp(ctx, L, common, plan, true);
+                (opts.notes || []).push({ layer: L.id, why: why });
+                return imgOp(c, base, l, L, common, plan, rscale, opts, wordsOf(ctx, L));
+              });
+            }
+            if (kind.kind === 'text') return textOp(ctx, L, common, plan);
             if (kind.kind === 'vec') { plan.ops.push(Object.assign(common, kind, { kind: 'vec' })); return null; }
             if (kind.kind === 'svgimg') {
               var markup = '';
@@ -344,25 +397,59 @@
               if (markup) { plan.ops.push(Object.assign(common, { kind: 'svgimg', markup: markup })); return null; }
             }
             return imgOp(c, base, l, L, common, plan, rscale, opts);
-          });
+          }); });
         });
       }).then(function () { return plan; });
     });
   }
 
-  function textOp(ctx, L, common, plan, target) {
+  /* Fonts whose shapes change with the size they are drawn at (an "opsz" axis): the size in px, for LE.fonts.bytes. */
+  var OPTICAL = /^(Bodoni Moda|Bricolage Grotesque|DM Sans|Fraunces|Inter|Literata|Merriweather|Newsreader|Nunito Sans|Source Serif 4)$/i;
+  function optical(L) { return OPTICAL.test(L.font || '') ? Math.max(6, Math.min(144, Math.round(L.size || 32))) : 0; }
+  /* A bold the font does not have is made by the browser: every letter gets an outline, thinner as the text grows (Skia). */
+  function fakeBold(L) {
+    var e = LE.fonts && LE.fonts.find ? LE.fonts.find(L.font || '') : null, size = L.size || 32;
+    if (!e || !(e.weights || []).length || !((L.weight || 400) >= 600) || Math.max.apply(null, e.weights) >= 600) return 0;
+    var t = Math.max(0, Math.min(1, (size - 9) / 27));
+    return size * (1 / 24 + t * (1 / 32 - 1 / 24));
+  }
+  /* The words of a layer that is saved as a picture, line by line where they show: the PDF gets them unseen, so they can still be
+     searched and copied. */
+  function wordsOf(ctx, L) {
+    var size = L.size || 32, lh = (L.lineHeight || 1.2) * size, text = String(L.text || ''), y = 0, out = [];
+    if (L.uppercase) text = text.toUpperCase();
+    ctx.font = (L.italic ? 'italic ' : 'normal ') + (L.weight || 400) + ' ' + size + 'px ' + LE.Scene.fontFamily(L.font);
+    text.split('\n').forEach(function (p, pi) {
+      var ls = LE.Scene.wrapText(ctx, p, Math.max(1, L.w), L.letterSpacing || 0);
+      (ls.length ? ls : ['']).forEach(function (s) {
+        var w = s.trim() ? LE.Scene.textWidth(ctx, s, L.letterSpacing || 0) : 0;
+        if (w > 0) out.push({ s: s, w: w, x: L.align === 'center' ? (L.w - w) / 2 : L.align === 'right' ? L.w - w : 0, y: y + pi * (L.paraSpacing || 0) + lh / 2 + size * 0.35 });
+        y += lh;
+      });
+    });
+    return { m: layerMatrix(L), size: size, lines: out };
+  }
+  /* exact (every PDF): the paragraph spacing, the height of the line and the optical size are the page's own. */
+  function textOp(ctx, L, common, plan, exact) {
     var text = String(L.text || '');
     if (L.uppercase) text = text.toUpperCase();
     var size = L.size || 32, spacing = L.letterSpacing || 0, weight = L.weight || 400, italic = !!L.italic;
     ctx.font = (italic ? 'italic ' : 'normal ') + weight + ' ' + size + 'px ' + LE.Scene.fontFamily(L.font);
-    var lines = LE.Scene.wrapText(ctx, text, Math.max(1, L.w), spacing);
+    var lines = [], gaps = [], para = exact ? L.paraSpacing || 0 : 0;   /* as Scene._paintText: the extra space lands after each paragraph */
+    if (para > 0) text.split('\n').forEach(function (p, pi) { var ls = LE.Scene.wrapText(ctx, p, Math.max(1, L.w), spacing); (ls.length ? ls : ['']).forEach(function (l) { lines.push(l); gaps.push(pi * para); }); });
+    else lines = LE.Scene.wrapText(ctx, text, Math.max(1, L.w), spacing);
     var lh = (L.lineHeight || 1.2) * size;
-    var out = lines.map(function (s, i) { return { s: s, w: s ? LE.Scene.textWidth(ctx, s, spacing) : 0, y: i * lh + lh / 2 }; });
-    var key = (L.font || '') + '|' + weight + '|' + (italic ? 1 : 0);
-    var f = plan.faces[key] = plan.faces[key] || { family: L.font || '', weight: weight, italic: italic, text: '' };
+    var out = lines.map(function (s, i) { return { s: s, sp: LE.textSpacing(s, spacing), w: s ? LE.Scene.textWidth(ctx, s, spacing) : 0, y: i * lh + (gaps[i] || 0) + lh / 2 }; });
+    var opsz = exact ? optical(L) : 0, base = null;
+    if (exact) {   /* where the page puts the baseline: the canvas sets lines by their middle */
+      var up = ctx.measureText('H').actualBoundingBoxAscent;
+      ctx.textBaseline = 'middle'; base = up - ctx.measureText('H').actualBoundingBoxAscent; ctx.textBaseline = 'alphabetic';
+    }
+    var key = (L.font || '') + '|' + weight + '|' + (italic ? 1 : 0) + (opsz ? '|' + opsz : '');
+    var f = plan.faces[key] = plan.faces[key] || { family: L.font || '', weight: weight, italic: italic, text: '', opsz: opsz };
     if (f.text.length < 4000) f.text += text;
     plan.ops.push(Object.assign(common, {
-      kind: 'text', lines: out, size: size, lh: lh, spacing: spacing, align: L.align, faceKey: key, css: LE.Scene.fontFamily(L.font),
+      kind: 'text', base: base, bold: exact ? fakeBold(L) : 0, lines: out, size: size, lh: lh, spacing: spacing, align: L.align, faceKey: key, css: LE.Scene.fontFamily(L.font),
       fill: L.fill ? fillSpec(L.fill, '#17131F') : { kind: 'solid', c: color(L.color || '#17131F') },
       stroke: L.stroke && L.stroke.width ? { w: L.stroke.width, c: color(L.stroke.color || '#17131F') } : null,
       lineColor: color(L.color || '#17131F'), underline: !!L.underline, strike: !!L.strike
@@ -371,8 +458,9 @@
   }
 
   /* The layer on its own, in page orientation, cropped to the page: a picture the size of its reach. */
-  function imgOp(c, base, l, L, common, plan, rscale, opts) {
+  function imgOp(c, base, l, L, common, plan, rscale, opts, words) {
     var b = aabb(L), p = pad(L);
+    if (L.type === 'text') { var ink = LE.textFx ? LE.textFx.inkPad(L) : {}; p += Math.ceil((L.size || 32) * 0.6 + Math.max(ink.t || 0, ink.b || 0)); }   /* marks and bends reach past the box */
     var x0 = Math.max(0, Math.floor(b.x0 - p)), y0 = Math.max(0, Math.floor(b.y0 - p));
     var x1 = Math.min(plan.W, Math.ceil(b.x1 + p)), y1 = Math.min(plan.H, Math.ceil(b.y1 + p));
     if (x1 <= x0 || y1 <= y0) return null;
@@ -380,7 +468,12 @@
     lay.x = r3(l.x - x0); lay.y = r3(l.y - y0); lay.opacity = 1; lay.blend = 'normal'; lay.visible = true; delete lay.groupId; delete lay.locked;
     var sd = transparentDoc(base, [lay], x1 - x0, y1 - y0);
     return c.hiddenRender(sd, rscale, { includeBackground: false }).then(function (cv) {
-      return encode(cv, opts.quality, opts.flat).then(function (img) {
+      if (opts.target === 'pdf') return maker().then(function (M) { return M.picture(cv, { quality: opts.quality, photo: L.type === 'image', words: L.type === 'text' }, opts.signal); }).then(function (r) {
+        var k = (x1 - x0) / cv.width, q = (y1 - y0) / cv.height;
+        release(cv);
+        if (r) plan.ops.push({ kind: 'img', x: x0 + r.x * k, y: y0 + r.y * q, w: r.w * k, h: r.h * q, alpha: common.alpha, blend: common.blend, img: once(r.img, opts.seen), words: words });
+      });
+      return encode(cv, opts.quality).then(function (img) {
         release(cv);
         plan.ops.push({ kind: 'img', x: x0, y: y0, w: x1 - x0, h: y1 - y0, alpha: common.alpha, blend: common.blend, img: img });
       });
@@ -388,6 +481,8 @@
   }
 
   /* ---------- SVG ---------- */
+  /* Where the lines of a decorated text run, in text sizes below its middle: underline, strike-through or both. */
+  function rules(op) { var r = []; if (op.underline) r.push(0.32); if (op.strike) r.push(0); return r; }
   function b64(bytes) {
     var s = '', step = 0x8000;
     for (var i = 0; i < bytes.length; i += step) s += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
@@ -459,11 +554,11 @@
         op.lines.forEach(function (ln) {
           if (!ln.s) return;
           var x = op.align === 'center' ? (op.w - ln.w) / 2 : op.align === 'right' ? op.w - ln.w : 0;
-          out += '<text x="' + r3(x) + '" y="' + r3(ln.y) + '" font-family="' + esc(op.css) + '" font-size="' + r3(op.size) + '" font-weight="' + (plan.faces[op.faceKey] ? plan.faces[op.faceKey].weight : 400) + '"' + (plan.faces[op.faceKey] && plan.faces[op.faceKey].italic ? ' font-style="italic"' : '') + (op.spacing ? ' letter-spacing="' + r3(op.spacing) + '"' : '') + ' dominant-baseline="central" xml:space="preserve" ' + pt.a + sa + '>' + esc(ln.s) + '</text>';
-          if (op.underline || op.strike) {
-            var uy = op.strike ? ln.y : ln.y + op.size * 0.32;
+          out += '<text x="' + r3(x) + '" y="' + r3(ln.y) + '" font-family="' + esc(op.css) + '" font-size="' + r3(op.size) + '" font-weight="' + (plan.faces[op.faceKey] ? plan.faces[op.faceKey].weight : 400) + '"' + (plan.faces[op.faceKey] && plan.faces[op.faceKey].italic ? ' font-style="italic"' : '') + (ln.sp ? ' letter-spacing="' + r3(ln.sp) + '"' : '') + ' dominant-baseline="central" xml:space="preserve" ' + pt.a + sa + '>' + esc(ln.s) + '</text>';
+          rules(op).forEach(function (k) {
+            var uy = ln.y + op.size * k;
             out += '<line x1="' + r3(x) + '" y1="' + r3(uy) + '" x2="' + r3(x + ln.w) + '" y2="' + r3(uy) + '" stroke="' + op.lineColor.hex + '" stroke-width="' + r3(Math.max(1, op.size / 16)) + '"/>';
-          }
+          });
         });
         body.push(wrap(op, out, mtx(op.m)));
       }
@@ -480,121 +575,29 @@
     var ready = LE.pdf && LE.pdf.ready ? LE.pdf.ready() : LE.lazy(rootUrl() + 'assets/js/le-pdf.js').then(function () { return LE.pdf.ready(); });
     return ready.then(function () { return window.PDFLib; });
   }
-  /* The embedded faces for every text op: library fonts as subset TrueType (Noto Sans when a font is not in the
-     library), the standard Helvetica set when no font file is to be had. */
-  function pdfFaces(pdf, PL, faces) {
-    var out = {};
-    return seq(Object.keys(faces), function (k) {
-      var f = faces[k];
-      function lib(family) {
-        var e = LE.fonts && LE.fonts.find ? LE.fonts.find(family) : null;
-        if (!e || !LE.fonts.bytes) return Promise.reject(new Error('no file'));
-        return Promise.resolve(LE.fonts.bytes(e.family, f.weight, f.italic, f.text)).then(function (bytes) {
-          var u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-          var fk = window.fontkit ? window.fontkit.create(u8) : null;
-          return pdf.embedFont(u8, { subset: true }).then(function (font) {
-            return { font: font, asc: fk ? fk.ascent / fk.unitsPerEm : 0.95, desc: fk ? -fk.descent / fk.unitsPerEm : 0.25 };
-          });
-        });
-      }
-      function std() {
-        var n = f.weight >= 600 ? (f.italic ? 'HelveticaBoldOblique' : 'HelveticaBold') : (f.italic ? 'HelveticaOblique' : 'Helvetica');
-        return pdf.embedFont(PL.StandardFonts[n]).then(function (font) { return { font: font, asc: 0.905, desc: 0.212, std: true }; });
-      }
-      return lib(f.family).catch(function () { return std(); }).then(function (r) {
-        if (r.std) {
-          try { r.font.encodeText(f.text.replace(/\s+/g, ' ')); } catch (e) {
-            return lib('Noto Sans').catch(function () { return r; });   /* characters Helvetica cannot write */
-          }
-        }
-        return r;
-      }).then(function (r) { out[k] = r; });
-    }).then(function () { return out; });
+  /* plans: [{ plan, sz: { w, h } }] in page order. The font files are read here; the PDF is written in a worker (le-pdf-make.js). */
+  function maker() { return LE.pdfMake ? Promise.resolve(LE.pdfMake) : (LE.modules && LE.modules.need ? LE.modules.need('pdfmake') : LE.lazy(rootUrl() + 'assets/js/le-pdf-make.js')).then(function () { return LE.pdfMake; }); }
+  function fontFile(f, family) {
+    var e = LE.fonts && LE.fonts.find ? LE.fonts.find(family) : null;
+    if (!e || !LE.fonts.bytes) return Promise.resolve(null);
+    return Promise.resolve((LE.fonts.bytesOnly || LE.fonts.bytes)(e.family, f.weight, f.italic, f.text, f.opsz || undefined)).then(function (b) { return b instanceof Uint8Array ? b : new Uint8Array(b); }).catch(function () { return null; });
   }
-  function safeText(face, s) {
-    if (!face.std) return s;
-    var t = '';
-    for (var i = 0; i < s.length; i++) { try { face.font.encodeText(s.charAt(i)); t += s.charAt(i); } catch (e) { t += '?'; } }
-    return t;
-  }
-
-  /* plans: [{ plan, sz: { w, h } }] in page order. */
   function toPdfBytes(c, plans, o) {
-    return pdfLibs().then(function (PL) {
-      return PL.PDFDocument.create().then(function (pdf) {
-        if (window.fontkit) pdf.registerFontkit(window.fontkit);
-        var allFaces = {};
-        plans.forEach(function (p) { Object.keys(p.plan.faces).forEach(function (k) { var f = p.plan.faces[k], a = allFaces[k] = allFaces[k] || { family: f.family, weight: f.weight, italic: f.italic, text: '' }; if (a.text.length < 4000) a.text += f.text; }); });
-        return pdfFaces(pdf, PL, allFaces).then(function (faces) {
-          return seq(plans, function (p) {
-            var plan = p.plan, sx = p.sz.w / plan.W, page = pdf.addPage([p.sz.w, p.sz.h]);
-            var base = [sx, 0, 0, -sx, 0, p.sz.h], up = [1, 0, 0, -1, 0, 0];
-            function open(m) { var f = mul(mul(base, m), up); page.pushOperators(PL.pushGraphicsState(), PL.concatTransformationMatrix(f[0], f[1], f[2], f[3], f[4], f[5])); }
-            function close() { page.pushOperators(PL.popGraphicsState()); }
-            function rgb(k) { return PL.rgb(k.r / 255, k.g / 255, k.b / 255); }
-            function bm(b) { return PDF_BLEND[b] ? { blendMode: PL.BlendMode[PDF_BLEND[b]] } : {}; }
-            var jobs = Promise.resolve();
-            if (plan.bg) {
-              if (plan.bg.kind === 'color') page.drawRectangle({ x: 0, y: 0, width: p.sz.w, height: p.sz.h, color: rgb(plan.bg.c) });
-              else if (plan.bg.kind === 'img') jobs = jobs.then(function () { return embedImg(pdf, plan.bg.img); }).then(function (im) { page.drawImage(im, { x: 0, y: 0, width: p.sz.w, height: p.sz.h }); });
-            }
-            plan.ops.forEach(function (op) {
-              jobs = jobs.then(function () {
-                if (op.kind === 'img') {
-                  return embedImg(pdf, op.img).then(function (im) {
-                    open([1, 0, 0, 1, 0, 0]);
-                    page.drawImage(im, Object.assign({ x: op.x, y: -(op.y + op.h), width: op.w, height: op.h, opacity: op.alpha }, bm(op.blend)));
-                    close();
-                  });
-                }
-                if (op.kind === 'vec') {
-                  open(op.tf ? mul(op.m, [op.tf[0], 0, 0, op.tf[1], 0, 0]) : op.m);
-                  var o2 = Object.assign({ x: 0, y: 0, opacity: op.alpha * (op.fill ? op.fill.c.a : 1), borderOpacity: op.alpha * (op.stroke ? op.stroke.c.a : 1) }, bm(op.blend));
-                  if (op.fill) o2.color = rgb(op.fill.c);
-                  if (op.stroke) {
-                    o2.borderColor = rgb(op.stroke.c); o2.borderWidth = op.stroke.w;
-                    o2.borderLineCap = op.stroke.cap === 'butt' ? 0 : op.stroke.cap === 'square' ? 2 : 1;
-                    if (op.stroke.dash) o2.borderDashArray = op.stroke.dash;
-                    page.pushOperators(PL.setLineJoin(op.stroke.join === 'miter' ? 0 : op.stroke.join === 'bevel' ? 2 : 1));
-                  }
-                  if (op.fill || op.stroke) page.drawSvgPath(op.d, o2);
-                  close();
-                  return null;
-                }
-                if (op.kind === 'text') {
-                  var face = faces[op.faceKey];
-                  if (!face || !op.fill) return null;
-                  open(op.m);
-                  if (op.spacing) page.pushOperators(PL.setCharacterSpacing(op.spacing));
-                  op.lines.forEach(function (ln) {
-                    if (!ln.s) return;
-                    var s = safeText(face, ln.s);
-                    var tw = face.font.widthOfTextAtSize(s, op.size) + (op.spacing ? op.spacing * Math.max(0, s.length - 1) : 0);
-                    var x = op.align === 'center' ? (op.w - tw) / 2 : op.align === 'right' ? op.w - tw : 0;
-                    var baseY = ln.y + (face.asc - face.desc) / 2 * op.size;
-                    page.drawText(s, Object.assign({ x: x, y: -baseY, size: op.size, font: face.font, color: rgb(op.fill.c), opacity: op.alpha * op.fill.c.a }, bm(op.blend)));
-                    if (op.underline || op.strike) {
-                      var uy = op.strike ? ln.y : ln.y + op.size * 0.32;
-                      page.drawLine({ start: { x: x, y: -uy }, end: { x: x + tw, y: -uy }, thickness: Math.max(1, op.size / 16), color: rgb(op.lineColor), opacity: op.alpha });
-                    }
-                  });
-                  close();
-                }
-                return null;
-              });
-            });
-            return jobs;
-          }).then(function () {
-            pdf.setTitle(String((c.S.project && c.S.project.name) || 'Design').slice(0, 120));
-            pdf.setCreator('JustEdit');
-            pdf.setProducer('JustEdit');
-            return pdf.save({ useObjectStreams: false });   // plain dictionaries: /Font and /FontFile2 stay readable by simple tools
-          });
-        });
+    var faces = {};
+    plans.forEach(function (p) {
+      Object.keys(p.plan.faces).forEach(function (k) { var f = p.plan.faces[k], a = faces[k] = faces[k] || { family: f.family, weight: f.weight, italic: f.italic, text: '', opsz: f.opsz }; if (a.text.length < 4000) a.text += f.text; });
+      p.plan.ops.forEach(function (op) { if (op.kind === 'text') op.lines.forEach(function (ln) { if (ln.s) { ln.k = LE.textClusters(ln.s); ln.bits = ln.sp ? LE.textPieces(ln.s) : ln.s; } }); });
+    });
+    return Promise.all(Object.keys(faces).map(function (k) {
+      var f = faces[k];
+      return fontFile(f, f.family).then(function (b) {
+        f.bytes = b;
+        return b ? null : fontFile(f, 'Noto Sans').then(function (n) { f.alt = n; });   /* for characters Helvetica cannot write */
       });
+    })).then(maker).then(function (M) {
+      return M.run('write', { plans: plans, faces: faces, title: (c.S.project && c.S.project.name) || '' }, o && o.signal);
     });
   }
-  function embedImg(pdf, img) { return img.type === 'png' ? pdf.embedPng(img.bytes) : pdf.embedJpg(img.bytes); }
 
   /* ---------- Putting it together ---------- */
   function pageDocs(c, o, xo) {
@@ -609,39 +612,132 @@
   }
   function itemName(name, entry, ext) { return name + (entry.label ? '-' + entry.label : '') + '.' + ext; }
 
+  /* Before each page: stops when Cancel was pressed, and says which page is next. */
+  function turn(o, i, n) { if (o.signal && o.signal.cancelled) throw cancelled(); if (o.onPage) o.onPage(i, n); }
   function makeRaster(c, o, xo, name, docs) {
     var fmt = o.format;
     var items = [];
     return seq(docs, function (e) {
+      turn(o, items.length, docs.length);
       var scale = effectiveScale(c, o, xo, e.d);
       var cap = Math.min(scale, c.maxScale ? c.maxScale() : scale);
       if (e.sel) cap = Math.min(scale, 8);   /* a selection is small: allow the size asked for up to 8x */
       if (cap < scale - 1e-6) c.toast('Exported at ' + Math.round(e.d.width * cap) + ' × ' + Math.round(e.d.height * cap) + ' px, the largest this device can make.');
       var transparent = !!(o.transparent || e.sel) && fmt !== 'jpeg';
-      return c.hiddenRender(e.d, cap, { includeBackground: !transparent }).then(function (cv) {
-        return LE.exportImage(cv, { format: fmt, quality: o.quality }).then(function (b) { release(cv); return withDpi(b, xo.dpi || 0); });
-      }).then(function (blob) { items.push({ name: itemName(name, e, fmt === 'jpeg' ? 'jpg' : fmt), blob: blob }); });
-    }).then(function () { return items; });
+      function draw() { return c.hiddenRender(e.d, cap, { includeBackground: !transparent }); }
+      /* Under a file size (Keep the file small): 64 bytes stay free for the dpi mark. */
+      return (o.maxBytes ? window.LEStudioExport.fitPage(draw, Object.assign({}, o, { maxBytes: o.maxBytes - 64 })).then(function (r) { return r.blob; }) : draw().then(function (cv) {
+        return LE.exportImage(cv, { format: fmt, quality: o.quality }).then(function (b) { release(cv); return b; });
+      })).then(function (b) { return withDpi(b, xo.dpi || 0); }).then(function (blob) {
+        if (o.maxBytes && blob.size > o.maxBytes) c.toast('The smallest clear file is ' + c.fmtBytes(blob.size) + '.');
+        items.push({ name: itemName(name, e, blob.type === 'image/jpeg' ? 'jpg' : fmt), blob: blob });
+      });
+    }).then(function () { turn(o, docs.length, docs.length); return items; });
   }
   function makeSvg(c, o, xo, name, docs) {
+    var k = 0;
     return seq(docs, function (e) {
+      turn(o, k++, docs.length);
       var scale = Math.max(1, Math.min(2, o.scale || 1));
       return describe(c, e.d, { target: 'svg', scale: scale, quality: 0.92, background: !e.sel && !o.transparent }).then(function (plan) {
         return toSvgString(c, plan, name, xo.fonts !== false);
       }).then(function (svg) { return { name: itemName(name, e, 'svg'), blob: new Blob([svg], { type: 'image/svg+xml' }) }; });
     });
   }
+  /* o.signal, o.onPage(i, n): as the other downloads, and i + 0.5 in the middle of a page. The items carry `pictured`: how many texts became pictures. A page that cannot
+     be described (a font or a picture that fails) is one picture, as sharp as the rest. */
   function makePdf(c, o, xo, name, docs) {
-    var small = xo.pdfMode === 'small';
-    var plans = [];
+    var small = xo.pdfMode === 'small', plans = [], pictured = 0, k = 0, seen = {};
+    function stop() { if (o.signal && o.signal.cancelled) throw cancelled(); }
     return seq(docs, function (e) {
-      var sz = pageSizePt(e.d), sx = sz.w / e.d.width;
+      stop();
+      if (o.onPage) o.onPage(k++, docs.length);
+      var part = o.onPage && function (f) { stop(); o.onPage(k - 1 + f, docs.length); };
+      var notes = [], sz = pageSizePt(e.d), sx = sz.w / e.d.width;
       var dpi = small ? 110 : 300;
-      return describe(c, e.d, { target: 'pdf', scale: dpi / 72 * sx, quality: small ? 0.7 : 0.92, flat: small, background: !e.sel }).then(function (plan) { plans.push({ plan: plan, sz: sz }); });
-    }).then(function () { return toPdfBytes(c, plans, o); }).then(function (bytes) {
+      return describe(c, e.d, { target: 'pdf', scale: dpi / 72 * sx, quality: small ? 0.7 : 0.92, flat: small, background: !e.sel, notes: notes, seen: seen, signal: o.signal, part: part }).catch(function (err) {
+        if (err && err.cancelled) throw err;
+        notes = [{ page: true, text: true }];
+        return pageOp(c, e.d, Math.min(dpi / 72 * sx, c.maxScale ? Math.max(c.maxScale(), 0.5) : 4), { quality: small ? 0.7 : 0.92, seen: seen, signal: o.signal }, true).then(function (op) {
+          return { W: e.d.width, H: e.d.height, bg: null, faces: {}, whole: true, ops: [op] };
+        });
+      }).then(function (plan) {
+        plans.push({ plan: plan, sz: sz });
+        notes.forEach(function (n) { if (n.layer || n.text) pictured++; });
+        return new Promise(function (r) { setTimeout(r, 0); });
+      });
+    }).then(function () { stop(); if (o.onPage) o.onPage(docs.length, docs.length); return toPdfBytes(c, plans, o); }).then(function (bytes) {
       var PS = window.LEStudioPanels;   /* links on layers (le-studio-links.js): page positions only match a whole page */
       return !docs[0].sel && PS && PS._pdfLinks ? PS._pdfLinks(bytes, docs.map(function (e) { return e.d; })) : bytes;
-    }).then(function (bytes) { return [{ name: name + '.pdf', blob: new Blob([bytes], { type: 'application/pdf' }) }]; });
+    }).then(function (bytes) {
+      stop();
+      var items = [{ name: name + '.pdf', blob: new Blob([bytes], { type: 'application/pdf' }) }];
+      items.pictured = pictured;
+      return items;
+    });
+  }
+  /* One page as a PDF of its own at an exact paper size in mm, for the print shop file (le-printshop.js). */
+  function pagePdf(c, d, mm) {
+    var sz = { w: mm.w / 25.4 * 72, h: mm.h / 25.4 * 72 };
+    return describe(c, d, { target: 'pdf', scale: Math.min(4, 300 / 72 * sz.w / d.width), quality: 0.92 }).then(function (plan) { return toPdfBytes(c, [{ plan: plan, sz: sz }], {}); });
+  }
+  /* How many texts on these pages are sure to be saved as a picture (their script, emoji, effects), without reading any font. */
+  function pictured(docs) {
+    var sc = window.LEStudio && window.LEStudio.scene;   /* a name or a date may be a field: what counts is what it shows */
+    return docs.reduce(function (n, d) {
+      return n + (d.layers || []).map(function (l) { return (sc && l.type === 'text' && sc._filled(l)) || l; }).filter(function (l) {
+        return l.type === 'text' && l.visible !== false && String(l.text || '').trim() && (NOT_IN_PDF.test(l.text) || /[\u0600-\u08ff\ufb50-\ufdff\ufe70-\ufefc]/.test(l.text) || expert(l) || l.shadow || l.tfx || l.curve || l.background || (l.stroke && l.stroke.width) || /gradient|complex/.test(fillKind(l.fill)));
+      }).length;
+    }, 0);
+  }
+
+  /* The PDF an agent gets (LEAgent.export, `justedit render`, design_render): pages at their paper size, words as text.
+     docs: [{ d: page document, index }]. o: { mode: 'text' | 'picture', scale (sharpness of the pictures, 1 as usual), title, signal }.
+     Resolves { bytes, paper: ['210 x 297 mm', ...] by page, text: 'selectable' | 'picture' | 'none', warnings }. Words that cannot be set
+     are a picture of the layer, and a warning names the layer. c needs S.mem, S.project.name, clone and hiddenRender. */
+  var WHY = {
+    script: 'its script needs letters joined in ways a PDF writer cannot do here', emoji: 'it has emoji', curve: 'it runs along a curve', effect: 'it has an effect, a shadow, an outline, a highlight or a gradient',
+    font: 'its font has no file that can be put in a PDF', letters: 'its font lacks some of its letters', slant: 'its font has no italic, so the browser slants it', direction: 'it mixes right to left and left to right words', width: 'its letters would be spaced differently'
+  };
+  function agentPdf(c, docs, o) {
+    o = o || {};
+    var warnings = [], paper = [], picture = o.mode === 'picture', hadText = false, k = Math.max(0.05, Math.min(4, num(o.scale, 1)));
+    function stop() { if (o.signal && o.signal.cancelled) throw cancelled(); }
+    docs.forEach(function (e) {
+      var s = pageSizePt(e.d);
+      paper.push(Math.round(s.w / 72 * 25.4) + ' x ' + Math.round(s.h / 72 * 25.4) + ' mm');
+      if (e.d.layers.some(function (l) { return l.type === 'text' && l.visible !== false && String(l.text || '').trim(); })) hadText = true;
+    });
+    var job;
+    if (picture) {
+      job = pdfLibs().then(function () {
+        return LE.pdf.fromPages({ count: docs.length, metadata: { title: o.title }, isCancelled: function () { return !!(o.signal && o.signal.cancelled); }, page: function (i) {
+          var d = docs[i].d, sz = pageSizePt(d);
+          return c.hiddenRender(d, c.maxScale ? Math.min(k, c.maxScale(d)) : k, { includeBackground: true }).then(function (cv) {
+            return LE.encode(cv, 'image/png').then(function (b) { release(cv); return { blob: b, width: sz.w, height: sz.h }; });
+          });
+        } });
+      });
+    } else {
+      var plans = [], seen = {};
+      job = seq(docs, function (e, i) {
+        stop();
+        var sz = pageSizePt(e.d), notes = [];
+        return describe(c, e.d, { target: 'pdf', scale: Math.min(2, 300 / 72 * sz.w / e.d.width) * k, quality: 0.92, background: true, notes: notes, seen: seen }).then(function (plan) {
+          plans.push({ plan: plan, sz: sz });
+          notes.forEach(function (n) {
+            if (n.page && !n.text) return;
+            var at = e.index == null ? i : e.index;
+            warnings.push(n.page ? { kind: 'pdf-picture', page: at, message: 'Page ' + at + ' is one picture in the PDF, ' + (n.why === 'redact' ? 'so nothing under its covered parts can be read' : 'because an adjustment or clipping layer changes what lies under it') + (n.why === 'redact' ? '. Its text cannot be selected.' : '. Its words can still be searched and copied.') }
+              : { kind: 'pdf-picture', page: at, layer: n.layer, message: 'Text layer "' + n.layer + '" is a picture in the PDF, because ' + WHY[n.why] + '. It looks the same, and its words can still be searched and copied.' });
+          });
+        });
+      }).then(function () { stop(); return toPdfBytes({ S: { project: { name: o.title } } }, plans, {}); }).then(function (bytes) {
+        if (!plans.some(function (p) { return p.plan.ops.some(function (op) { return op.kind === 'text'; }); })) picture = true;
+        return bytes;
+      });
+    }
+    return job.then(function (bytes) { return { bytes: bytes, paper: paper, text: !hadText ? 'none' : picture ? 'picture' : 'selectable', warnings: warnings }; });
   }
 
   function make(c, o, xo, name) {
@@ -671,7 +767,7 @@
   }
 
   window.LEStudioExportMore = {
-    make: make, run: run, effectiveScale: effectiveScale, printSize: printSize, selectionDoc: selectionDoc,
+    make: make, run: run, agentPdf: agentPdf, pagePdf: pagePdf, pictured: pictured, effectiveScale: effectiveScale, printSize: printSize, selectionDoc: selectionDoc,
     pngDpi: pngDpi, jpegDpi: jpegDpi, withDpi: withDpi,
     describe: function (c, d, opts) { return describe(c, d, opts); },
     svg: function (c, d, o) { return describe(c, d, { target: 'svg', scale: 2, quality: 0.92 }).then(function (plan) { return toSvgString(c, plan, (o && o.name) || 'Design', !o || o.fonts !== false); }); }

@@ -175,6 +175,7 @@
     if (!T.bar) return;
     if (T.mode === 'pen') {
       var n = PN.pts.length;
+      if (c.modes && c.modes.stepped) c.modes.stepped();
       setBtn('undo', { off: !n, why: 'There is no point to undo yet.' });
       setBtn('close', { off: !canClose(), why: 'A closed shape needs three points, or two with a curve.' });
       return;
@@ -863,7 +864,9 @@
     if (t === PEN || t === PTS) c.scene.setTool('select');
   }
   function modeFor(c, id, label) {
-    if (c.modes && c.modes.enter) c.modes.enter(id, { label: label, bar: false, enter: id === PTS, done: function () { if (c.scene.tool() === id) c.scene.setTool('select'); } });
+    if (c.modes && c.modes.enter) c.modes.enter(id, { label: label, bar: false, enter: id === PTS, done: function () { if (c.scene.tool() === id) c.scene.setTool('select'); },
+      /* Undo while a path is being drawn takes back its last point; with no point it is the design's own Undo. */
+      history: id === PTS ? null : { can: function (w) { return w === 'undo' ? PN.pts.length > 0 || c.S.canUndo : !PN.pts.length && c.S.canRedo; }, go: function (w) { if (!PN.pts.length) return false; if (w === 'undo') undoPoint(c); return true; } } });
   }
   function startPen(c) {
     c = c || window.LEStudio;

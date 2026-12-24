@@ -46,6 +46,9 @@
 .li-n { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center; }
 .li-n .input { text-align: center; font-variant-numeric: tabular-nums; }
 @media (max-width: 559px) { .li-out textarea { min-height: 200px; padding: 14px 16px; } }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .li-out textarea.is-code { font-size: 16px; } }
+@media (max-width: 559px) { .li-out { flex-wrap: wrap; } .li-out textarea { flex: 1 1 100%; } }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="text">
@@ -90,7 +93,7 @@
         <div class="li-out">
           <label for="out" class="tl-sr">Generated placeholder text</label>
           <textarea id="out" readonly spellcheck="false"></textarea>
-          <button type="button" class="tl-ibtn" id="gen" aria-label="Make new text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+          <button type="button" class="btn" id="gen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>New text</button>
         </div>
         <p class="li-mini" id="st"></p>
         <div class="li-acts">

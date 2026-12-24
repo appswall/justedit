@@ -12,9 +12,12 @@ and ends with "Check local requirements with your accountant." Nothing is filed,
 | File | What |
 |---|---|
 | `assets/js/le-docs-core.js` | `LE.docs`: countries, document types, labels (English + DE, FR, NL, PT, ZH, JA), integer money and tax maths, number styles, amounts in words, ID format checks, the requirements check, numbering, the on-device store, `blank()` and `sample()`. No DOM. |
-| `assets/js/le-docs-render.js` | `LE.docsRender`: 31 designs (data), the layout engine (display list measured with the real font files through fontkit), the SVG painter (preview, gallery) and the PDF painter (pdf-lib, vector text in embedded subset fonts). |
-| `assets/js/le-docs-studio.js` | The "Documents" panel and workbench in the PDF Studio: country picker, types, drafts, form, live preview, design gallery, requirements check, Save draft, Download PDF. `PS.docs3` for tests. |
-| `assets/js/le-docs-wizard.js` | `PS.docs3.wizard`: the guided mode (intro, one question per screen, the finished screen). Loaded on demand. |
+| `assets/js/le-docs-render.js` | `LE.docsRender`: 31 original and 15 seasonal designs (data; 90 in all with the two files below), the layout engine (display list measured with the real font files through fontkit), the SVG painter (preview, gallery) and the PDF painter (pdf-lib, vector text in embedded subset fonts). |
+| `assets/js/le-docs-studio.js` | The "Documents" panel and workbench in the PDF Studio: country picker, types, drafts, form, live preview, requirements check, Save draft, Download PDF. `PS.docs3` for tests. |
+| `assets/js/le-docs-wizard.js` | `PS.docs3.wizard`: the guided mode (pick a look, one question per screen, the finished screen), the lit-up part of the page and the phone's close-up. Loaded on demand. |
+| `assets/js/le-docs-paint.js` | `LE.docsPaint`: a laid-out page as a picture on a canvas, painted in a worker (the same file). Used by the gallery and Pick a look. |
+| `assets/js/le-docs-gallery.js` | `PS.docs3.designs`: the design gallery (Best for you, side by side, swiping on phones). Loaded on demand. |
+| `assets/js/le-docs-modern.js` | `LE.docsModern`: 20 modern designs with page plans of their own, and `best(doc)`, the designs that suit a document. Loaded with the premium designs. |
 | `assets/js/le-docs-designs.js` | `LE.docsDesigns`: 24 premium designs and 8 upgrades, vector art, Lucide icons, photo/texture/gradient media, payment-code stickers, design suggestions. Loaded on demand by `layout()`. |
 | `assets/js/le-docs-pay.js` | `LE.docsPay`: payment codes (UPI, EPC QR, Pix): payload builders, IBAN/BIC/UPI/Pix-key checks, CRC-16, the code as one vector path, a jsQR self-test. Loaded on demand by the layout. |
 | `assets/js/le-docs-einvoice.js` | `LE.docsEinvoice`: Factur-X / ZUGFeRD (CII XML in a PDF/A-3), XRechnung (UBL XML), India's GST e-invoice JSON (INV-01), and their checks. Loaded when a file is asked for. |
@@ -146,9 +149,46 @@ Integers only: money in minor units, quantities in thousandths, rates in thousan
 Number styles follow CLDR for each country's main locale; the Indian style groups 1,23,45,678. Amounts in words:
 international scale (thousand, million, billion), Indian scale (thousand, lakh, crore), and Chinese capital numerals.
 
+## One document into another (`LE.docs.convert(doc, kind)`)
+
+Pure: the source is not changed, nothing is stored. The result has a new id, the next number of the target series and
+today's date. "Turn into" uses it, and so does the Document menu in All fields (see "Changing the type" under Store).
+
+- **Sale to sale** (invoice, tax invoice, quotation, estimate, proforma, receipt, credit note, purchase order): everything
+  `totals` reads is copied as it is, empty values too (items with their discounts, `discount`, `shipping`,
+  `shippingRate`, `roundTotal`, the whole `tax` object, `currency`, `fxRate`), so the total is the same to the last unit. Also
+  notes, terms, payment code, words and the look. The test tries every pair in every country.
+- **Never copied**: number, dates, stamp, watermark, IRN, `issuedAt`, and a part payment (`paid` goes from invoice to invoice only;
+  a receipt with an empty `paid` counts as paid in full). The days to pay, or to accept, are counted again from today.
+- **Reference**: a later document names the earlier one (`reference`, `madeFrom`), with the customer's own order number
+  behind it; it prints as "Reference" then, not "Your order no.". A credit note and a receipt also get `original` and `originalDate`.
+- **Sale to delivery note**: the goods without prices. Types with other lines (packing list, statement, payslip) start with
+  their own.
+- Example details keep their SAMPLE mark and the question before sending.
+
+## Example details, part by part
+
+`LE.docs.sampleParts(doc)` names what is still the example's: seller, client, lines, payment details, signatory, order number, note
+(and employee, rent, letter, credit note). `sampleMark` is always worked out from it (`markSample`), never set by hand.
+
+- A detail is known by its **value**, so older saved documents, remembered ones and converted ones are read the same way
+  (`adoptSample` when one is opened). Ordinary values (a price, "Director", the thank-you note) count only when the document began as
+  a sample (`doc.smp`, `item.smp`).
+- A field typed from its first letter (`typed`), or answered with "It is mine" (`keepPart`), is the person's (`doc.mine`,
+  `item.own`). The example's account number, UPI ID, IBAN and Pix key never are: `docsRender.honest` marks such a file SAMPLE whoever makes it.
+- `clearParts(doc, ids)` empties only example details. A type never asks about a detail it does not print (`prints`).
+
+## Every script
+
+A line is split by font (`runs`). Letters that join or stack (Hindi, Tamil, Arabic) and letters none of the design's fonts has get a run in
+a "side" face (`LE.pdfText.sides`, `cut` in `le-pdf-text.js`): measured and drawn by the browser with the device's fonts, the same in the preview, the
+gallery pictures and the PDF, where the line is a 300 dpi picture with the real words under it. `le-pdf-text.js` loads only for such a
+document. Letters that are in no font at all, and fonts that did not load, are told before the file is saved. Résumés use the same.
+
 ## Designs
 
-31 designs, shared by every type and country: 10 luxury (Aurum, Sovereign, Maison, Heritage, Atelier, Noir, Regent,
+90 designs, shared by every type and country: 31 originals (below), 15 seasonal, 24 premium and 20 modern (their own
+sections). The 31 originals: 10 luxury (Aurum, Sovereign, Maison, Heritage, Atelier, Noir, Regent,
 Ambassador, Lumière, Obsidian), 3 classic (Ledger, Charter, Gazette), 5 corporate (Meridian, Northwind, Summit,
 Pinnacle, Keystone), 4 minimal (Swiss, Paper, Mono, Air), 3 modern (Studio, Horizon, Slate), 3 bold (Bold, Signal,
 Poster), 3 creative (Canvas, Prism, Botanica). Each is data: fonts (display, body, bold, label), colours, header style
@@ -169,6 +209,37 @@ so.
 only), clients, up to 200 drafts, counters per type and resolved prefix, number patterns, preferences. Every read is
 sanitised (`sanitizeDoc`: whitelisted key names, strings capped, no `__proto__`); every write is in try/catch, and a full
 store is reported, not thrown. Drafts save on their own 2.5 s after the last change.
+
+**Changing the type.** `switchKind` in `le-docs-studio.js`. A document that has not gone out stays one document while its type is
+tried in the Document menu: the same id, one row in My documents, no reference to itself. Going back gives the first type its
+own number, dates and lines again, with what was typed in between (`D.changes`, `D.carry`). The old one is kept, and the other
+type becomes a second document, when it went out (`issuedAt`), was saved with Save draft (`doc.kept`), was opened from My
+documents, or has typed lines the other type has no place for. Only one that went out, or was opened from the list, is named as
+the reference. What went out is never changed from another type: the changed copy stays in the list beside it.
+
+"Turn into..." (the finished screen of the guided mode, All fields, and each row of My documents) opens a sheet with `D.turns(doc)`:
+quotation, estimate and proforma into a tax invoice, invoice or delivery note; an invoice into a receipt, delivery note or
+credit note. `turnInto` saves the source as it is, saves and opens the converted copy, and shows a note with the two
+numbers, the terms written for the quotation to read once, and, should `D.sameMoney` ever find a different total, which part
+was not carried.
+
+**Phones.** Under 900 px the form and the preview are two tabs; under 400 px the title is the number alone (the type is
+the first field), under 300 px the tabs take their own line. The workbench never scrolls sideways from 280 px up: every grid
+in it has `minmax(0, 1fr)` columns (tests/documents.test.js, "phones: the form…").
+
+**My documents.** The Documents panel lists every saved document (`store.maxDrafts`, 200), newest first, 20 at a time with
+"Show 20 more", and a search over the name, the number and the type once there are more than five. `store.rows(q)` gives light
+rows without copying the documents, `store.amount(id)` (`D.amountOf`) works out the total of a row that is on the page. At
+the limit the document not touched for the longest makes room for a new one (never the source of a "Turn into..." or of a
+changed type: `store.touch`); the panel says so from 180 on and `saveDraft`
+in the studio names the one that went. There is no paid or unpaid status yet.
+
+**Numbers.** A number is used when the document leaves: a download, a finished share (`LE.share.send` answers `shared` or
+`downloaded`; a cancelled sheet uses nothing) or "Edit in the PDF Studio". `issued(doc)` in `le-docs-studio.js` does it for
+all three: `useNumber` once per document and number (`doc.issuedAt`, `doc.issuedNo`), the customer, the draft and the
+memory for the next one. A file still marked SAMPLE uses no number. `store.numberTaken(doc)` finds another saved document of
+the same type, business and year (India: financial year) with the same number; the form says so under Number with a
+"Use INV-2026-0002" button (`store.freeNumber`) and Download stays open.
 
 ## Payment codes (`le-docs-pay.js`)
 
@@ -305,17 +376,23 @@ payment ids) is used. Documents does not draw a second profile form.
 - **Remember**: Download and Share call `D.memoryOf(doc)` → `D.store.remember(kind, country, m)` and
   `LE.profile.remember(kind, m)` when present (never for a document still marked sample). The store key `recent` holds one
   slim memory per kind and country.
-- **Guided** (`assets/js/le-docs-wizard.js`, `PS.docs3.wizard`, loaded on demand by the studio): an intro (the ready
-  document, "Answer N quick questions" / "Show all fields" / "It looks right, finish"), then one question per screen with
-  big tappable answers, a progress bar and step dots, Back, Skip to finish and Next in the footer, and a last screen with
-  Download PDF, Share, Edit all fields, Change the design and Make another. Steps per type (`steps(doc)`):
-  invoice, tax invoice, proforma, quote, estimate, receipt: business, client, lines, dates, payment, design (6);
-  credit note, purchase order: 5 (no payment); delivery note, packing list: business, client, lines, shipping, design;
-  statement: 6; payslip: business, employee, period, earnings and deductions, design; rent receipt: people, rent, design;
-  expense report: 4; timesheet: 5; letter: 4. India's intra- or inter-state question is asked only when neither GSTIN nor
+- **Guided** (`assets/js/le-docs-wizard.js`, `PS.docs3.wizard`, loaded on demand by the studio): it opens on **Pick a
+  look**, a few large live pictures of the document (`LE.docsModern.best(doc)`, a row to swipe on phones), with "See all
+  designs", "Show all fields instead" and "It looks right, finish". Then one question per screen with big tappable answers,
+  one progress line whose parts go to their question, Back and one main button in the footer, Skip to finish as a quiet
+  link, and a last screen with Download PDF, Share, a stamp, Turn into..., Edit all fields, Change the design and Make
+  another. Only one line of the items is open at a time; the others are a row to tap. Steps per type (`steps(doc)`):
+  invoice, tax invoice, proforma, quote, estimate, receipt: business, client, lines, dates, payment (5);
+  credit note, purchase order: 4 (no payment); delivery note, packing list: business, client, lines, shipping;
+  statement: 5; payslip: business, employee, period, earnings and deductions; rent receipt: people, rent;
+  expense report: 3; timesheet: 4; letter: 3.
+  **The page stays in view.** `preview()` calls `wizard.mark(res)` after each drawing: it finds the step's values among the
+  text operations of the laid-out page (`region`), narrows to the field in focus, falls back to the block's label (for the lines: the whole row of the one being edited, `rowOf`), and puts
+  `.pdm-hl` over it. From 901 px the whole page sits beside the question; below that `.pdm-lens` is a sticky close-up of the
+  same page, moved with a transform only, and "See the whole page" opens it full screen. India's intra- or inter-state question is asked only when neither GSTIN nor
   state settles it. Lines from the previous document are one tap away; a description used before fills its price, unit,
-  rate and HSN. The design step shows live thumbnails of designs suited to the business (`LE.docsDesigns.suggest(kind)`,
-  from `LE.profile.active().kind` when present).
+  rate and HSN. The suggested designs follow the business (`LE.profile.active().kind` when present) and the
+  document type.
 - **All fields**: the old form, with each field sorted by `need(key)`: `LE.profile.needs(key, { country, kind, doc })`
   when it answers `'required' | 'suggested' | 'hidden'`, else Documents' own rules (`fallbackNeed` in le-docs-studio.js).
   Required fields are open, suggested ones go in the section's **More details** fold (each fold has a
@@ -329,6 +406,43 @@ payment ids) is used. Documents does not draw a second profile form.
 - The mode is chosen on the intro, switchable any time (Guided / All fields at the top), and remembered
   (`prefs.mode`). Deep links take `&mode=full|wizard`. `PS.docs3.open(doc)` (scripts, tests) opens All fields;
   `PS.docs3.openNew(kind, country, mode)` is the panel's path.
+
+## Modern designs (`assets/js/le-docs-modern.js`, `LE.docsModern`) (owner request, 23 Dec 2026)
+
+20 designs whose difference is the page plan, not the colour: Amount first, Half page, Oversize, Side total, Colour base,
+Big circle, Till receipt, Index, Upright title, Big number, Summary bar, Tiles, Headline, Colour blocks, Sentence, Large
+figures, Banner, Initial, Timeline, Payment slip. Each adds a plan to the renderer's registries (`LAYOUTS` with `geo`,
+`page`, `header`, `foot`; `TABLES.stack`; `TOTALS` hero, card, slim, banner), so tax tables, payment codes, continuation
+pages and every legal field come from the same code as the other designs.
+
+- **Room.** `layout()` tries a modern design again with more or less space (`ctx.room`), so a short invoice fills its page
+  and a slightly long one stays on one page. Each try is its own task.
+- **Colour.** `accentText` is the accent made dark enough for text (4.5:1) and `bandInk` the ink on the coloured areas.
+- **Documents without an amount.** Oversize prints the short title (Statement) or, on a letter, the initials; Big number has
+  the initials on a letter and a rent receipt; Timeline has no line without two dates; the slip is signed for goods on a
+  delivery note or packing list and left out on a letter. A rent receipt's amount is the rent.
+- **Test:** "modern designs: 20 page plans hold every kind, country and length" (`DOCS_ID=till` limits it to one).
+
+**E-mail and web addresses** (every design, `P.linkSize` and `P.wrap`): made up to a fifth smaller to fit, and then broken only
+after the @ or a dot.
+
+## Design gallery (`assets/js/le-docs-gallery.js`, `PS.docs3.designs`)
+
+Shelves: Best for you (6), the season's designs when in season, Modern, then the other groups. One row of chips. The design
+in use is always in sight (the right pane, or the bar at the foot of a phone). From 901 px a tap shows it beside the one in
+use; **Use** and its name keeps it. On a phone a tap opens it full size: swipe or use the arrows, **Show mine** compares.
+Pages are drawn one at a time, only when near the screen, and let go when far from it.
+
+**It never stops the page** (measured 23 Dec 2026: the longest pause while scrolling all 90 went from 1.4 s to under 50 ms, and
+from 3.1 s to 0.1 s at a quarter of the speed). Keep it so:
+
+- Pages are pictures painted in a worker (`assets/js/le-docs-paint.js`), not SVG. A font added to the page makes the browser
+  lay out all its text again, so the designs' fonts are added in the worker only. Without `OffscreenCanvas` the page paints
+  in turns of 10 ms.
+- `R.quietTurn()` gives the next turn, and none while the person scrolls, swipes or has a finger moving. `layout(doc,
+  { turn })` measures new text for about 8 ms per turn, then starts over with everything measured so far remembered.
+- `LE.fonts.bytes()` makes the weights of a variable font in `le-fonts-worker.js` (on the page if the worker fails).
+- `R.drawReady()` adds the scripts it needs at once: each script added to the page restyles all of it.
 
 ## Premium designs (`assets/js/le-docs-designs.js`, `LE.docsDesigns`)
 
@@ -374,7 +488,7 @@ and white. `tests/documents.test.js` checks that no decoration overlaps text, th
 that it is light enough for black-and-white printing, on A4 and US Letter.
 
 - **Shelf**: from 15 November to 7 January (the device's date; `LE.docsRender.seasonOn`) the design gallery shows the
-  seasonal designs first under "Season's designs". The **Seasonal** filter is there all year.
+  seasonal designs right after Best for you. The **Holidays** filter is there all year.
 - **Seasonal touches** (Design → Seasonal touches, each optional): a greeting printed above the notes (editable; neutral
   wording, in the country's language when labels are local or both: `LE.docs.greeting`), and a small snowflake or holly in
   the top corner of any design. Picking a seasonal design turns the greeting on once; it can be switched off.

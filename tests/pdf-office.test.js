@@ -93,7 +93,38 @@ async function fontCase(h, browser, base, part, parts) {
   await page.context().close();
 }
 
+async function wordsInAnyScript({ browser, base, h }) {
+    const page = await h.open(browser, base, '/watermark-pdf/', 'desktop', { acceptDownloads: true });
+    await page.setInputFiles('.tl-drop input[type=file]', path.join(FX, 'bundle-letter.pdf'));
+    await page.waitForSelector('#go:not([disabled])');
+    const letters = [];
+    for (const words of ['DRAFT', 'Paid \u20b9500', '\u0917\u094b\u092a\u0928\u0940\u092f']) {
+      await page.fill('#txt', words);
+      h.assert(await page.isEnabled('#go'), words + ' is accepted');
+      const got = await h.capture(page, () => page.click('#go'));
+      const text = await page.evaluate(async (b64) => {
+        const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), isEvalSupported: false }).promise;
+        const t = (await (await d.getPage(1)).getTextContent()).items.map((x) => x.str).join(''); d.destroy(); return t;
+      }, got.buf.toString('base64'));
+      if (text.indexOf(words) < 0) letters.push(words);
+      await page.waitForFunction(() => !document.querySelector('#go').disabled);
+    }
+    h.assert.equal(letters.join(), '', 'every watermark can be found in the saved page');
+    h.assert.noErrors(page);
+    await page.context().close();
+    const p2 = await studio(h, browser, base);
+    const r = await p2.evaluate(async () => {
+      const src = await __fx('bundle-letter.pdf'), hi = '\u0938\u094d\u0935\u0940\u0915\u0943\u0924 \u20b9500';
+      const a = await __texts(await LE.pdfOffice.stampPages(src, { text: hi, name: '\u0906\u0936\u093e' }, { pages: 'all' }));
+      const b = (await LE.pdfSecurity.redact(src, [{ page: 0, rects: [{ x: 60, y: 60, w: 200, h: 24 }] }], { mode: 'searchable', label: hi })).report;
+      return { stamp: a[0].indexOf(hi) >= 0 && a[0].indexOf('\u0906\u0936\u093e') >= 0, asked: a[0].indexOf('?') >= 0, red: b.ok, why: b.error || (b.verify && b.verify.problems) };
+    });
+    h.assert(r.stamp && !r.asked, 'a stamp in Hindi with the rupee sign keeps its words');
+    h.assert(r.red, 'a label in Hindi on a redaction box: ' + r.why);
+}
+
 module.exports = {
+  'watermarks, stamps and redaction labels take any script and the rupee sign': wordsInAnyScript,
   'fonts: library fonts 1/4 embed and render every glyph': async ({ browser, base, h }) => fontCase(h, browser, base, 0, 4),
   'fonts: library fonts 2/4 embed and render every glyph': async ({ browser, base, h }) => fontCase(h, browser, base, 1, 4),
   'fonts: library fonts 3/4 embed and render every glyph': async ({ browser, base, h }) => fontCase(h, browser, base, 2, 4),

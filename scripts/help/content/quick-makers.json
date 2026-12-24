@@ -42,7 +42,7 @@
         },
         {
           "title": "Find your maker",
-          "text": "Type in **Search makers**, or choose a group such as **Business**, **Social**, **Life**, **Photo**, **Print** or **Events**. Click a card to open its form.",
+          "text": "Type in **Search makers**, or choose what it is for: **Business**, **Shop**, **Events**, **School**, **Social** or **Print**. Click a card to open its form.",
           "shot": {
             "name": "qm-gallery",
             "alt": "The Make panel with the Search makers box and the Business button ringed above the maker cards.",
@@ -50,21 +50,21 @@
           }
         },
         {
-          "title": "Answer the questions",
-          "text": "The first time, a maker opens with a finished sample design on the left. Choose **Guide me** and the form asks one question at a time. Type over the sample words, then choose **Next**. **Skip** leaves a question as it is.",
+          "title": "Pick a look, then add your words",
+          "text": "A maker opens on pictures of its looks, with a live preview beside them. Tap one you like and choose **Next**. Type over the sample words, or click a word in the picture to go straight to its box.",
           "shot": {
             "name": "qm-guided-question",
-            "alt": "The guided form on step 1 of 5, Your name and role, with Asha Rao typed in Name. The Next and Skip to the look buttons are ringed.",
-            "caption": "One question at a time."
+            "alt": "The Words step of the business card form with Asha Rao typed in Name. The Next button and the three steps are ringed.",
+            "caption": "Your words, with the design beside them."
           }
         },
         {
-          "title": "Pick a look and a size",
-          "text": "The last step is **Pick a look**. Every look is drawn with your own words, so you see the result before you choose. Pick one, then check the **Size**.",
+          "title": "Finish",
+          "text": "The last step has the **Size**, the colours and other extras. All of it is optional. Go back to **Look** at any time to try another design: your words stay.",
           "shot": {
             "name": "qm-looks",
-            "alt": "The Style section of the form with the Luxury looks shown as small pictures, and the Style label ringed.",
-            "caption": "Looks are drawn with your words."
+            "alt": "The Style section of the form with the best picks shown as pictures, and the Style label ringed.",
+            "caption": "Try another look at any time."
           }
         },
         {
@@ -81,13 +81,13 @@
         {
           "title": "Guided or all fields",
           "text": [
-            "Every maker has two ways to fill it in. **Guided** asks a few questions, one at a time, then lets you pick a look. **All fields** shows the whole form on one page, with the rarely used parts folded under **More details**.",
+            "Every maker has two ways to fill it in. **Guided** goes in three steps: a look, your words, then the size and extras. **All fields** shows the whole form on one page, with the rarely used parts folded under **More details**.",
             "Choose between them at the top right of the form. The app remembers your choice for each maker. When you reopen a made design with **Edit details**, you always get the full form."
           ],
           "shot": {
             "name": "qm-guided-start",
-            "alt": "The start screen of the business card maker with the Guide me and Show all fields buttons and the Guided and All fields switch ringed.",
-            "caption": "Guide me, or show all fields."
+            "alt": "The Look step of the business card maker with the three steps and the Guided and All fields switch ringed.",
+            "caption": "Three steps, or all fields."
           }
         },
         {
@@ -101,7 +101,7 @@
         },
         {
           "title": "Looks and sizes",
-          "text": "Looks are shown as small pictures made from your own words. The certificate, business card, ID badge and letterhead makers have 30 or more looks, with a group called **Luxury** first. **Use your brand colours** applies the colours from your business profile or Brand kit. The **Size** row lists the sizes that suit the maker, for example A4 wide for a certificate.",
+          "text": "Looks are shown as pictures of the whole design, the best picks first. The certificate, business card, ID badge and letterhead makers have 30 or more looks, with filters such as **Minimal**, **Elegant** and **Dark**. **Use your brand colours** applies the colours from your business profile or Brand kit. The **Size** row lists the sizes that suit the maker, for example A4 wide for a certificate.",
           "shot": {
             "name": "qm-size",
             "alt": "The Size row of the business card form ringed, with 85 by 55, 3.5 by 2 in, 90 by 54, Square and Tall.",
@@ -208,7 +208,7 @@
         },
         {
           "title": "Pick a look",
-          "text": "Scroll to **Style**. The 36 looks are drawn with your words. **Luxury** looks come first, then **Essentials** and **More styles**. Click one to try it.",
+          "text": "Scroll to **Style**. The best picks come first, and **Show all looks** opens the rest. Click one to try it.",
           "shot": {
             "name": "cert-looks",
             "alt": "The Style section with Noir and gilt ringed and chosen, and the preview on the left now a dark certificate with gold lettering.",

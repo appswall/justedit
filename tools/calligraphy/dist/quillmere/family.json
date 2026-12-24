@@ -1,0 +1,68 @@
+{
+ "family": "Quillmere",
+ "slug": "quillmere",
+ "source": "justedit",
+ "version": "1.000",
+ "intent": "calligraphy",
+ "collection": "calligraphy",
+ "genre": "Chancery italic",
+ "feel": [
+  "elegant",
+  "nostalgic"
+ ],
+ "tags": [
+  "calligraphy",
+  "chancery",
+  "italic",
+  "broad nib",
+  "swash",
+  "flourish",
+  "poetry",
+  "menu"
+ ],
+ "categories": [
+  "Script",
+  "Calligraphy"
+ ],
+ "description": "Broad-nib chancery italic with swash capitals. Type ~ after a letter for a flourish.",
+ "sample": "The Quiet Garden",
+ "uses": [
+  "Quotes and poems",
+  "Menus",
+  "Book covers"
+ ],
+ "category": "script",
+ "weights": [
+  400
+ ],
+ "italic": false,
+ "styles": {
+  "400": "Regular"
+ },
+ "license": "JustEdit-Proprietary (pending owner decision)",
+ "files": {
+  "400": {
+   "woff2": "assets/fonts/originals/quillmere/quillmere-400.woff2",
+   "woff": "assets/fonts/originals/quillmere/quillmere-400.woff"
+  }
+ },
+ "bytes": {
+  "400": {
+   "woff2": 46760,
+   "woff": 58936
+  }
+ },
+ "metrics": {
+  "unitsPerEm": 2000,
+  "ascender": 1900,
+  "descender": -600,
+  "lineGap": 0,
+  "capHeight": 1360,
+  "xHeight": 880
+ },
+ "glyphs": 564,
+ "kerningPairs": {
+  "400": 13500
+ },
+ "built": "tools/calligraphy/build.py"
+}

@@ -40,6 +40,10 @@ const SOURCES = [
     sha256: '35ec1ecd9ee7f85073c99c00020b7f6751b69506eeacf683bc8665f6117f85b0', note: 'MediaPipe multi-class selfie segmenter converted to ONNX; outputs match the official tflite to 3e-5.' },
   { id: 'parts-tflite', file: 'selfie_multiclass_256x256.tflite', url: GCS + 'image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite', bytes: 16371837,
     sha256: 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0', note: 'Google original, for verification only.' },
+  { id: 'scene-pt', file: 'efficientvit_seg_b2_ade20k.pt', url: HF + 'han-cai/efficientvit-seg/resolve/main/efficientvit_seg_b2_ade20k.pt', bytes: 61436227,
+    sha256: 'fabfa7163e35d14888690969cd852069f399137be39697bfe5165f03ea76b510', note: 'EfficientViT-Seg B2 trained on ADE20K (Apache-2.0). Input for labs/maps/tools/derive_scene.py (needs torch and the efficientvit code).' },
+  { id: 'figures-onnx', file: 'rtmdet-ins_s_640x640.onnx', url: HF + 'tori29umai/rtmdet-ins-onnx-person-masks/resolve/e5218e8d47d7c50077f27f9893a28e0ef2ad5656/models/s/rtmdet-ins_s_640x640.onnx', bytes: 43236976,
+    sha256: '9cd1787fbf3eb2bd64cc2d8154f41c036f5484b85599e1cbe0227a2dc5a4a08b', note: 'RTMDet-Ins small trained on COCO (OpenMMLab, Apache-2.0), ONNX conversion. Input for labs/maps/tools/derive_figures.py.' },
   { id: 'mptv', file: 'mediapipe-tasks-vision-1.2.3.tgz', url: 'https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-1.2.3.tgz', bytes: 0,
     sha256: '469602650dab70256df387983ea44e85fa66020335bae85a54fa8fda062ca0a0', note: 'MediaPipe Tasks Vision (Apache-2.0): 14.7 MB WASM. NOT used at runtime; only for checking our pipeline against Google\'s.' }
 ];

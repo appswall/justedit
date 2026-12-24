@@ -232,6 +232,18 @@ const S = {
       `<path class="o" d="${rose}Z"/><circle class="ap" cx="118" cy="38" r="3"/>` +
       tag(96, 66, 'SVG', 34) + `<path class="m" d="M96 86H144"/><path class="ao" d="M96 86H124"/><circle class="ap" cx="124" cy="86" r="4"/>`;
   },
+  /* A leaf-weave tile, picked out on a grid of itself, beside dots in rows and a stripe swatch. */
+  'pattern-maker': () => {
+    const leaf = (x, y, f) => `<path class="${f}" d="M${x} ${y}A17 17 0 0 1 ${x + 17} ${y + 17}A17 17 0 0 1 ${x} ${y}Z"/>`;
+    const leafB = (x, y, f) => `<path class="${f}" d="M${x + 17} ${y}A17 17 0 0 1 ${x} ${y + 17}A17 17 0 0 1 ${x + 17} ${y}Z"/>`;
+    let t = '';
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) t += ((i + j) % 2 ? leafB : leaf)(16 + i * 17, 14 + j * 17, (j < 2 && i < 2) ? 'ap' : 'sp');
+    let d = '';
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) if (i < 3 || j % 2 === 0) d += `<circle class="${(i + j) % 2 ? 'i' : 'ap'}" cx="${103 + i * 11 + (j % 2 ? 5.5 : 0)}" cy="${22 + j * 10}" r="3"/>`;
+    return `<rect class="p" x="12" y="10" width="76" height="76" rx="4"/>` + t + `<rect class="ao dash" x="13.5" y="11.5" width="39" height="39" rx="3"/>` +
+      `<rect class="p" x="96" y="12" width="48" height="40" rx="4"/>` + d +
+      `<rect class="p" x="96" y="60" width="48" height="26" rx="4"/>` + [104, 116, 128].map((x) => `<rect class="a" x="${x}" y="61" width="6" height="24"/>`).join('');
+  },
   'color-converter': () => [[22, 'HEX'], [62, 'RGB'], [102, 'HSL']].map(([x, l], i) =>
     `<rect class="${['ap', 'sp', 'p'][i]}" x="${x}" y="18" width="36" height="36" rx="8"/>` + tag(x, 62, l, 36)).join(''),
   'device-check': () => `<rect class="p" x="20" y="20" width="76" height="50" rx="4"/><path class="p" d="M12 74h92l-4 8H16z"/>` +

@@ -17,6 +17,6 @@ MCP server or command line for each agent (Claude Code, Claude Desktop, Codex, O
 
 Two more things an agent should know: a **brand file** (`brand.jebrand.json`, `docs/FORMAT-BRAND.md`) that every design is checked against, and **design as code** (`docs/DESIGN-AS-CODE.md`): a small builder, `justedit build`, `diff` and `check`.
 
-Then ask your agent something like "make a launch post for this repo in JustEdit". It opens `/studio/?agent=1`; you tap **Turn on agent mode** and watch. You can pause, stop, take over, undo any single change, and pin notes ("make this warmer") at any time. Nothing is uploaded.
+Then ask your agent something like "make a launch post for this repo in JustEdit". It opens `/studio/?agent=1`; you tap **Turn on agent mode** (or **Allow**, when the studio was already open) and watch. You can pause, stop, take over, undo any single change, and pin notes ("make this warmer") at any time. Nothing is uploaded.
 
-To run the studio locally: `python3 -m http.server 8765 --bind 127.0.0.1` in this repository, then open `http://127.0.0.1:8765/studio/?agent=1`.
+To run the studio locally: `node scripts/serve.js` in this repository, then open `http://127.0.0.1:8765/studio/?agent=1`.

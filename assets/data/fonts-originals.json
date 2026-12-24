@@ -2457,6 +2457,189 @@
      "woff": 12836
     }
    }
+  },
+  {
+   "family": "Swanloop",
+   "slug": "swanloop",
+   "source": "justedit",
+   "version": "1.000",
+   "set": "calligraphy",
+   "intent": "calligraphy",
+   "collection": "JustEdit originals",
+   "genre": "Copperplate script",
+   "feel": [
+    "elegant",
+    "calm"
+   ],
+   "tags": [
+    "calligraphy",
+    "copperplate",
+    "script",
+    "pointed pen",
+    "wedding",
+    "cursive",
+    "flourish",
+    "invitation"
+   ],
+   "categories": [
+    "Script",
+    "Calligraphy"
+   ],
+   "description": "Pointed-pen copperplate with hairline joins and looping capitals.",
+   "sample": "Happily Ever After",
+   "uses": [
+    "Wedding invitations",
+    "Certificates",
+    "Names and monograms"
+   ],
+   "category": "handwriting",
+   "weights": [
+    400
+   ],
+   "italic": false,
+   "styles": [
+    {
+     "key": "400",
+     "style": "Regular",
+     "weight": 400,
+     "italic": false
+    }
+   ],
+   "license": "JustEdit-Proprietary (pending owner decision)",
+   "files": {
+    "400": {
+     "woff2": "assets/fonts/originals/swanloop/swanloop-400.woff2",
+     "woff": "assets/fonts/originals/swanloop/swanloop-400.woff"
+    }
+   },
+   "bytes": {
+    "400": {
+     "woff2": 59148,
+     "woff": 84216
+    }
+   }
+  },
+  {
+   "family": "Quillmere",
+   "slug": "quillmere",
+   "source": "justedit",
+   "version": "1.000",
+   "set": "calligraphy",
+   "intent": "calligraphy",
+   "collection": "JustEdit originals",
+   "genre": "Chancery italic",
+   "feel": [
+    "elegant",
+    "nostalgic"
+   ],
+   "tags": [
+    "calligraphy",
+    "chancery",
+    "italic",
+    "broad nib",
+    "swash",
+    "flourish",
+    "poetry",
+    "menu"
+   ],
+   "categories": [
+    "Script",
+    "Calligraphy"
+   ],
+   "description": "Broad-nib chancery italic with swash capitals. Type ~ after a letter for a flourish.",
+   "sample": "The Quiet Garden",
+   "uses": [
+    "Quotes and poems",
+    "Menus",
+    "Book covers"
+   ],
+   "category": "handwriting",
+   "weights": [
+    400
+   ],
+   "italic": false,
+   "styles": [
+    {
+     "key": "400",
+     "style": "Regular",
+     "weight": 400,
+     "italic": false
+    }
+   ],
+   "license": "JustEdit-Proprietary (pending owner decision)",
+   "files": {
+    "400": {
+     "woff2": "assets/fonts/originals/quillmere/quillmere-400.woff2",
+     "woff": "assets/fonts/originals/quillmere/quillmere-400.woff"
+    }
+   },
+   "bytes": {
+    "400": {
+     "woff2": 46760,
+     "woff": 58936
+    }
+   }
+  },
+  {
+   "family": "Ravenpsalm",
+   "slug": "ravenpsalm",
+   "source": "justedit",
+   "version": "1.000",
+   "set": "calligraphy",
+   "intent": "calligraphy",
+   "collection": "JustEdit originals",
+   "genre": "Blackletter",
+   "feel": [
+    "nostalgic",
+    "bold"
+   ],
+   "tags": [
+    "calligraphy",
+    "blackletter",
+    "gothic",
+    "textura",
+    "fraktur",
+    "medieval",
+    "broad nib",
+    "diploma"
+   ],
+   "categories": [
+    "Script",
+    "Calligraphy"
+   ],
+   "description": "Hand-pulled blackletter: broken textura letters under round, hairline-lit capitals.",
+   "sample": "Once Upon a Winter",
+   "uses": [
+    "Diplomas",
+    "Labels and beer",
+    "Album covers"
+   ],
+   "category": "display",
+   "weights": [
+    400
+   ],
+   "italic": false,
+   "styles": [
+    {
+     "key": "400",
+     "style": "Regular",
+     "weight": 400,
+     "italic": false
+    }
+   ],
+   "license": "JustEdit-Proprietary (pending owner decision)",
+   "files": {
+    "400": {
+     "woff2": "assets/fonts/originals/ravenpsalm/ravenpsalm-400.woff2",
+     "woff": "assets/fonts/originals/ravenpsalm/ravenpsalm-400.woff"
+    }
+   },
+   "bytes": {
+    "400": {
+     "woff2": 30072,
+     "woff": 37416
+    }
+   }
   }
  ]
 }

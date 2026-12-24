@@ -244,4 +244,67 @@ cases['reduced motion: pressing a header item does not move it'] = async ({ brow
   await page.context().close();
 };
 
+/* "by Evergrow" under the name (app.js topHTML, .le-by in app.css): a handwritten "by" and the Evergrow logo, a second line
+   inside the home link. It must never make the pill taller or push Search and Menu about, and it stays shorter than the
+   name, so it reads as an endorsement. */
+cases['brand: "by Evergrow" sits under the name at 360 and 1440, inside the home link, without making the header taller, in light and dark'] = async ({ browser, base, h }) => {
+  for (const [w, hh] of [[360, 740], [1440, 900]]) {
+    for (const theme of ['light', 'dark']) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: hh }, isMobile: w < 600, hasTouch: w < 600, serviceWorkers: 'block' });
+      await ctx.addInitScript((t) => { try { localStorage.setItem('le-theme', t); } catch (e) {} }, theme);
+      for (const url of ['/', '/pdf/', '/word-counter/']) {
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.goto(base + url, { waitUntil: 'load' });
+        await page.waitForTimeout(250);
+        const r = await page.evaluate(async () => {
+          const top = document.querySelector('.le-top'), brand = top.querySelector('.le-brand'), by = brand.querySelector('.le-by'), wm = brand.querySelector('.le-wordmark'), logo = by && by.querySelector('.le-by-logo');
+          const box = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, w: b.width, h: b.height }; };
+          const bgUrl = (getComputedStyle(logo).backgroundImage.match(/url\("?([^")]+)/) || [])[1] || '';
+          const bgOk = bgUrl ? await new Promise((res) => { const im = new Image(); im.onload = () => res(im.naturalWidth > 0); im.onerror = () => res(false); im.src = bgUrl; }) : false;
+          const pill = box(top), withBy = { pill: pill.h, brand: box(brand).h };
+          by.style.display = 'none';
+          const without = { pill: box(top).h, brand: box(brand).h };
+          by.style.display = '';
+          const others = [...top.children].filter((k) => k !== brand && !k.classList.contains('spacer') && k.getBoundingClientRect().width > 0 && getComputedStyle(k).opacity > 0.05).map((k) => ({ cls: k.className.split(' ')[0], b: box(k) }));
+          const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+          const lum = (c) => { const [r1, g, b] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r1 + 0.7152 * g + 0.0722 * b; };
+          const ink = getComputedStyle(by).color, bg = getComputedStyle(document.documentElement).getPropertyValue('--bar-solid').trim() || getComputedStyle(document.body).backgroundColor;
+          const probe = document.createElement('i'); probe.style.color = bg; document.body.appendChild(probe); const bgc = getComputedStyle(probe).color; probe.remove();
+          const l1 = lum(ink), l2 = lum(bgc);
+          return {
+            theme: document.documentElement.getAttribute('data-theme'), text: logo.textContent.trim(), hand: (() => { const v = by.querySelector('svg.le-by-w'); return v ? { hidden: v.getAttribute('aria-hidden'), h: box(v).h, path: !!v.querySelector('path[d]') } : null; })(), inLink: brand.tagName === 'A' && brand.contains(by), nested: !!brand.querySelector('a'),
+            label: brand.getAttribute('aria-label'), href: brand.getAttribute('href'),
+            logo: logo ? { w: box(logo).w, h: box(logo).h, ok: bgOk, file: bgUrl.split('/').pop() } : null,
+            by: box(by), wm: box(wm), brand: box(brand), pill, withBy, without, others, 
+            contrast: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05), over: document.documentElement.scrollWidth - innerWidth
+          };
+        });
+        const tag = w + ' ' + theme + ' ' + url + ': ';
+        h.assert.equal(r.theme, theme, tag + 'theme applied');
+        h.assert.equal(r.text, 'Evergrow', tag + 'the logo carries the word Evergrow');
+        h.assert(r.hand && r.hand.hidden === 'true' && r.hand.path && r.hand.h >= 14 && r.hand.h <= 16, tag + 'the handwritten by, decorative, 14 to 16 px: ' + JSON.stringify(r.hand));
+        h.assert(r.inLink && !r.nested, tag + 'plain text inside the home link, no nested link');
+        h.assert.equal(r.label, 'JustEdit by Evergrow, home', tag + 'the accessible name holds the visible words');
+        h.assert(/justedit/i.test(r.label) && r.label.indexOf('by Evergrow') >= 0, tag + 'label in name');
+        h.assert(r.logo && r.logo.ok && r.logo.h >= 11 && r.logo.h <= 13 && r.logo.file === 'evergrow-lockup-' + (theme === 'dark' ? 'white' : 'black') + '.webp', tag + 'the Evergrow logo for this theme, 11 to 13 px tall, loads: ' + JSON.stringify(r.logo));
+        h.assert(r.by.w <= r.wm.w + 1, tag + 'the byline is no wider than the name: ' + JSON.stringify([r.by.w, r.wm.w]));
+        h.assert.equal(r.withBy.pill, r.without.pill, tag + 'the pill is as tall with the byline as without it');
+        h.assert.equal(r.withBy.brand, r.without.brand, tag + 'the brand row is as tall with the byline as without it');
+        h.assert.equal(Math.round(r.pill.h), 56, tag + 'the pill stays 56 px');
+        h.assert(r.by.top >= r.wm.bottom - 1 && r.by.bottom <= r.pill.bottom - 4 && r.wm.top >= r.pill.top + 4, tag + 'the name and the byline both sit inside the pill: ' + JSON.stringify([r.wm, r.by, r.pill]));
+        h.assert(r.by.h <= 16, tag + 'the byline is one line, at most 16 px: ' + r.by.h);
+        h.assert(r.by.right <= r.brand.right + 0.5, tag + 'the byline stays inside the brand link');
+        r.others.forEach((o) => h.assert(o.b.left >= r.brand.right - 0.5 || o.b.right <= r.brand.left + 0.5, tag + o.cls + ' does not overlap the brand'));
+        h.assert(r.contrast >= 4.5, tag + 'the byline reads at 4.5:1 on the bar: ' + r.contrast.toFixed(2));
+        h.assert(r.over <= 1, tag + 'no sideways scroll');
+        h.assert.equal(errors.length, 0, tag + errors.join(' | '));
+        await page.close();
+      }
+      await ctx.close();
+    }
+  }
+};
+
 module.exports = cases;

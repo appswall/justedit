@@ -194,7 +194,7 @@
       var swaps = [];
       for (var i = 0; i < ids.length; i++) {
         var id = ids[i], doc = S.docs[id];
-        if (doc.encrypted) { say('This PDF is locked with a password. Unlock it first (Bulk, then Password-protect or unlock).', 5000); continue; }
+        if (doc.encrypted) { if (!await PS.unlockFor('to add the form', docRefs(id))) continue; }
         var pagesIdx = [], list = [];
         docRefs(id).forEach(function (r) {
           if (!r.pfb || pagesIdx.indexOf(r.pageIndex) >= 0) return;
@@ -244,6 +244,7 @@
   /* ---------- Build on / off ---------- */
   async function enter() {
     if (!S.pages.length) { say('Open a PDF first.'); return; }
+    if (usedDocs().some(function (id) { return S.docs[id].encrypted; }) && !await PS.unlockFor('to build a form')) { renderPanel(); return; }
     B.mode = 'build';
     if (B.on) { renderPanel(); return; }
     await readAll();
@@ -697,9 +698,12 @@
       pane.appendChild(tabs());
       buildPane(pane);
     } else {
-      origRender.call(this);
-      pane.insertBefore(tabs(), pane.firstChild);
-      fillExtras(pane);
+      var self = this;
+      PS.keepTyping(pane, function () {
+        origRender.call(self);
+        pane.insertBefore(tabs(), pane.firstChild);
+        fillExtras(pane);
+      });
     }
     if (pane.parentNode) pane.parentNode.scrollTop = keepScroll;
   };
@@ -1147,17 +1151,20 @@
     else go();
   }
   async function saveFlat() {
+    var seal = await PS.sealFor(S.pages);
+    if (!seal) return;
     var pr = PS.progress ? PS.progress('Saving a flat copy', false) : null;
     try {
       await applyAll('Make fillable');
       var bytes = await PS.buildPdf({ progress: pr });
       var flat = await F.flatten(bytes);
+      flat = await seal(flat);
       if (pr) pr.end();
       IT.download(new Blob([flat], { type: 'application/pdf' }), PS.baseName(PS.outName()) + '-flat.pdf');
       say('Flat copy saved: the answers are part of the page and the fields are gone.', 3600);
     } catch (e) {
       if (pr) pr.end();
-      say('Could not save: ' + (e && e.message ? e.message : e), 5000);
+      if (!(e && e.cancelled)) PS.saveFailed(e);
     }
   }
 
@@ -1204,6 +1211,13 @@
     if (prevHist) prevHist.apply(this, arguments);
     if (B.sel && !findField(B.sel)) B.sel = null;
     usedDocs().forEach(function (id) { if (!B.read[id]) readDoc(id).then(function () { PS.refreshOverlays(); }); });
+    if (B.on || S.panel === 'forms') changed();
+  };
+  /* A locked file whose lock is off now: its fields can be read. */
+  var prevUnlocked = PS.onUnlocked;
+  PS.onUnlocked = function (docId) {
+    if (prevUnlocked) prevUnlocked.apply(this, arguments);
+    delete B.read[docId]; delete B.got[docId];
     if (B.on || S.panel === 'forms') changed();
   };
   var prevClosed = PS.onClosed;

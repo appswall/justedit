@@ -7,11 +7,12 @@ live gallery `labs/expert-controls/`, tests `tests/expert-ui.test.js`.
 ## Loading (principle E6)
 
 - The simple studio carries one boot hook in `le-studio.js` (about 2 KB with its CSS): the **Simple | Expert** switch in the
-  header (an icon toggle on phones), a File-menu entry, `?mode=expert` (applied once, then removed from the address), the
+  header (one labelled **Expert** toggle on phones), a File-menu entry, `?mode=expert` (applied once, then removed from the address), the
   remembered choice (`localStorage['le-studio-mode']`), the `expert.workspace` support definition and the gate, the
   "Edited in Expert" marker on layers with expert data, and a toast with **Open in Expert** when such a design opens in Simple.
 - The first switch loads `expert/expert.js` (core), which loads `expert.css`, then `../fx/curves.js` (the spline, owned by the renderer) and `controls/base.js`, then
   the rest in parallel. Nothing in `assets/js/expert/` loads before that. `mock-fx.js` is test-only and never loaded by the app.
+- A phone (under 768 px) also loads `expert/phone.js`, the first time Expert opens at that size. A tablet or a computer never fetches it.
 - `ctx.mode('expert' | 'simple')` switches from code. Switching never changes the document or adds an undo step.
 - The build must keep `assets/js/expert/**` and `assets/css/expert.css` out of the core bundle and precache them as
   on-demand files (they are fetched by `LE.lazy` and a `<link>`).
@@ -22,7 +23,44 @@ live gallery `labs/expert-controls/`, tests `tests/expert-ui.test.js`.
 |---|---|
 | Desktop, 1024 px and wider | Tool strip (left, in the rail's place) · canvas · the **inspector** on the right: **Scopes** (on top, collapsible), the develop panel (scrolls), a draggable split, **Layers**, and the inspector's **rail** at the right edge (the mirror of the simple studio's left rail). The panel is resizable (280–560 px, double-click the edge to reset; the rail adds 76 px); panes collapse; all of it is remembered (`le-expert-layout`). |
 | Tablet, 768–1023 px | Tool strip on the left with Develop, Layers and Scopes buttons at its foot; the panels open in the studio's floating panel (tabs Develop / Layers / Scopes); the categories are a horizontal scroller at the top of Develop. |
-| Phone, under 768 px | A compact horizontal strip over the canvas; the same panels in the bottom sheet (its snaps), the categories as a horizontal scroller of chips; the tab bar becomes Develop, Mask, Layers, Scopes, More (More is the simple studio's tool sheet). A toast says once that the workspace is designed for a larger screen. Nothing is blocked. |
+| Phone, under 768 px | Its own layout, made for a finger ("Phone" below): the photo, Expert's tab bar (Light, Colour, Looks, Retouch, Mask, Effects, More) and a compact sheet with one control at a time. The full panels are one tap deeper. Nothing is blocked. |
+
+### Phone (`assets/js/expert/phone.js`, tests `tests/expert-phone.test.js`)
+
+The photo is the hero. Everything follows the simple studio's phone patterns: its tab bar, its bottom sheet and snaps, the
+object toolbar (`le-studio-objrail.js`), the phone menu's tiles and labelled groups.
+
+- **Tab bar** (`.xp-dock`, in the simple tab bar's place, also while something is selected): Light, Colour, Looks, Retouch,
+  Mask, Effects, More. A tab opens its sheet; the same tab again puts it away. A tab's own sheet has no title row (the
+  pressed tab names it); a tool's sheet has one, and replaces the Done bar over the photo while it is open. No tool strip sits over the photo, and the
+  selection toolbar steps aside (Crop keeps its own).
+- **One control at a time.** A sheet opens at its peek (`peekMax: 0.46` on the panel spec lets the peek fit the whole block):
+  a row of chips to step between controls, the control itself (the control kit's own slider with a large readout, curve,
+  wheels, bands...), and one line in plain words. Swipe the control area to step; double-tap the track to reset; a dot on a
+  chip marks a changed value. A tall control (curves, the mixer, the wheels) asks for the half sheet.
+- **The short sets** (`QUICK` in phone.js): Light = Exposure, Contrast, Highlights, Shadows, Whites, Blacks (`develop.basic`)
+  and Curves; Colour = Warmth, Tint (`white-balance`), Vibrance, Saturation, Colour mixer (`hsl`), Colour grading; Detail
+  (in More) = Sharpen, Clarity, Texture, Dehaze, Noise. The last chip ("All light tools") opens the full inspector on that
+  category.
+- **Looks**: the LUT effect's built-in looks as small pictures of this photo (rendered one by one when idle, never while an
+  AI job shows its wave), and a Strength slider. **Effects**: a row of tiles; a tile adds the effect and opens its controls
+  one at a time (any registration works: the steps come from `ui.controls`), with Remove and All options.
+- **Retouch and canvas tools**: a tile starts the tool; its sheet shows the tool's options one at a time as real sliders
+  (`tools.js` `opt()` returns a slider while `X.phoneUI` is set; a pixel size runs to half the picture's longer side) with
+  Done; the studio's mode bar over the photo has Done too. One finger paints; two fingers pan and zoom (the tool layer
+  takes every touch, so phone.js moves the scene's view itself).
+- **Mask**: tiles add a part (Paint, Fade, Circle, Subject, Brightness, One colour), a switch shows the mask in red, and the
+  mask manager lists the parts below.
+- **More**: tiles first (Detail, Crop, Lens and blur, Relight, Shadows, Layers, Histogram, History), then labelled groups: your
+  edits, every other tool, Simple studio tools, Back to Simple mode. Layers, Scopes and the inspector open here as before.
+- **Press and hold the photo** shows the original until the finger lifts (the hold picks nothing and opens no menu; the
+  before picture is kept between holds). **Undo and Redo** are both in the header while Expert is on.
+- **On its side** (under 500 px tall): the tabs are one line each and the sheet is a column on the right, so the photo keeps
+  the full height; the object toolbar is the column on the left. A phone wider than 767 px on its side gets the tablet layout.
+- The device check does not ask a phone for a mouse (`expert.workspace` drops `pointer-fine` there). The first visit shows
+  one tip: "Pick a tool below. Press and hold the photo to see the original."
+- From code: `LE.expert.phone.open(view, opts)` with view `light | colour | looks | retouch | mask | effects | more | detail`,
+  `fx` (`{ fx: id, from }`) or `tool` (`{ tool: id, from }`). Links (`?mode=expert&add=`, `&tool=`, `&tab=`) work on a phone.
 
 ### Inspector (`assets/js/expert/inspector.js`, `panel.js`)
 

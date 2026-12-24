@@ -147,4 +147,54 @@ cases['phone: the drawer apps list fits and rows are 44 px'] = async ({ browser,
   h.assert.noErrors(page);
 };
 
+cases['header search on a phone: the right card first, answers about the app in place, one honest line'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/teachers/', 'small');
+  await page.click('.le-top [data-search]');
+  const lead = async (q) => { await page.fill('.le-dialog input', q); await page.waitForTimeout(60); return page.getAttribute('.le-dialog .sx-lead a', 'href'); };
+  await page.fill('.le-dialog input', 'merge pdf');
+  await page.waitForSelector('.le-dialog .sx-lead a[href="../merge-pdf/"]');
+  for (const [q, want] of [['excel to pdf', '../convert-to-pdf/'], ['pdf to image', '../pdf-to-jpg/'], ['image to text', '../searchable-pdf/'], ['where are my designs', '../studio/?tool=your-designs'],
+    ['restore backup', '../storage-manager/?storage=1'], ['report a bug', 'https://github.com/withevergrow/justedit/discussions']]) h.assert.equal(await lead(q), want, '"' + q + '" leads with ' + want);
+  await page.fill('.le-dialog input', 'psd');
+  h.assert(/cannot open Photoshop/.test(await page.textContent('.le-dialog .sx-note-no')), 'the honest line');
+  h.assert(await page.evaluate(() => document.querySelector('.le-dialog .sx-note-no a').getBoundingClientRect().height >= 44 && document.querySelector('.le-dialog .empty-search').classList.contains('hidden')), 'its button is 44 px, and no "nothing found" beside it');
+  h.assert.equal(await lead('change language'), '../themes/#language');
+  await page.click('.le-dialog .sx-lead a');
+  await page.waitForFunction(() => document.activeElement && document.activeElement.matches('#le-appearance .ap-lang select'), null, { timeout: 8000 });
+  h.assert(/\/teachers\/$/.test(page.url()), 'the languages open over the page');
+  h.assert.noErrors(page);
+};
+
+cases['page not found: the words in the address suggest tools'] = async ({ browser, base, h }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 740 } });
+  const page = await ctx.newPage();
+  const html = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
+  await page.route(/\/(compress-jpg|a1)\/$/, (r) => r.fulfill({ status: 404, contentType: 'text/html; charset=utf-8', body: html }));
+  await page.goto(base + '/compress-jpg/');
+  await page.waitForSelector('#nf-near:not([hidden]) a');
+  const l = await page.$$eval('#nf-list a', (a) => a.map((x) => x.getAttribute('href')));
+  h.assert.equal(l[0], '/image-compressor/', 'compress-jpg: ' + l.join(' '));
+  h.assert(l.length <= 4, 'four at most');
+  await page.goto(base + '/a1/');
+  await page.waitForTimeout(400);
+  h.assert(!(await page.isVisible('#nf-near')), 'nothing to go on: no suggestions');
+};
+
+cases['site search speaks: how many results and the best one, and the arrow keys name the current one'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/', 'small');
+  await page.keyboard.press('Control+k');
+  await page.waitForSelector('.le-sx[open] input');
+  const live = () => page.textContent('.le-sx .sx-live');
+  await page.fill('.le-sx input', 'merge pdf');
+  await page.waitForFunction(() => /^\d+ results?\. Best match: Merge PDF\.$/.test(document.querySelector('.le-sx .sx-live').textContent), null, { timeout: 8000 });
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+  const now = await page.evaluate(() => { const i = document.querySelector('.le-sx input'), o = document.getElementById(i.getAttribute('aria-activedescendant')); return { role: i.getAttribute('role'), opt: o && o.getAttribute('role'), on: o && o.getAttribute('aria-selected'), n: document.querySelectorAll('.le-sx a[aria-selected="true"]').length }; });
+  h.assert(now.role === 'combobox' && now.opt === 'option' && now.on === 'true' && now.n === 1, 'the arrow keys point at one option: ' + JSON.stringify(now));
+  await page.fill('.le-sx input', 'zzqqxx');
+  await page.waitForFunction(() => document.querySelector('.le-sx .sx-live').textContent === 'No tools match.', null, { timeout: 5000 }).catch(async () => { throw new Error('says nothing matched: ' + await live()); });
+  const off = await page.$$eval('.le-sx .sx-try-l a', (l) => l.map((a) => { const r = document.createRange(); r.selectNodeContents(a); const t = r.getBoundingClientRect(), b = a.getBoundingClientRect(); return Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2); }));
+  h.assert(off.length && off.every((d) => d <= 1), 'the words sit in the middle of their pills: ' + off.map((d) => d.toFixed(1)));
+  h.assert.noErrors(page);
+};
+
 module.exports = cases;

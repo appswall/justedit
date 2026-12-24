@@ -7,7 +7,8 @@
  * back two pictures and two files: no pixel loop and no encode is left on its side. The arithmetic is the kit's own, so the
  * result is the same as on the page.
  *
- *   in:  { id, op, f, w, h, s, mask: ImageBitmap | null, photo: ImageBitmap | null, photoKey }  (photo: kept until { op: 'forget' })
+ *   in:  { id, op, f, w, h, s, mask: ImageBitmap | null, extra?: ImageBitmap, photo: ImageBitmap | null, photoKey }  (photo: kept until { op: 'forget' };
+ *        extra: a second mask some operations take, cutout.object's model mask of one object)
  *        { id, op: 'preview', photo?, photoKey, mask, rect, mrect, W2, H2, scale, show, smoothPhoto, smoothMask } -> { bitmap, edge, stats }
  *   out: { id, ok, empty?, info, stats, mask: { blob, bitmap }, photo?: { blob, bitmap } }   or { id, ok: false, error }
  */
@@ -79,9 +80,10 @@ self.onmessage = function (e) {
     var run = K.core[m.op];
     if (!run) throw new Error('Unknown touch-up: ' + m.op);
     var rgb = null;
-    var ctx = { f: m.f, w: m.w, h: m.h, base: m.mask ? plane(m.mask, m.w, m.h) : null,
+    var ctx = { f: m.f, w: m.w, h: m.h, base: m.mask ? plane(m.mask, m.w, m.h) : null, extra: m.extra ? plane(m.extra, m.w, m.h) : null,
       rgb: function () { if (!rgb) rgb = pixels(photoOf(m), m.w, m.h); return rgb; } };
     if (m.mask && m.mask.close) m.mask.close();
+    if (m.extra && m.extra.close) m.extra.close();
     var out = run(ctx, m.s);
     if (!out) return self.postMessage({ id: id, ok: true, empty: true });
     var photo = out.info.photo;
@@ -96,6 +98,7 @@ self.onmessage = function (e) {
     });
   }).catch(function (err) {
     if (m.mask && m.mask.close) m.mask.close();
+    if (m.extra && m.extra.close) m.extra.close();
     self.postMessage({ id: id, ok: false, error: String((err && err.message) || err) });
   });
 };

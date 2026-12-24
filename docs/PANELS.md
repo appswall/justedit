@@ -4,6 +4,9 @@ How the studio decides what is open, and why the page can never say something el
 `openPanel`, `closePanel`, `renderPanel`, the phone sheet (`LE.motion.sheet`, `LE.motion.grab`) or the deferred
 loader (`le-load.js`).
 
+This page is about the Design Studio; the PDF Studio's panels on each screen shape are at the end ("PDF Studio: screen
+shapes").
+
 Code: `assets/js/le-studio.js` ("The panel state machine"), `assets/js/le-motion.js` (sheet and grab),
 `assets/js/le-load.js` (deferred tools). Tests: `tests/panel-machine.test.js`, `tests/lib/panel-walk.js`.
 
@@ -92,12 +95,22 @@ At rest (no finger on the sheet, no motion running) also:
 6. The room kept for the sheet is the same on root, panel and canvas area; it is the snap's height for half and
    full, and the sheet shows exactly that many pixels (3 px tolerance). With nothing open it is 0.
 7. On a wide screen no sheet class is set.
+8. On a phone on its side (below) no room is kept for a sheet (`--sheet-h` is 0) and the whole column is in the window.
 
 The walk checks the same from outside, plus: the tabs can be touched (`elementFromPoint`), nothing is `inert` or
 `pointer-events: none` that should not be, no pointer is held (`S.pointer`, `S.scrub`).
 
 Timing: a request is at rest within 600 ms of main-thread time (340 ms of motion at most, 120 ms of timer). The
 machine records it per request in `LEStudio.panels.state().times`.
+
+## One bottom bar (phones)
+
+While something is selected on a phone the object bar stands in for the tab bar: `#sx` has `is-objsel`, `#sx-tabs` is not
+shown, and the tabs come back with Done or a tap on the empty canvas (le-studio-objrail.js). A test that needs a tab puts
+the selection down first (`putDown` in `tests/lib/panel-walk.js`). The walk accepts hidden tabs only while something is
+selected and the object bar (or its folded Tools tab) is on screen, or the open sheet's own Close can be tapped.
+With a sheet up past its peek (upright) the object bar is away too: the sheet's title row then has a blue **Done** in Pin's place
+(`#sx.is-sheetdone`, le-studio-objrail.js `sheetDone`), which closes the sheet and lets go of the selection. Close keeps it.
 
 ## The watchdog
 
@@ -129,6 +142,32 @@ itself.
 
 `.le-fb-note` takes no touches (only its button does), so wherever it sits it can never take a tap meant for a
 tab or a tile (`le-feedback.css`).
+
+## A phone on its side: the panel is a column
+
+From 480 to 767 px wide, up to 540 px tall and wider than tall (`SIDE_MQ` in le-studio.js and the same query in studio.css:
+change both), a sheet from the bottom would leave about 90 px of canvas. There the panel stands on the right, 340 px at most,
+from the header to the tab bar. `sideSheet()` says whether that is so; the start screen and Expert mode never use it.
+
+- It is still "a phone": `S.sheet` and the sheet classes are set, but nothing drives a height. The driver, the grip, the
+  peek, scrubbing and the full sheet are off, and a request for any size opens the same column.
+- The object toolbar folds to its "Tools" tab while the column is open (the person's own choice of folded or not is not
+  changed); the tab closes the panel and unfolds it.
+- Turning the phone keeps the panel, its scroll place and the selection (`sideSync`): column to half sheet and back.
+- Tabs in the title row beside Pin and Close (Templates | Layouts | Resize) are as wide as their words here, not equal.
+
+### Typing with little height left (any touch screen)
+
+With the keyboard up a phone on its side has about 170 px. Under 260 px, while words are typed on the canvas or in a field of
+the panel, `#sx.is-low` puts the tall bars away and leaves the text bar as one 44 px line with Done (`lowKb`, `lineView`). It
+comes from the window's size (Android) and from `visualViewport` (iPhone), at once and not after a pause.
+
+- Up to 767 px the header and the tab bar step aside. From 768 px (844 x 390, the computer's layout) it is the header and the
+  footer, and up to 1023 px also the panel that floats over the canvas, while the words are on the canvas.
+- From 768 px the page does not zoom in on the words until `is-low` comes; when it goes, or with Done, the view is back where
+  it was (`textLow`). A phone zooms in as soon as typing starts (`textFocus`).
+- Move, Turn and the corner handles are hidden meanwhile: they do nothing while typing and lay on the words.
+- Expert mode does not use it.
 
 ## The canvas beside the panels
 
@@ -214,3 +253,38 @@ Every change to this device's photos is the window event `le-photos`: `{ id }` f
 calls `renderPanel` for it. While such a menu is open on a phone, adding a photo leaves the sheet at half (not its peek),
 so the new tile is in view.
 Tests: `tests/photo-add.test.js`.
+
+## PDF Studio: screen shapes
+
+Code: `assets/css/pdf-studio.css` (from "The top bar on a tablet" to the end), `isPhone`, `isSide`, `panelCovers`, `setSheet` and
+`onMq` in `assets/js/le-pdf-studio.js`, `buildPad` in `assets/js/le-pdf-studio-panels.js`. Tests: `tests/pdf-shapes.test.js`.
+
+| Screen | A panel is | Sign is |
+| --- | --- | --- |
+| below 768 px wide, upright | a bottom sheet (peek, half, full) | the same sheet at full |
+| below 768 px wide, at most 500 px high (667 x 375, a window at 200 % zoom) | a column at the right, `--side-w`, page beside it (from 560 px wide; narrower stays a sheet) | the whole width, down to the tab bar |
+| 768 to 1023 px wide | 340 px over the page, from the rail's end | the same; at most 500 px high it reaches the right edge |
+| 1024 px and up | a docked column | the same column |
+
+Rules:
+
+- **Fixed means measured from the glass.** The notch moves the app by body padding; a fixed panel must add the same inset. Both
+  read `--in-l` and `--in-r` on `.ps-body`, set under one condition. Never write `env(safe-area-inset-left)` on a panel by itself.
+- **The pad's height is worked out, not scrolled to**: `--sig-room` (the panel's height there) less the title, the tabs
+  (`--sig-rows`) and the buttons. A row added to Sign on a short screen has to be added to `--sig-rows`.
+- **Sign's three buttons share one line up to 560 px high**, upright phones too (360 x 640 with the address bar showing), so
+  Undo and Clear show under the pad. Their words are always read whole: where the line is narrow they lose the icon and wrap.
+- **A pad that changes shape changes its view only.** Strokes stay in the units of the pad they were drawn on; `look()` centres
+  them, and makes them smaller when they would not fit. What is placed on the page does not depend on a turn.
+- `panelCovers()` says the open panel hides the page (every phone panel, and Sign on a short tablet width): placing something
+  closes it. Do not test `isPhone()` for that.
+- When the shape changes with a panel open, `onMq` puts the sheet in place with no motion, at the size it had.
+- `data-for` on `#ps-panel` names the last panel opened and stays while it closes, so a wide panel leaves as wide as it was.
+
+The bars. **Top**, 768 px and up: Menu, the name (120 px at least), Undo, Redo and Save PDF with its arrow always stay. Below 1280 px
+the badge says "Private" and "Kept on this device" goes (a warning that a file is not kept takes the badge's place). Below
+1100 px, with a file open, Search, Find and Settings are in More. **Bottom**, on a phone, by the bar's own width: below 390 px (430
+with 100 pages or more, `body.ps-many`) the count is short and the zoom figure goes, below 330 px (360) Organize goes. Fit width
+and Fit page are in the More tab, Organize in Pages. iOS 15 has no container sizes: an `@supports not` block does the same by the
+screen's width, and gives the shortest bar whenever a panel is beside the page. Change both together; the test serves the
+stylesheet with that block switched on.

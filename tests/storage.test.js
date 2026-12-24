@@ -302,4 +302,28 @@ cases['while sizes are measured the sheet shows skeleton rows, then the lists'] 
   h.assert.equal(await page.locator('dialog.lp-storage .lp-loading').count(), 0, 'the skeleton is replaced');
 };
 
+cases['PDFs kept by the PDF Studio are listed; one with changes not downloaded is only removed after a yes'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/merge-pdf/', 'small');
+  await page.waitForFunction(() => window.LEPwa);
+  h.assert(!(await report(page)).pdfs, 'nothing kept, nothing listed');
+  await page.addScriptTag({ url: '/assets/js/le-pdf-keep.js' });
+  await page.evaluate(async () => {
+    const K = window.LE.pdfKeep;
+    for (const [id, edited] of [['a', true], ['b', false]]) {
+      await K.putFile(id, { name: id + '.pdf', bytes: new Blob([new Uint8Array(5000)]) });
+      await K.save(id, 0, { at: Date.now(), name: id + '.pdf', pages: 2, bytes: 5000, edited, docs: [id] }, { pages: [{ docId: id }], docs: [id] });
+    }
+    window.LEPwa.openStorage();
+  });
+  await page.waitForSelector('.lp-cat[data-cat=pdfs]');
+  await page.click('.lp-cat[data-cat=pdfs] summary');
+  h.assert(/a\.pdf[\s\S]*Not downloaded yet/.test(await page.innerText('.lp-cat[data-cat=pdfs]')), await page.innerText('.lp-cat[data-cat=pdfs]'));
+  await page.click('.lp-cat[data-cat=pdfs] li:has-text("a.pdf") button');
+  await page.waitForSelector('dialog.lp-confirm[open]');
+  h.assert(/not downloaded yet/.test(await page.innerText('dialog.lp-confirm')), 'asked first');
+  await page.keyboard.press('Escape');
+  h.assert.equal(await page.evaluate(() => window.LE.pdfKeep.list().then((l) => l.length)), 2);
+  h.assert.noErrors(page);
+};
+
 module.exports = cases;

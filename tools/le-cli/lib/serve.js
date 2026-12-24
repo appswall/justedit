@@ -656,16 +656,19 @@ class Hub {
     if (sub === 'changes' && m === 'GET') { json(res, 200, this.rel(await this.svc.changes(this.file(u), u.searchParams.get('since') || ''))); return; }
     if (sub === 'catalog' && m === 'GET') {
       const kind = u.searchParams.get('kind') || '';
-      const r = await this.svc.catalog(kind, u.searchParams.get('q') || '', { limit: Number(u.searchParams.get('limit')) || undefined, use: u.searchParams.get('use') || undefined });
+      const r = await this.svc.catalog(kind, u.searchParams.get('q') || '', { limit: Number(u.searchParams.get('limit')) || undefined, use: u.searchParams.get('use') || undefined, size: u.searchParams.get('size') || undefined, cat: u.searchParams.get('cat') || undefined, offset: Number(u.searchParams.get('offset')) || undefined });
       /* Photos: no absolute paths of the app's files leave the server; an agent writes "stock:<id>". */
       if (Array.isArray(r.items) && r.kind === 'photos') r.items.forEach((i) => { delete i.file; i.ref = 'stock:' + i.id; });
       json(res, 200, this.rel(r));
       return;
     }
     if (sub === 'render' && m === 'GET') {
-      const fmt = (u.searchParams.get('format') || 'png').toLowerCase();
+      const q = (k) => u.searchParams.get(k) || undefined, fmt = (q('format') || (q('maxBytes') ? 'jpg' : 'png')).toLowerCase();
+      let sizes = q('sizes');   /* a JSON list, or ids with commas */
+      if (sizes) { try { sizes = JSON.parse(sizes); } catch (e) { sizes = sizes.split(','); } }
       const r = await this.svc.render(this.file(u), { page: u.searchParams.get('page') || undefined, scale: u.searchParams.get('scale') || 1, maxEdge: u.searchParams.get('maxEdge') || undefined, format: fmt,
-        transparent: u.searchParams.get('transparent') === '1', quality: Number(u.searchParams.get('quality')) || undefined });
+        transparent: u.searchParams.get('transparent') === '1', quality: Number(u.searchParams.get('quality')) || undefined, pdf: u.searchParams.get('pdf') || undefined,
+        sizes, maxBytes: q('maxBytes'), size: q('size'), loop: q('loop') === 'false' ? false : q('loop') === 'true' ? true : q('loop'), animate: q('animate') });
       /* json=1: every page (base64), for callers that write several files (the command line reusing this server). */
       if (u.searchParams.get('json') === '1') { json(res, 200, Object.assign({ ok: true }, r)); return; }
       const p = r.pages[0];
@@ -683,7 +686,7 @@ class Hub {
     }
     /* justedit stop: answer first, then stop (the server, its links and its browser). */
     if (sub === 'stop' && m === 'POST') { json(res, 200, { ok: true, stopping: true, pid: process.pid }); setTimeout(() => { (this.onStop || (() => this.close()))(); }, 50); return; }
-    if (sub === 'new' && m === 'POST') { const b = await readBody(req); json(res, 200, this.rel(await this.svc.newDesign(this.file(u, b), { size: b.size, preset: b.preset, from: b.from, name: b.name, force: !!b.force, background: b.background }))); return; }
+    if (sub === 'new' && m === 'POST') { const b = await readBody(req); json(res, 200, this.rel(await this.svc.newDesign(this.file(u, b), { size: b.size, preset: b.preset, from: b.from, name: b.name, force: !!b.force, background: b.background, template: b.template, texts: b.texts, photos: b.photos }))); return; }
     if (sub === 'attach' && m === 'POST') {
       const b = await readBody(req);
       const p = this.attach(this.file(u, b), { tool: b.tool, timeout: b.timeout });

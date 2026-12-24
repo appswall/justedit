@@ -92,8 +92,8 @@
       <input type="file" aria-label="Choose image files">
     </div>
 
-    <div class="tl-work tl-split" id="work" hidden>
-      <div style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="work" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum"></p>
           <button class="btn btn-quiet" id="clearBtn" type="button">Clear all</button>
@@ -101,7 +101,6 @@
         </div>
         <div class="tl-progress" id="prog" hidden><i></i></div>
         <div id="note" hidden></div>
-        <ul class="tl-pages tl-pages-2" id="grid" aria-label="Pages in order"></ul>
       </div>
       <div class="tl-side">
         <fieldset class="tl-set">
@@ -138,6 +137,9 @@
           </div>
         </fieldset>
         <p class="tl-private">Made on this device. Your choices are remembered here.</p>
+      </div>
+      <div class="tl-list">
+        <ul class="tl-pages tl-pages-2" id="grid" aria-label="Pages in order"></ul>
       </div>
     </div>
   </section>
@@ -329,9 +331,9 @@ function render() {
       '<span class="tl-num" aria-hidden="true">' + (i + 1) + '</span>' +
       '<p class="tl-pg-cap" title="' + esc(it.file.name) + '">' + esc(it.file.name) + '</p>' +
       '<div class="tl-pg-tools">' +
-      '<button class="tl-ibtn" type="button" data-a="up" aria-label="Move ' + esc(it.file.name) + ' earlier"' + (i === 0 ? ' disabled' : '') + '>' + ICON.up + '</button>' +
-      '<button class="tl-ibtn" type="button" data-a="down" aria-label="Move ' + esc(it.file.name) + ' later"' + (i === imgs.length - 1 ? ' disabled' : '') + '>' + ICON.down + '</button>' +
-      '<button class="tl-ibtn tl-danger" type="button" data-a="rm" aria-label="Remove ' + esc(it.file.name) + '">' + ICON.rm + '</button></div>';
+      '<button class="tl-ibtn tl-ibtn-w" type="button" data-a="up" aria-label="Move ' + esc(it.file.name) + ' earlier"' + (i === 0 ? ' disabled' : '') + '>' + ICON.up + '<span>Earlier</span></button>' +
+      '<button class="tl-ibtn tl-ibtn-w" type="button" data-a="down" aria-label="Move ' + esc(it.file.name) + ' later"' + (i === imgs.length - 1 ? ' disabled' : '') + '>' + ICON.down + '<span>Later</span></button>' +
+      '<button class="tl-ibtn tl-ibtn-w tl-danger" type="button" data-a="rm" aria-label="Remove ' + esc(it.file.name) + '">' + ICON.rm + '<span>Remove</span></button></div>';
     G.appendChild(li);
   });
   if (keepId) { var b = G.querySelector('[data-id="' + keepId + '"] [data-a="' + keepA + '"]'); if (b && !b.disabled) b.focus(); else if (b) { var o = b.closest('li').querySelector('[data-a]:not(:disabled)'); if (o) o.focus(); } }

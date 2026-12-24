@@ -56,6 +56,9 @@
 .uu-res dt { font-size: 12px; color: var(--muted); font-weight: 600; }
 .uu-res dd { margin: 0; font: 500 .85rem/1.4 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
 #val { font-family: var(--mono); }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .uu-bulk textarea { font-size: 16px; } }
+@media (max-width: 559px) { .uu-out { flex-wrap: wrap; } .uu-out code { flex: 1 1 100%; } }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="dev">
@@ -100,7 +103,7 @@
         <div class="uu-stage">
           <div class="uu-out">
             <code id="one" aria-label="Your new UUID"></code>
-            <button type="button" class="tl-ibtn" id="newOne" aria-label="Make a new UUID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+            <button type="button" class="btn" id="newOne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>New ID</button>
           </div>
           <div class="uu-acts">
             <button type="button" class="btn btn-primary" id="copyOne"><span class="tl-morph">Copy UUID</span></button>

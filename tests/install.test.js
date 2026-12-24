@@ -103,6 +103,10 @@ cases['three manifests: valid, distinct, generated, in scope, every icon exists'
   const exts = (m) => [].concat(...(m.file_handlers || []).map((f) => [].concat(...Object.values(f.accept))));
   h.assert(['.jepack', '.leproject', '.jerecipe', '.leworkflow', '.png', '.jpg'].every((x) => exts(all.design).includes(x)) && !exts(all.design).includes('.pdf'), 'design opens images and design files, not PDFs');
   h.assert(['.pdf', '.jeflow', '.lepdfworkflow'].every((x) => exts(all.pdf).includes(x)) && !exts(all.pdf).some((x) => /\.(png|jpg|jepack|leproject)$/.test(x)), 'PDF opens PDFs and PDF workflows only');
+  /* The whole suite opens and is offered for both, each in its studio. */
+  const doc = all.suite.file_handlers.find((f) => f.accept['application/pdf']), taken = all.suite.share_target.params.files[0].accept;
+  h.assert(doc && doc.action === './pdf-studio/' && doc.accept['application/pdf'].join() === '.pdf' && exts(all.suite).includes('.jeflow') && exts(all.suite).includes('.png'), 'the suite opens PDFs in the PDF Studio');
+  h.assert(['image/*', 'application/pdf', '.pdf', '.jeflow', '.jepack'].every((x) => taken.includes(x)), 'and is offered in the share sheet for photos and PDFs: ' + taken.join(' '));
   /* The system matches the part after the last dot: a two-part ending would do nothing, or claim every .json. */
   Object.keys(all).forEach((a) => {
     const m = all[a], shared = m.share_target ? [].concat(...m.share_target.params.files.map((f) => f.accept)) : [];
@@ -165,7 +169,7 @@ cases['the chooser: three choices with sizes, suite recommended, no sideways scr
     await page.waitForFunction(() => /MB/.test(document.querySelector('[data-lp-size="pdf"]').textContent));
     const t = await page.textContent('dialog.lp-choose');
     ['Everything', 'Recommended', 'Design Studio only', 'PDF Studio only', 'Design Studio', 'PDF Studio'].forEach((w) => h.assert(t.includes(w), vp + ' ' + theme + ': ' + w));
-    h.assert((t.match(/About [\d.]+ MB on this device/g) || []).length === 3, 'a size for each choice: ' + t);
+    h.assert((t.match(/About [\d.]+ MB to download/g) || []).length === 3, 'a size for each choice: ' + t);
     h.assert(!/PWA|manifest|service worker|scope|cache/i.test(t), 'plain words only');
     h.assert.equal(await page.$eval('dialog.lp-choose input:checked', (i) => i.value), 'suite', 'the suite is pre-selected outside the studios');
     h.assert(await h.noOverflow(page), vp + ': no sideways scroll');

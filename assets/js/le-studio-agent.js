@@ -19,6 +19,7 @@
   function h(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
   function svg(path) { return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>'; }
   var IC = {
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 4.5l12 7.5-12 7.5z"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
     hand: '<path d="M7.5 11.5V6a1.5 1.5 0 0 1 3 0v5M10.5 10V4.5a1.5 1.5 0 0 1 3 0V10M13.5 10V5.5a1.5 1.5 0 0 1 3 0V12M16.5 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7l-2.6-4a1.5 1.5 0 0 1 2.5-1.7l1.1 1.4"/>',
     list: '<path d="M9.5 6h11M9.5 12h11M9.5 18h11"/><circle cx="4.8" cy="6" r="1.1"/><circle cx="4.8" cy="12" r="1.1"/><circle cx="4.8" cy="18" r="1.1"/>',
@@ -65,7 +66,7 @@
     if (r.w > st.width || r.h > st.height) return false;   /* bigger than the view: moving does not show it all */
     var pad = 24;
     if (r.x >= -2 && r.y >= -2 && r.x + r.w <= st.width + 2 && r.y + r.h <= st.height + 2) return false;
-    if (c.S.autoFit) return false;
+    if (c.S.autoFit) return c.longShow ? c.longShow(b) : false;   /* fitted: all of the page is in view, or a long page scrolls there */
     var v = c.scene.view();
     var dx = (st.width / 2) - (r.x + r.w / 2), dy = (st.height / 2) - (r.y + r.h / 2);
     if (Math.abs(dx) < pad && Math.abs(dy) < pad) return false;
@@ -113,6 +114,9 @@
       return '<div class="sxa-row" data-rid="' + esc(r.rid) + '"><span class="sxa-dot" aria-hidden="true"></span><div class="sxa-who"><strong>' + esc(r.tool) + ' is asking to use this tab</strong><small>' + esc(r.file) + ' · ' + esc(r.folder) + '</small></div>' +
         '<div class="sxa-acts"><button type="button" class="sxa-btn is-primary" data-act="link-review"><span>Review</span></button><button type="button" class="sxa-btn" data-act="link-cancel"><span>Cancel request</span></button></div></div>';
     }).join('');
+    /* The assistant said it is done: the person keeps the result or undoes it. Both turn agent mode off with the banner, so
+       nothing stays allowed that the person cannot see; the next begin() asks again. */
+    var done = !s && a.ended && a.ended.reason === 'ended' ? a.ended : null;
     var on = modeOn() || pend.length > 0;
     EL.bar.hidden = !on;
     document.documentElement.classList.toggle('sxa-on', modeOn());
@@ -124,9 +128,11 @@
     if (s && a.paused && a.pauseReason === 'person-editing') { who = 'You’re editing, so ' + s.name + ' is waiting'; sub = queued ? queued + ' change' + (queued > 1 ? 's' : '') + ' queued. Resume when you’re done.' : 'Resume when you’re done.'; tone = 'is-wait'; }
     else if (s && a.paused) { who = s.name + ' is paused'; sub = queued ? queued + ' change' + (queued > 1 ? 's' : '') + ' waiting' : (s.task || 'Paused'); tone = 'is-wait'; }
     else if (s) { who = s.name + ' is editing'; sub = s.task || 'Working on your design'; tone = 'is-live'; }
+    else if (done) { who = done.name + ' is done'; sub = done.summary || 'The changes are in your design.'; tone = 'is-done'; }
     else { who = 'Agent mode is on'; sub = a.ended && a.ended.reason === 'reload' ? 'The session with ' + a.ended.name + ' ended when the page reloaded. Its changes are saved.' : a.ended && a.ended.name ? 'Session with ' + a.ended.name + ' ended' + (a.ended.summary ? ': ' + a.ended.summary : '.') : 'Waiting for an assistant. Nothing is uploaded.'; }
     var speed = a.speed;
-    var feedN = I.feed().length;
+    var feedN = I.feed().filter(function (e) { return e.by !== 'person' && !e.undone; }).length;
+    var canUndo = !!done && !!done.id && P.undoAllInfo(done.id).ok;
     var color = s ? s.color : '#B3510B';
     EL.bar.className = 'sxa-bar ' + tone + (STATE.more ? ' is-more' : '');
     EL.bar.style.setProperty('--sxa-agent', color);
@@ -137,11 +143,12 @@
         (thinks ? '<span class="sxa-orb" style="flex:none;color:var(--sxa-agent)"></span>' : '<span class="sxa-dot" aria-hidden="true"></span>') +
         '<div class="sxa-who"><strong>' + esc(who) + '</strong><small>' + esc(sub) + '</small></div>' +
         '<div class="sxa-acts">' +
+          (done ? '<button type="button" class="sxa-btn is-primary" data-act="keep">' + svg(IC.check) + '<span>' + (canUndo ? 'Keep' : 'Close') + '</span></button>' + (canUndo ? '<button type="button" class="sxa-btn" data-act="undoall">' + svg(IC.undo) + '<span>Undo all</span></button>' : '') : '') +
           (s ? (a.paused ? '<button type="button" class="sxa-btn is-primary" data-act="resume">' + svg(IC.play) + '<span>Resume</span></button>' : '<button type="button" class="sxa-btn" data-act="pause">' + svg(IC.pause) + '<span>Pause</span></button>') +
-            '<button type="button" class="sxa-btn sxa-wide-only" data-act="stop" title="Cancel what is queued; the assistant re-plans">' + svg(IC.stop) + '<span>Stop</span></button>' +
-            '<button type="button" class="sxa-btn" data-act="takeover" title="End the session and edit yourself">' + svg(IC.hand) + '<span>Take over</span></button>' : '') +
-          '<button type="button" class="sxa-btn sxa-icon" data-act="feed" aria-label="Activity (' + feedN + ' changes)">' + svg(IC.list) + (feedN ? '<b class="sxa-count">' + feedN + '</b>' : '') + '</button>' +
-          '<button type="button" class="sxa-btn sxa-icon sxa-morebtn has-label" data-act="more" aria-expanded="' + (STATE.more ? 'true' : 'false') + '" aria-label="More agent controls" title="More agent controls">' + svg(IC.more) + '<span>More</span></button>' +
+            '<button type="button" class="sxa-btn" data-act="stop" title="Cancels what is waiting. The assistant can still go on; Take over ends the session.">' + svg(IC.stop) + '<span>Stop</span></button>' +
+            '<button type="button" class="sxa-btn sxa-wide-only" data-act="takeover" title="Ends the session. The design is yours to edit.">' + svg(IC.hand) + '<span>Take over and end</span></button>' : '') +
+          '<button type="button" class="sxa-btn" data-act="feed" title="Every change, with its own undo">' + svg(IC.list) + '<span>Changes' + (feedN ? ' (' + feedN + ')' : '') + '</span></button>' +
+          '<button type="button" class="sxa-btn sxa-morebtn" data-act="more" aria-expanded="' + (STATE.more ? 'true' : 'false') + '" aria-label="More agent controls" title="More agent controls">' + svg(IC.more) + '<span>More</span></button>' +
         '</div>' +
       '</div>' +
       '<div class="sxa-row2">' +
@@ -151,7 +158,7 @@
         '<div class="sxa-seg" role="group" aria-label="Watch speed">' +
           [['slow', 'Watch slowly'], ['normal', 'Normal'], ['instant', 'Instant']].map(function (o) { return '<button type="button" data-speed="' + o[0] + '" aria-pressed="' + (speed === o[0]) + '">' + o[1] + '</button>'; }).join('') +
         '</div>' +
-        (s ? '<button type="button" class="sxa-btn sxa-phone-only" data-act="stop">' + svg(IC.stop) + '<span>Stop</span></button>' : '') +
+        (s ? '<button type="button" class="sxa-btn sxa-phone-only" data-act="takeover">' + svg(IC.hand) + '<span>Take over and end</span></button>' : '') +
         (s ? '<button type="button" class="sxa-btn" data-act="undolast">' + svg(IC.undo) + '<span>Undo last change and pause</span></button>' : '') +
         '<button type="button" class="sxa-btn" data-act="pinnote">' + svg(IC.pin) + '<span>Pin a note</span></button>' +
         '<button type="button" class="sxa-btn" data-act="off">' + svg(IC.power) + '<span>Turn off agent mode</span></button>' +
@@ -174,18 +181,28 @@
     if (sp) { P.setSpeed(sp.getAttribute('data-speed')); renderBar(); return; }
     var b = e.target.closest('[data-act]');
     if (!b) return;
-    var act = b.getAttribute('data-act');
+    var act = b.getAttribute('data-act'), a0 = A();
     if (act === 'link-review' || act === 'link-cancel') { var rid = b.closest('[data-rid]').getAttribute('data-rid'); if (act === 'link-cancel') LE.link.answerPending(rid, 'cancel'); else LE.link.reviewPending(rid); return; }
     if (act === 'pause') P.pause('person');
     else if (act === 'resume') P.resume();
-    else if (act === 'stop') { var n = P.stop(); c.toast(n ? 'Stopped. ' + n + ' queued change' + (n > 1 ? 's were' : ' was') + ' cancelled.' : 'Stopped. The assistant will re-plan.'); }
+    else if (act === 'stop') { var n = P.stop(); c.toast(n ? 'Stopped. ' + n + ' queued change' + (n > 1 ? 's were' : ' was') + ' cancelled. The assistant can still go on.' : 'Stopped. The assistant can still go on; Take over ends the session.'); }
     else if (act === 'takeover') { P.takeOver(); c.toast('You have the design. The assistant’s session ended.'); }
+    else if (act === 'keep') { P.turnOff(); announce('Kept the changes'); }
+    else if (act === 'undoall') { undoAll(a0.ended); return; }
     else if (act === 'feed') openPanel('activity');
     else if (act === 'more') { STATE.more = !STATE.more; renderBar(); }
     else if (act === 'undolast') P.undoLastAndPause().then(function (r) { c.toast(r.ok ? 'Undid the last change. The assistant is paused.' : r.message || 'Nothing to undo.'); renderAll(); });
     else if (act === 'pinnote') startNoting();
     else if (act === 'off') { P.turnOff(); c.toast('Agent mode is off'); }
     renderAll();
+  }
+  /* Undo all, from the banner of a finished session: asks once, then the existing undo of everything it did. */
+  function undoAll(end) {
+    var inf = P.undoAllInfo(end.id);
+    ask('Undo all changes?', '<p class="sxa-lead">This takes back ' + (inf.count === 1 ? 'the change' : 'all ' + inf.count + ' changes') + ' ' + esc(end.name) + ' made.</p><p class="sx-note">' + (inf.selective ? 'Your own changes stay.' : 'You edited some of them afterwards, so the design goes back to how it was before the assistant started, including anything you changed since.') + '</p>', 'Undo all', 'Not now').then(function (yes) {
+      if (!yes) return;
+      P.undoSession(end.id).then(function (r) { if (r.ok) P.turnOff(); c.toast(r.ok ? 'Undid everything the assistant did' : r.message); renderAll(); });
+    });
   }
   function sendQuickNote() {
     var inp = EL.bar.querySelector('#sxa-quick');
@@ -846,9 +863,10 @@
   AG.on('note-resolved', function (n) { if (c) c.toast('The assistant marked a note done' + (n.reply ? ': ' + n.reply : '')); });
   AG.on('session', function (e) {
     if (!c) return;
-    if (e.active) { c.toast((e.session ? e.session.name : 'An assistant') + ' is editing.'); if (!isPhone() && c.S.panel !== 'agent') openPanel('activity'); }
+    /* On a phone the banner says it; a toast would say it twice. */
+    if (e.active && !isPhone()) { c.toast((e.session ? e.session.name : 'An assistant') + ' is editing.'); if (c.S.panel !== 'agent') openPanel('activity'); }
     if (!e.active && EL.pointer) EL.pointer.classList.remove('is-on', 'is-rest');
-    if (e.reason === 'ended') c.toast((e.name || 'The assistant') + ' finished' + (e.summary ? ': ' + e.summary : '.'), { ms: 5000 });
+    if (e.reason === 'ended' && !isPhone()) c.toast((e.name || 'The assistant') + ' finished' + (e.summary ? ': ' + e.summary : '.'), { ms: 5000 });
   });
   hook('init', function (cx) { c = cx; });
   hook('ready', function (cx) {

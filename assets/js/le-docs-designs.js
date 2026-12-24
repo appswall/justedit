@@ -321,10 +321,15 @@
   function hexOf(r, g, b) { return '#' + [r, g, b].map(function (v) { return ('0' + Math.round(v).toString(16)).slice(-2); }).join('').toUpperCase(); }
   function rgbOf(h) { h = String(h || '#000000'); return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
   function loadImg(url) {
+    /* decoded away from the page's thread where the browser can */
+    if (global.createImageBitmap && global.fetch && !/^data:/.test(url)) return global.fetch(url).then(function (r) { if (!r.ok) throw new Error('image'); return r.blob(); }).then(function (b) { return global.createImageBitmap(b); }).catch(function () { return imgTag(url); });
+    return imgTag(url);
+  }
+  function imgTag(url) {
     return new Promise(function (ok, no) {
       var im = new Image();
       im.decoding = 'async';
-      im.onload = function () { ok(im); };
+      im.onload = function () { if (im.decode) im.decode().then(function () { ok(im); }, function () { ok(im); }); else ok(im); };
       im.onerror = function () { no(new Error('image')); };
       im.src = url;
     });
@@ -353,10 +358,12 @@
       var G = LE.grad, s = typeof spec === 'string' ? (G.preset(spec) || {}).spec : spec;
       if (!s) throw new Error('gradient');
       var w = Math.max(16, Math.round(fw)), h = Math.max(16, Math.round(fh));
-      var px = G.pixels(s, w, h);
-      var c = d.createElement('canvas'); c.width = w; c.height = h;
-      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer ? px.buffer : px), w, h), 0, 0);
-      return c;
+      /* in the gradient workers; without grain, which is what pixels() draws */
+      return (G.pixelsAsync ? G.pixelsAsync(Object.assign({}, s, { grain: 0, grainSize: s.grainSize || 1 }), w, h) : Promise.resolve(G.pixels(s, w, h))).then(function (px) {
+        var c = d.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(new Uint8ClampedArray(px.buffer ? px.buffer : px), w, h), 0, 0);
+        return c;
+      });
     });
   }
   /* stats on a sample of the pixels after mixing a fraction a of the tint in */
@@ -366,9 +373,19 @@
     return out;
   }
   function pct(sample, tint, a, q) {
-    var ls = sample.map(function (p) { return lumOf(Math.round(p[0] * (1 - a) + tint[0] * a), Math.round(p[1] * (1 - a) + tint[1] * a), Math.round(p[2] * (1 - a) + tint[2] * a)); }).sort(function (x, y) { return x - y; });
-    return ls[Math.min(ls.length - 1, Math.max(0, Math.floor(ls.length * q)))];
+    /* the k-th from the near end: only that many are kept, the whole sample is never sorted */
+    var n = sample.length, at = Math.min(n - 1, Math.max(0, Math.floor(n * q))), top = at >= n / 2, k = top ? n - at : at + 1, best = [];
+    for (var i = 0; i < n; i++) {
+      var p = sample[i], v = lumOf(Math.round(p[0] * (1 - a) + tint[0] * a), Math.round(p[1] * (1 - a) + tint[1] * a), Math.round(p[2] * (1 - a) + tint[2] * a));
+      if (top) v = -v;
+      if (best.length === k && v >= best[k - 1]) continue;
+      var j = best.length < k ? best.length : k - 1;
+      while (j > 0 && best[j - 1] > v) { best[j] = best[j - 1]; j--; }
+      best[j] = v;
+    }
+    return top ? -best[k - 1] : best[k - 1];
   }
+  function later() { return new Promise(function (ok) { setTimeout(ok, 0); }); }
   function finish(c, m) {
     var x = c.getContext('2d'), w = c.width, h = c.height, img = x.getImageData(0, 0, w, h), data = img.data, s = sampleOf(data);
     var mode = m.mode || 'dark', tint = rgbOf(m.tint || (mode === 'light' ? '#FFFFFF' : '#000000')), a = m.amount || 0;
@@ -381,12 +398,14 @@
     /* the worst case for the text on it: the brightest pixel (dark mode) or the darkest (light mode) */
     var best = null, bl = mode === 'light' ? 2 : -1;
     for (var k = 0; k < data.length; k += 16) { var L = lumOf(data[k], data[k + 1], data[k + 2]); if (mode === 'light' ? L < bl : L > bl) { bl = L; best = [data[k], data[k + 1], data[k + 2]]; } }
+    return later().then(function () {
     var src = c.toDataURL('image/jpeg', m.q || 0.8);
     return { src: src, tone: best ? hexOf(best[0], best[1], best[2]) : null, mode: mode, mixed: Math.round(a * 100) / 100, px: [w, h], bytes: Math.round(src.length * 0.75) };
+    });
   }
   function cover(im, w, h, focus) {
     var c = d.createElement('canvas'); c.width = w; c.height = h;
-    var x = c.getContext('2d'), iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    var x = c.getContext('2d', { willReadFrequently: true }), iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
     var k = Math.max(w / iw, h / ih), sw = w / k, sh = h / k, fx = focus && focus[0] != null ? focus[0] : 0.5, fy = focus && focus[1] != null ? focus[1] : 0.5;
     x.imageSmoothingQuality = 'high';
     x.drawImage(im, (iw - sw) * fx, (ih - sh) * fy, sw, sh, 0, 0, w, h);
@@ -411,6 +430,7 @@
     var key = [des.id, slot, src || '', typeof grad === 'string' ? grad : JSON.stringify(grad || ''), w, h, m.mode, m.tint, m.maxLum, m.minLum].join('|');
     if (cache[key]) return cache[key];
     var job = (grad ? gradSource(grad, w, h) : stockSource(src).then(function (im) { return cover(im, w, h, m.focus); }))
+      .then(function (c) { return later().then(function () { return c; }); })
       .then(function (c) { return finish(c, m); })
       .catch(function () { delete cache[key]; return null; });
     cache[key] = job;

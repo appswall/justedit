@@ -20,7 +20,10 @@ function serveWorker() {
       let p = decodeURIComponent(req.url.split('?')[0]);
       if (p === '/sw.js') {
         res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(build.swSource({ version: state.version, files: state.files }));
+        /* A real release writes the sums of the files it ships, changed ones included. */
+        const sums = {};
+        Object.keys(state.override).forEach((k) => { sums['.' + k] = build.sumOf(state.override[k]); });
+        res.end(build.swSource({ version: state.version, files: state.files, sums }));
         return;
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
@@ -70,7 +73,7 @@ cases['manifest is valid, in sync with the generator, and every file it names ex
   const page = (u) => fs.existsSync(path.join(ROOT, u.replace(/^\.\//, '').split('?')[0], 'index.html'));
   m.shortcuts.forEach((s) => h.assert(page(s.url), 'shortcut target missing: ' + s.url));
   h.assert(m.shortcuts.length >= 4 && m.shortcuts.length <= 10, 'shortcut count');
-  h.assert(page(m.file_handlers[0].action) && page(m.share_target.action), 'handler pages exist');
+  h.assert(m.file_handlers.every((f) => page(f.action)) && page(m.share_target.action), 'handler pages exist');
   h.assert.equal(m.file_handlers[0].accept['application/vnd.justedit.pack+zip'].join(), '.jepack,.leproject', 'design pack handler, new and older ending');
   h.assert(m.share_target.method === 'POST' && m.share_target.enctype === 'multipart/form-data', 'share target is a multipart POST');
   h.assert(/share-target/.test(m.share_target.action), 'share action carries the marker the worker looks for');
@@ -90,11 +93,14 @@ cases['worker precaches the app shell and leaves on-demand downloads out'] = asy
   /* 26 November 2026: 727 after the hub scenes, the footer scene, the site fonts and the Terms page; perf-budget guards the bytes. */
   /* 1 December 2026: 813 after the JustEdit rebrand, the Expert design tools, the done card, backup, i18n and export extras. */
   /* 15 December 2026: 1187 after 258 small ready-made preview pictures (assets/img/previews, 1.9 MB) replaced tiles drawn on the device. */
-  h.assert(list.length > 60 && list.length < 1300, 'precache size looks wrong: ' + list.length);
+  /* 24 December 2026: 1314 after the 52 small pattern pictures (assets/img/previews), and parts of the studios split into files that load when used. */
+  h.assert(list.length > 60 && list.length < 1400, 'precache size looks wrong: ' + list.length);
   h.assert(!list.some((u) => /^\.\/(agent-kit|schema)\/|agent-demo/.test(u)), 'agent kit, schema and the Node demo are not precached');
   ['./assets/vendor/ort/ort-wasm-simd-threaded.wasm', './assets/models/u2netp.onnx', './labs/bg-remove/'].forEach((u) => h.assert(!list.includes(u), 'AI runtime, models and labs stay out of the precache: ' + u));
   const fs2 = require('fs');
-  const bytes = list.reduce((n, u) => { const f = require('path').join(ROOT, u.endsWith('/') ? u + 'index.html' : u); return n + (fs2.existsSync(f) ? fs2.statSync(f).size : 0); }, 0);
+  /* 23 December: ready-made pictures alone are 3.8 MB of it. They do not count in the owner's 40 MB rule, so they are left
+     out here as well (36.4 MB without them). */
+  const bytes = list.filter((u) => !/\.(webp|png|jpe?g|avif|gif)$/.test(u.split('?')[0])).reduce((n, u) => { const f = require('path').join(ROOT, u.endsWith('/') ? u + 'index.html' : u); return n + (fs2.existsSync(f) ? fs2.statSync(f).size : 0); }, 0);
   /* Raw bytes. Since Nov 2026 every page carries the shared site footer (about 30 KB of repetitive HTML that gzips to a
      few KB), so the raw total rose to about 25 MB while the offline app suite is still about 8 MB transferred. */
   /* 24 November: the text reader, Make text editable and PDF to Office add about 0.7 MB raw (28.2 MB); still about 8.7 MB
@@ -244,6 +250,37 @@ cases['share target: the worker parks shared photos and the studio opens them'] 
     h.assert(!/shared=/.test(await page.evaluate(() => location.search)), 'share id removed from the address');
     const left = await page.evaluate(() => caches.open('le-share-v1').then((c) => c.keys()).then((k) => k.length));
     h.assert.equal(left, 0, 'shared files are removed once opened');
+  } finally { server.close(); }
+};
+
+cases['share target: a PDF shared to the whole app opens the PDF Studio, a photo the Design Studio'] = async ({ browser, h }) => {
+  const { server, base } = await serveWorker();
+  try {
+    const page = await h.open(browser, base, '/studio/', 'phone', { serviceWorkers: 'allow' });
+    await controlled(page);
+    const pdf = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pdf-office/contract-v1.pdf')).toString('base64');
+    /* The page is sent where the worker redirects: a form post is a navigation, as from the share sheet. */
+    const share = async (list) => {
+      await page.goto(base + '/studio/', { waitUntil: 'load' });
+      await Promise.all([page.waitForURL(/[?&]shared=\d+/, { waitUntil: 'commit' }), page.evaluate((files) => {
+        const f = document.createElement('form'), i = document.createElement('input'), d = new DataTransfer();
+        f.method = 'post'; f.enctype = 'multipart/form-data'; f.action = location.origin + '/studio/?share-target=1';
+        i.type = 'file'; i.name = 'media'; i.multiple = true;
+        files.forEach((x) => d.items.add(new File([Uint8Array.from(atob(x.b64), (c) => c.charCodeAt(0))], x.name, { type: x.type })));
+        i.files = d.files; f.appendChild(i); document.body.appendChild(f); f.submit();
+      }, list)]);
+      return new URL(page.url()).pathname;
+    };
+    const DOC = { name: 'contract.pdf', type: 'application/pdf', b64: pdf };
+    const PIC = { name: 'p.png', type: 'image/png', b64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' };
+    h.assert.equal(await share([PIC]), '/studio/', 'a photo opens the Design Studio');
+    h.assert.equal(await share([{ name: 'look.jepack', type: '', b64: 'UEs=' }]), '/studio/', 'and so does a design file');
+    h.assert.equal(await share([{ name: 'number-it.jeflow', type: '', b64: 'e30=' }]), '/pdf-studio/', 'a PDF workflow opens the PDF Studio');
+    h.assert.equal(await share([PIC, DOC]), '/pdf-studio/', 'photos and a PDF together too');
+    h.assert.equal(await share([DOC]), '/pdf-studio/', 'a PDF opens the PDF Studio');
+    await page.click('dialog.lp-confirm [data-yes]');
+    await page.waitForFunction(() => window.PS && PS.S && PS.S.pages.length === 3, null, { timeout: 20000 });
+    h.assert(!/shared=/.test(page.url()), 'the document is open and the share id is gone from the address');
   } finally { server.close(); }
 };
 

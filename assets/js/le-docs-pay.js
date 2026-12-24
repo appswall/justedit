@@ -169,8 +169,9 @@
   /* ---------- drawing: the code as one vector path ---------- */
   /* qrPath(text, x, y, size) → { d, n, module } : dark modules merged into horizontal runs, quiet zone of 4 around
      (the caller paints the white square x, y, size, size). EC level M (EPC requires it; it suits UPI and Pix). */
+  var last = null; /* the same code goes on every design of a gallery: worked out once */
   function qrPath(text, x, y, size) {
-    var m = LE.qr.matrix(text, { ec: 'M' }), n = m.n, q = 4, s = size / (n + 2 * q), out = [];
+    var m = (last && last.text === text ? last : (last = { text: text, m: LE.qr.matrix(text, { ec: 'M' }) })).m, n = m.n, q = 4, s = size / (n + 2 * q), out = [];
     function r(v) { return Math.round(v * 1000) / 1000; }
     for (var row = 0; row < n; row++) {
       var c = 0;

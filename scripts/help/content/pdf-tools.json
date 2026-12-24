@@ -124,7 +124,7 @@
       },
       "video": {
         "name": "split",
-        "alt": "Screen recording: a three-page PDF is added to Split PDF, pages 1 and 3 are ticked, Every page is chosen, and the PDF is split into three files.",
+        "alt": "Screen recording: a three-page PDF is added to Split PDF, pages 1 and 3 are ticked, One file per page is chosen, and the PDF is split into three files.",
         "caption": "Pick pages, choose how to split, then split."
       },
       "steps": [
@@ -139,22 +139,22 @@
         },
         {
           "title": "Tap the pages you want",
-          "text": "Under **How to split**, **Pick pages** is chosen to begin with. Tap a page to tick it. The button above the pages tells you what will happen, for example **Extract 2 pages**.",
+          "text": "Under **How to split**, **Pick pages** is chosen to begin with. Tap a page to tick it, and tap it again to take the tick away. The bar at the bottom has **All pages after page 3** (or whichever page you tapped last), which ticks the rest. The button tells you what will happen, for example **Save 2 pages as one PDF**.",
           "shot": {
             "name": "split-pick",
-            "alt": "Pages 1 and 3 are ticked. The page grid and the Extract 2 pages button are ringed.",
+            "alt": "Pages 1 and 3 are ticked. The page grid and the Save 2 pages as one PDF button are ringed.",
             "caption": "Two of three pages ticked."
           }
         },
         {
           "title": "Press the button",
-          "text": "Press the large button, for example **Extract 2 pages**. The new PDF downloads at once."
+          "text": "Press the large button, for example **Save 2 pages as one PDF**. The new PDF downloads at once."
         }
       ],
       "sections": [
         {
           "title": "Type page numbers or ranges",
-          "text": "Instead of tapping, type in the **Pages** box: `1-3, 5` means pages 1 to 3 and page 5. The ticks on the pictures follow what you type. The small buttons **All**, **Odd**, **Even**, **First**, **Last** and **None** choose groups of pages in one tap.",
+          "text": "Instead of tapping, type in the **Pages, like 1-3, 5** box: `1-3, 5` means pages 1 to 3 and page 5. The ticks on the pictures follow what you type. The small buttons **All**, **Odd**, **Even**, **First**, **Last** and **None** choose groups of pages in one tap.",
           "shot": {
             "name": "split-ranges",
             "alt": "The Pages box shows 1-2, 3 and the One PDF per range switch is ringed.",
@@ -167,28 +167,28 @@
         },
         {
           "title": "Every page in its own file",
-          "text": "Choose **Every page** to cut the whole PDF into single-page files. A line under the buttons says how many files you will get. The page pictures are marked File 1, File 2 and so on. The button reads, for example, **Split into 3 PDFs**.",
+          "text": "Choose **One file per page** to cut the whole PDF into single-page files. A line under the buttons says how many files you will get. The page pictures are marked File 1, File 2 and so on; on a phone, press **Show pages** to see them. The button reads, for example, **Make 3 PDFs**.",
           "shot": {
             "name": "split-each",
-            "alt": "Every page is chosen. The plan line says it makes 3 PDFs with 3 pages in total.",
+            "alt": "One file per page is chosen. The plan line says it makes 3 PDFs with 3 pages in total.",
             "caption": "Every page in its own file."
           }
         },
         {
           "title": "Parts of equal size",
-          "text": "Choose **Every N**, then type how many pages each file should hold in **Pages per file**. A 3-page PDF with 2 pages per file makes 2 PDFs. The last file holds whatever pages are left.",
+          "text": "Choose **Every few pages**, then type how many pages each file should hold in **Pages per file**. A 3-page PDF with 2 pages per file makes 2 PDFs. The last file holds whatever pages are left.",
           "shot": {
             "name": "split-every-n",
-            "alt": "Every N is chosen with 2 pages per file. Pages 1 and 2 are marked File 1 and page 3 is marked File 2.",
+            "alt": "Every few pages is chosen with 2 pages per file. Pages 1 and 2 are marked File 1 and page 3 is marked File 2.",
             "caption": "Two pages per file."
           }
         },
         {
           "title": "Download several files",
-          "text": "When more than one file is made, a green card says how many are ready and the total size. Choose **Download ZIP** for one ZIP file, or **Download each file** to save them one by one. Every new file also has a small download button under its picture.",
+          "text": "When more than one file is made, they download together as one ZIP file, and a green card says how many there are and the total size. Choose **Download ZIP again** for another copy, or **Download each file** to save them one by one. Every new file also has a small download button under its picture.",
           "shot": {
             "name": "split-done",
-            "alt": "Three new PDFs are shown with a Download ZIP button and a Download each file button.",
+            "alt": "Three new PDFs are shown with a Download ZIP again button and a Download each file button.",
             "caption": "Three PDFs ready."
           }
         }
@@ -764,7 +764,7 @@
         },
         {
           "title": "Choose the words",
-          "text": "Type your own words in **Text**, or tap one of the ready-made words: **CONFIDENTIAL**, **DRAFT**, **COPY**, **SAMPLE**, **DO NOT COPY**. Use Latin letters, numbers and common accents.",
+          "text": "Type your own words in **Text**, or tap one of the ready-made words: **CONFIDENTIAL**, **DRAFT**, **COPY**, **SAMPLE**, **DO NOT COPY**. Any language works, and signs like ₹.",
           "shot": {
             "name": "watermark-words",
             "alt": "The Text box shows DRAFT and the DRAFT button is ringed.",

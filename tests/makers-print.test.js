@@ -69,6 +69,19 @@ cases['print makers are registered with physical sizes at 300 dpi and the right 
   h.assert.noErrors(page);
 };
 
+cases['the flyer "Index" keeps a written date to two lines in its cell, at A5 too'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base);
+  const r = await page.evaluate(async () => {
+    const m = LE.makers.get('flyer'), out = [];
+    for (const size of ['a5', 'a4']) {
+      const pg = (await LE.makers.build('flyer', m.sample.styles.ledger, { style: 'ledger', size })).pages[0], l = pg.layers.find((x) => x.id === 'when');
+      out.push({ size, lines: Math.round(l.h / (l.size * l.lineHeight)) });
+    }
+    return out;
+  });
+  h.assert(r.every((x) => x.lines <= 2), 'two lines at most: ' + JSON.stringify(r));
+};
+
 cases['business cards carry bleed, crop marks and guides; sheets hold the promised count and register front to back'] = async ({ browser, base, h }) => {
   const page = await studio(h, browser, base);
   const r = await page.evaluate(async () => {
@@ -297,7 +310,7 @@ cases['Make one for each row of a list: makes the design, opens Create many on Y
     h.assert(!r.form, 'the form closed: the person is in the editor');
     h.assert.equal(r.pages - before, before ? pages + 0 : pages, id + ' pages added');
     h.assert.equal(r.rows, 12);
-    if (id === 'certificate') { h.assert.equal(r.mapped, 'awarded,name,reason'); h.assert.equal(r.selects, 'name,reason,awarded'); h.assert.equal(r.values.name, 'Amara Okafor'); }
+    if (id === 'certificate') { h.assert.equal(r.mapped, 'awarded,name,reason'); h.assert.equal(r.selects, 'name,reason,awarded'); h.assert.equal(r.values.name, await page.evaluate(() => LE.makers.get('certificate').sample.styles[LEStudioMakers.firstLook('certificate')].name), 'the first look keeps its own sample name'); }
     else { h.assert.equal(r.mapped, 'name,no'); h.assert.equal(r.values.name, 'Amara Okafor', 'an empty holder took the first example row, so the back has its fields'); }
     h.assert.equal(r.active, (before ? before : 0) + pageIndex, id + ': Create many is on the page with the fields');
   }
@@ -339,18 +352,20 @@ cases['forms at 390 and 360 px: no sideways scroll, no small targets, the list b
     for (const id of MAKERS) {
       await page.evaluate((id) => LEStudioMakers.open(id), id);
       const single = SINGLE.indexOf(id) >= 0;
-      await page.waitForFunction((s) => document.querySelector('.mk-render') && (s || document.querySelector('.mk-foot .mk-many')), single);
+      await page.waitForFunction((s) => document.querySelector('.mk-render') && (s || document.querySelector('.mk-body > .mk-many')), single);
       await page.waitForTimeout(350);   /* the sheet slides in */
       h.assert(await h.noOverflow(page), vp + ' ' + id + ' form overflow');
       const r = await page.evaluate(() => {
         const sheet = document.querySelector('.mk-sheet'), W = window.innerWidth;
         const small = [...sheet.querySelectorAll('button, input:not([type=checkbox]):not([type=file]):not([type=color]), select')].filter((n) => n.offsetParent && n.getBoundingClientRect().height < 40).map((n) => (n.className || n.tagName) + ':' + Math.round(n.getBoundingClientRect().height));
-        const mb = sheet.querySelector('.mk-many'), make = sheet.querySelector('.mk-make').getBoundingClientRect(), many = mb ? mb.getBoundingClientRect() : make;
+        const mb = sheet.querySelector('.mk-many');
+        if (mb) mb.scrollIntoView({ block: 'end' });   /* it comes after the last field */
+        const make = sheet.querySelector('.mk-make').getBoundingClientRect(), many = mb ? mb.getBoundingClientRect() : make;
         const wide = [...sheet.querySelectorAll('.mk-form *')].filter((n) => n.getBoundingClientRect().right > W + 1 && !n.closest('.is-scroll')).length;
         return { hasMany: !!mb, small: small.slice(0, 4).join(','), many: many.height >= 44 && many.left >= 0 && many.right <= W && many.bottom <= window.innerHeight, make: make.height >= 44 && make.right <= W, wide };
       });
       h.assert.equal(r.small, '', vp + ' ' + id + ' small targets');
-      h.assert(r.many && r.make, vp + ' ' + id + ': both buttons are on screen and 44 px tall ' + JSON.stringify(r));
+      h.assert(r.many && r.make, vp + ' ' + id + ': both buttons can be reached and are 44 px tall ' + JSON.stringify(r));
       h.assert.equal(r.hasMany, !single, id + (single ? ' is one document: no list button' : ' offers the list button'));
       h.assert.equal(r.wide, 0, vp + ' ' + id + ': nothing runs off the side');
       await page.evaluate(() => LEStudioMakers.close());
@@ -384,7 +399,7 @@ cases['Certificate first screen: one filled action, no business card, no tip ope
   const page = await studio(h, browser, base);
   await page.evaluate(() => { try { localStorage.removeItem('le-makers-mode'); } catch (e) {} });
   await page.evaluate(() => LEStudioMakers.open('certificate'));
-  await page.waitForSelector('.mk-wiz-intro');
+  await page.waitForSelector('.mk-wiz .mk-style');
   await page.waitForTimeout(1600);
   const r = await page.evaluate(() => {
     const sheet = document.querySelector('.mk-sheet');
@@ -393,12 +408,61 @@ cases['Certificate first screen: one filled action, no business card, no tip ope
     const card = document.querySelector('.le-help-card');
     return { filled, prof: !!sheet.querySelector('.mk-prof, .bp-prompt, .mk-switch'), modes: vis(sheet.querySelector('.mk-modes')), card: !!(card && !card.hidden), corner: sheet.querySelectorAll('button > .le-help-i.is-corner').length, clip: !!sheet.querySelector('.mk-clip') };
   });
-  h.assert.equal(r.filled.join(), 'Make it', 'one primary action');
+  h.assert.equal(r.filled.join(), 'Next: words', 'one primary action');
   h.assert(!r.prof, 'no business profile card for a certificate');
-  h.assert(!r.modes, 'the second way to pick a mode is hidden on the first screen');
+  h.assert(r.modes, 'All fields is one tap away');
   h.assert(!r.card, 'no tip card opened by itself');
   h.assert.equal(r.corner, 0, 'no badge on a button corner');
   h.assert(r.clip, 'a short clip is offered');
+  h.assert.noErrors(page);
+};
+
+/* Modern designs: a name set as large as the piece allows stays whole after trimming, tails and accents included. */
+cases['modern designs: the big names stay inside the cut, with tails and accents, at every size'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base);
+  const bad = await page.evaluate(async () => {
+    const out = [], M = LE.makers;
+    const LIST = [['businesscard', 'billboard', 'name', 0], ['businesscard', 'billboard', 'back-company', 1], ['businesscard', 'slant', 'name', 0], ['businesscard', 'wordmark', 'back-company', 1], ['businesscard', 'repeat', 'back-company', 1], ['letterhead', 'billboard', 'company', 0], ['letterhead', 'wordmark', 'company', 0]];
+    for (const [id, style, layer, pg] of LIST) for (const z of M.get(id).sizes) for (const who of ['Peggy Quigley-Joyce', '\u00c1ngel A\u011fao\u011flu', 'Mara Lindqvist']) {
+      const m = M.get(id), v = Object.assign({}, m.sample.values, m.sample.styles[style], { company: who }, id === 'businesscard' ? { name: who } : {});
+      const doc = (await M.build(id, v, { style, size: z.id })).pages[pg], l = doc.layers.find((x) => x.id === layer || x.id === layer + '-2'), pad = 300, k = 0.4;
+      const cut = (await M.renderPage(doc, { finished: true, maxEdge: 200 }))._trim || { x: 0, y: 0, w: doc.width, h: doc.height };
+      if (!l) { out.push(id + ' ' + style + ' has no ' + layer); continue; }
+      /* The name alone, in black, on a larger page: where its ink really is. */
+      const cv = await M.renderPage({ width: doc.width + 2 * pad, height: doc.height + 2 * pad, background: '#FFFFFF', version: doc.version, values: doc.values, layers: [Object.assign({}, l, { x: l.x + pad, y: l.y + pad, color: '#000000', fill: null })] }, { scale: k });
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (let i = 0; i < d.length; i += 4) if (d[i] < 150) { const x = (i / 4) % cv.width, y = Math.floor(i / 4 / cv.width); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const room = Math.min(x0 / k - pad - cut.x, y0 / k - pad - cut.y, cut.x + cut.w - (x1 / k - pad), cut.y + cut.h - (y1 / k - pad));
+      if (!(room > 6)) out.push(id + ' ' + style + ' ' + z.id + ' ' + who + ': ' + Math.round(room) + ' px');
+    }
+    return out;
+  });
+  h.assert.equal(bad.join('; '), '');
+  h.assert.noErrors(page);
+};
+
+cases['modern designs: a time and a date never break between the number and its word, and the text is as typed'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base);
+  const r = await page.evaluate(async () => {
+    const out = [], M = LE.makers, cx = document.createElement('canvas').getContext('2d');
+    let seen = 0, typed = true;
+    const WHEN = ['Sunday 8 November, 11 am', 'Saturday 5 September, 9.30 am', 'Saturdays from 7 March, 10 am to 4 pm', 'Wednesday 12 August, 10 pm'];
+    for (const id of ['flyer', 'ticket']) for (const s of M.get(id).styles.filter((x) => x.group === 'modern')) for (const z of M.get(id).sizes) for (const w of WHEN) {
+      const m = M.get(id), v = Object.assign({}, m.sample.values, m.sample.styles[s.id], id === 'flyer' ? { when: w, photo: '' } : { time: w.split(', ')[1], tagline: w });
+      const doc = (await M.build(id, v, { style: s.id, size: z.id })).pages[0];
+      if (id === 'flyer' && !doc.layers.some((l) => l.type === 'text' && l.text.indexOf(w) >= 0)) typed = typed && s.id === 'dateline';
+      for (const l of doc.layers.filter((x) => x.type === 'text' && x.text.indexOf('{{') < 0)) {
+        const t = l.uppercase ? l.text.toUpperCase() : l.text;
+        cx.font = (l.italic ? 'italic ' : 'normal ') + l.weight + ' ' + l.size + 'px ' + LE.fonts.css(l.font);
+        const lines = LE.Scene.wrapText(cx, t, l.w, l.letterSpacing || 0);
+        for (let i = 0; i < lines.length - 1; i++) { seen++; if (/(^|\s)\d{1,2}(\.\d\d)?$/.test(lines[i]) && /^[a-z]/i.test(lines[i + 1])) out.push(id + ' ' + s.id + ' ' + z.id + ': ' + lines[i] + ' / ' + lines[i + 1]); }
+      }
+    }
+    return { out, seen, typed };
+  });
+  h.assert.equal(r.out.join('; '), '');
+  h.assert(r.seen > 100 && r.typed, 'two-line texts were looked at, and the words are the ones typed: ' + JSON.stringify([r.seen, r.typed]));
   h.assert.noErrors(page);
 };
 

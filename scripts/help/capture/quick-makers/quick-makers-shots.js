@@ -24,13 +24,13 @@ module.exports = {
     await p.locator('.mk-card', { hasText: 'Business card' }).first().click();
     await p.waitForSelector('.mk-sheet .mk-render', { timeout: 30000 });
     await t.pause(1800);
-    await t.shot('qm-guided-start', { ring: ['.mk-wiz-choice.is-main', '.mk-wiz-choice:not(.is-main)', '.mk-modes'] });
-    await p.locator('.mk-wiz-choice.is-main').click();
+    await t.shot('qm-guided-start', { ring: ['.mk-steps', '.mk-modes'] });
+    await p.locator('.mk-wnext').click();
     await t.pause(1200);
     await L.put(p, 'name', 'Asha Rao');
     await L.put(p, 'role', 'Owner');
     await t.pause(900);
-    await t.shot('qm-guided-question', { ring: ['.mk-wnext', '.mk-wiz-skipall'] });
+    await t.shot('qm-guided-question', { ring: ['.mk-wnext', '.mk-steps'] });
     /* 4. The full form. */
     await p.locator('.mk-modes button[data-v="full"]').click();
     await t.pause(1500);

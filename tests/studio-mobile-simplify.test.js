@@ -54,12 +54,43 @@ const state = (page) => page.evaluate(() => {
   };
 });
 
+cases['phone: with something selected and a sheet up, Done in the sheet\'s title row lets go of it'] = async ({ browser, base, h }) => {
+  const { page, id } = await design(h, browser, base, 'phone');
+  for (const panel of ['effects', 'layers']) {
+    await page.evaluate(([i, p]) => { const c = window.LEStudio; c.scene.select([i]); c.openPanel(p); c.sheet('half'); }, [id, panel]);
+    await page.waitForFunction(() => { const b = document.querySelector('#sx-panel-head .sx-sheet-done'); return b && b.checkVisibility(); }, null, { timeout: 8000 });
+    await page.waitForTimeout(500);
+    await page.locator('#sx-panel-head .sx-sheet-done').tap();
+    await page.waitForTimeout(700);
+    const s = await state(page);
+    h.assert(s.sel === 0 && s.tabs && !s.panel, panel + ': nothing selected, no sheet, the tabs are back ' + JSON.stringify(s));
+  }
+  h.assert.noErrors(page);
+};
+
 cases['desktop: selecting still opens Edit beside the canvas, the rail and tabs are untouched'] = async ({ browser, base, h }) => {
   const { page, id } = await design(h, browser, base, 'desktop');
   const r = await page.evaluate((i) => { const b = window.LEStudio.scene.screenRect(i); return { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 }; }, id);
   await page.mouse.click(r.x, r.y);
   await page.waitForFunction(() => window.LEStudio.S.panel === 'edit', null, { timeout: 8000 });
   h.assert(!(await page.evaluate(() => document.getElementById('sx').classList.contains('is-objsel'))), 'no phone selection mode on desktop');
+  h.assert.noErrors(page);
+};
+
+cases['390x844 More on a photo: a name keeps clear of its tile\'s edges ("Transparency")'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/', 'phone');
+  await page.waitForFunction(() => window.LEStudio && window.LEStudio.scene);
+  await page.evaluate(async () => { const r = await fetch('/assets/photos/collage/arch-02.jpg'); await window.LEStudio.newFromPhoto(new File([await r.blob()], 'a.jpg', { type: 'image/jpeg' })); });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { const S = window.LEStudio; S.scene.select([S.scene.layers().find((l) => l.type === 'image').id]); });
+  await page.locator('#sx-tool [data-cmd="more"]').first().tap();
+  await page.waitForSelector('#sx-pop .sx-menu-phone');
+  const tight = await page.evaluate(() => [...document.querySelectorAll('#sx-pop .sx-mtiles > button')].map((b) => {
+    const t = [...b.childNodes].filter((n) => n.nodeType === 3 || n.tagName === 'SPAN').pop(); if (!t) return null;
+    const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(), o = b.getBoundingClientRect();
+    return Math.min(r.left - o.left, o.right - r.right) < 4 ? b.textContent.trim() : null;
+  }).filter(Boolean));
+  h.assert.equal(tight.join(), '', 'names with no room at the sides');
   h.assert.noErrors(page);
 };
 

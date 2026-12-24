@@ -36,7 +36,7 @@
 .cr-wrap { display: grid; place-items: center; padding: 16px; border-radius: var(--r-lg); border: var(--hair-w) solid var(--line); background: var(--surface-2) conic-gradient(var(--fill) 25%, transparent 0 50%, var(--fill) 0 75%, transparent 0) 0 0 / 16px 16px; user-select: none; -webkit-user-select: none; }
 .cr-stage { position: relative; line-height: 0; max-width: 100%; touch-action: none; }
 .cr-stage img { display: block; max-width: 100%; max-height: min(64vh, 620px); width: auto; height: auto; pointer-events: none; -webkit-user-drag: none; }
-@media (max-width: 899px) { .cr-stage img { max-height: 56vh; } }
+@media (max-width: 899px) { .cr-wrap { padding: 12px; } .cr-stage img { max-height: clamp(180px, 36vh, 560px); } }
 .cr-box { position: absolute; cursor: move; outline: 2px solid #fff; touch-action: none; }
 /* The dim outside the crop is clipped to the photo; the box itself is not, so edge handles keep their full touch area. */
 .cr-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -333,10 +333,7 @@ q.addEventListener('input', function () { $('#qv').textContent = q.value + '%'; 
 q.addEventListener('change', function () { prefs.set({ q: +q.value }); changed(); });
 
 var input = LETool.drop(drop, { accept: 'image/*', multiple: false, paste: true, onFiles: open });
-function why(f) {
-  if (/\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type)) return 'HEIC photos do not open in this browser. Try Safari, or export the photo as JPEG first.';
-  return 'This file could not be opened. It may be damaged or in a format this browser cannot read.';
-}
+var why = LETool.why;
 function open(files) {
   var f = files.filter(function (x) { return /^image\//.test(x.type) || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(x.name); })[0];
   if (!f) { IT.say(files.length === 1 ? 'That file is not an image' : 'None of those files are images'); return; }
@@ -349,8 +346,8 @@ function open(files) {
     pic.alt = 'Photo to crop: ' + f.name;
     pic.onload = function () { fullCrop(); ui.state('ready').step(2); syncQ(); };
     pic.src = im.src;
-  }, function () {
-    LETool.notice($('#err'), { kind: 'error', title: 'Could not open ' + f.name, text: why(f), actions: [{ label: 'Choose another photo', onClick: function () { input.click(); } }] });
+  }, function (e) {
+    LETool.notice($('#err'), { kind: 'error', title: 'Could not open ' + f.name, text: why(f, e), actions: [{ label: 'Choose another photo', onClick: function () { input.click(); } }] });
   });
 }
 

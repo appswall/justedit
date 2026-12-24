@@ -98,9 +98,11 @@
     var y = o.valign === 'top' ? box.y : o.valign === 'bottom' ? box.y + box.h - h : box.y + (box.h - h) / 2;
     return env.photo({ id: o.id || 'logo', name: o.name || 'Logo', src: id, x: x, y: y, w: w, h: h, label: 'Logo', radius: o.radius || 0 });
   }
+  /* The first letter as people see it: a Hindi or Tamil letter keeps its signs and its half letters. */
+  var LETTER = /^.(?:[\u094d\u09cd\u0a4d\u0acd\u0b4d\u0c4d\u0ccd\u0d4d]\u200d?\p{L}|\p{M}|[\u200c\u200d])*/u;
   function initials(name, n) {
-    var w = String(name || '').replace(/[^\p{L}\p{N}\s&-]/gu, ' ').split(/[\s-]+/).filter(function (x) { return x && x !== '&'; });
-    return w.slice(0, n || 2).map(function (x) { return Array.from(x)[0].toUpperCase(); }).join('');
+    var w = String(name || '').replace(/[^\p{L}\p{M}\p{N}\u200c\u200d\s&-]/gu, ' ').split(/[\s-]+/).filter(function (x) { return x && x !== '&'; });
+    return w.slice(0, n || 2).map(function (x) { return LETTER.exec(x)[0].toUpperCase(); }).join('');
   }
 
   /* ---------- Decorations as one SVG layer each ---------- */
@@ -238,8 +240,17 @@
   function csv(rows) {
     return rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n') + '\n';
   }
-  /* Opens Create many on the design just made, at Your list with the box empty; the maker's example list is one click away. */
-  function openMany(c, rows, page) {
+  /* The number i places after a first one: A-0001 -> A-0100. As LE.variables.countUp, which loads only with Create many. */
+  function countUp(start, i) {
+    var s = String(start == null ? '' : start), m = /^([\s\S]*?)(\d{1,12})(\D*)$/.exec(s);
+    if (!m) return s + (s && !/[\s\-_/.#]$/.test(s) ? '-' : '') + (i + 1);
+    var n = String(Number(m[2]) + i);
+    while (n.length < m[2].length) n = '0' + n;
+    return m[1] + n + m[3];
+  }
+  /* Opens Create many on the design just made, at Your list with the box empty; the maker's example list is one click away.
+     run: { key, start, n, noun } makes n numbered copies instead; without n, a list that brings no numbers is numbered. */
+  function openMany(c, rows, page, run) {
     /* Create many fills the page in view: move to the page of the make that carries the fields (a card's back). */
     if (page && c.S && c.S.project && c.switchPage) c.switchPage(Math.min(c.S.project.pages.length - 1, c.S.project.activePage + page));
     c.openPanel('bulk');
@@ -248,6 +259,8 @@
       var X = window.LEStudioVariables, V = LE.variables, b = X && X.bulk && X.bulk(), p = c.S && c.S.project;
       if (!(b && V && V.parseCSV && p && b.project === p.id && b.page === p.activePage)) { if (++tries < 100) setTimeout(wait, 100); return; }
       c.syncProject();
+      if (run && run.n) { X.numbered(run).then(function (ok) { if (!ok) c.toast('This design shows no number. Turn it on in Edit details, then try again.'); }); return; }
+      b.count = run || null;
       /* Step 1 with the list box empty and ready to paste into. The maker's example list waits behind "Try the example list". */
       b.example = csv(rows);
       b.table = null; b.rows = null; b.done = null; b.preview = 0; b.fixed = {}; b.mapping = {};
@@ -259,7 +272,7 @@
   /* A maker's ui hook: adds the button next to Make it. rows: the example list, first row the column names.
      fill: { formKey: column } for parts that are only fields when filled in; left empty, they take the first example
      row, so the design made for a list always has its fields. */
-  function manyUi(rows, fill, page) {
+  function manyUi(rows, fill, page, count) {
     return function (form, api) {
       var foot = form.node && form.node.querySelector('.mk-foot');
       if (!foot || !form.c) return null;
@@ -272,21 +285,25 @@
       b.onclick = function () {
         var c = form.c;
         b.disabled = true;
+        /* Tickets and vouchers always carry a number; a badge is numbered only when "Start at" was filled in. */
+        var run = count && (count.always || (form.count && form.count.typed)) ? { key: count.key, start: String(form.values[count.input] || count.start) } : null;
         Object.keys(fill || {}).forEach(function (k) { if (form.values[k] == null || form.values[k] === '') form.values[k] = rows[1][fill[k]]; });
-        Promise.resolve(api.make()).then(function (pg) { if (pg) openMany(c, rows, page); else b.disabled = false; });
+        Promise.resolve(api.make()).then(function (pg) { if (pg) openMany(c, rows, page, run); else b.disabled = false; });
       };
       return function () { b.remove(); };
     };
   }
   /* Registers a maker's example list (for the form button, the tests and the sample CSV on its page). */
-  function many(id, rows, fill, page) {
+  /* count: { input (the maker's field), key (the field on the page), start, noun, nouns, always }: "How many? Start at". */
+  function many(id, rows, fill, page, count) {
     M.lists = M.lists || {};
     M.lists[id] = rows;
-    return manyUi(rows, fill, page);
+    if (count) { M.counts = M.counts || {}; M.counts[id] = Object.assign({ page: page || 0 }, count); }
+    return manyUi(rows, fill, page, count);
   }
 
   M.kit = { px: px, size: size, paper: paper, field: field, bind: bind, stack: stack, logo: logo, initials: initials, starPath: starPath, seal: seal,
-    trimMarks: trimMarks, grid: grid, sheet: sheet, sheets: sheets, copy: copy, column: column, qrTile: qrTile, link: link, vcard: vcard, csv: csv, openMany: openMany, manyUi: manyUi, many: many };
+    trimMarks: trimMarks, grid: grid, sheet: sheet, sheets: sheets, copy: copy, column: column, qrTile: qrTile, link: link, vcard: vcard, csv: csv, countUp: countUp, openMany: openMany, manyUi: manyUi, many: many };
   M.vcardPayload = vcard;
   /* Makers that arrived first wait in M.kitWait (see the two lines at the foot of each file). */
   (M.kitWait || []).splice(0).forEach(function (fn) { fn(M.kit); });

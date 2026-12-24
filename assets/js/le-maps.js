@@ -42,7 +42,7 @@
   var NEEDS = ['wasm', 'wasm-simd', 'worker', 'offscreen-canvas'];
 
   /* ---------- Model registry (plain data, same idea as le-bgremove.js) ----------
-   * kind 'depth' | 'face' | 'parts'. A 'face' entry has three files (detector, landmarks, blendshapes) that load together.
+   * kind 'depth' | 'face' | 'parts' | 'areas'. A 'face' entry has three files (detector, landmarks, blendshapes) that load together.
    * Labels name the purpose, never the network. Technical facts sit under `about`, shown only behind "About this option". */
   var MODELS = [
     { id: 'depth-small', kind: 'depth', label: 'Depth map', bestFor: 'Blur the background, add haze, light a subject from the side', quality: 2, speed: 'medium', downloadMB: 16,
@@ -73,7 +73,18 @@
       supportId: 'maps.faceparts', tier: 'standard', runtime: 'wasm', memoryMB: 400,
       files: { parts: { path: 'assets/models/maps/selfie_multiclass.onnx', bytes: 8356582 } },
       spec: {},
-      about: { model: 'MediaPipe multi-class selfie segmenter (hair, body skin, face skin, clothes), float16 weights', licence: 'Apache-2.0', source: 'storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256', notes: 'Trained on a Google-internal photo set; weaker on heavy make-up, head coverings and unusual lighting.' } }
+      about: { model: 'MediaPipe multi-class selfie segmenter (hair, body skin, face skin, clothes), float16 weights', licence: 'Apache-2.0', source: 'storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256', notes: 'Trained on a Google-internal photo set; weaker on heavy make-up, head coverings and unusual lighting.' } },
+    { id: 'scene-areas', kind: 'areas', label: 'Scene map', bestFor: 'Finds people, sky, plants, ground, water, buildings and lamps, so each can be lit on its own', quality: 3, speed: 'fast', downloadMB: 27,
+      supportId: 'maps.areas', tier: 'standard', runtime: 'wasm', memoryMB: 450,
+      files: { areas: { sources: [{ host: 'huggingface', url: 'https://huggingface.co/withevergrow/justedit-models/resolve/40397a3d5d309d27d33dc70b02f8992c1967e199/maps/scene_areas.onnx' }, { host: 'site', url: 'assets/models/maps/scene_areas.onnx' }],
+        path: 'assets/models/maps/scene_areas.onnx', bytes: 16041788, sha256: '44decb5f027643de9295f5d83d9f39f57f66624b764ef4d5cfec578f7c44ab85' },
+        /* Each person, animal and vehicle by itself, so every one can be lit by its own distance and cast its own shadow. Without it the
+           areas above still work. The sources of the areas file
+           come before its path: scripts/build.js gives each file the text up to half way to the next path. */
+        figures: { path: 'assets/models/maps/scene_figures.onnx', bytes: 11298281, sha256: '191f168a8dfe389463d650df7728a3fbfae43fad309b3c27da4ac037b9648bd2',
+          sources: [{ host: 'huggingface', url: 'https://huggingface.co/withevergrow/justedit-models/resolve/3ef10bc6b7321db893b737ae3dde1d4f1d44baa3/maps/scene_figures.onnx' }, { host: 'site', url: 'assets/models/maps/scene_figures.onnx' }] } },
+      spec: {},
+      about: { model: 'EfficientViT-Seg B2 trained on ADE20K, its 150 classes summed into nine areas, and RTMDet-Ins small trained on COCO for each person by itself, 8-bit stored weights (made by JustEdit)', licence: 'Apache-2.0 (code and weights)', source: 'github.com/mit-han-lab/efficientvit, github.com/open-mmlab/mmdetection', notes: 'About 512 x 512 pixels in, an eighth of that out, then snapped to the photo. Very blurred backgrounds are named less surely.' } }
   ];
   var QUALITY = ['', 'Good', 'Better', 'Best'];
   MODELS.forEach(function (m) {
@@ -91,7 +102,8 @@
   var SUPPORT = [
     { id: 'maps.depth', name: 'Depth map', group: 'On-device AI', needs: NEEDS, wants: ['cache-storage'], memoryMB: 450, downloadMB: 16, engineMB: 2, note: 'Takes a few seconds a photo, longer on a phone.' },
     { id: 'maps.face', name: 'Face map', group: 'On-device AI', needs: NEEDS, wants: ['cache-storage'], memoryMB: 400, downloadMB: 4, engineMB: 2, note: 'Face points are computed on this device and never sent anywhere.' },
-    { id: 'maps.faceparts', name: 'Hair and skin detail', group: 'On-device AI', needs: NEEDS, wants: ['cache-storage'], memoryMB: 400, downloadMB: 8, engineMB: 2, note: 'Optional add-on to the face map.' }
+    { id: 'maps.faceparts', name: 'Hair and skin detail', group: 'On-device AI', needs: NEEDS, wants: ['cache-storage'], memoryMB: 400, downloadMB: 8, engineMB: 2, note: 'Optional add-on to the face map.' },
+    { id: 'maps.areas', name: 'Scene map', group: 'On-device AI', needs: NEEDS, wants: ['cache-storage'], memoryMB: 450, downloadMB: 27, engineMB: 2, note: 'Finds people, sky, plants, water and lamps for the Lighting looks.' }
   ];
   (function declare() {
     var defs = global.LE_SUPPORT_DEFS = global.LE_SUPPORT_DEFS || [];
@@ -208,13 +220,34 @@
   }
 
   /* ---------- workers: one per kind ('depth', 'face'), so a long depth run never blocks face work ---------- */
-  var workers = { depth: null, face: null, segments: null }, current = { depth: null, face: null, segments: null }, seq = 0, pending = {};
+  var workers = { depth: null, face: null, segments: null, areas: null }, current = { depth: null, face: null, segments: null, areas: null }, seq = 0, pending = {};
   function call(w, type, payload, transfer) {
+    hold(w);
     return new Promise(function (resolve, reject) {
-      var id = ++seq; pending[id] = { resolve: resolve, reject: reject, w: w, onStage: payload && payload.onStage };
+      var id = ++seq, done = function () { setTimeout(function () { if (!Object.keys(pending).some(function (q) { return pending[q].w === w; })) arm(w); }, 0); };
+      pending[id] = { resolve: function (v) { resolve(v); done(); }, reject: function (e) { reject(e); done(); }, w: w, onStage: payload && payload.onStage };
       var msg = {}; Object.keys(payload || {}).forEach(function (k) { if (k !== 'onStage') msg[k] = payload[k]; });
       msg.id = id; msg.type = type; w.postMessage(msg, transfer || []);
     });
+  }
+  /* A model leaves memory after its last use (keepMs): the worker ends, and the next map starts it again. */
+  var idleT = { depth: null, face: null, segments: null, areas: null };
+  function keepMs() {   /* how long a model stays loaded after its last use: le-model-fetch.js keepMs (3 s on a phone, 60 s elsewhere) */
+    if (LE.modelFetch && LE.modelFetch.keepMs) return LE.modelFetch.keepMs();
+    if (typeof global.LE_MODEL_KEEP_MS === 'number') return global.LE_MODEL_KEEP_MS;
+    var m = navigator.deviceMemory, u = navigator.userAgent || '', ios = /iPad|iPhone|iPod/.test(u) || (/Macintosh/.test(u) && (navigator.maxTouchPoints || 0) > 1);
+    return (m ? m <= 6 : ios) ? 3000 : 60000;
+  }
+  function kindOf(w) { for (var k in workers) if (workers[k] === w) return k; return null; }
+  function hold(w) { var k = kindOf(w); if (k && idleT[k]) { clearTimeout(idleT[k]); idleT[k] = null; } }
+  function arm(w) {
+    var k = kindOf(w);
+    if (!k) return;
+    if (idleT[k]) clearTimeout(idleT[k]);
+    idleT[k] = setTimeout(function () {
+      idleT[k] = null;
+      if (workers[k] === w && !Object.keys(pending).some(function (id) { return pending[id].w === w; })) killWorker(k);
+    }, keepMs());
   }
   function rejectAllFor(w, err) { Object.keys(pending).forEach(function (k) { if (pending[k].w === w) { pending[k].reject(err); delete pending[k]; } }); }
   function killWorker(kind, err) {
@@ -246,6 +279,28 @@
       for (var k in m.files) { if (m.files[k].optional) continue; if (!(c && await c.match(abs(m.files[k].path)))) bytes += m.files[k].bytes || 0; }
     }
     return bytes;
+  }
+  /* Downloads and keeps models without starting them, so two kinds can download side by side while only one is in memory.
+     Resolves false when files cannot be kept here (the normal call then downloads them itself). */
+  async function fetchAhead(ids, o) {
+    o = o || {};
+    var need = await missingBytes(ids), got = {}, files = [];
+    if (!need || !(await openCache())) return false;
+    var chip = await allowDownload(ids, need, o), stop = new AbortController(), off = function () { stop.abort(); };
+    if (o.signal) { if (o.signal.aborted) throw aborted(); o.signal.addEventListener('abort', off, { once: true }); }
+    if (chip && chip.onCancel) chip.onCancel(off);
+    ids.forEach(function (id) { var m = find(id); Object.keys(m.files).forEach(function (k) { files.push([m, k]); }); });
+    try {
+      await Promise.all(files.map(function (f, i) {
+        return fileBytes(f[0], f[1], function (l, t) {
+          got[i] = [l, t]; var L = 0, T = 0; Object.keys(got).forEach(function (j) { L += got[j][0]; T += got[j][1]; });
+          if (chip) chip.progress(Math.min(need, Math.max(0, L - (T - need))), need);
+          if (o.onProgress) o.onProgress({ loaded: L, total: T, fraction: T ? Math.min(1, L / T) : 0, stage: 'download' });
+        }, stop.signal).then(function () {});
+      }));
+      if (chip) chip.done();
+      return true;
+    } catch (e) { if (chip) chip.fail(e); throw stop.signal.aborted ? aborted() : e; } finally { if (o.signal) o.signal.removeEventListener('abort', off); }
   }
   async function allowDownload(ids, bytes, o) {
     if (!bytes) return null;
@@ -317,6 +372,14 @@
   async function bitmapOf(src, maxSide) {
     var s = srcSize(src), k = maxSide && Math.max(s.w, s.h) > maxSide ? maxSide / Math.max(s.w, s.h) : 1;
     if (k === 1) return createImageBitmap(src);
+    /* Up to a phone camera's 12 MP, not on an older device: the whole photo goes to the worker with the size wanted (bmp._to,
+       sent as the message's "to"), and the worker scales it with the same draw. Scaling it here was 0.1 to 0.2 s of the page's
+       thread at 4x CPU while the wave ran (docs/ANIMATION-LOAD.md). LE_MAPS_PAGE_SCALE keeps the page's way. iPhones and iPads
+       keep it too: Safari ends a tab that holds a second whole copy of the photo in a worker (as le-bgremove.js). */
+    var ua = navigator.userAgent || '', ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+    if (src.getContext && s.w * s.h <= 12.6e6 && deviceTier() !== 'older' && !ios && !window.LE_MAPS_PAGE_SCALE && typeof OffscreenCanvas === 'function') {
+      try { var whole = await createImageBitmap(src); whole._to = { w: Math.max(1, Math.round(s.w * k)), h: Math.max(1, Math.round(s.h * k)) }; return whole; } catch (e0) { /* the page's way below */ }
+    }
     var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(s.w * k)); c.height = Math.max(1, Math.round(s.h * k));
     var x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
     return createImageBitmap(c);
@@ -339,7 +402,7 @@
         var onAbort = function () { killWorker('depth', aborted()); };
         if (signal) signal.addEventListener('abort', onAbort, { once: true });
         var r;
-        try { r = await call(w, 'depth', { bitmap: bmp, side: side }, [bmp]); }
+        try { r = await call(w, 'depth', { bitmap: bmp, to: bmp._to, side: side }, [bmp]); }
         finally { if (signal) signal.removeEventListener('abort', onAbort); }
         var res = { depth: new Float32Array(r.depth), width: r.info.width, height: r.info.height, model: m.id, version: VERSION, orientation: 'near=1',
           timings: Object.assign({ wallMs: performance.now() - t0, startMs: st.startMs }, r.info.timings), side: side, refined: false, raw: { lo: r.info.rawLo, hi: r.info.rawHi } };
@@ -361,7 +424,7 @@
     var maxSide = o.maxSide || 1024, st = workers.depth && current.depth ? current.depth : await ensure('depth', [res.model], null, null), w = workers.depth;
     var bmp = await bitmapOf(src, maxSide), t0 = performance.now();
     var copy = new Float32Array(res.depth);
-    var r = await call(w, 'refine', { bitmap: bmp, depth: copy.buffer, dw: res.width, dh: res.height, radius: o.radius == null ? 6 : o.radius, eps: o.eps == null ? 2e-3 : o.eps }, [bmp, copy.buffer]);
+    var r = await call(w, 'refine', { bitmap: bmp, to: bmp._to, depth: copy.buffer, dw: res.width, dh: res.height, radius: o.radius == null ? 6 : o.radius, eps: o.eps == null ? 2e-3 : o.eps }, [bmp, copy.buffer]);
     return Object.assign({}, res, { depth: new Float32Array(r.depth), width: r.width, height: r.height, refined: true, refinedFrom: { width: res.width, height: res.height }, timings: Object.assign({}, res.timings, { refineMs: performance.now() - t0 }) });
   }
 
@@ -474,11 +537,11 @@
       try {
         var st = await ensure('face', ids, o.onProgress, signal, o.ep || epFor('face'), o);
         if (o.onProgress) o.onProgress({ fraction: 1, stage: 'running' });
-        var bmp = await bitmapOf(src, maxSide), w = workers.face, W = bmp.width, H = bmp.height;
+        var bmp = await bitmapOf(src, maxSide), w = workers.face, W = bmp._to ? bmp._to.w : bmp.width, H = bmp._to ? bmp._to.h : bmp.height;
         var onAbort = function () { killWorker('face', aborted()); };
         if (signal) signal.addEventListener('abort', onAbort, { once: true });
         var r;
-        try { r = await call(w, 'face', { bitmap: bmp, opts: { maxFaces: o.maxFaces || 8, parts: wantParts, blendshapes: o.blendshapes !== false, scan: o.scan !== false } }, [bmp]); }
+        try { r = await call(w, 'face', { bitmap: bmp, to: bmp._to, opts: { maxFaces: o.maxFaces || 8, parts: wantParts, blendshapes: o.blendshapes !== false, scan: o.scan !== false } }, [bmp]); }
         finally { if (signal) signal.removeEventListener('abort', onAbort); }
         var maps = { skin: null, hair: null };
         if (r.skin) { maps.skin = planeCanvas(new Uint8Array(r.skin), r.width, r.height); maps.hair = planeCanvas(new Uint8Array(r.hair), r.width, r.height); }
@@ -590,6 +653,28 @@
     rgb.getContext('2d').putImageData(a, 0, 0); cl.getContext('2d').putImageData(b, 0, 0);
     return { rgb: rgb, clothes: cl };
   };
+  /* Areas: nine planes that add up to 1, as three opaque RGB images: a = person, sky, plants; b = ground, water, building;
+     c = mountain, lamp, object. d and e hold up to six figures (each person or thing by itself), one to a channel, when any were found. */
+  var AREAS = ['person', 'sky', 'plants', 'ground', 'water', 'building', 'mountain', 'lamp', 'object'];
+  var FIGURE_NAMES = { 0: 'Person', 1: 'Bicycle', 2: 'Car', 3: 'Motorcycle', 5: 'Bus', 7: 'Truck', 10: 'Hydrant', 11: 'Sign', 13: 'Bench', 14: 'Bird', 15: 'Cat', 16: 'Dog', 17: 'Horse', 18: 'Sheep', 19: 'Cow', 20: 'Elephant', 21: 'Bear', 22: 'Zebra', 23: 'Giraffe', 56: 'Chair', 57: 'Sofa', 58: 'Plant pot' };
+  pack.areas = function (res) {
+    var w = res.width, h = res.height, out = {};
+    ['a', 'b', 'c'].forEach(function (key, s) {
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      var x = c.getContext('2d'), img = x.createImageData(w, h), d = img.data, P = [0, 1, 2].map(function (k) { return res.planes[AREAS[s * 3 + k]]; });
+      for (var i = 0; i < w * h; i++) { var j = i * 4; d[j] = P[0][i]; d[j + 1] = P[1][i]; d[j + 2] = P[2][i]; d[j + 3] = 255; }
+      x.putImageData(img, 0, 0); out[key] = c;
+    });
+    var F = res.figures || [];
+    ['d', 'e'].forEach(function (key, s) {
+      if (F.length <= s * 3) return;
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      var x = c.getContext('2d'), img = x.createImageData(w, h), d = img.data;
+      for (var i = 0; i < w * h; i++) { d[i * 4 + 3] = 255; for (var k = 0; k < 3; k++) if (F[s * 3 + k]) d[i * 4 + k] = F[s * 3 + k].plane[i]; }
+      x.putImageData(img, 0, 0); out[key] = c;
+    });
+    return out;
+  };
   function pixelsOf(src) {
     var s = srcSize(src), c = src;
     if (!src.getContext) { c = document.createElement('canvas'); c.width = s.w; c.height = s.h; c.getContext('2d').drawImage(src, 0, 0); }
@@ -637,7 +722,7 @@
       var onAbort = function () { killWorker('segments', aborted()); };
       if (signal) signal.addEventListener('abort', onAbort, { once: true });
       var r;
-      try { r = await call(w, 'segments', { bitmap: bmp, side: side, refine: o.refine !== false }, [bmp]); }
+      try { r = await call(w, 'segments', { bitmap: bmp, to: bmp._to, side: side, refine: o.refine !== false }, [bmp]); }
       finally { if (signal) signal.removeEventListener('abort', onAbort); }
       var res = segCanvases({ width: r.width, height: r.height, planes: { person: new Uint8Array(r.person), hair: new Uint8Array(r.hair), skin: new Uint8Array(r.skin), clothes: new Uint8Array(r.clothes) } });
       res.model = m.id; res.version = VERSION; res.timings = Object.assign({ wallMs: performance.now() - t0, startMs: st.startMs }, r.timings);
@@ -646,6 +731,33 @@
       if (isAbort(e) || (signal && signal.aborted)) throw aborted();
       if (FINAL[e.code]) throw e;
       throw coded(isMemory(e) ? 'This device ran out of memory for this photo.' : ((e && e.message) || 'The person map failed.'), isMemory(e) ? 'memory' : (e.code || 'engine'), e);
+    }
+  }
+
+  /* What each part of the photo is: nine soft planes (AREAS) that add up to 1, plus `share`, each one's part of the frame. */
+  async function areas(src, o) {
+    o = o || {};
+    var m = firstOf('areas'), signal = o.signal, t0 = performance.now(), t = budget().tier, side = o.maxSide || (t === 'desktop' ? 1024 : 768), grid = t === 'older' ? 384 : 512;
+    for (var tries = 0; ; tries++) {
+      try {
+        var st = await ensure('areas', [m.id], o.onProgress, signal, o.ep || epFor('areas'), o);
+        if (o.onProgress) o.onProgress({ fraction: 1, stage: 'running' });
+        var bmp = await bitmapOf(src, side), w = workers.areas;
+        if (signal && signal.aborted) throw aborted();
+        var onAbort = function () { killWorker('areas', aborted()); };
+        if (signal) signal.addEventListener('abort', onAbort, { once: true });
+        var r;
+        try { r = await call(w, 'areas', { bitmap: bmp, to: bmp._to, side: side, grid: grid }, [bmp]); }
+        finally { if (signal) signal.removeEventListener('abort', onAbort); }
+        var planes = {}; AREAS.forEach(function (k) { planes[k] = new Uint8Array(r[k]); });
+        return { width: r.width, height: r.height, planes: planes, share: r.share, figures: (r.figures || []).map(function (f) { return { label: f.label, name: FIGURE_NAMES[f.label] || 'Thing', score: f.score, box: f.box, plane: new Uint8Array(f.plane) }; }), model: m.id, version: VERSION, timings: Object.assign({ wallMs: performance.now() - t0, startMs: st.startMs }, r.timings) };
+      } catch (e) {
+        if (isAbort(e) || (signal && signal.aborted)) throw aborted();
+        if (FINAL[e.code]) throw e;
+        var mem = e.code === 'memory' || isMemory(e) || !workers.areas;
+        if (tries === 0 && mem && grid > 320) { grid = 320; side = 640; killWorker('areas'); continue; }
+        throw coded(mem ? 'This device ran out of memory for this photo.' : ((e && e.message) || 'The scene map failed.'), mem ? 'memory' : (e.code || 'engine'), e);
+      }
     }
   }
 
@@ -660,18 +772,19 @@
   }
 
   /* ================================================================ map.generate ================================================================
-     op: { op: 'map.generate', layer: id, kind: 'depth' | 'faces' | 'segments', model?, force?, maxSide? }
+     op: { op: 'map.generate', layer: id, kind: 'depth' | 'faces' | 'segments' | 'areas', model?, force?, maxSide? }
      run(op, { layer, image(layer) -> Promise<image>, store(canvas, name) -> Promise<assetId>, signal, onProgress, confirmed })
        -> { ok, kind, layer, maps (the layer's new maps object), asset, count?, info } | { ok: false, code, message, canForce }
      Results follow docs/FX-AUTHORING.md: maps.depth = { asset, width, height, orientation, model, version, refined } (16-bit PNG at the
      model grid); maps.face = [packed faces] (about 4 KB each; none found leaves maps.face out); maps.segments = { asset (R person,
-     G hair, B skin), clothes: { asset }, width, height, model, version }. Nothing is computed until asked; nothing leaves the device. */
-  var KINDS = { depth: 'depth', faces: 'face', face: 'face', segments: 'segments' };
+     G hair, B skin), clothes: { asset }, width, height, model, version }; maps.areas = { asset, b: { asset }, c: { asset }, width, height,
+     model, version } (pack.areas). Nothing is computed until asked; nothing leaves the device. */
+  var KINDS = { depth: 'depth', faces: 'face', face: 'face', segments: 'segments', areas: 'areas' };
   function fail(code, message, extra) { return Object.assign({ ok: false, code: code, message: message, errors: [{ code: code, message: message }] }, extra || {}); }
   async function run(op, o) {
     o = o || {};
     var kind = KINDS[op && op.kind], layer = o.layer;
-    if (!kind) return fail('invalid', 'kind is "depth", "faces" or "segments".');
+    if (!kind) return fail('invalid', 'kind is "depth", "faces", "segments" or "areas".');
     if (!layer || !layer.src) return fail('invalid', 'map.generate needs a photo layer.');
     var supKind = kind === 'segments' ? 'parts' : kind, sup = await API.support(supKind);
     if (sup.status === 'unsupported' && !(op.force || o.force)) return fail('unsupported', (sup.reasons && sup.reasons[0]) || 'This device cannot make this map.', { canForce: sup.canForce !== false });
@@ -689,6 +802,13 @@
         var f = await API.faces(img, call0);
         if (f.faces.length) maps.face = f.faces; else delete maps.face;
         out.count = f.faces.length; out.info = { image: f.image };
+      } else if (kind === 'areas') {
+        var ar = await API.areas(img, call0), ap = pack.areas(ar), i1 = await o.store(ap.a, 'areas-a.png'), i2 = await o.store(ap.b, 'areas-b.png'), i3 = await o.store(ap.c, 'areas-c.png');
+        maps.areas = { asset: i1, b: { asset: i2 }, c: { asset: i3 }, width: ar.width, height: ar.height, channels: AREAS.join(' '), model: ar.model, version: ar.version };
+        if (ap.d) maps.areas.d = { asset: await o.store(ap.d, 'areas-d.png') };
+        if (ap.e) maps.areas.e = { asset: await o.store(ap.e, 'areas-e.png') };
+        if (ar.figures.length) maps.areas.figures = ar.figures.map(function (f) { return f.name; });
+        out.asset = i1; out.info = { width: ar.width, height: ar.height, share: ar.share };
       } else {
         var s = await API.segments(img, call0), pk = pack.segments(s), a1 = await o.store(pk.rgb, 'segments.png'), a2 = await o.store(pk.clothes, 'clothes.png');
         maps.segments = { asset: a1, clothes: { asset: a2 }, width: s.width, height: s.height, channels: 'r:person g:hair b:skin', model: s.model, version: s.version };
@@ -731,8 +851,8 @@
   }
   var ops = {
     list: function () {
-      return [{ op: 'map.generate', fields: { layer: 'photo layer id', kind: '"depth" | "faces" | "segments"', model: 'optional model id (LE.maps.models())', force: 'run even where LE.support says unsupported' },
-        summary: 'Computes a depth map, face landmarks or person segments for a photo layer on this device and stores them in layer.maps. Needed by depth and face masks and by the relight effects.',
+      return [{ op: 'map.generate', fields: { layer: 'photo layer id', kind: '"depth" | "faces" | "segments" | "areas"', model: 'optional model id (LE.maps.models())', force: 'run even where LE.support says unsupported' },
+        summary: 'Computes a depth map, face landmarks, person segments or a scene map (people, sky, plants, ground, water, buildings, mountains, lamps) for a photo layer on this device and stores them in layer.maps. Needed by depth and face masks and by the relight effects.',
         example: { op: 'map.generate', layer: 'photo-1', kind: 'depth' } }];
     },
     run: run,
@@ -781,10 +901,10 @@
       return { bytes: bytes + (engine ? 0 : ENGINE_BYTES), model: need, engine: !engine, cached: !need };
     },
     depth: depth, depthMap: depthMap, refineDepth: refineDepth, normals: normals, normalsData: normalsData,
-    face: face, faces: faces, faceMask: faceMask, partsFor: partsFor, segments: segments,
+    face: face, faces: faces, faceMask: faceMask, partsFor: partsFor, segments: segments, areas: areas, fetchAhead: fetchAhead, AREAS: AREAS.slice(),
     pack: pack, unpack: unpack, ops: ops, generate: function (scene, layerId, kind, o) {
       /* in the Design Studio the wave lies over the photo while its map is made (docs/FEEDBACK.md) */
-      var c = window.LEStudio, word = kind === 'depth' ? 'Reading the depth of this photo' : KINDS[kind] === 'face' ? 'Finding faces on this device' : 'Finding people on this device', wv = null;
+      var c = window.LEStudio, word = kind === 'depth' ? 'Reading the depth of this photo' : KINDS[kind] === 'face' ? 'Finding faces on this device' : kind === 'areas' ? 'Finding what is in this photo' : 'Finding people on this device', wv = null;
       o = Object.assign({}, o);
       var told = o.onProgress;
       if (LE.aiWhile && c && c.scene === scene) o.onProgress = function (p) {
@@ -808,7 +928,7 @@
     },
     isLoaded: function (kind) { return current[kind] ? current[kind].ids.slice() : null; },
     info: function (kind) { return current[kind] ? current[kind].info : null; },
-    unload: function (kind) { (kind ? [kind] : ['depth', 'face', 'segments']).forEach(function (k) { var w = workers[k]; if (w) { try { w.postMessage({ type: 'dispose', id: ++seq }); } catch (e) { /* ignore */ } w.terminate(); workers[k] = null; rejectAllFor(w, aborted()); } current[k] = null; }); },
+    unload: function (kind) { (kind ? [kind] : ['depth', 'face', 'segments', 'areas']).forEach(function (k) { var w = workers[k]; if (w) { try { w.postMessage({ type: 'dispose', id: ++seq }); } catch (e) { /* ignore */ } w.terminate(); workers[k] = null; rejectAllFor(w, aborted()); } current[k] = null; }); },
     isCached: isCached,
     cachedModels: async function () {
       var c = await openCache(); if (!c) return [];
@@ -818,7 +938,7 @@
     },
     remove: async function (id) {
       var m = find(id), c = await openCache(), ok = false; if (!m || !c) return false;
-      API.unload(m.kind === 'depth' ? 'depth' : 'face');
+      API.unload(m.kind === 'depth' || m.kind === 'areas' ? m.kind : 'face');
       if (m.kind === 'parts') API.unload('segments');
       for (var k in m.files) if (await c.delete(abs(m.files[k].path))) ok = true;
       return ok;

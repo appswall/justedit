@@ -83,7 +83,7 @@
     if (!bytes || !bytes.length) throw new Error('The file is empty');
     if (bytes.length > MAX_BYTES) throw new Error('The file is larger than 200 MB');
     var doc;
-    try { doc = await P().PDFDocument.load(bytes.slice(0), { updateMetadata: false, throwOnInvalidObject: false }); }
+    try { doc = await P().PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false }); }
     catch (e) {
       if (/encrypt/i.test(String(e && e.message))) { var err = new Error('This PDF is locked with a password. Remove the lock first, then edit its text.'); err.code = 'encrypted'; throw err; }
       throw e;
@@ -270,6 +270,7 @@
   }
   /* The project font that stands in for a PDF font (families from le-fonts.js; metric-compatible where there is one). */
   function matchFont(info) {
+    if (/^glyphless/i.test(info.clean || '')) info = { clean: '', flags: 0 };   /* the blank font of invisible words says nothing about the look */
     var st = styleOf(info);
     var low = (info.clean || '').toLowerCase();
     var fam;
@@ -637,6 +638,29 @@
 
   /* ---------- a paragraph as tokens: glyphs, gaps that read as spaces, and line joins ---------- */
 
+  /* Which line ends of a block are meant (an address, "Name: ..." lines, a list) and which are only where running text
+     wrapped. lines: [{ start, end, text }] from top to bottom. → one true or false for each line but the last. */
+  var LABEL_RE = /^[^\s:\p{Ll}][^:]{0,38}:(\s|$)/u, ITEM_RE = /^(?:[•·▪‣◦●○■□*]|[-–—]|\(?\d{1,3}[.)]|\(?[a-zA-Z][.)])\s/;
+  function meantBreaks(lines, size) {
+    var n = lines.length, out = [];
+    if (n < 2) return out;
+    var right = Math.max.apply(null, lines.map(function (l) { return l.end; })), wide = Math.max.apply(null, lines.map(function (l) { return l.text.length; }));
+    function count(re) { return lines.filter(function (l) { return re.test(l.text); }).length; }
+    var labels = count(LABEL_RE) > 1, items = count(ITEM_RE) > 1, all = lines.map(function (l) { return l.text; }).join(' ');
+    var joined = 0, meant = 0;
+    for (var i = 0; i < n - 1; i++) {
+      var a = lines[i], b = lines[i + 1], word = b.text.split(/\s/)[0];
+      if (/[-\u00ad]$/.test(a.text)) { out.push(false); joined++; continue; }
+      var fits = a.end + size * 0.25 + (b.end - b.start) * word.length / Math.max(1, b.text.length) < right - size * 0.3;
+      out.push((labels && LABEL_RE.test(b.text)) || (items && ITEM_RE.test(b.text)) || (fits && (/[.!?:;।]$/.test(a.text) || a.end - a.start < (right - a.start) * 0.75)));
+      if (fits || out[i]) meant++;
+    }
+    /* every line starts with a capital or a number: lines someone broke by hand, not a sentence that ran on */
+    var heads = /\p{Ll}/u.test(all) && lines.every(function (l) { return /^[("'“‘]?[\p{Lu}\p{N}+₹$€£]/u.test(l.text); });
+    if (!joined && (meant > (n - 1) / 2 || (heads && (n > 2 || wide <= 45)))) return out.map(function () { return true; });
+    return out;
+  }
+
   function buildPara(glyphs) {
     if (!glyphs.length) return null;
     /* the largest group with one direction */
@@ -683,6 +707,9 @@
         tokens.push({ kind: 'break', ch: /[-­\s]$/.test(endCh) ? '' : ' ', width: 0, line: li, a: L.end });
       }
     });
+    /* a line end that is meant reads as a line break, so an edit leaves it where it is */
+    var meant = meantBreaks(lines.map(function (L) { var t = ''; for (var i = L.first; i <= L.last; i++) t += tokens[i].ch; return { start: L.start, end: L.end, text: t.trim() }; }), ref.size);
+    tokens.forEach(function (t) { if (t.kind === 'break' && meant[t.line]) t.ch = '\n'; });
     var text = '', offs = [];
     tokens.forEach(function (t) { offs.push(text.length); text += t.ch; });
     /* alignment and box */
@@ -801,37 +828,57 @@
       return { c: lastC - para.leading * (i - lines.length + 1), start: para.align === 'left' || para.align === 'justify' ? lines[lines.length - 1].start : para.left, extra: true };
     }
     function newLine() { var s = slot(li); cur = { index: li, c: s.c, start: s.start, units: [], width: 0, extra: !!s.extra }; out.push(cur); li++; }
+    /* drop trailing spaces of the line */
+    function trim() { while (cur.units.length && cur.units[cur.units.length - 1].space) { var sp = cur.units.pop(); cur.width -= sp.adv; sp.dropped = true; } }
     newLine();
     /* a list item's wrapped lines hang under its text, not under its marker (opts.hang: the marker's width) */
     var itemStart = cur.start;
     /* words: runs of non-space units; spaces attach after */
     var i = 0;
+    var keep = holds(0);
+    /* May the lines up to the next line break stay as they are? Only when every one still fits and none became much shorter. */
+    function holds(from) {
+      var start = cur.start, w = 0, n = out.length - 1 + startLine, any = false, sp = 0;
+      function fits(line) {
+        var end = start + w - sp, was = line >= 0 && lines[line];
+        if (end > right + 0.5) return false;
+        return !was || end - was.start >= (was.end - was.start) * 0.67;
+      }
+      for (var q = from; q < units.length && !units[q].hard; q++) {
+        var x = units[q];
+        if (x.brk != null) { any = true; if (!fits(x.brk)) return false; n++; start = slot(n).start; w = 0; sp = 0; continue; }
+        w += x.adv; sp = x.space ? sp + x.adv : 0;
+      }
+      return any ? fits(-1) : 'one';
+    }
     while (i < units.length) {
       var u = units[i];
-      if (u.hard) { newLine(); itemStart = cur.start; i++; continue; }
+      if (u.hard) { trim(); cur.ends = true; newLine(); itemStart = cur.start; i++; keep = holds(i); continue; }
+      if (u.brk != null && keep === true) { trim(); newLine(); if (opts.hang > 0) cur.start = Math.max(cur.start, itemStart + opts.hang); i++; continue; }
       if (u.space) { cur.units.push(u); cur.width += u.adv; i++; continue; }
       var j = i, ww = 0;
       while (j < units.length && !units[j].space && !units[j].hard) { ww += units[j].adv; j++; }
-      var limit = right - cur.start + 0.5;
+      /* a line on its own may grow into the empty space beside it; running text wraps at its own edge */
+      var limit = (keep === 'one' && lines.length > 1 && opts.room > right ? opts.room : right) - cur.start + 0.5;
       if (!single && cur.units.length && cur.width + ww > limit) {
-        /* drop trailing spaces of the line */
-        while (cur.units.length && cur.units[cur.units.length - 1].space) { var sp = cur.units.pop(); cur.width -= sp.adv; sp.dropped = true; }
+        trim();
         newLine();
         if (opts.hang > 0) cur.start = Math.max(cur.start, itemStart + opts.hang);
       }
       for (var k = i; k < j; k++) { cur.units.push(units[k]); cur.width += units[k].adv; }
       i = j;
     }
-    while (cur.units.length && cur.units[cur.units.length - 1].space) { var sp2 = cur.units.pop(); cur.width -= sp2.adv; sp2.dropped = true; }
+    trim();
+    cur.ends = true;
     return out;
   }
 
   /* Content to draw the laid-out lines. fontRes(style) gives the resource name for a proj font. */
   function emitLines(para, laid, opts) {
     var ux = para.ux, uy = para.uy, s = '';
-    var lastLine = laid.length - 1;
-    laid.forEach(function (L, idx) {
+    laid.forEach(function (L) {
       if (!L.units.length) return;
+      if (L.units.some(function (u) { return u.rtl; })) turnRtl(L);
       var startA = L.start;
       var width = L.width;
       var align = opts.align || para.align;
@@ -839,7 +886,7 @@
       var extraPerSpace = 0;
       if (align === 'center' && opts.relayFromLineStart) startA = para.left + ((para.right - para.left) - width) / 2;
       else if (align === 'right' && opts.relayFromLineStart) startA = para.right - width;
-      else if (align === 'justify' && idx < lastLine && !L.extra) {
+      else if (align === 'justify' && !L.ends && !L.extra) {
         var spaces = L.units.filter(function (u) { return u.space; }).length;
         var gapW = avail - width;
         if (spaces && gapW > 0 && gapW < para.size * 3 * spaces) extraPerSpace = gapW / spaces;
@@ -895,6 +942,7 @@
       });
       flushTJ();
       s += 'ET\n';
+      if (L.units.some(function (u) { return u.pic; })) s += pictureWords(para, L);
     });
     return s;
   }
@@ -912,6 +960,16 @@
     if (!sel.length) return { ok: false, reason: 'No text was found in that place.', empty: true };
     var para = buildPara(sel);
     if (!para) return { ok: false, reason: 'No text was found in that place.', empty: true };
+    /* how far a line may grow: to the next text beside the block, or as near the page edge as the block starts */
+    var mine = new Set(para.glyphs), low = para.lines[para.lines.length - 1].c - para.size, high = para.lines[0].c + para.size;
+    var sides = [[0, 0], [vt.w, 0], [0, vt.h], [vt.w, vt.h]].map(function (c) { return para.along(apply(vt.inv, c[0], c[1])); }), far = Math.max.apply(null, sides);
+    para.room = far - Math.min(36, Math.max(12, para.left - Math.min.apply(null, sides)));
+    env.glyphs.forEach(function (g) {
+      if (mine.has(g) || g.uni === ' ') return;
+      var o = gm(g).o, a = para.along(o), c = para.across(o);
+      if (a >= para.right - 1 && c > low && c < high) para.room = Math.min(para.room, a - para.size);
+    });
+    para.room = Math.max(para.room, para.right);
     var removable = !env.unreadable && para.glyphs.every(function (g) { return !g.inForm && g.s.info && g.s.info.editable && !g.s.info.vertical && g.s.fontName && g.s.tfs; });
     var why = '';
     if (!removable) {
@@ -943,7 +1001,8 @@
           u.adv = measureNew(style, u);
           out.push(u);
         }
-      } else {
+      } else if (style.alt) altUnits(parts[pi], style, out);
+      else {
         Array.from(parts[pi]).forEach(function (ch) {
           var u2 = { ch: ch, style: style, space: ch === ' ' || ch === ' ', fresh: true };
           u2.adv = measureNew(style, u2);
@@ -953,6 +1012,78 @@
       }
     }
     return out;
+  }
+
+  /* A replacement font that lacks some letters of `text` gets a stand-in from le-pdf-text.js, the same as text added in the
+     studio: missing letters from another font, or whole words drawn by the browser with their real text beneath. */
+  async function suit(doc, page, style, text, warnings) {
+    var T = LE.pdfText;
+    text = text.replace(/\n/g, ' ');
+    if (!T || T.fits(style.font, text)) return style;
+    var rpt = {};
+    var alt = await T.plan(doc, style.font, { family: style.family, weight: style.weight, italic: style.italic }, text, rpt);
+    if (rpt.lostWords) warnings.push('Some words could not be drawn as typed: this device has no font for them.');
+    return Object.assign({}, style, { alt: alt, page: page, faces: new Map() });
+  }
+  function altUnits(text, style, out) {
+    var T = LE.pdfText;
+    function letters(t, st) {
+      Array.from(t).forEach(function (ch) {
+        var u = { ch: ch, style: st, space: ch === ' ' || ch === '\u00a0', fresh: true };
+        u.adv = measureNew(st, u);
+        if (!u.space) { try { u.hex = st.font.encodeText(ch).toString(); } catch (e) { u.bad = true; } u.natural = u.adv; }
+        out.push(u);
+      });
+    }
+    var own = Object.assign({}, style, { alt: null });
+    if (style.alt.le !== 'picture') {
+      style.alt.runs(text).forEach(function (r) {
+        if (r.font === style.font) { letters(r.text, own); return; }
+        var st = style.faces.get(r.font);
+        if (!st) { st = Object.assign({}, own, { font: r.font, res: style.page.node.newFontDictionary('LeEdit', r.font.ref).decodeText() }); style.faces.set(r.font, st); }
+        letters(r.text, st);
+      });
+      return;
+    }
+    text.split(/([ \u00a0]+)/).forEach(function (word) {
+      if (!word) return;
+      if (/^[ \u00a0]/.test(word) || T.fits(style.font, word)) { letters(word, own); return; }
+      out.push({ ch: word, style: style, fresh: true, pic: true, rtl: T.rtl(word), adv: style.alt.widthOfTextAtSize(word, style.size) + (style.lsUser || 0) });
+    });
+  }
+  /* Words that read from right to left stand in that order on their line. */
+  function turnRtl(L) {
+    L.units.forEach(function (u, i) { u._read = i; });
+    for (var i = 0; i < L.units.length; i++) {
+      if (!L.units[i].rtl) continue;
+      var end = i;
+      for (var j = i + 1; j < L.units.length && (L.units[j].rtl || L.units[j].space); j++) if (L.units[j].rtl) end = j;
+      if (end > i) L.units = L.units.slice(0, i).concat(L.units.slice(i, end + 1).reverse(), L.units.slice(end + 1));
+      i = end;
+    }
+  }
+  /* Right-to-left words side by side are one stretch of invisible text, written with the first of them: apart, their spaces
+     would be lost when the line is copied. null: the word is in a stretch already written. */
+  function run(u, i, all) {
+    if (!u.rtl) return undefined;
+    var j = i - 1;
+    while (j >= 0 && all[j].space) j--;
+    if (j >= 0 && all[j].rtl && all[j].pic) return null;
+    var text = u.ch, end = u;
+    for (var k = i + 1, gap = ''; k < all.length && (all[k].space || (all[k].rtl && all[k].pic)); k++) {
+      if (all[k].space) gap += ' '; else { text += gap + all[k].ch; gap = ''; end = all[k]; }
+    }
+    return { text: text, back: u._a0 - end._a0 };
+  }
+  function pictureWords(para, L) {
+    var s = '', ux = para.ux, uy = para.uy, angle = Math.atan2(ux[1], ux[0]) * 180 / Math.PI;
+    /* written in reading order, so that they are copied and read aloud in that order */
+    L.units.slice().sort(function (a, b) { return (a._read || 0) - (b._read || 0); }).forEach(function (u, i, all) {
+      if (!u.pic || u._a0 == null) return;
+      var c = L.c + (u.style.rise || 0);
+      s += LE.pdfText.pictureOps(u.style.page, u.style.alt, u.ch, { x: ux[0] * u._a0 + uy[0] * c, y: ux[1] * u._a0 + uy[1] * c, size: u.style.size, color: u.style.color, angle: angle, words: run(u, i, all) }).join('\n') + '\n';
+    });
+    return s;
   }
 
   /* ---------- the edit itself ---------- */
@@ -1023,6 +1154,7 @@
       if (Array.isArray(edit.color) && edit.color.length === 3) { var col = edit.color.map(function (x) { return Math.max(0, Math.min(1, x > 1 ? x / 255 : +x || 0)); }); if (col.some(function (x, i) { return Math.abs(x - rep.font.color[i]) > 0.004; })) over.color = col; }
       var restyle = !!(over.size || over.color);
       var newText = rep.newText.replace(/\r\n?/g, '\n').replace(/\t/g, ' ');
+      if (!edit.breaks && !edit.spans && !edit.replace && newText.indexOf('\n') < 0) newText = withBreaks(para.text, newText);
       if (edit.replace) {
         var n = 0, repl = String(edit.replace.with == null ? '' : edit.replace.with), pieces = [], lastAt = 0;
         newText = para.text.replace(findRe(edit.replace.find, edit.replace), function (m0) {
@@ -1042,7 +1174,7 @@
       var rich = isRich(edit);
       if (!rich && newText === para.text && !restyle) { rep.method = 'unchanged'; continue; }
       rep.box = boxOf(para, vt);
-      rep.layoutInfo = { ux: para.ux, uy: para.uy, lines: para.lines.map(function (l) { return { c: l.c, start: l.start, end: l.end }; }), left: para.left, right: para.right, align: para.align, leading: para.leading, size: para.size, ascent: dom.info.ascent, descent: dom.info.descent,
+      rep.layoutInfo = { ux: para.ux, uy: para.uy, lines: para.lines.map(function (l) { return { c: l.c, start: l.start, end: l.end }; }), left: para.left, right: para.right, room: para.room, align: para.align, leading: para.leading, size: para.size, ascent: dom.info.ascent, descent: dom.info.descent,
         color: rep.font.color, font: { clean: dom.info.clean, flags: dom.info.flags, weight: dom.info.weight, italicAngle: dom.info.italicAngle } };
       if (rich) {
         var rr = await richEdit(doc, page, pl, dom, edit, newText, rep, faces, opts);
@@ -1080,6 +1212,7 @@
       } else para.glyphs.forEach(function (g) { removed.add(g); });
       if (newText.trim()) {
         var ps = await projStyle(doc, page, dom.info, over, rep.font.size, over.color || (invisible ? [0, 0, 0] : rep.font.color));
+        ps = await suit(doc, page, ps, newText, rep.warnings);
         draw += retypeOps(para, newText, ps, rep);
         rep.retypeFont = ps.family + (ps.weight >= 600 ? ' Bold' : '') + (ps.italic ? ' Italic' : '');
       }
@@ -1095,6 +1228,16 @@
       if (r) opEdits.push(r);
     });
     return { additions: additions, opEdits: opEdits.concat(inserts), reports: reports, removedCount: removed.size };
+  }
+
+  /* New text given as one long line (a caller that does not know the line breaks): the breaks go back into the part that is unchanged. */
+  function withBreaks(old, text) {
+    if (old.indexOf('\n') < 0) return text;
+    var a = old.split(/(\s+)/), b = text.split(/(\s+)/), p = 0, s = 0, max = Math.min(a.length, b.length);
+    function same(x, y) { return x === y || (/^\s+$/.test(x) && /^\s+$/.test(y)); }
+    while (p < max && same(a[p], b[p])) p++;
+    while (s < max - p && same(a[a.length - 1 - s], b[b.length - 1 - s])) s++;
+    return a.slice(0, p).concat(b.slice(p, b.length - s), a.slice(a.length - s)).join('');
   }
 
   function boxOf(para, vt) {
@@ -1152,7 +1295,8 @@
         return u;
       }
       if (t.kind === 'gap') return { ch: ' ', code: null, style: null, space: true, kept: t, adv: restyle && over.size ? t.width * (over.size / para.size) : t.width };
-      if (t.kind === 'break') { if (!t.ch) return null; var st2 = styleFor(inh); return { ch: ' ', code: st2.info.u2c[' '] != null && hasGlyph(st2.info, st2.info.u2c[' ']) ? st2.info.u2c[' '] : null, style: st2, space: true, kept: t, adv: 0, isBreak: true }; }
+      if (t.kind === 'break' && t.ch === '\n') return { hard: true, ch: '\n', kept: t, adv: 0 };
+      if (t.kind === 'break') { if (!t.ch) return { brk: t.line, ch: '', space: true, code: null, style: nstyle, kept: t, adv: 0 }; var st2 = styleFor(inh); return { ch: ' ', code: st2.info.u2c[' '] != null && hasGlyph(st2.info, st2.info.u2c[' ']) ? st2.info.u2c[' '] : null, style: st2, space: true, kept: t, adv: 0, isBreak: true, brk: t.line }; }
       return null;
     }
     var units = [];
@@ -1161,14 +1305,14 @@
     var sufFrom = units.length;
     for (var j = ts; j < tokens.length; j++) { var ku2 = keptUnit(tokens[j]); if (ku2) units.push(ku2); }
     /* line joins that become ordinary spaces get a real width */
-    units.forEach(function (u) { if (u.isBreak || (u.space && u.code == null && !u.kept)) u.adv = u.code != null ? measureNew(u.style, u) : (u.style || nstyle).size * 0.25; });
+    units.forEach(function (u) { if (u.isBreak || (u.space && u.code == null && !u.kept && u.brk == null)) u.adv = u.code != null ? measureNew(u.style, u) : (u.style || nstyle).size * 0.25; });
     units.forEach(function (u) { if (u.space && u.code == null && u.style == null) u.style = nstyle; });
     var startA;
     if (startTok >= tokens.length) { var lastL = para.lines[para.lines.length - 1]; startA = lastL.end; }
     else if (tokens[startTok].kind === 'break') startA = para.lines[startLine].end;
     else startA = tokens[startTok].a;
     if (relayFromLineStart) startA = para.lines[startLine].start;
-    var laid = layout(para, units, { startLine: startLine, startA: startA, right: para.right });
+    var laid = layout(para, units, { startLine: startLine, startA: startA, right: para.right, room: para.room });
     /* early stop: a later line that starts exactly as before is left untouched */
     var stopLine = laid.length;
     if (!restyle) {
@@ -1216,9 +1360,16 @@
     var units = unitsFor(text, ps);
     var bad = units.filter(function (u) { return u.bad; });
     if (bad.length) rep.warnings.push('Some characters are not in the replacement font: ' + bad.map(function (u) { return u.ch; }).join(''));
-    units = units.filter(function (u) { return !u.bad; });
     units.forEach(function (u) { if (u.space) { u.code = null; } });
-    var laid = layout(para, units, { startLine: 0, startA: para.lines[0].start, right: para.right });
+    /* the line ends in the part that did not change stay, when the lines still fit */
+    var old = para.text || '', p = 0, s = 0, max = Math.min(old.length, text.length), at = 0;
+    while (p < max && old.charCodeAt(p) === text.charCodeAt(p)) p++;
+    while (s < max - p && old.charCodeAt(old.length - 1 - s) === text.charCodeAt(text.length - 1 - s)) s++;
+    var ends = {};
+    (para.tokens || []).forEach(function (t, i) { if (t.kind === 'break' && t.ch === ' ') ends[para.offs[i]] = t.line; });
+    units.forEach(function (u) { var o = at < p ? at : at >= text.length - s ? at - (text.length - old.length) : -1; if (u.space && ends[o] != null) u.brk = ends[o]; at += u.ch.length; });
+    units = units.filter(function (u) { return !u.bad; });
+    var laid = layout(para, units, { startLine: 0, startA: para.lines[0].start, right: para.right, room: para.room });
     var over = laid.filter(function (l) { return l.index > para.lines.length - 1; }).length;
     if (over) rep.warnings.push('The text runs ' + over + ' line' + (over === 1 ? '' : 's') + ' past the original box.');
     if (para.lines.length === 1 && laid.length === 1 && laid[0].start + laid[0].width > para.right + para.size * 0.5) rep.warnings.push('The new line is longer than the old one by ' + Math.round(laid[0].start + laid[0].width - para.right) + ' pt. Check it does not run into anything beside it.');
@@ -1430,11 +1581,14 @@
     var tokAt = {};
     (para.tokens || []).forEach(function (t, i) { if (t.kind === 'glyph' || t.kind === 'gap') tokAt[para.offs[i]] = t; });
     function tokFor(i) { var oi = i < p ? i : (i >= N.length - s ? i - (N.length - O.length) : -1); return oi >= 0 ? tokAt[oi] || null : null; }
+    var ends = {};
+    (para.tokens || []).forEach(function (t, i) { if (t.kind === 'break' && t.ch !== '\n') ends[para.offs[i]] = t; });
+    function endAt(i) { var oi = i < p ? i : (i >= N.length - s ? i - (N.length - O.length) : -1); return oi >= 0 && ends[oi] ? ends[oi] : null; }
     var mixedKeys = {};
     spans.forEach(function (sp) { if (sp.text.replace(/\s+/g, '')) mixedKeys[styleKey(sp.st)] = 1; });
     var mixed = Object.keys(mixedKeys).length > 1;
     var cps = [], idx = 0;
-    spans.forEach(function (sp) { Array.from(sp.text).forEach(function (ch) { var t = tokFor(idx); cps.push({ ch: ch, st: sp.st, tok: t, s: t && t.g ? t.g.s : null }); idx += ch.length; }); });
+    spans.forEach(function (sp) { Array.from(sp.text).forEach(function (ch) { var t = tokFor(idx); cps.push({ ch: ch, st: sp.st, tok: t, s: t && t.g ? t.g.s : null, end: endAt(idx) }); idx += ch.length; }); });
     /* new characters take the style of the glyph before them, else the one after, else the paragraph's */
     var last = null;
     cps.forEach(function (c) { if (c.s) last = c.s; else c.s = last; });
@@ -1500,6 +1654,7 @@
     });
     for (var gi = 0; gi < segs.length; gi++) {
       var g = segs[gi];
+      if (g.style && g.style.kind === 'proj') g.style = await suit(doc, page, g.style, g.text, ctx.notes);
       if (g.text === '\n') { units.push({ hard: true, ch: '\n', adv: 0 }); continue; }
       var us = unitsFor(g.text, g.style);
       if (!us) return { retry: true, missing: missingChars(g.style.info, g.text) };
@@ -1508,10 +1663,12 @@
         var c = g.cps[ci] || g.cps[g.cps.length - 1];
         ci += Array.from(u.ch).length;
         if (u.bad) { warnings.push(u.ch); return; }
+        if (c.end && c.end.ch) u.brk = c.end.line;
+        else if (c.end) units.push({ brk: c.end.line, ch: '', space: true, code: null, style: u.style, adv: 0, deco: g.deco });
         /* spaces are real space glyphs when the font has one, so copy and search read the words apart */
-        if (g.style.kind === 'proj' && u.space) {
+        if (u.style.kind === 'proj' && u.space) {
           u.code = null;
-          try { var sh = g.style.font.encodeText(' ').toString(); if (sh && sh !== '<>') { u.hex = sh; u.natural = g.style.spaceW; } } catch (e) { u.hex = null; }
+          try { var sh = u.style.font.encodeText(' ').toString(); if (sh && sh !== '<>') { u.hex = sh; u.natural = g.style.spaceW; } } catch (e) { u.hex = null; }
         }
         /* an unchanged character in its own style keeps its exact advance (kerning, gaps) */
         if (g.style.kind === 'orig' && g.style.natural && c.tok && c.tok.g ? (u.code === c.tok.g.code && c.tok.g.s === c.s) : false) u.adv = c.tok.width;
@@ -1525,7 +1682,7 @@
     var p2 = overridePara(para, edit, refSize);
     var hang = 0;
     if (ctx.marker) { var mk = 0; for (var h = 0; h < units.length && mk < ctx.marker; h++) { if (units[h].hard) break; hang += units[h].adv; mk += Array.from(units[h].ch).length; } }
-    var laid = layout(p2, units, { startLine: 0, startA: p2.lines[0].start, right: para.right, hang: hang });
+    var laid = layout(p2, units, { startLine: 0, startA: p2.lines[0].start, right: para.right, room: para.room, hang: hang });
     var over = laid.filter(function (l) { return l.index > para.lines.length - 1; }).length;
     var text = 'q\n' + emitLines(p2, laid, { startLine: 0, lineLeft: p2.lines[0].start, relayFromLineStart: true, right: para.right }) + 'Q\n';
     var deco = decoOps(p2, laid);
@@ -1561,7 +1718,7 @@
     var invisible = dom.tr === 3 || dom.tr === 7;
     var cover = !pl.removable || invisible || forceMethod === 'cover';
     var mode = edit.method === 'chosen' ? 'chosen' : edit.method === 'original' ? 'original' : 'auto';
-    var ctx = { mode: mode, forceProj: cover || forceMethod === 'retype', inh: dom, invisible: invisible, faces: faces, edit: edit, marker: lst.marker };
+    var ctx = { mode: mode, forceProj: cover || forceMethod === 'retype', inh: dom, invisible: invisible, faces: faces, edit: edit, marker: lst.marker, notes: rep.warnings };
     var r = joined.trim() ? await richDraw(doc, page, para, spans, ctx) : { draw: '', allOrig: true, spans: [], fonts: [], decor: { highlight: 0, underline: 0, strike: 0 }, overflow: 0, warnings: [] };
     if (r.retry) { rep.missing = r.missing; ctx.forceProj = true; r = await richDraw(doc, page, para, spans, ctx); }
     if (r.warnings.length) rep.warnings.push('Some characters are not in the replacement font: ' + r.warnings.join(''));
@@ -1594,6 +1751,7 @@
     rep.oldText = '';
     if (!text.trim()) { rep.method = 'none'; rep.error = 'There is no text to add.'; return; }
     var s = best ? best.s : null;
+    var unseen = !!s && (s.tr === 3 || s.tr === 7);   /* the words under a scan or a drawn line: their place and size count, not their font */
     var m = best ? gm(best) : { ux: [1, 0], uy: [0, 1], size: 12 };
     var size = edit.size || m.size || 12;
     var ux = m.ux, uy = m.uy;
@@ -1609,9 +1767,9 @@
       var spans = caseSpans(normSpans(edit, text), edit.case);
       var lst = listSpans(spans, edit.list);
       para.text = ''; para.tokens = []; para.offs = []; para.glyphs = [];
-      var origOk = !!(s && s.info.editable && !best.inForm && s.fontName);
+      var origOk = !!(s && !unseen && s.info.editable && !best.inForm && s.fontName);
       var mode = edit.method === 'chosen' ? 'chosen' : edit.method === 'original' ? 'original' : 'auto';
-      var ctx = { mode: mode, forceProj: !origOk, inh: s, faces: faces || new Map(), edit: edit, marker: lst.marker, size: size };
+      var ctx = { mode: mode, forceProj: !origOk, inh: s, invisible: unseen, faces: faces || new Map(), edit: edit, marker: lst.marker, size: size, notes: rep.warnings };
       var r = await richDraw(doc, page, para, lst.spans, ctx);
       if (r.retry) { ctx.forceProj = true; r = await richDraw(doc, page, para, lst.spans, ctx); }
       if (r.warnings.length) rep.warnings.push('Some characters are not in the replacement font: ' + r.warnings.join(''));
@@ -1624,7 +1782,7 @@
       return;
     }
     var units = null, style = null;
-    if (s && s.info.editable && !best.inForm && s.fontName) {
+    if (s && !unseen && s.info.editable && !best.inForm && s.fontName) {
       style = origStyle(s, over.size || over.color ? over : null);
       units = unitsFor(text, style);
     }
@@ -1635,7 +1793,8 @@
       var laid = layout(para, units, { startLine: 0, startA: a, right: a + 1e6, wrapAlways: false });
       rep._draw = 'q\n' + emitLines(para, laid, { startLine: 0, lineLeft: a, right: a + 1e6 }) + 'Q\n';
     } else {
-      var ps = await projStyle(doc, page, s ? s.info : null, over.size ? over : null, size, over.color || (s ? colorOf(s.fill) : [0, 0, 0]));
+      var ps = await projStyle(doc, page, s ? s.info : null, over.size ? over : null, size, over.color || (s && !unseen ? colorOf(s.fill) : [0, 0, 0]));
+      ps = await suit(doc, page, ps, text, rep.warnings);
       var u2 = unitsFor(text, ps).filter(function (u) { return !u.bad; });
       var laid2 = layout(para, u2, { startLine: 0, startA: a, right: a + 1e6 });
       rep._draw = 'q\n' + emitLines(para, laid2, { startLine: 0, lineLeft: a, right: a + 1e6, relayFromLineStart: false }) + 'Q\n';
@@ -1676,7 +1835,7 @@
 
   /* Every output is checked: it opens in pdf-lib and pdf.js with the same number of pages. */
   async function verifyOut(bytes, pageCount) {
-    var d2 = await P().PDFDocument.load(bytes.slice(0), { updateMetadata: false });
+    var d2 = await P().PDFDocument.load(bytes, { updateMetadata: false });
     if (d2.getPageCount() !== pageCount) throw new Error('The edited file lost pages.');
     var js = await openJs(bytes);
     try {
@@ -1960,10 +2119,11 @@
   async function drawLayout(bytes, edit, lay, fontInfoLike) {
     var doc = await loadLib(bytes);
     var page = doc.getPages()[edit.page];
-    var para = { lines: lay.lines.map(function (l, i) { return { c: l.c, start: l.start, end: l.end, first: i }; }), left: lay.left, right: lay.right, align: lay.align, leading: lay.leading, size: lay.size, ux: lay.ux, uy: lay.uy };
+    var para = { lines: lay.lines.map(function (l, i) { return { c: l.c, start: l.start, end: l.end, first: i }; }), left: lay.left, right: lay.right, room: lay.room, align: lay.align, leading: lay.leading, size: lay.size, ux: lay.ux, uy: lay.uy };
     var size = edit.size || lay.size;
     var ps = await projStyle(doc, page, fontInfoLike || { clean: '', flags: 0 }, edit.size ? { size: edit.size } : null, lay.size, edit.color || lay.color || [0, 0, 0]);
     var rep = { warnings: [] };
+    ps = await suit(doc, page, ps, String(edit.text), rep.warnings);
     var draw = retypeOps(para, String(edit.text), ps, rep);
     var ctx = doc.context;
     var s = ctx.register(ctx.flateStream('q\n' + draw + 'Q\n'));
@@ -3077,6 +3237,7 @@
       if (info.ok) {
         var cur = readRuns(ta).text;
         if (info.text && (cur === o.orig || cur === para.text) && info.text !== cur) writeRuns(ta, [{ text: info.text, st: {} }]);
+        o.breaks = info.text != null && (cur === o.orig || cur === para.text);
         o.orig = info.text != null ? info.text : o.orig;
       }
       if (virtual) { info.virtual = true; info.source = para.source; }
@@ -3088,53 +3249,15 @@
      keyboard up it sits on the keyboard, following the visible part of the screen. The text being changed is then
      kept in the clear space above it, so the bar never covers the words. */
   function dock(o) {
-    var vv = global.visualViewport, raf = 0, wantScroll = false, bar = o.bar, pad = null;
-    function viewer() { return (o.el.closest && o.el.closest('.ps-viewer')) || q('.ps-viewer'); }
-    function place() {
-      raf = 0;
-      if (ET.open !== o) return;
-      bar.style.visibility = o.el.isConnected ? '' : 'hidden';
-      var vh = global.innerHeight || d.documentElement.clientHeight;
-      var keyboard = !!vv && vh - vv.height > 120;
-      bar.classList.toggle('on-keys', keyboard);
-      if (keyboard) bar.style.top = Math.max(vv.offsetTop + 8, vv.offsetTop + vv.height - bar.offsetHeight - 8) + 'px';
-      else bar.style.top = '';
-      if (!wantScroll || !o.el.isConnected) return;
-      wantScroll = false;
-      var sc = viewer();
-      if (!sc) return;
-      var top = vv ? vv.offsetTop : 0;
-      var br = bar.getBoundingClientRect(), tr = o.ta.getBoundingClientRect(), vr = sc.getBoundingClientRect();
-      var freeTop = Math.max(vr.top, top) + 8, freeBot = br.top - 12, dy = 0;
-      if (tr.bottom > freeBot) dy = tr.bottom - freeBot;
-      if (tr.top - dy < freeTop) dy = tr.top - freeTop;
-      if (Math.abs(dy) <= 2) return;
-      /* text near the end of the document: add room below the last page while editing, so it can still rise */
-      var max = sc.scrollHeight - sc.clientHeight;
-      if (dy > 0 && sc.scrollTop + dy > max) {
-        if (!pad) pad = { el: sc, inline: sc.style.paddingBottom, base: parseFloat(global.getComputedStyle(sc).paddingBottom) || 0, extra: 0 };
-        pad.extra += Math.ceil(sc.scrollTop + dy - max) + 8;
-        sc.style.paddingBottom = (pad.base + pad.extra) + 'px';
-      }
-      sc.scrollTop += dy;
-    }
-    function soon(scroll) { if (scroll) wantScroll = true; if (!raf) raf = global.requestAnimationFrame(place); }
-    function onView() { soon(true); }
-    function onMove() { soon(false); }
-    function onInput() { soon(true); }
-    if (vv) { vv.addEventListener('resize', onView); vv.addEventListener('scroll', onMove); }
-    global.addEventListener('resize', onView);
-    o.ta.addEventListener('input', onInput);
-    o.ta.addEventListener('focus', onView);
-    o.undock = function () {
-      if (raf) global.cancelAnimationFrame(raf);
-      if (vv) { vv.removeEventListener('resize', onView); vv.removeEventListener('scroll', onMove); }
-      global.removeEventListener('resize', onView);
-      if (pad) pad.el.style.paddingBottom = pad.inline;
-    };
-    soon(true);
-    /* the keyboard takes a moment to come up; place again once it has */
-    setTimeout(function () { soon(true); }, 350);
+    var k = PS.keyDock({
+      bar: o.bar,
+      alive: function () { return ET.open === o; },
+      rect: function () { o.bar.style.visibility = o.el.isConnected ? '' : 'hidden'; return o.el.isConnected ? o.ta.getBoundingClientRect() : null; }
+    });
+    var again = function () { k.follow(); };
+    o.ta.addEventListener('input', again);
+    o.ta.addEventListener('focus', again);
+    o.undock = k.stop;
   }
   /* keep the toolbar on screen beside a box near the edge of the page */
   function placeBar(o) {
@@ -3213,6 +3336,7 @@
     if (o.info && o.info.font && o.size != null && Math.abs(o.size - o.info.font.size) > 0.05) spec.size = o.size;
     if (o.color && o.origColor && o.color !== o.origColor) spec.color = rgbOf(o.color);
     if (!flags.del) Object.assign(spec, o.richFields());
+    if (o.breaks) spec.breaks = true;
     if (o.virtual) {
       spec.paraId = o.para.id;
       spec.source = o.para.source;
@@ -3237,7 +3361,7 @@
   function runOne(ref, spec, label, o) {
     var doc = S.docs[ref.docId];
     if (!doc) return Promise.resolve(false);
-    if (doc.encrypted) { say('This PDF is locked with a password. Remove the lock first (Protect), then edit its text.', 5000); return Promise.resolve(false); }
+    if (doc.encrypted) return PS.unlockFor('to change its text', [ref]).then(function (ok) { return ok ? runOne(ref, spec, label, o) : false; });
     setBusy(true, 'Saving the change…');
     return API.apply(doc._bytes, [spec]).then(function (out) {
       var r = out.report.edits[0] || {};
@@ -3265,7 +3389,7 @@
     if (!hook) return runOne(ref, spec, label, o);
     var doc = S.docs[ref.docId];
     if (!doc) return Promise.resolve(false);
-    if (doc.encrypted) { say('This PDF is locked with a password. Remove the lock first (Protect), then edit its text.', 5000); return Promise.resolve(false); }
+    if (doc.encrypted) return PS.unlockFor('to change its text', [ref]).then(function (ok) { return ok ? runVirtual(ref, para, spec, label, o) : false; });
     setBusy(true, 'Saving the change…');
     return Promise.resolve().then(function () { return hook(ref, para, spec); }).then(function (bytes) {
       if (!bytes || !bytes.length) { setBusy(false, 'Nothing changed.'); return false; }
@@ -3401,6 +3525,7 @@
   function replaceAll() {
     var F = ET.find;
     if (!F.q.trim() || ET.busy) return;
+    if (S.pages.some(function (r) { return r.docId && S.docs[r.docId].encrypted; })) { PS.unlockFor('to change its text').then(function (ok) { if (ok) replaceAll(); }); return; }
     var ids = docIdsInUse();
     setBusy(true);
     var pr = PS.progress ? PS.progress('Replacing “' + clip(F.q, 30) + '”', false) : null;
@@ -3744,7 +3869,7 @@
   }, true);
 
   function refOf(r) { return typeof r === 'string' ? PS.refByUid(r) : r && r.uid ? (PS.refByUid(r.uid) || r) : null; }
-  PS.editText = { start: start, stop: stop, toggle: toggle, isOn: isOn, state: ET, apply: runOne, removeCompletely: removeCompletely, replaceAll: replaceAll,
+  PS.editText = { start: start, stop: stop, done: commitOrClose, toggle: toggle, isOn: isOn, state: ET, apply: runOne, removeCompletely: removeCompletely, replaceAll: replaceAll,
     open: function (uid, paraId) {
       var ref = PS.refByUid(uid); if (!ref) return Promise.resolve(null);
       return parasAsync(ref).then(function (pr) { var para = pr.paragraphs.filter(function (p) { return p.id === paraId; })[0]; return para ? openEditor(ref, para) : null; });

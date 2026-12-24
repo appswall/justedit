@@ -8,7 +8,9 @@
  *   'classic'  Lanczos-3 resampling with a light sharpen (no model, no download).
  * The alpha channel (transparent photos, cut-outs) is enlarged with Lanczos in both methods; the model only sees colour.
  *
- * Messages in:  { id, type: 'init', bytes, ep: 'auto'|'webgpu'|'wasm', ortBase, webgpuBase }
+ * Messages in:  { id, type: 'init', bytes, ep: 'auto'|'webgpu'|'wasm', ortBase, webgpuBase, graphOpt? }
+ *                 (the model starts through le-ai-lean.js: its weights are read where they are, not copied. graphOpt
+ *                 'disabled' keeps 16-bit weights 16-bit on the graphics card: the face model, 863 MB less memory)
  *               { id, type: 'run', width, height, data (RGBA buffer), factor: 1|2|4, method: 'ai'|'classic', tile, pad }
  *                 (factor 1: the photo at its own size, cleaned by the model; le-enhance.js. feather: photo pixels over which
  *                 neighbouring tiles fade into each other, less than pad, for models that draw new texture)
@@ -20,6 +22,7 @@
 (function () {
   'use strict';
   try { importScripts('le-ai-engine.js'); } catch (e) { /* the engine then comes from its full file */ }
+  try { importScripts('le-ai-lean.js'); } catch (e) { /* the model then starts the plain way */ }
   var ort = null, session = null, ep = 'wasm', inName = 'input', outName = 'output';
 
   function post(id, ok, payload, transfer) { var m = payload || {}; m.id = id; m.ok = ok; self.postMessage(m, transfer || []); }
@@ -27,6 +30,10 @@
 
   async function init(m) {
     var t0 = performance.now();
+    var start = function (eps) {
+      var o = { executionProviders: eps, graphOptimizationLevel: m.graphOpt || 'all' };
+      return self.LEAiLean ? self.LEAiLean.create(ort, m.bytes, o) : ort.InferenceSession.create(new Uint8Array(m.bytes), o);
+    };
     var wantGpu = (m.ep === 'webgpu' || m.ep === 'auto') && !!self.navigator.gpu && !!m.webgpuBase;
     if (wantGpu) {
       try {
@@ -52,7 +59,7 @@
     ort.env.wasm.numThreads = (self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined') ? Math.min(4, self.navigator.hardwareConcurrency || 1) : 1;
     if (self.LEAiEngine) await self.LEAiEngine.ready(ort.env.wasm.wasmPaths.wasm);
     try {
-      session = await ort.InferenceSession.create(new Uint8Array(m.bytes), { executionProviders: [ep], graphOptimizationLevel: 'all' });
+      session = await start([ep]);
     } catch (e) {
       if (ep === 'webgpu' && m.ep === 'auto') {   /* a graphics adapter that cannot build this graph: fall back to the processor */
         importScripts(m.ortBase + 'ort.wasm.min.js');
@@ -60,11 +67,12 @@
         ort.env.wasm.wasmPaths = { mjs: m.ortBase + 'ort-wasm-simd-threaded.module.js', wasm: m.ortBase + 'ort-wasm-simd-threaded.wasm' };
         ep = 'wasm';
         if (self.LEAiEngine) await self.LEAiEngine.ready(ort.env.wasm.wasmPaths.wasm);
-        session = await ort.InferenceSession.create(new Uint8Array(m.bytes), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+        session = await start(['wasm']);
       } else throw new Error('session create failed: ' + explain(e));
     }
+    m.bytes = null;
     inName = session.inputNames[0]; outName = session.outputNames[0];
-    return { ep: ep, threads: ort.env.wasm.numThreads, ms: performance.now() - t0 };
+    return { ep: ep, threads: ort.env.wasm.numThreads, ms: performance.now() - t0, lean: self.LEAiLean ? self.LEAiLean.last : null };
   }
 
   /* ---------- Lanczos-3 resampling (separable; Uint8 in, Uint8 out; premultiplied when there is transparency) ---------- */

@@ -217,7 +217,7 @@
       ],
       "faq": [
         { "q": "Does it work on a plane?", "a": "Yes, once the files are on your device. Open the tools you will need before you go." },
-        { "q": "Will my designs sync to another device?", "a": "No. They are saved on this device only. Use Back up everything in the storage manager to move them." }
+        { "q": "Will my designs sync to another device?", "a": "No. They are saved on this device only. Use Back up everything in the storage manager, then Restore a backup on the other device." }
       ],
       "related": ["install-justedit", "storage-manager", "privacy-proof"]
     },
@@ -267,7 +267,7 @@
         },
         {
           "title": "Keep my work safe",
-          "text": "Browsers can clear a site's data when the device runs low on space. **Protect my work** asks your browser to keep JustEdit's data, including your designs. **Back up everything** saves one .zip with every design and saved recipe. **Erase everything on this device** removes all of it from this browser and cannot be undone.",
+          "text": "Browsers can clear a site's data when the device runs low on space. **Protect my work** asks your browser to keep JustEdit's data, including your designs. **Back up everything** saves one .zip with every design, saved recipe and your brand kit, and your business details if you tick them. **Restore a backup** puts it all back, here or on another device, without replacing the designs you have. **Erase everything on this device** removes all of it from this browser and cannot be undone.",
           "shot": { "name": "storage-safe", "alt": "The Keep my work safe part with Not protected yet, a Protect my work button, and Back up everything and Erase everything on this device buttons. The first two are ringed.", "caption": "Protect my work and Back up everything are ringed." },
           "tip": "Back up before you erase anything."
         },

@@ -41,6 +41,7 @@
 .qr-status[data-state="warn"] > span { color: var(--warn); }
 .qr-status[data-state="fail"], .qr-status[data-state="fail"] > span { color: var(--err); }
 .qr-status[data-state="wait"] { color: var(--muted); }
+.qr-status[data-state="idle"] { color: var(--ink); }
 .qr-anyway { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: var(--s-3); border: 1px solid var(--err); border-radius: var(--r-md); background: var(--err-soft); font-size: var(--text-sm); }
 .qr-anyway span { flex: 1 1 200px; }
 .qr-actions { display: grid; gap: var(--s-2); }
@@ -84,6 +85,8 @@
 .qr-f-wide { grid-column: 1 / -1; }
 .qr-f .input, .qr-f .select, .qr-f .textarea { width: 100%; min-height: 44px; }
 .qr-f .textarea { min-height: 88px; }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .qr-app :is(.input, .select, .textarea) { font-size: 16px; } }
 .qr-f input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); }
 .qr-color { width: 100%; min-width: 64px; height: 44px; padding: 3px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); cursor: pointer; }
 .qr-seg button { min-height: 44px; }

@@ -35,6 +35,14 @@
 .ps-body [hidden] { display: none !important; }
 .ps-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* What a phone on its side keeps free at the left and right (the notch). One pair of values moves the app and what is fixed
+   to the glass (panels, the More sheet), so they cannot drift apart. The same condition as app.css, which it repeats. */
+.ps-body { --in-l: 0px; --in-r: 0px; --vh-all: 100vh; }
+@supports (height: 100dvh) { .ps-body { --vh-all: 100dvh; } }
+@media (max-height: 500px) and (pointer: coarse) {
+  body.ps-body { --in-l: env(safe-area-inset-left, 0px); --in-r: env(safe-area-inset-right, 0px); padding-left: var(--in-l); padding-right: var(--in-r); }
+}
+
 .ps-app {
   --rail: 76px;
   --pw: 0px;
@@ -92,8 +100,9 @@ body:not(.ps-has-doc) .ps-app { --status: 0px; }
 .ps-show-phone { display: none !important; }
 /* No icon-only buttons (docs/UI-CRAFT.md, audience override 1): Menu, Undo, Redo, Find, Settings, Close, Organize,
    Thumbnails, Fit and Back carry their word beside the icon; on a phone the word sits under it. */
-:root .ps-ib.has-label { width: auto; min-width: 32px; grid-auto-flow: column; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; font: 600 13px var(--font); white-space: nowrap; }
-:root .ps-ib.has-label svg { width: 17px; height: 17px; flex: none; }
+/* (One line height, icons about as tall as the capitals, the same space before the ink and after the word.) */
+:root .ps-ib.has-label { width: auto; min-width: 32px; grid-auto-flow: column; align-items: center; justify-content: center; gap: 6px; padding: 0 10px 0 8px; font: 600 13px/20px var(--font); white-space: nowrap; }
+:root .ps-ib.has-label svg { width: 14px; height: 14px; flex: none; }
 .ps-ib, .ps-chip, .ps-rail button, .ps-zoom, .ps-save, .ps-save-more { -webkit-user-select: none; user-select: none; }
 .ps-status .ps-ib.has-label, .ps-thumbs-head .ps-ib.has-label { font-size: 12.5px; color: var(--muted); }
 /* The privacy badge keeps a word on a phone too ("Private", under the shield). */
@@ -168,6 +177,7 @@ body:not(.ps-has-doc) .ps-app { --status: 0px; }
   padding: 8px 10px;
   border-radius: 10px;
   text-overflow: ellipsis;
+  line-height: 20px;
 }
 .ps-name:hover { border-color: var(--border); }
 .ps-name:focus { outline: none; border-color: var(--amethyst); background: var(--surface); }
@@ -577,6 +587,7 @@ body[data-panel=""] .ps-panel, body:not([data-panel]) .ps-panel { display: none;
 }
 .ps-formlist { display: grid; gap: 12px; padding: 6px 0 14px; }
 .ps-formrow { display: grid; gap: 5px; }
+.ps-formrow textarea { height: auto !important; min-height: 88px !important; padding: 10px 12px; line-height: 22px; resize: vertical; }
 .ps-formrow label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 650; text-transform: capitalize; }
 .ps-formrow label small { font-size: 11px; color: var(--faint); font-weight: 550; text-transform: none; white-space: nowrap; }
 .ps-formrow input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--jade); }
@@ -629,7 +640,6 @@ body[data-panel=""] .ps-panel, body:not([data-panel]) .ps-panel { display: none;
 .ps-summary p { margin: 0; }
 .ps-lastsave { display: grid; gap: 6px; font-size: 13px; }
 .ps-lastsave p { margin: 0; overflow-wrap: anywhere; }
-.ps-sec > .btn-ghost { margin-left: -6px; }
 
 /* ---------- thumbnails ---------- */
 
@@ -824,6 +834,7 @@ body:not(.ps-has-doc) .ps-viewer { display: none; }
 }
 :root[data-theme="dark"] .pv-page { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 18px 40px -12px rgba(0, 0, 0, 0.8); }
 .pv-img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; display: block; }
+.pv-detail { position: absolute; max-width: none; display: block; pointer-events: none; }   /* the part on screen, sharp (le-pdf-studio.js, drawDetail) */
 .pv-scene { position: absolute; inset: 0; }
 .pv-scene .le-scene { background: transparent; touch-action: pan-x pan-y; }
 /* The scene sits on .pv-scene itself (le-objects.css makes every scene touch-action: none). A page with marks on it
@@ -1039,27 +1050,31 @@ textarea.pv-text { padding-top: calc(var(--z, 1) * 2px); }
   text-overflow: ellipsis;
 }
 .ps-hint[hidden] { display: none; }
-@keyframes ps-rise { from { opacity: 0; transform: translate(-50%, 8px); } }
-.ps-restore {
-  position: absolute;
-  left: 50%;
-  top: 16px;
-  transform: translateX(-50%);
-  z-index: 9;
-  width: min(560px, calc(100% - 24px));
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 12px 12px 14px;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: var(--shadow-lg), 0 0 0 1px var(--line);
+/* Short messages: clear of the bars at the bottom and of the tool's hint, with corners that suit two lines as well as one. */
+.ps-body .toast { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); padding: 12px 20px; border-radius: 22px; line-height: 20px; text-align: center; text-wrap: balance; width: max-content; }
+.ps-body:has(.ps-hint:not([hidden])) .toast { bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 767px) {
+  .ps-body .toast { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
+  .ps-body:has(.ps-hint:not([hidden])) .toast { bottom: calc(172px + env(safe-area-inset-bottom, 0px)); }
 }
-.ps-restore[hidden] { display: none; }
-.ps-restore .ic svg { stroke: #fff; }
-.ps-restore-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; }
-.ps-restore-text > span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ps-restore-acts { display: flex; gap: 6px; flex: none; }
+@keyframes ps-rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+/* Recent PDFs (start screen): one card per file. In its own flow between the drop zone and the jobs. */
+.ps-recent { text-align: left; }
+.ps-recent[hidden] { display: none; }
+.ps-empty-inner > .ps-recent { margin: 0 0 20px; }
+.ps-recent h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+.ps-recent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ps-recent-row { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.ps-recent-t { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.ps-recent-t strong { flex: 1 0 100%; font-size: 14.5px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-recent-tag { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--amber, #d9822b) 16%, transparent); color: var(--ink); font-size: 12px; font-weight: 600; }
+.ps-recent .btn { flex: none; min-height: 44px; }
+.ps-recent-foot { margin: 8px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+@media (max-width: 560px) {
+  .ps-recent-row { flex-wrap: wrap; gap: 12px 8px; padding: 12px; }
+  .ps-recent-t { flex: 1 0 100%; }
+  .ps-recent-row .btn { flex: 1; justify-content: center; }
+}
 
 .ps-status {
   grid-area: status;
@@ -1143,6 +1158,11 @@ body.ps-drop .ps-dropveil { display: grid; }
 .ps-dlg-body p { margin: 0; }
 .ps-dlg-body label { color: var(--ink); font-weight: 600; font-size: 13.5px; }
 .ps-dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; }
+.ps-dlg-foot.is-stack { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .ps-dlg-foot.is-stack { flex-direction: column-reverse; align-items: stretch; }
+  .ps-dlg-foot.is-stack .btn { width: 100%; min-height: 44px; }
+}
 .ps-report { display: grid; gap: 6px; font-size: 13px; }
 .ps-report ul { margin: 0; padding-left: 18px; }
 
@@ -1216,9 +1236,6 @@ body.ps-drop .ps-dropveil { display: grid; }
 @media (max-width: 1279px) {
   body[data-panel]:not([data-panel=""]) .ps-app { --pw: 296px; }
   body.ps-has-doc:not(.ps-thumbs-off) .ps-app { --tw: 128px; }
-  .ps-ctx .ps-chip span { display: none; }
-  .ps-ctx .ps-chip { padding: 0 10px; }
-  .ps-ctx .ps-chip-done span, .ps-ctx .ps-chip.is-on span { display: inline; }
 }
 @media (max-width: 1279px) and (min-width: 1024px) {
   body[data-panel]:not([data-panel=""]).ps-has-doc:not(.ps-thumbs-off) .ps-app { --tw: 112px; }
@@ -1243,10 +1260,10 @@ body.ps-drop .ps-dropveil { display: grid; }
   .ps-panel {
     position: fixed;
     z-index: 12;
-    left: var(--rail);
+    left: calc(var(--rail) + var(--in-l));
     top: var(--top);
     bottom: var(--status);
-    width: min(340px, calc(100vw - var(--rail) - 24px));
+    width: min(340px, calc(100vw - var(--rail) - 24px - var(--in-l) - var(--in-r)));
     box-shadow: 24px 0 60px -20px rgba(21, 21, 21, 0.4);
     animation: ps-slide 220ms var(--ease-out, ease);
   }
@@ -1276,6 +1293,10 @@ body.ps-drop .ps-dropveil { display: grid; }
   .ps-doc { padding-left: 6px; margin-left: 0; gap: 6px; }
   .ps-name { font-size: 14px; padding: 7px 4px; }
   .ps-saved { display: none; }
+  /* what the person has to know (not kept, unlocked) goes under the name; the field keeps its full height to tap */
+  .ps-doc.has-told { position: relative; }
+  .ps-doc.has-told .ps-name { height: 44px; padding-top: 2px; padding-bottom: 20px; }
+  .ps-doc.has-told .ps-saved { display: block; position: absolute; left: 11px; right: 0; bottom: 5px; overflow: hidden; text-overflow: ellipsis; line-height: 16px; pointer-events: none; }
   /* With a document open the file name needs the room: the logo gives way (Menu still leads home) and the header
      buttons sit edge to edge, so a short name such as "Report.pdf" shows whole; only a long one is cut. */
   body.ps-has-doc .ps-brand { display: none; }
@@ -1312,8 +1333,8 @@ body.ps-drop .ps-dropveil { display: grid; }
     display: flex;
     position: fixed;
     z-index: 25;
-    left: 0;
-    right: 0;
+    left: var(--in-l);
+    right: var(--in-r);
     bottom: calc(var(--tab) + env(safe-area-inset-bottom, 0px));
     height: min(58dvh, 520px);
     border-radius: 24px 24px 0 0;
@@ -1362,9 +1383,6 @@ body.ps-drop .ps-dropveil { display: grid; }
 
   .ps-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ps-tile { min-height: 66px; }
-  .ps-ctx { min-height: 50px; padding: 0 6px; }
-  .ps-ctx .ps-chip { min-height: 38px; }
-  .ps-ctx .ps-chip span { display: inline; }
   .ps-ctx .ps-font-select { width: 140px; }
   .ps-ctx-op span { display: none; }
   .ps-ctx-op input { width: 70px; }
@@ -1391,8 +1409,6 @@ body.ps-drop .ps-dropveil { display: grid; }
   .ps-org-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); padding: 14px; gap: 16px 12px; }
   .ps-org-head { padding: 8px 8px 8px 12px; }
   .ps-org-acts .btn { padding: 0 9px; }
-  .ps-restore { flex-wrap: wrap; top: 10px; }
-  .ps-restore-acts { width: 100%; justify-content: flex-end; }
   .ps-dialog { border-radius: 22px; }
   .ps-pop { width: calc(100vw - 24px); left: 12px !important; }
   .ps-sigfont-text { font-size: 22px; }
@@ -1762,7 +1778,8 @@ body:not(.ps-has-doc) .ps-app { --rail: 0px; --tab: 0px; }
 .ps-rail button { font-size: 11.5px; }
 /* Save PDF with the arrow for Save options beside it: one filled button, drawn as two halves. */
 .ps-savegrp { display: inline-flex; align-items: stretch; margin-left: 6px; }
-.ps-savegrp .ps-save { margin-left: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.ps-savegrp .ps-save { margin-left: 0; }
+@media (min-width: 768px) { .ps-savegrp .ps-save { border-top-right-radius: 0; border-bottom-right-radius: 0; } }
 .ps-save-more { min-width: 30px; padding: 0 6px; border-top-left-radius: 0; border-bottom-left-radius: 0; background: var(--primary); border-color: var(--primary-edge); color: var(--on-primary); border-left: 1px solid color-mix(in srgb, var(--on-primary) 28%, transparent); }
 .ps-save-more:hover:not(:disabled) { background: var(--primary-hover); }
 .ps-save-more svg { stroke: currentColor; width: 16px; height: 16px; }
@@ -1849,13 +1866,14 @@ body:not(.ps-has-doc) .ps-app { --rail: 0px; --tab: 0px; }
 /* Sign: Save signature and Place on every page, side by side above Place signature, from the first stroke. */
 .ps-sign-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ps-sign-more .btn { min-height: 44px; height: auto; justify-content: center; gap: 6px; padding: 4px 8px; white-space: normal; text-align: center; line-height: 1.15; font-size: 13px; }
-.ps-sign-more .btn svg { flex: none; width: 18px; height: 18px; }
+.ps-sign-more .btn svg { flex: none; width: 16px; height: 16px; }
+.ps-panel :is(.btn, .ps-chip) svg[data-icon="sign"] { transform: translateY(-2px); }   /* its drawing sits low in its square */
 .ps-sign-more .btn[hidden] { display: none; }
 .ps-sign-more:has(> .btn[hidden]) { grid-template-columns: 1fr; }
 .ps-savedsig.is-picked .ps-savedsig-use { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); color: var(--ink); }
 /* One filled button per state: while the Sign panel waits to place, Save PDF is grey; once placed, Save PDF is the main button again. */
-body[data-panel="sign"]:not(.ps-signed) .ps-save, body[data-panel="sign"]:not(.ps-signed) .ps-save-more { background: var(--btn-bg, var(--surface)); color: var(--ink); border-color: var(--border); box-shadow: none; background-image: none; }
-body[data-panel="sign"]:not(.ps-signed) .ps-save svg, body[data-panel="sign"]:not(.ps-signed) .ps-save-more svg { color: var(--ink); stroke: currentColor; }
+body[data-panel="sign"]:not(.ps-signed) .ps-save, body[data-panel="sign"]:not(.ps-signed) .ps-save-more, body[data-panel="export"] .ps-save-more { background: var(--btn-bg, var(--surface)); color: var(--ink); border-color: var(--border); box-shadow: none; background-image: none; }
+body[data-panel="sign"]:not(.ps-signed) .ps-save svg, body[data-panel="sign"]:not(.ps-signed) .ps-save-more svg, body[data-panel="export"] .ps-save-more svg { color: var(--ink); stroke: currentColor; }
 body.ps-signed .ps-place { background: var(--btn-bg, var(--surface)); color: var(--ink); border-color: var(--border); box-shadow: none; background-image: none; }
 
 /* Phone: five tabs (Pages, Edit, Sign, Fill, More). Protect, Convert and Tools sit in More. */
@@ -1866,7 +1884,7 @@ body.ps-signed .ps-place { background: var(--btn-bg, var(--surface)); color: var
   .ps-rail .ps-more { display: grid; }
   .ps-rail button { flex: 1 1 0; min-width: 0; min-height: 56px; font-size: 11px; }
   .ps-moresheet:not([hidden]) {
-    display: block; position: fixed; z-index: 28; left: 0; right: 0; bottom: calc(var(--tab) + env(safe-area-inset-bottom, 0px));
+    display: block; position: fixed; z-index: 28; left: var(--in-l); right: var(--in-r); bottom: calc(var(--tab) + env(safe-area-inset-bottom, 0px));
     padding: 12px 12px 14px; border-radius: 22px 22px 0 0; background: var(--surface); box-shadow: 0 -18px 50px -18px rgba(16, 16, 16, 0.45), 0 0 0 1px var(--line);
     animation: ps-slide 200ms var(--ease-out, ease);
   }
@@ -1874,6 +1892,7 @@ body.ps-signed .ps-place { background: var(--btn-bg, var(--surface)); color: var
   .ps-more-grip i { width: 40px; height: 5px; border-radius: 99px; background: var(--border-hover); }
   .ps-more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .ps-more-it { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 10px; align-items: center; min-height: 64px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); text-align: left; }
+  .ps-more-it[data-more-go="open"] { grid-column: 1 / -1; }
   .ps-more-it small { grid-column: 2; font-size: 11.5px; line-height: 1.3; color: var(--muted); }
   .ps-more-it strong { grid-column: 2; font-size: 14px; }
   .ps-more-ic { grid-row: 1 / span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--surface-2); }
@@ -1900,8 +1919,24 @@ body.ps-signed .ps-place { background: var(--btn-bg, var(--surface)); color: var
 }
 .ps-draw-extra .ps-toggle { display: flex; width: 100%; align-items: center; gap: 10px; }
 /* The quick-tools row scrolls sideways: its edges fade where there is more, and a More button sits over the right end. */
-.ps-ctx { position: relative; }
-.ps-ctx-row { scroll-snap-type: x proximity; scroll-padding: 0 8px; }
+.ps-ctx { position: relative; padding: 0; }
+.ps-ctx-row { scroll-snap-type: x proximity; scroll-padding: 0 12px; }
+/* One rhythm for the row, on the 4 px scale: 12 px at both ends, 8 px between tools, the same space inside every tool.
+   The words are centred by their capital letters (text-box), not by their line: a device's own font sits low in its line, so
+   the words hung 1.4 px under their icons. A browser without text-box has the
+   centred Windows face of app.css; other systems' faces are centred already. */
+.ps-ctx-row { gap: 8px; padding: 4px 12px; }
+.ps-ctx .ps-chip { min-height: 36px; padding: 0 14px 0 12px; gap: 6px; }
+.ps-ctx .ps-chip { font-size: 14px; }
+/* What is seen of an icon is as tall as a capital letter of its word (10 px). The drawings fill their squares differently, so
+   each kind has its own square; the line is a little heavier, to weigh the same as the words. */
+.ps-ctx .ps-chip svg { width: 13.5px; height: 13.5px; flex: none; stroke-width: 2.1; }
+.ps-ctx .ps-chip[data-pet-chip] svg { width: 14px; height: 14px; }
+.ps-ctx .ps-chip svg:is([data-icon="text"], [data-icon="arrow"], [data-icon="sign"], [data-icon="redact"], [data-icon="check"]) { width: 16px; height: 16px; }
+.ps-ctx .ps-chip:not([data-pet-chip]) svg[data-icon="whiteout"] { width: 18px; height: 18px; }
+.ps-ctx .ps-chip svg[data-icon="sign"] { transform: translateY(-1px); }
+.ps-ctx .ps-chip > span { display: block; text-box: trim-both cap alphabetic; }
+@media (pointer: coarse), (max-width: 767px) { .ps-ctx .ps-chip { min-height: 44px; } }
 .ps-ctx-row > * { scroll-snap-align: start; }
 .ps-ctx.is-fade-r .ps-ctx-row { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 72px), transparent calc(100% - 20px)); mask-image: linear-gradient(90deg, #000 calc(100% - 72px), transparent calc(100% - 20px)); padding-right: 64px; }
 .ps-ctx.is-fade-l .ps-ctx-row { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 36px), transparent); }
@@ -1940,6 +1975,7 @@ body.ps-signed .ps-place { background: var(--btn-bg, var(--surface)); color: var
 .ps-panel .ps-sec-title, .ps-panel .le-fold-t { position: relative; }
 /* the accent bar is the title's first flex item: the words follow it, and only a closing note goes to the far edge */
 .ps-panel .ps-sec-title { justify-content: flex-start; }
+.ps-panel .ps-sec > .ps-sec-title::before { align-self: center; }
 .ps-panel .ps-sec-title > small { margin-left: auto; }
 .ps-panel .ps-sec > .ps-sec-title:not(.le-help-host)::before { margin-right: 0; }
 .ps-panel .ps-sec > .ps-sec-title::before, .ps-panel .le-fold--flat > summary .le-fold-t::before {
@@ -2085,23 +2121,241 @@ body.ps-signed .ps-place { background: var(--btn-bg, var(--surface)); color: var
 .ps-panel [data-pane="forms"] .ps-sec > .po-forms-cta { margin-top: 12px; }
 @media (max-width: 767px) { .ps-panel-head::before { inset: -8px 0 0; } }
 
-/* ---------- A phone on its side (844 x 340 in Safari) ----------
-   The header keeps the file's name and Save PDF on the screen; a panel's buttons share one line, so what they are for
-   (the signature pad) shows above them. */
-@media (max-height: 500px) and (min-width: 768px) and (pointer: coarse) {
-  .ps-top-acts .lt-badge-t, .ps-top-acts .ps-ib.has-label > span { display: none; }
-  .ps-top-acts .ps-ib.has-label { min-width: 44px; justify-content: center; }
-  .ps-panel-head { min-height: 0; padding-top: 2px; padding-bottom: 2px; }
-  .ps-panel { bottom: 0; z-index: 30; }
-  .ps-panel-body { padding-top: 4px; }
-  .ps-pane > .ps-seg button { min-height: 36px; height: 36px; }
+/* ---------- The top bar on a tablet ----------
+   Order of priority: Menu, the name (120 px at least), Undo, Redo and Save PDF with its arrow always stay. The badge says
+   its short word below 1280 px, where "Kept on this device" goes too (it says the same; a warning that a file is not kept
+   takes the badge's place). Below 1100 px with a file open, Search, Find and Settings wait behind More. */
+.ps-top-more { display: none !important; }
+@media (min-width: 768px) {
+  .ps-top .ps-name { min-width: 120px; }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .ps-top .lt-badge-t { display: none; }
+  .ps-top .lt-badge-s { display: inline; }
+  .ps-saved:not(.is-bad) { display: none; }
+  .ps-saved.is-bad { flex: none; }
+  /* locked, unlocking, unlocked: under the name, as on a phone, so it takes no room from the buttons */
+  .ps-doc.has-told:not(:has(.is-bad)) { position: relative; }
+  .ps-doc.has-told:not(:has(.is-bad)) .ps-name { height: 44px; padding-top: 2px; padding-bottom: 20px; }
+  .ps-doc.has-told .ps-saved:not(.is-bad) { display: block; position: absolute; left: 19px; right: 0; bottom: 5px; overflow: hidden; text-overflow: ellipsis; line-height: 16px; pointer-events: none; }
+  .ps-top:has(.ps-saved.is-bad) .ps-trust, .ps-saved-why { display: none; }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  body.ps-has-doc .ps-top .ps-top-more { display: inline-grid !important; }
+  body.ps-has-doc .ps-top-acts :is([data-search], [data-act="find"], [data-act="settings"]) { display: none; }
+}
+@media (min-width: 768px) and (max-width: 899px) {
+  .ps-top { gap: 6px; }
+  body.ps-has-doc .ps-brand { display: none; }
+  body.ps-has-doc .ps-top .ps-ib.has-label { padding: 0 7px; }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  .ps-top .ps-ib.has-label, .ps-top .ps-save, .ps-top .ps-save-more { height: 44px; min-height: 44px; }
+  .ps-top .ps-save-more { min-width: 44px; }
+}
+#ps-topmore .ps-opt { min-height: 44px; }
+/* The strip of pages is 108 to 128 px wide here: its Organize was cut in half. The one in the bottom bar is always there. */
+@media (min-width: 768px) and (max-width: 1279px) { .ps-thumbs-head [data-act="organize"] { display: none; } }
+
+/* With Pages open there is no strip, so no room is kept for one (an empty band stood between the panel and the page). */
+@media (min-width: 1024px) and (max-width: 1279px) { body.ps-has-doc.ps-pages-open[data-panel="pages"]:not(.ps-thumbs-off) .ps-app { --tw: 0px; } }
+
+/* ---------- The bottom bar on a narrow phone ----------
+   By the bar's own width (a panel beside the page makes it narrow too); a container is measured inside its padding, 8 px
+   less than the bar. Below 390 px, or 430 with a page count of three
+   digits, the count is short (1/12) and the zoom figure goes: a pinch still zooms, and Fit width and Fit page are in More.
+   Below 330 px (360) Organize goes too: it is in the Pages tab. The arrows, Undo and Redo always stay, 44 px each. */
+@media (max-width: 767px) {
+  .ps-status { container: psbar / inline-size; }
+  .ps-status > .ps-status-c, .ps-status > .ps-status-r { flex: none; }
+  .ps-status .ps-ib { width: 44px; height: 44px; }
+}
+@container psbar (max-width: 381px) {
+  .ps-status-r .ps-zoom, .ps-of { display: none; }
+  .ps-pageno { gap: 3px; }
+  .ps-pageno b::before { content: "/"; font-weight: 600; color: var(--muted); }
+}
+@container psbar (max-width: 421px) {
+  body.ps-many .ps-status-r .ps-zoom, body.ps-many .ps-of { display: none; }
+  body.ps-many .ps-pageno { gap: 3px; }
+  body.ps-many .ps-pageno b::before { content: "/"; font-weight: 600; color: var(--muted); }
+}
+@container psbar (max-width: 321px) {
+  .ps-status > .ps-status-l { display: none; }
+  .ps-status-c { margin-right: auto; }
+}
+@container psbar (max-width: 351px) {
+  body.ps-many .ps-status-l { display: none; }
+  body.ps-many .ps-status-c { margin-right: auto; }
+}
+
+/* Older iPhones (iOS 15) have no container sizes: the same steps by the screen's width, and the shortest bar whenever a panel
+   stands beside the page (the bar is then the screen less --side-w, 296 px on a 568 px wide phone). */
+@supports not (container-type: inline-size) {
+  @media (max-width: 389px) {
+    .ps-status-r .ps-zoom, .ps-of { display: none; }
+    .ps-pageno { gap: 3px; }
+    .ps-pageno b::before { content: "/"; font-weight: 600; color: var(--muted); }
+  }
+  @media (max-width: 429px) {
+    body.ps-many .ps-status-r .ps-zoom, body.ps-many .ps-of { display: none; }
+    body.ps-many .ps-pageno { gap: 3px; }
+    body.ps-many .ps-pageno b::before { content: "/"; font-weight: 600; color: var(--muted); }
+  }
+  @media (max-width: 329px) {
+    .ps-status > .ps-status-l { display: none; }
+    .ps-status-c { margin-right: auto; }
+  }
+  @media (max-width: 359px) {
+    body.ps-many .ps-status-l { display: none; }
+    body.ps-many .ps-status-c { margin-right: auto; }
+  }
+  @media (min-width: 560px) and (max-width: 767px) and (max-height: 500px) {
+    body[data-panel]:not([data-panel=""]):not([data-panel="sign"]) :is(.ps-status-l, .ps-status-r .ps-zoom, .ps-of) { display: none; }
+    body[data-panel]:not([data-panel=""]):not([data-panel="sign"]) .ps-status-c { margin-right: auto; }
+    body[data-panel]:not([data-panel=""]):not([data-panel="sign"]) .ps-pageno { gap: 3px; }
+    body[data-panel]:not([data-panel=""]):not([data-panel="sign"]) .ps-pageno b::before { content: "/"; font-weight: 600; color: var(--muted); }
+  }
+}
+
+/* ---------- Short screens: a phone on its side, a small window at a high zoom ----------
+   844 x 390, 667 x 375, 683 x 384 with a mouse at 200 %. Three things happen:
+   1. up to 560 px high, also upright (a 360 x 640 phone with the address bar showing), Sign's action buttons share one
+      line, so Undo and Clear show under the pad. The words are never cut: they lose the icon and wrap where it is narrow;
+   2. below 768 px wide a panel is a column at the right with the page beside it, not a sheet over it;
+   3. Sign takes the whole width: its tabs on one line with Undo and Clear, the pad in all the height that is left, and
+      one line of buttons under it. --sig-room is the height the panel has there. */
+@media (max-height: 560px) {
   .ps-sticky-foot .btn { padding-left: 8px; padding-right: 8px; font-size: 13px; }
   .ps-sticky-foot { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 6px; padding-top: 6px; padding-bottom: 6px; }
   .ps-sticky-foot > * { flex: 1 1 0; min-width: 0; margin: 0; }
-  .ps-sticky-foot .ps-sign-more { flex: 1.3 1 0; display: flex; gap: 6px; }
-  .ps-sticky-foot .ps-sign-more .btn { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 11.5px; line-height: 1.2; white-space: normal; }
+  .ps-sticky-foot > .btn { min-height: 44px; }
+  .ps-sticky-foot .ps-sign-more { flex: 2 1 0; display: flex; gap: 6px; }
+  .ps-sticky-foot .ps-sign-more .btn { flex: 1 1 0; min-width: 0; padding: 0 6px; font-size: 12px; line-height: 1.2; white-space: normal; }
   .ps-sticky-foot .ps-sign-more .btn svg { display: none; }
+  /* "Saved on this device" sits over the row, not in it. */
+  .ps-sticky-foot .ps-placed { position: absolute; left: 50%; bottom: calc(100% + 4px); width: max-content; max-width: calc(100% - 32px); padding: 4px 12px; transform: translateX(-50%); border-radius: 99px; background: var(--surface); box-shadow: 0 0 0 1px var(--hair-2); font-size: 12px; pointer-events: none; }
+}
+@media (max-height: 500px) {
+  body.ps-body .ps-app .ps-panel-head { min-height: 44px; padding: 0 8px 0 16px; }
+  body.ps-body .ps-app .ps-panel-title { font-size: 16px; }
+  body.ps-body .ps-app .ps-panel-title .ic { width: 28px; height: 28px; border-radius: 9px; }
+  .ps-app { --sig-room: calc(var(--vh-all) - var(--top) - var(--status)); --sig-rows: 96px; --sig-head: 112px; }
+  .ps-pane[data-pane="sign"]:not([hidden]) { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; column-gap: 12px; }
+  .ps-pane[data-pane="sign"] > * { flex: 0 0 100%; min-width: 0; }
+  .ps-pane[data-pane="sign"] > .ps-seg-full { flex: 0 1 auto; width: auto; min-width: 150px; margin: 0; }
+  .ps-pane[data-pane="sign"] > .ps-tabs { flex: 1 1 180px; margin: 0; height: 44px; }
+  .ps-pane[data-pane="sign"] .ps-tab { min-height: 44px; padding: 0 6px; }
+  .ps-pane[data-pane="sign"] .ps-pad { height: clamp(88px, calc(var(--sig-room) - var(--sig-head) - var(--sig-rows)), 260px); margin-top: 4px; }
+  .ps-pane[data-pane="sign"] .ps-pad-line { bottom: 28%; }
+  .ps-pane[data-pane="sign"] .ps-tabpane > :first-child:not(.ps-pad) { margin-top: 10px; }
+  .ps-pane[data-pane="sign"] > .ps-sticky-foot { flex: 0 0 calc(100% + 32px); margin-top: 8px; }
+  .ps-pane[data-pane="sign"] > .ps-sticky-foot::before { display: none; }
+}
+/* The three buttons share 248 to 330 px (an upright phone, a panel beside the page): words before icons, on two lines if need be. */
+@media (max-height: 560px) and (max-width: 559px), (max-height: 500px) and (min-width: 1024px), (min-height: 500.02px) and (max-height: 560px) and (min-width: 768px) {
+  .ps-sticky-foot > .ps-place { flex: 1.15 1 0; padding: 0 4px; line-height: 1.2; }
+  .ps-sticky-foot > .ps-place > span { overflow: visible; white-space: normal; text-align: center; }
+  .ps-sticky-foot > .ps-place svg { display: none; }
+}
+@media (max-height: 560px) and (max-width: 339px) { .ps-sticky-foot .ps-sign-more .btn { padding: 0 2px; } }
+/* "Use a finger, stylus or mouse" pushed Undo and Clear on to a line of their own, half under the buttons. */
+@media (max-height: 560px) and (max-width: 389px) { .ps-pane[data-pane="sign"] .ps-padtools .ps-note { display: none; } }
+.ps-ink-go { display: none !important; }
+@media (max-height: 500px) and (max-width: 1023px) {
+  body.ps-body #ps-panel-body { padding: 0 16px calc(32px + env(safe-area-inset-bottom, 0px)); }
+  .ps-panel[data-for="sign"] { box-shadow: none; }
+  body.ps-body .ps-app .ps-panel-head::before { inset: 0; }
+}
+/* Undo, Clear and Ink stand at the end of the tabs' line where it is long enough. */
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 1023px) {
+  .ps-app { --sig-rows: 48px; }
+  .ps-pane[data-pane="sign"] { position: relative; }
+  .ps-pane[data-pane="sign"] > .ps-tabs { flex-basis: 160px; max-width: 300px; margin-right: 188px; }
+  .ps-pane[data-pane="sign"] .ps-padtools { position: absolute; top: 2px; right: 0; margin: 0 !important; }
+  .ps-pane[data-pane="sign"] .ps-padtools .ps-note { display: none; }
+  .ps-pane[data-pane="sign"] .ps-padtools .ps-btnrow { flex-wrap: nowrap; gap: 0; }
+  .ps-pane[data-pane="sign"] .ps-padtools .ps-ib { height: 44px; padding: 0 7px; gap: 4px; font-size: 12.5px; }
+  .ps-pane[data-pane="sign"] .ps-padtools .ps-ink-go { display: inline-grid !important; }
+}
+/* 768 px and up: rail, panel, page. Panels reach the bottom edge; Sign reaches the right one. */
+@media (max-height: 500px) and (min-width: 768px) and (max-width: 1023px) {
+  .ps-app { --sig-room: calc(var(--vh-all) - var(--top) - env(safe-area-inset-bottom, 0px)); }
+  .ps-panel { bottom: 0; z-index: 30; }
+  .ps-panel[data-for="sign"] { width: auto; right: var(--in-r); }
+  .ps-sticky-foot { padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  /* The top bar's words go under their icons, as on a phone. */
+  .ps-top .ps-ib.has-label { width: auto; min-width: 44px; grid-auto-flow: row; justify-items: center; align-content: center; gap: 1px; padding: 0 4px; font-size: 10.5px; line-height: 1.1; }
+  .ps-top .ps-ib.has-label svg { width: 18px; height: 18px; }
+}
+/* Below 768 px: a column at the right over the tab bar. */
+@media (max-height: 500px) and (max-width: 767px) {
+  .ps-app { --sig-room: calc(var(--vh-all) - var(--tab) - env(safe-area-inset-bottom, 0px)); }
+  body.ps-body .ps-app .ps-panel[data-for="sign"] { top: 0; height: auto; border-radius: 0; }
+  .ps-panel[data-for="sign"] .ps-sheet-handle { display: none; }
+  /* Signing: the tab bar makes room for the pad. Close brings it back. */
+  body[data-panel="sign"].ps-has-doc .ps-app { --tab: 0px; }
+  body[data-panel="sign"].ps-has-doc .ps-rail { visibility: hidden; }
+}
+/* Undo and Clear have their own line under the pad, and below 374 px (and in a docked panel) the tabs have theirs too. */
+@media (max-height: 500px) and (max-width: 559px) { .ps-app { --sig-rows: 100px; } }
+@media (max-height: 500px) and (max-width: 373px), (max-height: 500px) and (min-width: 1024px) { .ps-app { --sig-rows: 148px; } }
+/* Just over 500 px high: the usual layout, a little closer, so that line is whole too. */
+@media (min-height: 500.02px) and (max-height: 540px) {
+  .ps-pane[data-pane="sign"] > .ps-seg-full { margin-top: 4px; }
+  .ps-pane[data-pane="sign"] .ps-tabs { margin: 4px 0; }
+  .ps-pane[data-pane="sign"] .ps-pad { height: clamp(120px, calc(var(--vh-all) - 381px), 140px); }
+}
+/* A narrow folding phone on its side (653 x 280): Close moves up beside the tabs, and the title's line goes to the pad. */
+@media (max-height: 330px) and (min-width: 640px) and (max-width: 1023px) {
+  .ps-app { --sig-head: 66px; }
+  .ps-pane[data-pane="sign"] > .ps-sticky-foot { margin-top: 2px; }
+  body.ps-body .ps-app .ps-panel[data-for="sign"] .ps-panel-head { position: absolute; z-index: 2; top: 2px; right: 0; min-height: 44px; padding: 0 8px 0 0; background: none; }
+  .ps-panel[data-for="sign"] .ps-panel-head::before, .ps-panel[data-for="sign"] .ps-panel-title { display: none; }
+  .ps-pane[data-pane="sign"] > .ps-tabs { margin-right: 262px; }
+  .ps-pane[data-pane="sign"] .ps-padtools { right: 74px; }
+}
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 767px) {
+  .ps-app { --side-w: min(340px, calc(100vw - 296px - var(--in-l) - var(--in-r))); }
+  body[data-panel]:not([data-panel=""]):not([data-panel="sign"]) :is(.ps-stage, .ps-status) { margin-right: var(--side-w); }
+  .ps-sheet-handle { display: none; }
+  body.ps-body .ps-app .ps-panel {
+    left: auto; top: var(--top); width: var(--side-w); height: auto; border-radius: 0; box-shadow: -1px 0 0 var(--line);
+    transform: translateX(calc(100% + 24px)); transition: transform 220ms var(--ease-out, ease), visibility 220ms linear; pointer-events: none;
+  }
+  body.ps-body .ps-app .ps-panel:is([data-snap="peek"], [data-snap="half"], [data-snap="full"]) { transform: none; pointer-events: auto; }
+  body.ps-body .ps-app .ps-panel[data-for="sign"] { left: var(--in-l); width: auto; }
+  .ps-more-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* A short upright phone: the names alone, so every tile fits above the bottom bar. */
+@media (max-height: 640px) and (max-width: 559px) {
+  .ps-more-it { min-height: 52px; padding: 6px 10px; }
+  .ps-more-it small { display: none; }
+}
+@media (max-width: 559px) { .ps-moresheet { max-height: calc(100dvh - 78px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; } }
+@media (max-width: 339px) {
+  .ps-more-it { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .ps-more-it :is(small, strong) { grid-column: 1; }
+  .ps-more-ic { grid-row: auto; width: 32px; height: 32px; }
 }
 @media (max-height: 500px) and (pointer: coarse) {
   .ps-body input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), .ps-body select, .ps-body textarea { font-size: 16px !important; }
 }
+
+/* ---------- Typing on a phone (le-pdf-studio-panels.js, PS.onTyping) ---------- */
+.ps-typebar { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(120px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; padding: 8px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--hair-2), 0 12px 32px rgb(0 0 0 / 0.18); touch-action: manipulation; }
+.ps-typebar.on-keys { bottom: auto; }
+.ps-typebar.is-top { bottom: auto; left: var(--in-l, 0px); right: var(--in-r, 0px); display: flex; gap: 12px; padding: 3px 12px; border-radius: 0; box-shadow: 0 1px 0 var(--line); }
+.ps-typebar.is-top .ps-typebar-row { flex: 1; }
+.ps-typebar.is-top .ps-typebar-inks { order: 1; }
+.ps-typebar-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ps-typebar-row .btn { min-width: 0; min-height: 44px; padding: 0 4px; font-size: 15px; justify-content: center; }
+.ps-typebar-inks { display: flex; justify-content: space-between; }
+.ps-typebar-inks[hidden] { display: none; }
+.ps-typebar-ink { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.ps-typebar-ink i { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 1px var(--hair-2); }
+.ps-typebar-ink[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--primary); }
+.ps-typing .pv-scene .le-sel { visibility: hidden; pointer-events: none; }
+.ps-typing .pv-scene .le-sel * { visibility: hidden; pointer-events: none; }
+/* A card that starts with size buttons (Compress): room over them. */
+.ps-card-body > .ps-seg:first-child { margin-top: 10px; }

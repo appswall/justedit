@@ -649,9 +649,13 @@
     function paintHead() {
       var c = I.cat(cat) || { label: 'Develop', icon: 'develop', desc: '' };
       var l = targetId && X.doc.layer(targetId);
+      if (!l && designId && !query) {   /* words, a shape or a drawing: its own properties, not photo effects */
+        var dl = designId.indexOf('multi:') ? global.LEStudio.L(designId) : null;
+        c = { icon: 'layers', label: !dl ? 'Selection' : dl.type === 'text' ? 'Text' : dl.type === 'path' ? 'Path' : dl.type === 'svg' ? 'Graphic' : dl.frame ? 'Frame' : 'Shape', desc: 'Place, size and look of what is selected.' };
+      }
       el.querySelector('.xp-insp-ic').innerHTML = ic(query ? 'search' : c.icon);
       el.querySelector('.xp-insp-title').textContent = query ? 'Search' : c.label;
-      el.querySelector('.xp-insp-eyebrow').textContent = l ? (l.type === 'adjust' ? 'Adjustment layer' : 'Develop') + ' · ' + (l.name || (l.type === 'image' ? 'Photo' : 'Layer')) : 'Develop';
+      el.querySelector('.xp-insp-eyebrow').textContent = l ? (l.type === 'adjust' ? 'Adjustment layer' : 'Develop') + ' · ' + (l.name || (l.type === 'image' ? 'Photo' : 'Layer')) : designId ? 'Design' : 'Develop';
       var meta = '';
       if (!query && c.n) { var nOn = 0; X.doc.fx(targetId).forEach(function (e) { var d = X.def(e.type); if (d && I.catOf(d).id === c.id) nOn++; }); meta = ' ' + c.n + (c.n === 1 ? ' effect.' : ' effects.'); void nOn; }
       el.querySelector('.xp-insp-desc').textContent = query ? 'Effects, categories and tools that match.' : (c.desc || '') + meta;
@@ -857,8 +861,8 @@
       buildNav();
       var l = targetId && X.doc.layer(targetId);
       el.classList.toggle('is-empty', !l);
-      if (!l && designId && designId.indexOf('multi:') === 0) { renderMulti(designId.slice(6).split(',')); lastSig = sig(); return; }
-      if (!l && designId && global.LEStudio.L(designId)) { renderDesign(global.LEStudio.L(designId)); lastSig = sig(); return; }
+      if (!l && designId && designId.indexOf('multi:') === 0) { renderMulti(designId.slice(6).split(',')); paintNav(); paintHead(); lastSig = sig(); return; }
+      if (!l && designId && global.LEStudio.L(designId)) { renderDesign(global.LEStudio.L(designId)); paintNav(); paintHead(); lastSig = sig(); return; }
       if (!l) {
         var c = global.LEStudio;
         tgt.appendChild(h('<div class="xp-empty"><strong>' + (c && c.S && c.S.project ? 'Select a photo or an adjustment layer' : 'Open a photo to start') + '</strong><p>' + esc(c && c.S && c.S.project ? 'Develop settings apply to photos, groups and adjustment layers.' : 'The develop panel, masks and scopes work on the photo you open.') + '</p></div>'));

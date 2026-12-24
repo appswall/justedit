@@ -305,4 +305,41 @@ cases['build: the ten pages carry their tool, their size and only the tool scrip
   }
 };
 
+/* ---------- PDF to Word, Excel and PowerPoint ---------- */
+const OFFICE = (n) => path.join(__dirname, 'fixtures', 'pdf-to-office', n);
+for (const [slug, ext, btn] of [['pdf-to-word', 'docx', 'Convert to Word'], ['pdf-to-excel', 'xlsx', 'Convert to Excel'], ['pdf-to-ppt', 'pptx', 'Convert to PowerPoint']]) {
+  cases['pdf to office: ' + slug + ' converts on the page, and loads nothing before a file is chosen'] = async ({ browser, base, h }) => {
+    const page = await tool(browser, base, h, '/' + slug + '/', 'LEPdfToPage', 'small');
+    await page.waitForTimeout(800);
+    h.assert(!page.reqs.some((u) => /pdf\.min|jszip|le-pdf-/.test(u)), 'no converter before a file: ' + page.reqs.filter((u) => /pdf/.test(u)));
+    await page.setInputFiles('.tw input[type=file]', OFFICE('report.pdf'));
+    h.assert.equal(await page.textContent('[data-tw-go]'), btn);
+    if (slug === 'pdf-to-word') await page.click('[data-layout="exact"]');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('[data-tw-go]')]);
+    h.assert.equal(dl.suggestedFilename(), 'report.' + ext);
+    h.assert.equal(fs.readFileSync(await dl.path()).slice(0, 2).toString(), 'PK', 'a real Office file');
+    await page.waitForSelector('[data-tw-dl]');
+    h.assert(await page.isVisible('[data-tw-more]'), 'Convert another PDF is offered');
+    h.assert(await h.noOverflow(page), 'no sideways scroll at 360 px');
+    h.assert(new RegExp('/' + slug + '/').test(page.url()), 'still on the page');
+    h.assert.noErrors(page);
+  };
+}
+cases['pdf to office: a locked PDF asks for its password here; a scan goes on to the scan reader with the file'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/pdf-to-word/', 'LEPdfToPage');
+  await page.setInputFiles('.tw input[type=file]', OFFICE('locked.pdf'));
+  await page.click('[data-tw-go]');
+  await page.waitForSelector('[data-tw-lock]:not([hidden]) input[type=password]', { timeout: 20000 });
+  await watchHandoff(page);
+  await page.reload();
+  await page.waitForFunction(() => window.LEPdfToPage);
+  await page.setInputFiles('.tw input[type=file]', path.join(__dirname, 'fixtures', 'pdf-docs', 'tables-scanned.pdf'));
+  await page.click('[data-tw-go]');
+  await page.waitForSelector('[data-tw-scan]', { timeout: 60000 });
+  await Promise.all([page.waitForURL(/pdf-studio\/\?.*panel=scan/, { timeout: 20000 }), page.click('[data-tw-scan]')]);
+  const rec = await page.evaluate(() => window.__ho);
+  h.assert(rec && rec.files.length === 1 && rec.files[0].name === 'tables-scanned.pdf', 'the PDF comes along: ' + JSON.stringify(rec));
+  h.assert.noErrors(page);
+};
+
 module.exports = cases;

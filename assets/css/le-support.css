@@ -134,7 +134,7 @@
 .ls-actions-card { min-width: 0; }
 .ls-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .ls-actions .btn { display: inline-flex; align-items: center; gap: 8px; }
-.ls-actions .btn svg { width: 18px; height: 18px; }
+.ls-actions .btn svg { width: 16px; height: 16px; }
 @media (max-width: 519px) { .ls-actions .btn { flex: 1 1 100%; justify-content: center; } }
 
 /* ---------- Studio sheet ---------- */

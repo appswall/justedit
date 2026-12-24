@@ -195,14 +195,24 @@ function statCard(label) {
         </div>`;
 }
 const KB_CHIPS = [['10', '10 KB'], ['20', '20 KB'], ['50', '50 KB'], ['100', '100 KB'], ['200', '200 KB']];
+/* Forms that also want a smallest size: one button sets At least and At most. */
+const KB_RANGES = [['10-20', '10 to 20 KB'], ['20-50', '20 to 50 KB'], ['50-100', '50 to 100 KB']];
+function kbFields(min, max, anyMax) {
+  const box = (id, label, ph, by) => `<div><label for="${id}">${label}</label><input class="input" id="${id}" type="number" min="${min}" max="${max}" step="1" inputmode="decimal"${ph ? ` placeholder="${ph}"` : ''} aria-describedby="${by}"></div>`;
+  return `<div class="tl-row">
+            <div class="tl-sz-range">${box('kbmin', 'At least (KB)', 'Any', 'kb-err kb-h')}${box('kb', 'At most (KB)', anyMax ? 'Any' : '', 'kb-h')}</div>
+            <p class="tl-help tl-sz-err" id="kb-err" role="alert" hidden></p>
+            <p class="tl-help" id="kb-h">Fill in At least only if your form asks for it. 1 KB is counted so that forms using 1,000 or 1,024 bytes both accept the file.</p>
+          </div>`;
+}
 
 function appTarget(p) {
   return `  <section class="tl-app" id="tool" aria-label="${esc(p.name)}" data-state="empty">
     ${steps(['Add photos', 'Pick the limit', 'Download'])}
     ${dropZone({ title: 'Drop photos here', button: 'Choose photos', more: 'or drop more photos here', hint: 'JPG, PNG, WebP, GIF or BMP · as many as you like · paste with <kbd>Ctrl</kbd> <kbd>V</kbd>', label: 'Choose image files' })}
 
-    <div class="tl-work tl-split" id="app" hidden>
-      <div class="tl-main-col" style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="app" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum"></p>
           <button type="button" class="btn btn-quiet" id="clear">Clear</button>
@@ -210,25 +220,26 @@ function appTarget(p) {
         </div>
         <div class="tl-progress" id="prog" hidden><i></i></div>
         <div id="note" hidden></div>
-        <ul class="tl-results" id="list" aria-label="Photos under the size limit"></ul>
       </div>
       <div class="tl-side">
         ${statCard('Largest file')}
         <fieldset class="tl-set">
           <legend>Settings</legend>
-          ${chipRow('kbs', 'Size limit', KB_CHIPS.map((c) => c))}
-          <div class="tl-row">
-            <div class="tl-row-head"><label for="kb">Or type a limit</label><span class="tl-val">KB</span></div>
-            <input class="input" id="kb" type="number" min="5" max="5000" step="1" inputmode="decimal" aria-describedby="kb-h">
-            <p class="tl-help" id="kb-h">Counted as 1 KB = 1,000 bytes, so the file also passes forms that count 1,024.</p>
-          </div>
+          ${chipRow('kbs', 'Size limit', KB_CHIPS.concat(KB_RANGES), '', true)}
+          ${kbFields(5, 5000)}
+          <button type="button" class="tl-opts-btn" aria-expanded="false" aria-controls="opts">More options</button>
+          <div class="tl-opts" id="opts">
           ${chipRow('sizes', 'Pixel size', [['keep', 'Keep shape'], ['200x230', '200 × 230'], ['140x60', '140 × 60'], ['custom', 'Custom']], 'Keep shape only makes the picture smaller when it has to. Forms that ask for exact pixels: pick a size.', true)}
           <div class="tl-row" id="custom" hidden>
             <div class="tl-row-head"><span class="tl-label">Width × height</span><span class="tl-val">px</span></div>
             <div class="tl-sz-pair"><input class="input" id="pw" type="number" min="16" max="8000" inputmode="numeric" aria-label="Width in pixels" placeholder="Width"><span aria-hidden="true">×</span><input class="input" id="ph" type="number" min="16" max="8000" inputmode="numeric" aria-label="Height in pixels" placeholder="Height"></div>
           </div>
+          </div>
         </fieldset>
         <p class="tl-private">Works offline. Your bills, IDs, and photos never leave your device.</p>
+      </div>
+      <div class="tl-list">
+        <ul class="tl-results tl-photos" id="list" aria-label="Photos under the size limit"></ul>
       </div>
     </div>
   </section>
@@ -242,8 +253,8 @@ function appConvert(p) {
     ${steps(['Add pictures', 'Check the format', 'Download'])}
     ${dropZone({ title: 'Drop ' + p.fromName + ' files here', button: 'Choose ' + p.fromName + ' files', more: 'or drop more files here', hint: p.dropHint, label: 'Choose ' + p.fromName + ' files' })}
 
-    <div class="tl-work tl-split" id="app" hidden>
-      <div class="tl-main-col" style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="app" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum"></p>
           <button type="button" class="btn btn-quiet" id="clear">Clear</button>
@@ -251,7 +262,6 @@ function appConvert(p) {
         </div>
         <div class="tl-progress" id="prog" hidden><i></i></div>
         <div id="note" hidden></div>
-        <ul class="tl-results" id="list" aria-label="Converted pictures"></ul>
       </div>
       <div class="tl-side">
         <fieldset class="tl-set">
@@ -267,13 +277,19 @@ function appConvert(p) {
             <div class="tl-row-head"><label for="q">Quality</label><output id="qv" for="q">92%</output></div>
             <input type="range" id="q" min="40" max="100" step="1" value="92">
           </div>
+          <button type="button" class="tl-opts-btn" aria-expanded="false" aria-controls="opts">More options</button>
+          <div class="tl-opts" id="opts">
           <div class="tl-row" id="bg-row">
             <div class="tl-row-head"><label for="bg">Fill transparent areas</label></div>
             <input type="color" id="bg" value="#FFFFFF" class="tl-sz-color" aria-describedby="bg-h">
             <p class="tl-help" id="bg-h">JPG has no transparency, so clear parts are filled with this colour.</p>
           </div>
+          </div>
         </fieldset>
         <p class="tl-private">Works offline. Your bills, IDs, and photos never leave your device.</p>
+      </div>
+      <div class="tl-list">
+        <ul class="tl-results tl-photos" id="list" aria-label="Converted pictures"></ul>
       </div>
     </div>
   </section>
@@ -304,12 +320,9 @@ function appSignature() {
             <div class="tl-row-head"><span class="tl-label">Width × height</span><span class="tl-val">px</span></div>
             <div class="tl-sz-pair"><input class="input" id="pw" type="number" min="16" max="4000" inputmode="numeric" aria-label="Width in pixels" placeholder="Width"><span aria-hidden="true">×</span><input class="input" id="ph" type="number" min="16" max="4000" inputmode="numeric" aria-label="Height in pixels" placeholder="Height"></div>
           </div>
-          ${chipRow('kbs', 'Size limit', [['10', '10 KB'], ['20', '20 KB'], ['30', '30 KB'], ['50', '50 KB']])}
-          <div class="tl-row">
-            <div class="tl-row-head"><label for="kb">Or type a limit</label><span class="tl-val">KB</span></div>
-            <input class="input" id="kb" type="number" min="2" max="2000" step="1" inputmode="decimal">
-          </div>
-          ${chipRow('inks', 'Ink', [['keep', 'As written'], ['black', 'Black'], ['blue', 'Blue']])}
+          ${chipRow('kbs', 'Size limit', [['10', '10 KB'], ['20', '20 KB'], ['30', '30 KB'], ['50', '50 KB']].concat(KB_RANGES.slice(0, 2)), '', true)}
+          ${kbFields(2, 2000)}
+          ${chipRow('inks', 'Ink', [['keep', 'As written'], ['black', 'Black'], ['blue', 'Blue']], '', true)}
           <div class="tl-row">
             <div class="tl-row-head"><label for="thr">Clean the paper</label><output id="thrv" for="thr">160</output></div>
             <input type="range" id="thr" min="60" max="245" step="1" value="160" aria-describedby="thr-h">
@@ -361,13 +374,18 @@ function appPassport() {
           <div id="bg-row" class="tl-row is-off">
             ${chipRow('bgs', 'Colour', [['#FFFFFF', 'White'], ['#EEF1F4', 'Light grey'], ['#DDE9F7', 'Light blue']], '', true)}
           </div>
-          ${chipRow('kbs', 'Size limit for upload', [['0', 'None'], ['50', '50 KB'], ['100', '100 KB'], ['200', '200 KB']], '', true)}
+          ${chipRow('kbs', 'Size limit for upload', [['0', 'None'], ['50', '50 KB'], ['100', '100 KB'], ['200', '200 KB']].concat(KB_RANGES), '', true)}
+          ${kbFields(5, 5000, true)}
         </fieldset>
         <fieldset class="tl-set">
           <legend>Print sheet</legend>
           ${chipRow('papers', 'Paper', [['4x6', '4 × 6 in'], ['a4', 'A4']])}
           <p class="tl-help" id="sheet-n"></p>
-          <button type="button" class="btn" id="dl-sheet">Download print sheet</button>
+          <div class="tl-row">
+            <div class="tl-row-head"><label for="sheet-many">How many</label></div>
+            <select class="select" id="sheet-many"></select>
+          </div>
+          <div class="tl-sz-acts"><button type="button" class="btn" id="dl-sheet">Download print sheet</button><button type="button" class="btn" id="dl-sheet-pdf">Download as PDF</button></div>
         </fieldset>
         <p class="tl-private">Works offline. Your bills, IDs, and photos never leave your device.</p>
       </div>
@@ -440,6 +458,7 @@ function sections(p) {
 </div></footer>
 <script src="../assets/js/app.js"></script>
 <script src="../assets/js/le-tool-ui.js"></script>
+${p.kind === 'passport' ? '<script src="../assets/js/le-dpi.js"></script>\n' : ''}<script src="../assets/js/le-size-encode.js"></script>
 <script src="../assets/js/le-size-tools.js"></script>
 <script>LESize.mount(${JSON.stringify(p.mount[0])}, document.getElementById('tool'), ${JSON.stringify(p.mount[1] || {})});</script>
 </body>
@@ -612,7 +631,7 @@ PAGES.push({
   title: 'Passport size photo maker: 35 × 45 mm and print sheets',
   desc: 'Make a passport size photo at 35 × 45 mm, 2 × 2 in and more: fit the face to guides, make the background plain, and print a 4 × 6 in or A4 sheet. No upload.',
   keywords: ['passport size photo maker', 'passport photo maker', 'passport size photo', '35x45 mm photo', '2x2 photo maker', 'passport photo online free', 'passport photo print sheet', 'change passport photo background'],
-  features: ['Sizes 35 × 45 mm, 2 × 2 in, 50 × 70 mm and 33 × 48 mm at 300 dpi', 'Guides for the top of the head and the chin', 'Plain white, light grey or light blue background, on this device', 'Print sheets on 4 × 6 in or A4 paper with cut lines', 'Optional size limit for upload forms', 'No upload: your photo stays on your device'],
+  features: ['Sizes 35 × 45 mm, 2 × 2 in, 50 × 70 mm and 33 × 48 mm at 300 dpi', 'Guides for the top of the head and the chin', 'Plain white, light grey or light blue background, on this device', 'Print sheets on 4 × 6 in or A4 paper with cut lines, as a picture or a PDF', 'Optional size limit for upload forms', 'No upload: your photo stays on your device'],
   h1: 'Passport size photos, <em>ready to print.</em>',
   promise: 'Fit your face to the guides at <strong>35 × 45 mm, 2 × 2 in and more</strong>, make the background plain, and download one photo or a full print sheet. Nothing is uploaded.',
   art: artPassport(), app: () => appPassport(), mount: ['passport', {}],
@@ -622,13 +641,13 @@ PAGES.push({
   clipLabel: 'Screen recording: a selfie is fitted to the 35 by 45 millimetre guides and a print sheet is downloaded.', clipCap: 'Fit the face, then print a sheet.',
   whatQ: 'What makes a good passport photo?',
   what: ['<strong>A sharp, straight-on photo, the head the right size in the frame, and a plain light background.</strong> The guides mark roughly where the top of the head and the chin go for each size; every country sets its own exact rules, so check the form or the official page before you print.',
-    'Photos are saved at 300 dpi: 35 × 45 mm is 413 × 531 pixels. A 4 × 6 in sheet holds several copies with thin cut lines; print it at actual size, not “fit to page”.',
+    'Photos are saved at 300 dpi: 35 × 45 mm is 413 × 531 pixels. A 4 × 6 in sheet holds eight of them with thin cut lines, and both files carry their print size; print it at actual size, not “fit to page”.',
     'Making the background plain uses an on-device model that finds the person. The first time it downloads once (about 44 MB) and is kept for next time. Your photo itself is never uploaded.'],
-  side: statgrid([['35 × 45 mm', '413 × 531', 'pixels at 300 dpi'], ['2 × 2 in', '600 × 600', 'pixels at 300 dpi'], ['4 × 6 in sheet', '1200 × 1800', 'pixels, several copies']]),
+  side: statgrid([['35 × 45 mm', '413 × 531', 'pixels at 300 dpi'], ['2 × 2 in', '600 × 600', 'pixels at 300 dpi'], ['4 × 6 in sheet', '8 photos', 'of 35 × 45 mm, 1800 × 1200 px']]),
   faq: [['Which size do I need?', '35 × 45 mm is used for passports and visas by India, the UK, the EU countries, Australia and many others. The US uses 2 × 2 inches, Canada 50 × 70 mm and China 33 × 48 mm. Always check the official rules for your form.'],
     ['Will this photo be accepted?', 'This tool sizes and crops the photo; it cannot check every rule, such as expression, glasses or lighting. Follow the official guidance for your passport or visa, and use the guides to place the head.'],
     ['How do I make the background white?', 'Press Make the background plain, then pick White. It runs on this device; the first time it downloads a people model of about 44 MB. Standing in front of a plain light wall gives the best result.'],
-    ['How do I print it?', 'Download the print sheet for 4 × 6 in or A4 paper and print it at 100% (actual size). A photo shop can print a 4 × 6 in sheet in a minute.'],
+    ['How do I print it?', 'Download the print sheet for 4 × 6 in or A4 paper, as a picture or a PDF, and print it at 100% (actual size). Eight photos of 35 × 45 mm fit on a 4 × 6 in sheet; choose fewer under How many. They come within 3 mm of the edge, so if your printer trims the edge, choose 6 or use A4. A photo shop can print a 4 × 6 in sheet in a minute.'],
     ['The upload form wants the photo under 50 KB.', 'Pick a size limit under Photo before you download: 50, 100 or 200 KB. It keeps the pixel size and lowers only the quality.'],
     ['Is my photo uploaded?', 'No. The photo is cropped and saved by your browser on this device. Nothing is sent anywhere.']],
   related: ['resize-signature', 'compress-image-to-50kb', 'image-cropper', 'photo-privacy'],

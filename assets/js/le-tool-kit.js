@@ -4,6 +4,8 @@
      drop(o) -> { el, reset() }     a drop zone: o { title, sub, button, accept, multiple, onFiles(files), samples: [{ src, thumb?, alt }] }
      load(src) -> Promise           a script once (relative to the site root, from the section's data-root)
      handOff(blob, meta) -> Promise the studios' hand-off record (IndexedDB "localeditor" / "kv" / "handoff"), then le-handoff-at
+     next(host, file, without)       Share (first in the host's .tw-actions, where the device can) and "Do more with this file"
+                                     (le-tool-next.js) under a finished result; file { blob, name }
      open(url)                       go to a studio page (url relative to the site root)
      save(blob, name)                download a file
      busy(name, isBusy)              tell the site's updater (le-pwa.js) this page holds work, so a new version never reloads it mid-edit
@@ -40,7 +42,8 @@
     var inp = el.querySelector('input');
     if (o.accept) inp.accept = o.accept;
     inp.multiple = !!o.multiple;
-    function take(list) { var fs = [].slice.call(list || []).filter(Boolean); if (fs.length) o.onFiles(o.multiple ? fs : [fs[0]]); }
+    var from = null, came = 0;
+    function take(list) { if (from && came++) { from.remove(); from = null; } var fs = [].slice.call(list || []).filter(Boolean); if (fs.length) o.onFiles(o.multiple ? fs : [fs[0]]); }
     el.addEventListener('click', function (e) { if (e.target.closest('.tw-samples')) return; inp.value = ''; inp.click(); });
     el.addEventListener('keydown', function (e) { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); inp.value = ''; inp.click(); } });
     inp.addEventListener('change', function () { take(inp.files); });
@@ -74,11 +77,32 @@
       var it = [].slice.call((e.clipboardData && e.clipboardData.files) || []);
       if (it.length) { e.preventDefault(); take(it); }
     });
+    /* A file handed over by a hub or another tool's last step (?from=hub), opened once. */
+    if (/[?&]from=hub(&|$)/.test(location.search) && !handed) {
+      handed = true;
+      load('assets/js/le-tool-next.js').then(function () { return LE.toolNext.take(o.accept || ''); }).then(function (list) {
+        var said = LE.toolNext.line(list);
+        if (said) el.parentNode.insertBefore(said, el);
+        if (list.length) { from = said; take(list); }
+        if (said) said.scrollIntoView({ block: 'nearest' });
+      }).catch(function () { /* the drop zone is still there */ });
+    }
     return { el: el, input: inp, pick: function () { inp.value = ''; inp.click(); } };
   }
-  function handOff(blob, meta) {
+  var handed = false;
+  function next(host, file, without) {
+    return load('assets/js/le-tool-next.js').then(function () {
+      if (!host.isConnected) return;
+      var sh = LE.toolNext.share(file), acts = host.querySelector('.tw-actions'), row = LE.toolNext.row([file], { without: without });
+      if (sh && acts) acts.insertBefore(sh, acts.firstChild);
+      if (row) host.appendChild(row);
+    }).catch(function () { /* the download is there; only the shortcuts are missing */ });
+  }
+  /* key: another record than the studio's own ("handoff-batch" is read by Batch edit) */
+  function handOff(blob, meta, key) {
     var kv = window.LE && window.LE.safe && window.LE.safe.kv;
-    if (kv) return kv.set('handoff', { blob: blob, meta: meta || {}, at: Date.now() }).then(function () { try { localStorage.setItem('le-handoff-at', String(Date.now())); } catch (e) { /* the record is enough */ } });
+    var mark = function () { if (key) return; try { localStorage.setItem('le-handoff-at', String(Date.now())); } catch (e) { /* the record is enough */ } };
+    if (kv) return kv.set(key || 'handoff', { blob: blob, meta: meta || {}, at: Date.now() }).then(mark);
     return new Promise(function (res, rej) {
       if (!window.indexedDB) { rej(new Error('no IndexedDB')); return; }
       var req = indexedDB.open('localeditor', 1);
@@ -88,8 +112,8 @@
         var db = req.result;
         try {
           var tx = db.transaction('kv', 'readwrite');
-          tx.objectStore('kv').put({ blob: blob, meta: meta || {}, at: Date.now() }, 'handoff');
-          tx.oncomplete = function () { db.close(); try { localStorage.setItem('le-handoff-at', String(Date.now())); } catch (e) { /* the record is enough */ } res(); };
+          tx.objectStore('kv').put({ blob: blob, meta: meta || {}, at: Date.now() }, key || 'handoff');
+          tx.oncomplete = function () { db.close(); mark(); res(); };
           tx.onerror = tx.onabort = function () { db.close(); rej(tx.error || new Error('not stored')); };
         } catch (e) { db.close(); rej(e); }
       };
@@ -106,5 +130,21 @@
     window.LEPwa ? reg(window.LEPwa) : window.addEventListener('le-pwa-ready', function () { reg(window.LEPwa); }, { once: true });
   }
   function baseName(n) { return String(n || 'file').replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[^\w.-]+/g, '-').slice(0, 60) || 'file'; }
-  window.LETW = { root: ROOT, h: h, esc: esc, bytes: bytes, say: say, drop: drop, load: load, handOff: handOff, open: open, save: save, busy: busy, baseName: baseName };
+  /* A page button marked data-tw-pick (the hero's and the phone's bottom action, scripts/build-pages.js) opens the file chooser
+     of the tool's drop zone straight away, so the first tap on the page is already the job. With work in the tool (no drop
+     zone on screen) or without this script it is a plain link to the tool. A chosen file brings the tool into view. */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('a[data-tw-pick]');
+    if (!b || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var tool = document.getElementById('tool'), zone = tool && tool.querySelector('.tw-drop'), inp = zone && zone.querySelector('input[type=file]');
+    if (!inp || !zone.getClientRects().length) return;
+    e.preventDefault();
+    inp.addEventListener('change', function () {
+      if (!inp.files || !inp.files.length) return;
+      var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try { tool.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }); } catch (x) { tool.scrollIntoView(); }
+    }, { once: true });
+    inp.value = ''; inp.click();
+  });
+  window.LETW = { root: ROOT, h: h, esc: esc, bytes: bytes, say: say, drop: drop, load: load, handOff: handOff, next: next, open: open, save: save, busy: busy, baseName: baseName };
 })();

@@ -107,7 +107,7 @@
   "err.notFoundLead": "Dit adres bestaat hier niet. Ga naar de startpagina, open een studio of probeer een van deze hulpmiddelen.",
   "offline.eyebrow": "Offline",
   "offline.title": "Deze pagina staat nog niet op dit apparaat",
-  "offline.lead": "Je bent offline en deze pagina is hier nog nooit geopend. Alles hieronder staat op dit apparaat en werkt zonder verbinding.",
+  "offline.lead": "Je bent offline en deze pagina is niet op dit apparaat opgeslagen. Alles hieronder staat op dit apparaat en werkt zonder verbinding.",
   "lang.label": "Taal",
   "lang.suggest": "JustEdit in het {lang} gebruiken?",
   "lang.yes": "Ja, overschakelen",

@@ -76,8 +76,8 @@
       <input type="file" aria-label="Choose JPG files">
     </div>
 
-    <div class="tl-work tl-split" id="app" hidden>
-      <div class="tl-main-col" style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="app" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum"></p>
           <button type="button" class="btn btn-quiet" id="clear">Clear</button>
@@ -85,7 +85,6 @@
         </div>
         <div class="tl-progress" id="prog" hidden><i></i></div>
         <div id="note" hidden></div>
-        <ul class="tl-results" id="list" aria-label="Converted pictures"></ul>
       </div>
       <div class="tl-side">
         <fieldset class="tl-set">
@@ -103,13 +102,19 @@
             <div class="tl-row-head"><label for="q">Quality</label><output id="qv" for="q">92%</output></div>
             <input type="range" id="q" min="40" max="100" step="1" value="92">
           </div>
+          <button type="button" class="tl-opts-btn" aria-expanded="false" aria-controls="opts">More options</button>
+          <div class="tl-opts" id="opts">
           <div class="tl-row" id="bg-row">
             <div class="tl-row-head"><label for="bg">Fill transparent areas</label></div>
             <input type="color" id="bg" value="#FFFFFF" class="tl-sz-color" aria-describedby="bg-h">
             <p class="tl-help" id="bg-h">JPG has no transparency, so clear parts are filled with this colour.</p>
           </div>
+          </div>
         </fieldset>
         <p class="tl-private">Works offline. Your bills, IDs, and photos never leave your device.</p>
+      </div>
+      <div class="tl-list">
+        <ul class="tl-results tl-photos" id="list" aria-label="Converted pictures"></ul>
       </div>
     </div>
   </section>
@@ -230,6 +235,7 @@
         <!-- END site footer -->
 <script src="../assets/js/app.js"></script>
 <script src="../assets/js/le-tool-ui.js"></script>
+<script src="../assets/js/le-size-encode.js"></script>
 <script src="../assets/js/le-size-tools.js"></script>
 <script>LESize.mount("convert", document.getElementById('tool'), {"slug":"jpg-to-png","to":"image/png"});</script>
 <script src="../assets/js/le-footer.js" defer></script>

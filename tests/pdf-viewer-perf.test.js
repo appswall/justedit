@@ -208,7 +208,7 @@ cases['open: a locked PDF is still told apart when the writer loads late (the sa
   h.assert.equal(r.early, true, 'the reader already says it is locked');
   h.assert(r.after === true && r.lib, 'and the writer agrees once it is in');
   h.assert(r.settled, 'doc.settled resolves with the document');
-  await page.waitForFunction(() => /encrypted/i.test(document.body.innerText), null, { timeout: 5000 });
+  await page.waitForFunction(() => /Unlocked on this device/.test(document.body.innerText), null, { timeout: 5000 });
   h.assert.noErrors(page);
 };
 
@@ -364,5 +364,79 @@ for (const url of ['/convert-pdf/', '/convert-to-pdf/']) {
     await ctx.close();
   };
 }
+cases['long files: opening, reading the form and saving pause for the page, but do not wait after every page'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/pdf-studio/', 'phone');
+  await page.waitForFunction(() => window.PS && window.LE && window.LE.pdf && PS.addFiles);
+  const got = await page.evaluate(async () => {
+    await LE.pdf.ready();
+    LE.perf.level = () => 'low';
+    const d = await PDFLib.PDFDocument.create();
+    for (let i = 0; i < 200; i++) d.addPage([595, 842]).drawText('Page ' + (i + 1), { x: 50, y: 700, size: 20 });
+    const bytes = await d.save(), res = {}, raf = window.requestAnimationFrame;
+    let waits = 0;
+    window.requestAnimationFrame = function (f) { if (/pdf\.js/.test(new Error().stack)) waits++; return raf.call(window, f); };
+    async function run(name, fn) { waits = 0; const t = performance.now(); const r = await fn(); res[name] = { waits, may: Math.ceil((performance.now() - t) / 50) + 1 }; return r; }
+    const doc = await run('open', () => LE.pdf.open(bytes.slice(0), { name: 'long.pdf' }));
+    await run('fields', () => doc.formFields());
+    const steps = [];
+    await run('save', () => LE.pdf.build({ docs: [doc], pages: doc.pages.map((p, i) => ({ docId: doc.id, pageIndex: i, rotation: 0 })) }, { onProgress: (n) => steps.push(n) }));
+    res.steps = steps.length;
+    return res;
+  });
+  for (const k of ['open', 'fields', 'save']) h.assert(got[k].waits <= got[k].may, k + ' waits at most once in 50 ms: ' + JSON.stringify(got));
+  h.assert(got.steps >= 200, 'the progress still counts every page');
+};
+
+cases['zoomed in on a phone: the part on screen is drawn at the screen\'s density, turned pages and marks included, and goes with a scroll'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/pdf-studio/', 'phone', { viewport: { width: 360, height: 740 }, deviceScaleFactor: 3 });
+  await page.waitForFunction(() => window.PS && window.LE && LE.pdf);
+  await page.evaluate(async (b) => { const bin = Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); await PS.addFiles([new File([bin], 'Long.pdf', { type: 'application/pdf' })]); }, fs.readFileSync(LONG).toString('base64'));
+  await page.waitForTimeout(800);
+  const look = () => page.evaluate(() => {
+    const all = document.querySelectorAll('.pv-detail'), c = all[0];
+    if (!c) return { n: 0 };
+    const r = c.getBoundingClientRect(), v = document.querySelector('.ps-viewer').getBoundingClientRect(), p = c.closest('.pv-page'), img = p.querySelector('.pv-img'), pr = p.getBoundingClientRect();
+    /* the same place in the soft picture and in the sharp one: they must show the same thing */
+    const small = (src, sx, sy, sw, sh) => { const o = document.createElement('canvas'); o.width = 40; o.height = 40; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, sx, sy, sw, sh, 0, 0, 40, 40); return x.getImageData(0, 0, 40, 40).data; };
+    const kx = img.width / pr.width, a = small(c, 0, 0, c.width, c.height), b = small(img, (r.left - pr.left) * kx, (r.top - pr.top) * kx, r.width * kx, r.height * kx);
+    let d = 0, ink = 0; for (let i = 0; i < a.length; i += 4) { d += Math.abs(a[i] - b[i]); ink += 255 - b[i]; }
+    return { n: all.length, k: c.width / r.width, px: c.width * c.height, covers: r.left <= Math.max(v.left, pr.left) + 1 && r.right >= Math.min(v.right, pr.right) - 1 && r.top <= Math.max(v.top, pr.top) + 1 && r.bottom >= Math.min(v.bottom, pr.bottom) - 1, off: d / Math.max(1, ink), ink };
+  });
+  const rest = async (what) => {
+    await page.waitForSelector('.pv-detail', { timeout: 8000, state: 'attached' });
+    const r = await look();
+    h.assert(r.n === 1 && r.covers && r.px <= 3e6 && (r.k >= 2.7 || r.px > 2.9e6), what + ': ' + JSON.stringify(r));
+    return r;
+  };
+  for (const z of [2, 4]) {
+    await page.evaluate((v) => { PS.setZoom(v); const w = document.querySelector('.ps-viewer'); w.scrollLeft = 60; w.scrollTop = 60; }, z);
+    const r = await rest(z * 100 + '%');
+    h.assert(r.ink > 500 && r.off < 0.35, 'it lies where the picture has the same words: ' + JSON.stringify(r));
+  }
+  /* a scroll */
+  h.assert.equal(await page.evaluate(() => new Promise((res) => { const w = document.querySelector('.ps-viewer'); w.addEventListener('scroll', () => requestAnimationFrame(() => res(document.querySelectorAll('.pv-detail').length)), { once: true }); w.scrollTop += 200; })), 0, 'gone as the scroll starts');
+  await rest('after the scroll');
+  /* a turned page */
+  await page.evaluate(() => { PS.commitPages(() => { PS.S.pages[0].rotation = 90; }, 'Rotate'); PS.goTo(0, true); });
+  await page.waitForTimeout(1200);
+  const t = await rest('turned');
+  h.assert(t.ink < 500 || t.off < 0.35, 'turned the same way: ' + JSON.stringify(t));
+  /* a mark: shown in the sharp part, and still taken by a finger */
+  const at = await page.evaluate(() => {
+    const v = document.querySelector('.ps-viewer'), p = document.querySelector('.pv-page').getBoundingClientRect(), r = v.getBoundingClientRect();
+    const x = (Math.max(r.left, p.left) - p.left + 120) / PS.S.zoom, y = (Math.max(r.top, p.top) - p.top + 200) / PS.S.zoom;
+    const ref = PS.S.pages[0], sc = PS.mountScene(ref.uid);
+    sc.add({ type: 'shape', shape: 'rect', x: x - 10, y: y - 10, w: 20, h: 20, fill: { type: 'solid', color: '#ff0000' }, stroke: { width: 0 } });
+    sc.select([]);
+    return [Math.max(r.left, p.left) + 120, Math.max(r.top, p.top) + 200];
+  });
+  await page.waitForTimeout(900);
+  await rest('with a mark');
+  const red = await page.evaluate(([x, y]) => { const c = document.querySelector('.pv-detail'), r = c.getBoundingClientRect(), k = c.width / r.width; return [...c.getContext('2d').getImageData((x - r.left) * k, (y - r.top) * k, 1, 1).data]; }, at);
+  h.assert(red[0] > 240 && red[1] < 20, 'the mark is on it: ' + red);
+  await page.touchscreen.tap(at[0], at[1]);
+  await page.waitForTimeout(300);
+  h.assert.equal(await page.evaluate(() => PS.S.pages[0] && PS.mountScene(PS.S.pages[0].uid).selection().length), 1, 'and a tap selects it');
+};
 
 module.exports = cases;

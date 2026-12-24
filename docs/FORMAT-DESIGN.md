@@ -127,13 +127,13 @@ An **id** is 1–48 characters of letters, digits, `-`, `_`, `.` or `:`, unique 
 | `fill` | fill | none | A gradient fill replaces `color`. |
 | `align` | `left` `center` `right` | `left` | |
 | `lineHeight` | 0.5–5 | 1.2 | |
-| `letterSpacing` | px | 0 | |
-| `uppercase`, `underline`, `strike` | boolean | false | |
+| `letterSpacing` | px | 0 | Between whole letters. Ignored on a line with a joined script (Arabic); below 0 is 0 in Devanagari, Bengali and Gurmukhi |
+| `uppercase`, `underline`, `strike` | boolean | false | `underline` and `strike` can be on together |
 | `stroke` | `{ width, color }` | none | Outline. |
 | `background` | colour or `{ color, radius, padding }` | none | A highlight pill behind each line; radius 999, padding 8. |
 | `curve` | −360…360 degrees | 0 | Text on an arc. |
 | `tfx` | object | none | **Poster type** (drawn by `le-text-fx.js`; edited in Effects → Poster type). Any of: `stack: true` (every line sized to the box width; the block sits in the middle of the box and shrinks to fit its height), `ring: true` (the words all the way round a circle in the middle of the box, evenly spaced), `warp: { kind: flag \| wave \| arch \| valley \| bulge \| rise, amount −1…1, waves 0.5…6, phase 0…360 }`, `skew` −40…40 degrees, `rough: { amount 0…1, size 0.2…4, seed }` (worn print), `repeat: { sep ≤ 12 characters, rows 1…12, gap 0…2, offset 0…1, shift 0…1 }` (the first line repeated across the box, a marquee band), `echo: { count 1…10, dx, dy (ems, −2…2), color, outline, fade }`. They combine (a band can wave). Values are clamped; unknown parts are dropped. With `tfx`, `curve` and `background` are not drawn. |
-| `fit` | `"shrink"` | none | Shorthand: the largest `size` (≤ the given size) at which the text fits its `w` × `h` box without breaking words. Needs a fixed `h`. |
+| `fit` | `"shrink"` | none | Shorthand: the largest `size` (≤ the given size) at which the text fits its `w` × `h` box without breaking words. Needs a fixed `h`. The layer keeps the wish as `overflow: "shrink"` with `maxSize` = the given size, so words typed in the studio later stay in the same box. |
 
 `w` defaults to 80 % of the page width. `h` missing or `"auto"`: the height of the wrapped lines (`lines × size × lineHeight`), measured with the real font.
 
@@ -523,7 +523,7 @@ With only `layout` (or slot layers without positions), the reader lays the slots
 | Where | Field | Meaning |
 |---|---|---|
 | text | `{{key}}`, `{{key\|pipe:arg\|pipe}}` | Filled when drawn. Pipes: `upper`, `lower`, `title`, `number[:0–6]`, `currency:INR` (whole amounts without decimals), `date:long\|medium\|short\|iso\|year\|month\|day\|weekday`, `default:text`. `{{#}}` and `{{#total}}` are the row number and count. Unknown pipes are drawn as written and reported (`unknown-pipe`). |
-| text | `overflow` | `shrink` (default for text with fields), `wrap` or `ellipsis`: what happens when the filled text is longer than the box. `minSize` is the shrink limit (40 % of `size`). `"fit": "shrink"` on text with fields means `overflow: "shrink"`. |
+| text | `overflow` | `shrink` (default for text with fields), `wrap` or `ellipsis`: what happens when the filled text is longer than the box. `minSize` is the shrink limit (40 % of `size`). On plain text, `overflow: "shrink"` with `maxSize` keeps the box while someone types: `size` is what shows, `maxSize` what it goes back up to. `"fit": "shrink"` on text with fields means `overflow: "shrink"`. |
 | any layer | `bind` | `{ "content": key }` fills a photo slot (image layer; the value is an image source) or a QR code (svg layer); `{ "color": key }` a text, shape or icon colour (hex); `{ "show": key }` shows the layer when a yes / no field is yes (`"!key"` inverts); `"fit": "cover" \| "contain"` for photos. `"bind": "photo"` is shorthand for `{ "content": "photo" }`; `"color": "{{brand}}"` or `"fill": "{{brand}}"` for `{ "color": "brand" }`. |
 | document / page | `values` | `{ key: text \| number \| true/false }`. Top-level values fill every page; a page's own `values` win. The writer puts values shared by every page at the top. An image field's value is an image source like `src`. |
 | page | `print` | `{ "paper", "w", "h", "dpi" }` in millimetres: the physical page, used by PDF export and print sheets. |
@@ -619,7 +619,7 @@ A design file or design pack can hold more than the page shows. When you downloa
 | Notes to your assistant (`notes`) | included |
 | The file names of your photos | replaced by `photo-1.jpg`, `photo-2.png` and so on |
 
-**Change what is included** opens the tick boxes; **Include everything** ticks them all. A photo whose type cannot be rewritten (GIF, AVIF, BMP) goes as it is, and the sheet says "Use Photo privacy on it first". Hidden pages, hidden layers and covered parts stay in an editable file, and the sheet says the person you send it to can show them again; **Apply covers first** burns the covers in and **Send a picture instead** exports an image. A design with nothing private in it saves exactly as before, and the sheet shows nothing extra. The open design is never changed: the cleaning is done on a copy.
+**Change what is included** opens the tick boxes; **Include everything** ticks them all. A photo whose type cannot be rewritten (GIF, AVIF, BMP) goes as it is, and the sheet says "Use Photo privacy on it first". Hidden pages, hidden layers and covered parts stay in an editable file, and the sheet says the person you send it to can show them again; **Hide for good first** burns the covers in and **Send a picture instead** exports an image. A design with nothing private in it saves exactly as before, and the sheet shows nothing extra. The open design is never changed: the cleaning is done on a copy.
 
 On the command line, `justedit convert --clean` does the same and `--keep-all` keeps everything (`docs/AGENT-CLI.md`). `justedit inspect <file>` and the MCP tool `file_inspect` show what a file holds, and what it would load, before anything is opened.
 

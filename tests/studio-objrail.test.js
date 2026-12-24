@@ -372,4 +372,27 @@ cases['desktop: no object column (the mini bar stays), and Hide folds the phone 
   };
 });
 
+cases['the first selection: the handles are up at once, the bar was made ready before and follows a frame later, and picking reads no layout for it'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'phone', 'Instagram post');
+  await page.evaluate(() => { const s = window.LEStudio.scene; s.add({ type: 'shape', shape: 'rect', x: 200, y: 300, w: 500, h: 200, fill: { type: 'solid', color: '#2266aa' } }); s.select([]); });
+  await page.waitForFunction(() => !!window.LE.objRail, null, { timeout: 20000 });   /* nothing was ever picked by hand: it came in idle time */
+  await page.waitForTimeout(1200);
+  const r = await page.evaluate(async () => {
+    const S = window.LEStudio, s = S.scene, stage = document.getElementById('sx-stage'), rail = document.getElementById('sx-objrail');
+    let reads = 0;
+    const ih = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+    Object.defineProperty(window, 'innerHeight', { configurable: true, get() { if (/objrail/.test(new Error().stack)) reads++; return ih.get.call(window); } });
+    const ch = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');
+    Object.defineProperty(stage, 'clientHeight', { configurable: true, get() { if (/objrail/.test(new Error().stack)) reads++; return ch.get.call(stage); } });
+    s.select([s.layers()[s.layers().length - 1].id]);
+    const now = { handles: s.el.querySelector('.le-sel').classList.contains('is-on'), rail: !rail.hidden, reads };
+    await new Promise((ok) => setTimeout(ok, 900));
+    delete stage.clientHeight; Object.defineProperty(window, 'innerHeight', ih);
+    return { now, later: !rail.hidden, words: [...rail.querySelectorAll('button')].filter((b) => getComputedStyle(b).display !== 'none').length };
+  });
+  h.assert.equal(JSON.stringify(r.now), JSON.stringify({ handles: true, rail: false, reads: 0 }), 'in the same moment');
+  h.assert(r.later && r.words >= 10, 'then the whole bar: ' + JSON.stringify(r));
+  h.assert.noErrors(page);
+};
+
 module.exports = cases;

@@ -307,9 +307,9 @@ var chips=LETool.chips(btns,function(v){cur=byKey(v);prefs.set({c:v});run()});
 var all=$('all');
 CASES.forEach(function(c){
   var li=document.createElement('li'),k=document.createElement('span'),code=document.createElement('code'),b=document.createElement('button');
-  k.className='k';k.textContent=c[0];b.type='button';b.className='tl-ibtn';b.setAttribute('aria-label','Copy '+c[0]);
-  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
-  b.addEventListener('click',function(){var v=c[2](inp.value);if(!v)return;IT.copy(v);IT.say(c[0]+' copied')});
+  k.className='k';k.textContent=c[0];b.type='button';b.className='btn btn-sm tl-copy';b.setAttribute('aria-label','Copy '+c[0]);
+  b.innerHTML='<span class="tl-morph">Copy</span>';
+  b.addEventListener('click',function(){LETool.copy(b,c[2](inp.value))});
   li.append(k,code,b);li.dataset.k=c[1];all.appendChild(li);
 });
 function n(x){return x.toLocaleString()}

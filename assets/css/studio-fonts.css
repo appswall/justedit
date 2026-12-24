@@ -104,6 +104,8 @@
   /* three filters and their "i" share one row; "Language" keeps its whole name */
   .sf-filters { display: flex; align-items: center; }
   .sf-filters .sf-select { flex: 1 1 auto; }
+  .sf-select:has(> .le-help-i) { display: flex; align-items: center; gap: 4px; }   /* the "i" beside its list, not under it */
+  .sf-select:has(> .le-help-i) select { flex: 1 1 auto; min-width: 0; }
   .sf-select select { padding: 0 22px 0 9px; background-position: right 7px center; font-size: 13.5px; }
 }
 /* Phone: the font list gets the room (it was one row below the fold at 390 x 844 and none at 360 x 740).

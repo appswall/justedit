@@ -23,7 +23,7 @@
 
 .fo-card { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .fo-spec { display: flex; align-items: center; min-height: 168px; padding: var(--s-6) var(--s-5); background: var(--surface-2); color: var(--ink); }
-.fo-card[data-tone="ink"] .fo-spec { background: var(--side); color: #F7F3EA; }
+.fo-card[data-tone="ink"] .fo-spec { background: #141318; color: #F7F3EA; }
 .fo .fo-spec .fo-sample { color: inherit; }
 .fo-sample { margin: 0; width: 100%; font-size: clamp(28px, 7.4vw, 44px); line-height: 1.12; overflow-wrap: anywhere; text-wrap: balance; transition: opacity var(--dur-2) var(--ease); }
 .fo-card:not(.is-ready) .fo-sample { opacity: 0.35; }

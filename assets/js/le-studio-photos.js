@@ -68,9 +68,11 @@
     var l = c.L(layer.id), m = c.mem[id];
     if (!l || !m) return null;
     if (l.type === 'image') {
-      c.patch(l.id, { src: id, crop: c.coverCrop(m.canvas.width, m.canvas.height, null, l.w, l.h, null) });
+      var cut = !!(c.isCutPicture && c.isCutPicture(l)), p = { src: id, crop: c.coverCrop(m.canvas.width, m.canvas.height, null, l.w, l.h, null) };
+      if (l.cutout) p.cutout = null;   /* cut for the old picture */
+      c.patch(l.id, p);
       if (l.id === c.S.baseId && c.studio) c.studio().baseRegion = { x: 0, y: 0, w: 1, h: 1 };
-      c.addedToast('Photo placed in the frame');
+      if (cut) c.replacedToast(l.id, cut, 'Photo placed in the frame'); else c.addedToast('Photo placed in the frame');
       return l.id;
     }
     /* A grid cell: the drop hooks (le-studio-tools.js) put the photo in its place. */
@@ -288,9 +290,10 @@
     items.forEach(function (it, i) { var n = cellOf(c, it, kind, null, have); if (g.children[i] !== n) g.insertBefore(n, g.children[i] || null); });
     while (g.children.length > items.length) g.removeChild(g.lastElementChild);
   }
-  /* Runs fn (which changes what is above node) without moving node under the finger. */
+  /* Runs fn (which changes what is above node) without moving node under the finger. A list moved by less than half a tile
+     counts as at its top: holding it there would put the photo just added out of sight above. */
   function still(c, node, fn) {
-    var sc = c.E && c.E.panelBody, on = sc && sc.contains(node) && sc.scrollTop > 0;
+    var sc = c.E && c.E.panelBody, on = sc && sc.contains(node) && sc.scrollTop > 48;
     var t = on ? node.getBoundingClientRect().top : 0;
     fn();
     if (!on) return;

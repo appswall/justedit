@@ -38,7 +38,10 @@
    restyle a child that inherits a registered, non-inherited property when the parent's value changes, so on iPhone the
    sheet and the canvas kept their old size after every change of sheet size (docs/PANELS.md). */
 @property --sheet-h { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.sx button { font: inherit; color: inherit; }
+/* The font is a default only (:where): as ".sx button" it beat every one-class button's own size and weight, so See all, the
+   phone's object toolbar, Add page and Download in the export panel were all drawn in the page's 13px regular. */
+:where(.sx) button { font: inherit; }
+.sx button { color: inherit; }
 .sx, .sx-pop, .sx-modal { --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus-ring); }
 .sx :focus-visible, .sx-pop :focus-visible, .sx-modal :focus-visible { outline: none; box-shadow: var(--ring); }
 .sx-ic { width: 20px; height: 20px; flex: none; }
@@ -103,7 +106,7 @@
    hovered; hidden on phones, where the header has no room (Settings › Pet companion is there instead). */
 .sx-pet-paw { flex: none; width: 32px; height: 32px; margin-right: 4px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--side-text); opacity: .5; cursor: pointer; transition: opacity var(--dur-1, 120ms) ease, transform 200ms cubic-bezier(.2, .8, .3, 1.3), background-color var(--dur-1, 120ms) ease; }
 .sx-pet-paw svg { width: 17px; height: 17px; }
-.sx-pet-paw.has-label { width: auto; grid-auto-flow: column; align-items: center; gap: 4px; padding: 0 10px 0 8px; border-radius: 999px; font: 600 12.5px var(--font); }
+.sx-pet-paw.has-label { width: auto; grid-auto-flow: column; align-items: center; gap: 4px; padding: 0 10px 0 8px; border-radius: 999px; font: 600 13px/20px var(--font); }
 .sx-pet-paw:focus-visible { opacity: 1; color: #D63A70; background: color-mix(in srgb, #D63A70 11%, transparent); }
 @media (hover: hover) { .sx-pet-paw:hover { opacity: 1; color: #D63A70; background: color-mix(in srgb, #D63A70 11%, transparent); } .sx-pet-paw:hover svg { transform: rotate(-12deg) scale(1.08); } }
 .sx-pet-paw svg { transition: transform 200ms cubic-bezier(.2, .8, .3, 1.3); }
@@ -328,6 +331,14 @@
 .sx-hold { user-select: none; -webkit-user-select: none; touch-action: none; }
 .sx-hold:active { background: var(--brand-soft); color: var(--ink); }
 #sx-zoom { width: 120px; flex: none; }
+/* what steps out when the row is too long, in this order (le-studio.js fitFoot); at last it scrolls sideways */
+.sx-foot.no-compare .sx-hold, .sx-foot.no-grid [data-cmd="guidesMenu"], .sx-foot.no-slider #sx-zoom, .sx-foot.no-px .sx-px, .sx-foot.no-pct .sx-zoomlabel { display: none; }
+.sx-foot.no-compare .sx-hold + .sx-grow { display: none; }
+.sx-foot.no-px { gap: 2px; }
+.sx-foot.is-scroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.sx-foot.is-scroll::-webkit-scrollbar { display: none; }
+.sx-foot.is-scroll .sx-grow { display: none; }
+.sx-foot.is-more-after { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
 
 /* ---------- Range inputs ---------- */
 /* A slider takes sideways drags only: a finger that comes down on one and moves up or down scrolls the list it is in
@@ -390,11 +401,14 @@ select.sx-input { padding-right: 28px; }
 .sx-select { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; }
 .sx-select select { max-width: 170px; }
 .sx-block { width: 100%; justify-content: center; }
+/* "When the words are longer": its name, then the two choices (Edit text, Spacing) */
+.sx-longer { display: grid; gap: 8px; margin: 8px 0; }
+.sx-longer .sx-seg, .sx-longer .sx-note { margin: 0; }
 .sx-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .sx-row-between { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .sx-row-end { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .sx .btn, .sx-pop .btn, .sx-modal .btn { gap: 8px; display: inline-flex; align-items: center; }
-.sx .btn .sx-ic, .sx-modal .btn .sx-ic { width: 17px; height: 17px; }
+.sx .btn .sx-ic, .sx-modal .btn .sx-ic { width: 16px; height: 16px; }
 .btn-danger { background: #B42318; color: #fff; border-color: #B42318; }
 .btn-danger:hover { background: #9B1C13; }
 
@@ -1191,7 +1205,10 @@ select.sx-input { padding-right: 28px; }
 
 @media (max-width: 767px) {
   .sx-rep-card { width: 100%; max-width: 100%; }
+  .sx-rep-tabs button { min-height: 44px; padding: 0 14px; }
+  .sx-rep-card .sx-modal-head .sx-iconbtn { min-width: 44px; min-height: 44px; }
 }
+@media (pointer: coarse) { .sx-rep-tabs button { min-height: 44px; } }
 
 /* ======================================================================
    Studio shell 2.11: phone-first shell patterns (see docs/DESIGN.md, "Studio shell patterns").
@@ -1206,9 +1223,12 @@ select.sx-input { padding-right: 28px; }
 .sx-rail.is-compact { gap: 0; padding-top: 6px; padding-bottom: 6px; }
 .sx-rail.is-compact .sx-rail-btn { min-height: 46px; padding: 3px 2px; gap: 2px; }
 .sx-rail.is-compact .sx-rail-ic { height: 26px; }
-.sx-rail.is-tight .sx-rail-btn { min-height: 38px; padding: 2px; }
-.sx-rail.is-tight .sx-rail-lb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.sx-rail.is-tight .sx-rail-btn[aria-pressed="true"]::before { top: 8px; bottom: 8px; }
+/* still too tall: it scrolls, words and all, and a fade at an end says that there is more (le-studio.js fitRail) */
+.sx-rail.is-scroll { scroll-padding: 40px; overscroll-behavior: contain; }
+.sx-rail.is-scroll::before, .sx-rail.is-scroll::after { content: ""; position: sticky; z-index: 2; flex: none; height: 40px; margin: 0 -8px; pointer-events: none; opacity: 0; transition: opacity 0.15s var(--ease); }
+.sx-rail.is-scroll::before { top: -6px; margin-bottom: -40px; background: linear-gradient(var(--side), color-mix(in srgb, var(--side) 70%, transparent) 45%, transparent); }
+.sx-rail.is-scroll::after { bottom: -6px; margin-top: -40px; background: linear-gradient(transparent, color-mix(in srgb, var(--side) 70%, transparent) 55%, var(--side)); }
+.sx-rail.is-more-before::before, .sx-rail.is-more-after::after { opacity: 1; }
 
 /* Toolbar: measured overflow into "More". */
 .sx-tool [hidden] { display: none !important; }
@@ -1340,6 +1360,30 @@ select.sx-input { padding-right: 28px; }
   .sx-chipbtn .sx-ic { width: 18px; height: 18px; }
 }
 
+/* A long page: which of its two views it is in (Whole page, Fit width). */
+.sx-foot [data-cmd="fit"][aria-pressed="true"], .sx-foot [data-cmd="fitLong"][aria-pressed="true"] { background: var(--brand-soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--selected-edge, var(--primary)); }
+/* The page map: a long or wide page in small, with a frame on the part in view. */
+.sx-pagemap {
+  position: absolute; left: 0; top: 0; z-index: 5; cursor: pointer; touch-action: none; border-radius: 4px; background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border), 0 2px 8px rgba(0, 0, 0, 0.16); -webkit-user-select: none; user-select: none;
+}
+.sx-pagemap[hidden] { display: none; }
+.sx-pagemap::before { content: ''; position: absolute; inset: 0 -3px 0 -8px; }   /* easier to hit than it looks */
+.sx-pagemap.is-wide::before { inset: -8px 0 -6px; }
+.sx-pagemap-pic { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; opacity: 0.85; }
+.sx-pagemap-pic canvas { display: block; width: 100%; height: 100%; }
+.sx-pagemap-fr {
+  position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2px solid #fff; border-radius: 4px; cursor: grab;
+  box-shadow: 0 0 0 2px var(--amethyst), 0 0 0 3px rgba(255, 255, 255, 0.7); will-change: transform;   /* white and blue: seen on any page */
+}
+.sx-pagemap.is-drag, .sx-pagemap.is-drag .sx-pagemap-fr { cursor: grabbing; }
+.sx-pagemap:focus-visible { outline: 2px solid var(--amethyst); outline-offset: 3px; }
+@media (pointer: coarse) {
+  .sx-pagemap::before { inset: 0 -3px 0 auto; width: 44px; }
+  .sx-pagemap.is-wide::before { inset: auto 0 -20px; width: auto; height: 44px; }
+}
+.sx[data-mode] .sx-pagemap, .sx.is-texting .sx-pagemap { display: none; }
+
 /* Size preview and version bars: docked at the top of the stage on phones (the canvas fits below them). */
 .sx-bar .btn { min-height: 40px; }
 
@@ -1352,7 +1396,7 @@ select.sx-input { padding-right: 28px; }
   /* the id: studio-shell.css pads #sx-tool by id, which hid Font, Size, Colour and Bold under the open panel */
   .has-panel #sx-tool, .has-panel #sx-foot { padding-left: calc(var(--panel-w) + 12px); }
   .has-panel .sx-cutbar { left: calc(50% + var(--panel-w) / 2); max-width: calc(100% - var(--panel-w) - 16px); }
-  .has-panel .sx-foot .sx-hold, .has-panel #sx-zoom, .has-panel .sx-foot [data-cmd="zoomIn"], .has-panel .sx-foot [data-cmd="zoomOut"] { display: none; }
+  .has-panel #sx-zoom, .has-panel .sx-foot [data-cmd="zoomIn"], .has-panel .sx-foot [data-cmd="zoomOut"] { display: none; }
 }
 .sx-tool.is-compact .sx-tb-font { min-width: 96px; max-width: 132px; }
 .sx-tool.is-tight .sx-tb-font { min-width: 56px; max-width: 72px; }
@@ -1544,6 +1588,19 @@ select.sx-input { padding-right: 28px; }
   .sx.is-texting .sx-main { padding-bottom: 0; }
   .sx.is-texting { grid-template-rows: var(--head-h) minmax(0, 1fr) 0; }   /* the text bar sits on the bottom edge (or on the keyboard) */
   .sx.is-texting .sx-tool { padding-bottom: env(safe-area-inset-bottom); height: auto; min-height: 56px; }
+  /* typing with the keyboard up on a phone on its side (le-studio.js lowKb): the words get the height the header, the tab bar
+     and the tall text bar had. On an iPhone the window does not shrink, so the studio ends where the keyboard starts. */
+  /* Change the words on an upright phone (le-studio.js halfType): the bars step aside, so the page and the sheet, half
+     each, both have room above the keyboard. */
+  #sx.is-halftype { --tabs-h: 0px; }
+  #sx.is-halftype .sx-tabs, #sx.is-halftype .sx-tool { visibility: hidden; height: 0; min-height: 0; padding-block: 0; border: 0; overflow: hidden; }
+  html.sx-kb #sx.is-halftype { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
+  html.sx-kb #sx.is-halftype .sx-panel { bottom: var(--vv-b, 0px); }
+  #sx.is-low { --head-h: 0px; --tabs-h: 0px; }
+  #sx.is-low .sx-head, #sx.is-low .sx-tabs { visibility: hidden; height: 0; min-height: 0; padding-block: 0; border: 0; overflow: hidden; }
+  #sx.is-low.is-texting .sx-tool { height: 44px; min-height: 44px; padding-block: 0; }
+  #sx.is-low .sx-stage-chips { display: none; }
+  html.sx-kb #sx.is-low.sheet-open:not(.is-texting) .sx-panel { top: var(--vv-top, 0px); bottom: var(--vv-b, 0px); }   /* (fixed to the window) */
   /* popover sheets (Menu, colours, options): flush with the bottom edge, a grab handle with a Close button, pull to close */
   .sx-pop.is-sheet { border-radius: 24px 24px 0 0; transform: translateY(100%); opacity: 1; transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1); padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; }
   .sx-pop.is-sheet.is-on { transform: none; }
@@ -1576,11 +1633,27 @@ select.sx-input { padding-right: 28px; }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .sx .sx-panel, .sx .sx-tabs, .sx-pop.is-sheet { transition: none; animation: none; }
 }
+/* ---------- Typing with the keyboard up and little height left, on any touch screen (le-studio.js lowKb) ----------
+   The phone's own bars are above. Wider than a phone it is the header, the footer and the tall toolbar that step aside, and
+   on a tablet's width the panel that floats over the canvas, while the words are on the canvas. */
+html.sx-kb #sx.is-low { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }   /* an iPhone's window does not shrink */
+/* nothing is drawn over the words: Move, Turn and the corners do nothing while typing, and come back with Done */
+#sx.is-low.is-texting .le-sel .le-h { visibility: hidden !important; }
+@media (min-width: 768px) {
+  #sx.is-low { --head-h: 0px; --tool-h: 44px; --foot-h: 0px; }
+  #sx.is-low #sx-head, #sx.is-low #sx-foot { visibility: hidden; height: 0; min-height: 0; padding-block: 0; border: 0; overflow: hidden; }
+  #sx.is-low #sx-panel { border-radius: 0; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  #sx.is-low.is-texting .sx-panel { visibility: hidden; }
+  #sx.is-low.is-texting #sx-tool { padding-left: 12px; }
+}
+
 /* ---------- A phone never zooms the page for a field ----------
-   iOS zooms the whole page in when a field whose letters are under 16 px takes the focus, and leaves it zoomed. So on a
-   phone every field of the studio (sheets, popovers, dialogs, the full-screen editors) has 16 px letters, whatever its own
+   iOS zooms the whole page in when a field whose letters are under 16 px takes the focus, and leaves it zoomed. So on
+   every touch screen, phone or tablet, every field of the studio (sheets, popovers, dialogs, the full-screen editors) has 16 px letters, whatever its own
    rule says. Not the words being typed on the canvas: those are the design's own size. */
-@media (max-width: 767px) and (pointer: coarse), (max-width: 767px) and (hover: none), (max-height: 500px) and (pointer: coarse) {
+@media (pointer: coarse), (max-width: 767px) and (hover: none) {
   .sx-body input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="image"]),
   .sx-body textarea, .sx-body select { font-size: 16px !important; }
   /* the small number boxes beside sliders keep room for "-100" at that size */
@@ -1609,6 +1682,39 @@ select.sx-input { padding-right: 28px; }
   #sx-tabs .sx-rail-btn { min-height: 44px; flex-direction: row; gap: 6px; }
   .sx.sheet-open:not(.is-texting) .sx-tool { display: none; }
 }
+/* ---------- The panel beside the canvas ----------
+   A phone on its side, or a laptop at 200 % zoom (le-studio.js sideSheet has the same query): a sheet would leave a strip of
+   canvas, so the panel is a column on the right, from the header to the tab bar, and scrolls inside. The canvas keeps the
+   full height beside it, the tab bar stays, and the selection's toolbar comes back when the panel closes. The start screen
+   keeps the sheet (there is no canvas to see); Expert has a column of its own (expert.css). */
+@media (min-width: 480px) and (max-width: 767px) and (max-height: 540px) and (orientation: landscape) {
+  .sx:not(.is-expert) { --side-w: min(340px, 48vw); }
+  .sx:not(.is-expert):not(.is-start).sheet-open:not(.is-texting), .sx:not(.is-expert):not(.is-objsel) { --tabs-h: calc(46px + env(safe-area-inset-bottom, 0px)); }
+  .sx:not(.is-expert) #sx-tabs .sx-rail-btn { min-height: 44px; flex-direction: row; gap: 6px; }
+  .sx:not(.is-expert):not(.is-start).sheet-open .sx-panel.sx-panel {
+    left: auto; right: 0; top: var(--head-h); bottom: var(--tabs-h); width: calc(var(--side-w) + env(safe-area-inset-right, 0px)); height: auto !important;
+    padding: 0 env(safe-area-inset-right, 0px) 0 0; border-top: 0; border-left: 1px solid var(--border); border-radius: 16px 0 0 0;
+    box-shadow: -10px 0 28px rgba(16, 16, 16, 0.12); animation: sx-side-in 0.18s var(--ease-out);
+  }
+  .sx:not(.is-expert):not(.is-start).sheet-open .sx-main.sx-main { padding-bottom: 0; padding-right: var(--side-w); }
+  .sx:not(.is-expert):not(.is-start).sheet-open:not(.is-texting) .sx-tabs.sx-tabs { display: flex; transform: none; visibility: visible; }
+  .sx:not(.is-expert):not(.is-start).sheet-open:not(.is-texting) .sx-tool { display: none; }
+  .sx:not(.is-expert):not(.is-start).sheet-open .sx-sheet-grip { display: none; }
+  .sx:not(.is-expert):not(.is-start).sheet-open .sx-panel-head { padding: 8px 8px 6px 16px; touch-action: auto; }
+  .sx:not(.is-expert):not(.is-start).sheet-open #sx-panel-body { padding-bottom: 20px; }
+  /* Tabs that stand in the title row beside Pin and Close (Templates | Layouts | Resize): each as wide as its word asks, so
+     none is cut in a 307 px column. The sliding thumb needs equal tabs, so the chosen one has its own plate here. */
+  .sx:not(.is-expert):not(.is-start).sheet-open #sx-panel-head .sx-iconbtn.has-label { padding-inline: 4px; }
+  .sx:not(.is-expert):not(.is-start).sheet-open #sx-panel-body:not(.pk-drilled) > .pk-sticky:first-child > .pk-seg:first-child { margin-right: 104px; }
+  .sx:not(.is-expert):not(.is-start).sheet-open #sx-panel-body:not(.pk-drilled) > .pk-sticky:first-child > .pk-seg:first-child > button { flex: 1 1 auto; padding-inline: 3px; white-space: nowrap; }
+  .sx:not(.is-expert):not(.is-start).sheet-open #sx-panel-body:not(.pk-drilled) > .pk-sticky:first-child > .pk-seg:first-child > .pk-seg-thumb { display: none; }
+  .sx:not(.is-expert):not(.is-start).sheet-open #sx-panel-body:not(.pk-drilled) > .pk-sticky:first-child > .pk-seg:first-child > button[aria-selected="true"] { background: var(--seg-on, var(--surface)); box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.12)); }
+  /* words are being typed: the column steps aside to the right, the canvas has the whole width */
+  .sx:not(.is-expert):not(.is-start).sheet-open.is-texting .sx-panel.sx-panel { visibility: hidden; transform: none; animation: none; }
+  .sx:not(.is-expert):not(.is-start).sheet-open.is-texting .sx-main.sx-main { padding-right: 0; }
+}
+@keyframes sx-side-in { from { opacity: 0; transform: translate3d(16px, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .sx.sheet-open .sx-panel { animation: none !important; } }
 /* ---------- The keyboard is up (an iPhone: le-studio.js, html.sx-kb) ---------- */
 html.sx-kb .sx-modal { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); box-sizing: border-box; }
 html.sx-kb .sx-modal > * { max-height: var(--vv-h, 100%) !important; }
@@ -1625,7 +1731,7 @@ html.sx-kb .sx-pop.is-sheet { bottom: var(--vv-b, 0px); max-height: var(--vv-h, 
   .sx-mrows { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 2px 4px; }
   .sx-mrows > button { display: flex; align-items: center; text-align: left; background: none; border: 0; color: var(--ink); cursor: pointer; }
   .sx-mrows > button:disabled { opacity: 0.4; }
-  .sx-mtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; padding: 6px 2px 4px; }
+  .sx-mtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; padding: 6px 2px 4px; }
   .sx-mtiles > button {
     position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 72px; padding: 8px 4px;
     border: 0; border-radius: 14px; background: var(--surface-2); color: var(--ink); font-size: 12px; font-weight: 620; line-height: 1.2; text-align: center;

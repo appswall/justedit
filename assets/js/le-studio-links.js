@@ -168,10 +168,16 @@
     if (!field || LE.variables || !(LE.varBoot && LE.varBoot.ready)) return Promise.resolve();
     return LE.varBoot.ready().then(function () {}, function () {});
   }
+  /* The PDF itself is mostly written in a worker (le-pdf-make.js), so the library may not be on the page yet. */
+  function library() {
+    if (window.PDFLib) return Promise.resolve();
+    var root = document.documentElement.getAttribute('data-root') || '';
+    if (root && root.charAt(root.length - 1) !== '/') root += '/';
+    return (LE.pdf ? Promise.resolve() : LE.lazy(root + 'assets/js/le-pdf.js')).then(function () { return LE.pdf.ready(); }).catch(function () { /* the plain PDF is kept */ });
+  }
   function pdf(bytes, pages) {
-    var PL = window.PDFLib;
     pages = (pages || []).filter(Boolean);
-    return ready(pages).then(function () { tellLeftOut(pages); return pdfNow(PL, bytes, pages); });
+    return Promise.all([ready(pages), library()]).then(function () { tellLeftOut(pages); return pdfNow(window.PDFLib, bytes, pages); });
   }
   /* A PDF of some pages cannot jump to a page it does not have: say so once, so a missing link is not a surprise. */
   function tellLeftOut(pages) {

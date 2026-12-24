@@ -241,7 +241,7 @@
   /* names:start */
   var NAMES = {
     line: 24,
-    sheets: [["efed19bb",173,24],["72ec72be",178,24],["0f551d0d",195,24],["81c8962f",282,24],["07d6e42b",190,24],["d823c8b3",208,24],["0c1e1ea0",188,24],["a0ad24a6",213,24],["6a0ff192",204,24],["e8a4c432",168,24],["0234a2a4",211,17],["8cf882b9",155,24],["1bfd970a",190,18]],
+    sheets: [["efed19bb",173,24],["72ec72be",178,24],["0f551d0d",195,24],["81c8962f",282,24],["07d6e42b",190,24],["d823c8b3",208,24],["0c1e1ea0",188,24],["a0ad24a6",213,24],["6a0ff192",204,24],["e8a4c432",168,24],["0234a2a4",211,17],["8cf882b9",155,24],["09a55c52",190,21]],
     f: {
       "Inter": [0,0,45],
       "Geist": [0,1,50],
@@ -532,16 +532,19 @@
       "Syrupdrop": [12,5,125],
       "Gatecode": [12,6,98],
       "Jollyhop": [12,7,94],
-      "Orbitline": [12,8,84],
-      "Kantgrid": [12,9,83],
-      "Pudgewell": [12,10,117],
-      "Stiltline": [12,11,39],
-      "Buttonhead": [12,12,166],
-      "Kerfline": [12,13,111],
-      "Billbox": [12,14,67],
-      "Hewnblock": [12,15,150],
-      "Tessbit Mono": [12,16,146],
-      "Tessbit Dot": [12,17,134]
+      "Swanloop": [12,8,65],
+      "Quillmere": [12,9,58],
+      "Ravenpsalm": [12,10,73],
+      "Orbitline": [12,11,84],
+      "Kantgrid": [12,12,83],
+      "Pudgewell": [12,13,117],
+      "Stiltline": [12,14,39],
+      "Buttonhead": [12,15,166],
+      "Kerfline": [12,16,111],
+      "Billbox": [12,17,67],
+      "Hewnblock": [12,18,150],
+      "Tessbit Mono": [12,19,146],
+      "Tessbit Dot": [12,20,134]
     }
   };
   /* names:end */
@@ -680,14 +683,17 @@
     function draw() {
       extra.innerHTML = '';
       if (state.view === 'originals') {
-        /* The four intents the first twenty originals were drawn for, plus the display and poster set. */
+        /* The four intents the first twenty originals were drawn for, plus calligraphy and the display and poster sets. */
         var chips = c.h('<div class="sx-chips is-scroll sf-intents" role="group" aria-label="Made for"></div>');
-        [['', 'All'], ['attention', 'Attention'], ['trust', 'Trust'], ['positive', 'Positive feeling'], ['tension', 'Tension'], ['display', 'Display & poster'], ['poster', 'Brand & retro']].forEach(function (it) {
-          var b = c.h('<button type="button" class="sx-chip" data-intent="' + it[0] + '" aria-pressed="' + ((state.intent || '') === it[0]) + '"' + (it[0] === 'display' ? ' data-le-help="fonts.display"' : it[0] === 'poster' ? ' data-le-help="fonts-set2.chip"' : '') + '>' + esc(it[1]) + '</button>');
+        [['', 'All'], ['attention', 'Attention'], ['trust', 'Trust'], ['positive', 'Positive feeling'], ['tension', 'Tension'], ['calligraphy', 'Calligraphy'], ['display', 'Display & poster'], ['poster', 'Brand & retro']].forEach(function (it) {
+          var b = c.h('<button type="button" class="sx-chip" data-intent="' + it[0] + '" aria-pressed="' + ((state.intent || '') === it[0]) + '"' + (it[0] === 'display' ? ' data-le-help="fonts.display"' : it[0] === 'poster' ? ' data-le-help="fonts-set2.chip"' : it[0] === 'calligraphy' ? ' data-le-help="fonts-set2.calligraphy"' : '') + '>' + esc(it[1]) + '</button>');
           b.onclick = function () { state.intent = it[0]; state.scroll = 0; draw(); };
           chips.appendChild(b);
         });
         extra.appendChild(chips);
+        /* drawn again on every choice: the chosen one stays in view */
+        var on = chips.querySelector('[aria-pressed="true"]');
+        if (on && state.intent) chips.scrollLeft += on.getBoundingClientRect().left - chips.getBoundingClientRect().left - (chips.clientWidth - on.offsetWidth) / 2;
       }
       if (state.view === 'saved') {
         offline().then(function (set) {

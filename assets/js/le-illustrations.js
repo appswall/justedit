@@ -146,6 +146,24 @@
     }
     return total;
   }
+  /* Every item's score, a few milliseconds at a time: 1,500 titles with typos and synonyms in one go stopped a slow phone for
+     most of a second, and the search for matching graphics runs by itself. */
+  function scoreAll(items, qw) {
+    return new Promise(function (done, fail) {
+      var out = [], i = 0;
+      (function some() {
+        try {
+          var end = performance.now() + 10, s;
+          while (i < items.length) {
+            s = scoreItem(items[i], qw);
+            if (s > 0) out.push({ it: items[i], s: s });
+            if (!(++i % 8) && performance.now() > end) { setTimeout(some, 0); return; }
+          }
+          done(out);
+        } catch (e) { fail(e); }
+      })();
+    });
+  }
   function interleave(items) {
     var by = {}, order = [];
     items.forEach(function (it) { if (!by[it.pack]) { by[it.pack] = []; order.push(it.pack); } by[it.pack].push(it); });
@@ -168,11 +186,14 @@
       if (o.tag) { var tg = String(o.tag).toLowerCase(); items = items.filter(function (it) { return it._g[tg]; }); }
       var qw = tokens(o.q);
       if (qw.length) {
-        items = items.map(function (it) { return { it: it, s: scoreItem(it, qw) }; }).filter(function (x) { return x.s > 0; })
-          .sort(function (a, b) { return b.s - a.s || (a.it.title < b.it.title ? -1 : 1); }).map(function (x) { return x.it; });
-      } else if (!o.pack && !o.group) items = interleave(items);
-      return o.limit ? items.slice(0, o.limit) : items.slice();
+        return scoreAll(items, qw).then(function (hits) {
+          return cut(hits.sort(function (a, b) { return b.s - a.s || (a.it.title < b.it.title ? -1 : 1); }).map(function (x) { return x.it; }));
+        });
+      }
+      if (!o.pack && !o.group) items = interleave(items);
+      return cut(items);
     });
+    function cut(items) { return o.limit ? items.slice(0, o.limit) : items.slice(); }
   }
 
   /* ---------- Files ---------- */

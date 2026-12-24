@@ -48,11 +48,11 @@
 .co-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 .btn.co-pick { min-height: 44px; }
 .btn.co-pick input { min-height: 44px; }
-.co-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; }
+.co-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px; }
 .co-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 4px 6px 14px; border-radius: var(--r-md); background: var(--surface); border: var(--hair-w) solid var(--line); }
 .co-list b { font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
 .co-list code { min-width: 0; font: 600 0.95rem/1.35 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
-.co-list .tl-ibtn { grid-column: 2; grid-row: 1 / span 2; }
+.co-list .tl-copy { grid-column: 2; grid-row: 1 / span 2; }
 .co-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .co-acts .btn-primary { min-height: 48px; padding: 0 24px; min-width: 150px; }
 .co-prev { border-radius: var(--r-md); padding: 16px; border: var(--hair-w) solid var(--line); display: grid; gap: 4px; }
@@ -318,7 +318,6 @@ function mix(c,t,p){return {r:c.r+(t.r-c.r)*p,g:c.g+(t.g-c.g)*p,b:c.b+(t.b-c.b)*
 function nearest(c){var best=null,bd=1e9;getNamed().forEach(function(x){var d=Math.pow(x[1].r-c.r,2)+Math.pow(x[1].g-c.g,2)+Math.pow(x[1].b-c.b,2);if(d<bd){bd=d;best=x[0]}});return {n:best,exact:bd<1}}
 var W={r:255,g:255,b:255},K={r:0,g:0,b:0};
 var prefs=LETool.prefs('color-converter',{last:'',tx:'#FFFFFF'}),cur=null,txc=W;
-var COPY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
 var OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 var NO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -335,7 +334,7 @@ function render(c){
     ['Decimal',String((c.r<<16)+(c.g<<8)+c.b)],
     ['CSS variable','--color: '+hex+';']
   ];
-  $('out').innerHTML=rows.map(function(r){var v=r[1].replace(/^≈ /,'');return '<li><b>'+r[0]+'</b><button class="tl-ibtn" type="button" data-copy="'+esc(v)+'" data-k="'+r[0]+'" aria-label="Copy the '+r[0]+' value">'+COPY+'</button><code>'+esc(r[1])+'</code></li>'}).join('');
+  $('out').innerHTML=rows.map(function(r){var v=r[1].replace(/^≈ /,'');return '<li><b>'+r[0]+'</b><button class="btn btn-sm tl-copy" type="button" data-copy="'+esc(v)+'" data-k="'+r[0]+'" aria-label="Copy the '+r[0]+' value"><span class="tl-morph">Copy</span></button><code>'+esc(r[1])+'</code></li>'}).join('');
   var rgba='rgba('+c.r+','+c.g+','+c.b+','+c.a+')',sw=$('sw');
   sw.style.background=A?'linear-gradient('+rgba+','+rgba+'),repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/20px 20px':hex;
   sw.setAttribute('aria-label','Color preview: '+hex);$('swT').textContent=hex;$('swT').style.color=lum(c)>0.18?'#000':'#fff';
@@ -374,7 +373,7 @@ $('contrast').addEventListener('click',function(e){var b=e.target.closest('[data
 $('pick').addEventListener('input',function(){$('inp').value=this.value.toUpperCase();fromInput()});
 $('rand').addEventListener('click',function(){var a=new Uint8Array(3);crypto.getRandomValues(a);$('inp').value=toHex({r:a[0],g:a[1],b:a[2]});fromInput()});
 $('copyHex').addEventListener('click',function(){if(cur)LETool.copy(this,toHex(cur))});
-$('out').addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(b){IT.copy(b.dataset.copy);IT.say(b.dataset.k+' copied')}});
+$('out').addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(b)LETool.copy(b,b.dataset.copy)});
 $('strip').addEventListener('click',function(e){var b=e.target.closest('[data-hex]');if(b){$('inp').value=b.dataset.hex;fromInput()}});
 var P=prefs.get();if(P.last&&parse(P.last))$('inp').value=P.last;if(P.tx&&parse(P.tx))$('tx').value=P.tx;
 fromTx();fromInput();

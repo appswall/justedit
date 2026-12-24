@@ -281,7 +281,9 @@ cases['an unusable gradient record starts the studio as usual, quietly'] = async
     await putRecord(page, { blob: null, meta: { kind: 'gradient', spec: spec, w: 800, h: 800 } });
     await toStudio(page, base, '?tool=gradient-maker');
     await page.waitForFunction(() => LEStudio.S.panel === 'background', null, { timeout: 20000 });
-    h.assert.equal(await page.evaluate(() => !!LEStudio.S.project), false, 'a design was made from ' + JSON.stringify(spec));
+    /* as usual: the link's own page with a gradient on it (deep-links.test.js), not one made from the record (800 x 800) */
+    const d = await page.evaluate(() => { const x = LEStudio.S.project && LEStudio.doc(); return x && { w: x.width, h: x.height, bg: JSON.stringify(x.background) }; });
+    h.assert(d && !(d.w === 800 && d.h === 800) && /gradient/.test(d.bg) && !/nope|red, blue/.test(d.bg), JSON.stringify(spec) + ' gave ' + JSON.stringify(d));
     h.assert.equal(await page.evaluate(() => (LEStudio.S.panelOpts || {}).tab), 'gradients');
     h.assert.equal(await page.evaluate(() => LE.store.get('handoff').then((v) => v || null)), null);
     h.assert.noErrors(page);

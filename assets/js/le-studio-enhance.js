@@ -225,7 +225,7 @@
     host.innerHTML = '';
     [['quick', 'Quick', 'For everyday photos. Takes out grain and sharpens, usually in under a minute.'], ['best', 'Best', 'For old, blurry or small photos, and for faces. Fills in finer detail. Takes longer.']].forEach(function (d) {
       var st = s && s[d[0]], off = !!(st && st.state === 'unsupported'), b = document.createElement('button'), line;
-      if (!st) line = 'Checking this device…'; else if (off) line = st.why; else line = (st.failed ? (st.crashed ? 'It stopped last time. You can try again. ' : 'Didn\u2019t finish last time. You can try again. ') : '') + (st.experimental ? 'Experimental. It may be slower on this device. ' : '') + (st.state === 'ready' ? 'Ready. Works offline.' : 'Downloads ' + mb(st.downloadBytes) + ' once, then works offline.');
+      if (!st) line = 'Checking this device…'; else if (off) line = st.why; else line = (st.failed ? (st.crashed ? 'It stopped last time. You can try again. ' : 'Didn\u2019t finish last time. You can try again. ') : '') + (st.experimental ? 'Experimental. It may be slower on this device. ' : '') + (st.state === 'ready' ? 'Ready. Works offline.' : 'Downloads ' + mb(st.downloadBytes) + ' once, then works offline.' + (window.LE && LE.safe && LE.safe.forgetNote ? LE.safe.forgetNote(st.downloadBytes) : ''));
       if (d[0] === 'best' && st && !off && s.faces.state === 'download') line += ' Photos with faces need ' + mb(s.faces.downloadBytes) + ' more, and we ask first.';
       b.type = 'button'; b.className = 'bench-opt'; b.setAttribute('role', 'radio'); b.setAttribute('data-tier', d[0]); b.setAttribute('aria-checked', String(E.tier === d[0]));
       if (off) b.setAttribute('aria-disabled', 'true');
@@ -336,7 +336,7 @@
         }
       });
       found(); strengths(); sizesUi(); tiers(); changed();
-      say(rep.found.length ? 'Press Enhance to fix it. The light and colour are already fixed: use Before and after to see.' : 'This photo is in good shape. Press Enhance to make it crisper.');
+      say(rep.found.length ? 'Press Enhance to fix it. The light and colour are already fixed: compare before and after to see.' : 'This photo is in good shape. Press Enhance to make it crisper.');
       refresh();
       return ed;
     });

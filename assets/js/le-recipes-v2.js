@@ -145,12 +145,18 @@
       delete r.entry.id;
       out.entries.push(r.entry);
       ((r.entry.mask && r.entry.mask.parts) || []).forEach(function (p) { var m = MAP_OF[p.kind]; if (m && out.maps.indexOf(m) < 0) out.maps.push(m); });
+      ['areas', 'depth'].forEach(function (m) { if (effectNeeds(r.entry.type, m) && out.maps.indexOf(m) < 0) out.maps.push(m); });
     });
     if (out.inert.length) out.notes.push(out.inert.length === 1 ? 'One effect (' + out.inert[0].type + ') is not known to this JustEdit and was left out.' : out.inert.length + ' effects are not known to this JustEdit and were left out.');
     return out;
   }
   /* The entries of a mask that needs `map` ('depth', 'face', 'segments'). */
-  function needsMap(entry, map) { return ((entry.mask && entry.mask.parts) || []).some(function (p) { return MAP_OF[p.kind] === map; }); }
+  /* The lighting effects (fx/le-fx-lighting.js) read the scene map, and some of them the depth map, whatever their mask is. */
+  function effectNeeds(type, map) {
+    var d = LE.fx && LE.fx.get ? LE.fx.get(type) : null, n = (d && d.needs) || [];
+    return n.indexOf('areas') >= 0 && n.indexOf(map) >= 0;
+  }
+  function needsMap(entry, map) { return effectNeeds(entry.type, map) || ((entry.mask && entry.mask.parts) || []).some(function (p) { return MAP_OF[p.kind] === map; }); }
   /* Strength (0–100) is one amount that scales every entry's own amount. */
   function scale(entries, strength) {
     var s = Math.max(0, Math.min(100, isNum(strength) ? strength : 100)) / 100;

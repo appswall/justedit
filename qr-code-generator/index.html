@@ -234,22 +234,18 @@
     '<label class="qr-f"><span>PDF</span><select class="select" id="pdfmode" data-le-help="qr-export-pdf"><option value="one-a4">One code, A4</option><option value="sheet-a4">A sheet of it, A4</option><option value="one-letter">One code, Letter</option><option value="sheet-letter">A sheet of it, Letter</option></select></label>' +
     '<label class="check" data-le-help="qr-transparent"><input type="checkbox" role="switch" id="clear"> <span>See-through background</span></label></div></details>' +
     '<p class="qr-hint">SVG stays sharp at any size for print. Open in the editor puts the code (or the sticker, as one group) on a page you can design around. <button type="button" class="qr-link" id="manyBtn" data-le-help="qr-many">Make many from a list</button></p>';
-  /* Start empty: no code to download until there is something in the field. A faded sample in the first look shows where
-     it will appear and what it will look like (data-sample: the field is still empty). */
+  /* Start empty: no code to download until there is something in the field. Until then the editor shows a faded sample in
+     the chosen look and says what to type (data-sample). */
   var dlBtns = ['png', 'svg', 'pdf', 'copy', 'studio'].map($);
   function syncDl() {
     var off = ed.el.hasAttribute('data-error');
-    dlBtns.forEach(function (b) { b.disabled = off; b.title = off ? 'Type a web address first' : ''; });
-    ed.el.toggleAttribute('data-sample', off && !ed.spec().text);
+    dlBtns.forEach(function (b) { b.disabled = off; b.title = off ? ed.el.querySelector('.qr-status').textContent : ''; });
   }
   syncDl();
   new MutationObserver(syncDl).observe(ed.el, { attributes: true, attributeFilter: ['data-error'] });
   ed.el.addEventListener('input', function () { setTimeout(syncDl, 0); });
   Q.ready().then(function () {
     var f = $('f-url'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true }));
-    var cv = ed.el.querySelector('canvas');
-    if (ed.spec().text) return;
-    Q.canvas(Q.withStyle('https://example.com', LOOK), 720).then(function (c) { if (ed.spec().text) return; cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); });
   }).catch(function () {});
   function px() { var v = $('px').value; return v === 'custom' ? Math.max(128, Math.min(4096, parseInt($('pxc').value, 10) || 1024)) : Number(v); }
   function out(spec) { return UI.out.flat(spec, $('clear').checked); }

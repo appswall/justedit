@@ -36,7 +36,6 @@
 .wm-words { display: flex; flex-wrap: wrap; gap: 6px; }
 .wm-words .tl-chip { min-height: 36px; padding: 0 12px; font-size: 12.5px; letter-spacing: 0.04em; }
 @media (pointer: coarse) { .wm-words .tl-chip { min-height: 44px; } }
-.wm-err { color: var(--err); }
 .wm-color { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .wm-color .tl-chip { min-width: var(--target); padding: 0 10px; }
 .wm-color .tl-chip i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
@@ -96,8 +95,8 @@
       <input type="file" aria-label="Choose a PDF file">
     </div>
 
-    <div class="tl-work tl-split" id="work" hidden>
-      <div style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="work" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum"></p>
           <button class="btn btn-primary" id="go" type="button" disabled>Add watermark</button>
@@ -106,7 +105,7 @@
         <div id="note" hidden></div>
         <div class="tl-preview">
           <div class="tl-preview-stage" id="stage"><canvas id="cv" role="img" aria-label="Watermark preview"></canvas></div>
-          <div class="tl-preview-nav"><button class="tl-ibtn" type="button" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span id="pinfo"></span><button class="tl-ibtn" type="button" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+          <div class="tl-preview-nav"><button class="tl-ibtn tl-ibtn-w tl-ibtn-row" type="button" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Previous</span></button><span id="pinfo"></span><button class="tl-ibtn tl-ibtn-w tl-ibtn-row" type="button" id="next" aria-label="Next page"><span>Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
         </div>
       </div>
       <div class="tl-side">
@@ -122,7 +121,7 @@
               <button type="button" class="tl-chip" data-word="SAMPLE">SAMPLE</button>
               <button type="button" class="tl-chip" data-word="DO NOT COPY">DO NOT COPY</button>
             </div>
-            <p class="tl-help" id="txtHelp">Latin letters, numbers and common accents.</p>
+            <p class="tl-help" id="txtHelp">Any language, numbers and signs like ₹.</p>
           </div>
           <div class="tl-row">
             <div class="tl-row-head"><span class="tl-label" id="layL">Layout</span></div>
@@ -303,7 +302,7 @@ function debounce(fn, ms) { var t; return function () { clearTimeout(t); t = set
 var ui = LETool.app($('#tool'));
 var prefs = LETool.prefs('watermark-pdf', { lay: 'center', scope: 'all', fs: 60, op: 25, rot: 45, font: 'HelveticaBold', col: '#d43c3c' });
 var P = prefs.get();
-var file = null, bytes = null, srcDoc = null, page = 0, lastOut = null, textBad = false;
+var file = null, bytes = null, srcDoc = null, page = 0, lastOut = null;
 var lay = LETool.chips($('#lay'), function (v) { prefs.set({ lay: v }); changed(); });
 var scope = LETool.chips($('#scope'), function (v) { prefs.set({ scope: v }); changed(); });
 var colChips = LETool.chips($('#colChips'), function (v) { $('#col').value = v; prefs.set({ col: v }); changed(); });
@@ -320,15 +319,34 @@ $('#col').addEventListener('input', function () { colChips.set(this.value, true)
 $('#txt').addEventListener('input', changed);
 $('.wm-words').addEventListener('click', function (e) { var b = e.target.closest('[data-word]'); if (!b) return; $('#txt').value = b.dataset.word; changed(); });
 
-LETool.drop($('#drop'), { accept: 'application/pdf,.pdf', onFiles: function (f) { onFile(f[0]); } });
+var input = LETool.drop($('#drop'), { accept: 'application/pdf,.pdf', onFiles: function (f) { onFile(f[0]); } });
 function fail(title, text, actions) { ui.state('error').progress(false); LETool.notice($('#note'), { kind: 'error', title: title, text: text, actions: actions }); }
 
 function opts() { return { text: $('#txt').value.trim(), layout: lay.get(), fs: +$('#fs').value, op: +$('#op').value / 100, rot: +$('#rot').value, font: $('#font').value, color: hexRgb($('#col').value) }; }
-function stamp(doc, pages, o) {
+/* Letters the standard PDF fonts do not have (Hindi, the rupee sign...) come from le-pdf-text.js, fetched the first time they
+   are typed. Everything else is written as always. */
+var more = null;
+function moreLetters() {
+  if (more) return more;
+  var get = function (src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = '../assets/js/' + src; s.onload = res; s.onerror = function () { s.remove(); rej(new Error(src)); }; document.head.appendChild(s); }); };
+  more = (window.LE && LE.fonts ? Promise.resolve() : get('le-fonts.js').catch(function () { /* the browser draws the letters then */ }))
+    .then(function () { return LE.pdf || get('le-pdf.js'); }).then(function () { return LE.pdf.ready(); });
+  more.catch(function () { more = null; });
+  return more;
+}
+var FACES = { HelveticaBold: ['Helvetica', 700], Helvetica: ['Helvetica', 400], TimesRomanBold: ['Times', 700], TimesRoman: ['Times', 400], CourierBold: ['Courier', 700] };
+function penFor(doc, o) {
   return doc.embedFont(StandardFonts[o.font]).then(function (font) {
+    if (!badChar(o.text)) return font;
+    var f = FACES[o.font] || FACES.HelveticaBold;
+    return moreLetters().then(function () { return LE.pdfText.plan(doc, font, { family: f[0], weight: f[1] }, o.text); });
+  });
+}
+function stamp(doc, pages, o) {
+  return penFor(doc, o).then(function (font) {
     var w = font.widthOfTextAtSize(o.text, o.fs), h = font.heightAtSize(o.fs, { descender: false });
     var th = o.rot * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
-    var draw = function (pg, cx, cy) { pg.drawText(o.text, { x: cx - (w / 2 * c - h / 2 * s), y: cy - (w / 2 * s + h / 2 * c), size: o.fs, font: font, color: o.color, opacity: o.op, rotate: degrees(o.rot) }); };
+    var draw = function (pg, cx, cy) { if (font.le) { LE.pdfText.draw(pg, font, o.text, { x: cx - (w / 2 * c - h / 2 * s), y: cy - (w / 2 * s + h / 2 * c), size: o.fs, color: o.color, angle: o.rot, opacity: o.op }); return; } pg.drawText(o.text, { x: cx - (w / 2 * c - h / 2 * s), y: cy - (w / 2 * s + h / 2 * c), size: o.fs, font: font, color: o.color, opacity: o.op, rotate: degrees(o.rot) }); };
     pages.forEach(function (pg) {
       var b = pg.getCropBox();
       if (o.layout === 'center') { draw(pg, b.x + b.width / 2, b.y + b.height / 2); return; }
@@ -338,7 +356,7 @@ function stamp(doc, pages, o) {
     });
   });
 }
-/* The standard fonts only encode WinAnsi (Latin) text: find the first character they cannot draw. */
+/* The standard fonts only encode WinAnsi (Latin) text: the first character they cannot draw, or null. */
 function badChar(text) {
   for (var i = 0; i < text.length; i++) { var ch = text.charCodeAt(i); if (ch > 255 && '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'.indexOf(text[i]) < 0) return text.slice(i, i + (ch >= 0xD800 && ch <= 0xDBFF ? 2 : 1)); }
   return null;
@@ -347,7 +365,7 @@ function marked(i) { return scope.get() === 'all' || i === 0; }
 var tok = 0;
 var preview = debounce(function () {
   if (!srcDoc) return;
-  var my = ++tok, o = opts(), cnt = srcDoc.getPageCount(), on = marked(page) && o.text && !textBad;
+  var my = ++tok, o = opts(), cnt = srcDoc.getPageCount(), on = marked(page) && o.text;
   $('#stage').classList.add('is-busy');
   $('#pinfo').innerHTML = 'Page <b>' + (page + 1) + '</b> of ' + cnt + (marked(page) ? '' : ' · no watermark');
   $('#prev').disabled = page === 0; $('#next').disabled = page >= cnt - 1;
@@ -362,50 +380,53 @@ var preview = debounce(function () {
         var off = document.createElement('canvas'); off.width = vp.width; off.height = vp.height;
         return pg.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise.then(function () {
           if (my !== tok) return;
-          var cv = $('#cv'); cv.width = off.width; cv.height = off.height; cv.style.width = (off.width / dpr) + 'px';
+          var cv = $('#cv'); cv.width = off.width; cv.height = off.height; cv.style.maxWidth = 'min(100%, ' + off.width / dpr + 'px)';   /* not a width: with the height limit it would squash the page */
           cv.getContext('2d').drawImage(off, 0, 0);
           cv.setAttribute('aria-label', 'Preview of page ' + (page + 1) + (on ? ' with the watermark ' + o.text : ' without a watermark'));
         });
       }).then(function () { doc.destroy(); }, function () { doc.destroy(); });
     });
-  }).catch(function () {}).then(function () { if (my === tok) $('#stage').classList.remove('is-busy'); });
+  }).catch(function (e) { if (my === tok && window.console) console.warn('[watermark] preview', e && e.message); }).then(function () { if (my === tok) $('#stage').classList.remove('is-busy'); });
 }, 140);
 function check() {
-  var t = $('#txt').value.trim(), bad = badChar(t), help = $('#txtHelp');
-  textBad = !!bad;
-  help.textContent = bad ? '“' + bad + '” cannot be drawn with the standard PDF fonts. Use Latin letters, numbers and common accents.' : !t ? 'Type the words to stamp on the pages.' : 'Latin letters, numbers and common accents.';
-  help.classList.toggle('wm-err', !!bad);
-  $('#txt').setAttribute('aria-invalid', bad ? 'true' : 'false');
+  var t = $('#txt').value.trim();
+  $('#txtHelp').textContent = !t ? 'Type the words to stamp on the pages.' : 'Any language, numbers and signs like ₹.';
   if (!srcDoc) return;
   var cnt = srcDoc.getPageCount(), n = scope.get() === 'all' ? cnt : 1;
-  var btn = $('#go'); if (!btn.getAttribute('aria-busy')) btn.disabled = !t || !!bad;
-  $('#sum').innerHTML = !t ? 'Type the watermark text' : bad ? 'Change the text to add it' : '<b>' + n + ' page' + (n > 1 ? 's' : '') + '</b> · ' + (lay.get() === 'tile' ? 'tiled' : 'centred') + ' at ' + $('#op').value + '%';
+  var btn = $('#go'); if (!btn.getAttribute('aria-busy')) btn.disabled = !t;
+  $('#sum').innerHTML = !t ? 'Type the watermark text' : '<b>' + n + ' page' + (n > 1 ? 's' : '') + '</b> · ' + (lay.get() === 'tile' ? 'tiled' : 'centred') + ' at ' + $('#op').value + '%';
 }
 function changed() { if (lastOut) { lastOut = null; LETool.notice($('#note'), null); ui.state('ready').step(2); } check(); preview(); }
 $('#prev').onclick = function () { if (page > 0) { page--; preview(); } };
 $('#next').onclick = function () { if (srcDoc && page < srcDoc.getPageCount() - 1) { page++; preview(); } };
 
+/* "Choose another PDF" on the password card: the page goes back to the start with the file picker open. */
+function startOver() {
+  $('#work').hidden = true; $('#drop').classList.remove('is-compact'); ui.state('empty').step(1);
+  input.value = ''; input.click();
+}
+var gen = 0, openNote = '';
 function onFile(f) {
   if (!f) return;
   if (!isPdf(f)) { IT.say('That file is not a PDF'); return; }
+  var mine = ++gen; openNote = ''; bytes = null;
   file = f; srcDoc = null; page = 0; lastOut = null; LETool.notice($('#note'), null);
   $('#work').hidden = false; $('#drop').classList.add('is-compact');
   $('#sum').textContent = 'Reading ' + f.name + '…'; $('#go').disabled = true;
   ui.state('working').progress(null);
-  f.arrayBuffer().then(function (b) {
-    bytes = new Uint8Array(b);
-    return PDFDocument.load(bytes, { updateMetadata: false });
-  }).then(function (doc) {
-    srcDoc = doc; ui.progress(false).state('ready').step(2);
+  LETool.readPdf(f.arrayBuffer().then(function (b) { return new Uint8Array(b); }), { name: f.name, host: $('#note'), ui: ui, sum: $('#sum'), onOther: startOver }).then(function (r) {
+    if (mine !== gen) return;
+    var doc = r.doc;
+    bytes = r.bytes; openNote = r.note; srcDoc = doc; ui.progress(false).state('ready').step(2);
     check(); preview();
   }).catch(function (e) {
+    if (mine !== gen) return;
     $('#sum').textContent = f.name;
-    if (/encrypt/i.test(e && e.message)) fail('This PDF is protected', 'It needs a password or is locked against changes, so a watermark cannot be added. If you know the password, unlock it first, then add the unlocked copy.', [{ label: 'Unlock a PDF', href: '../password-protect-pdf/' }]);
-    else fail('Could not read this PDF', 'The file may be damaged or not a real PDF. Try opening it in another app and saving it again as PDF.');
+    var p = LETool.pdfProblem(e); if (p) fail(p.title, p.text);
   });
 }
 $('#go').onclick = function () {
-  var o = opts(); if (!bytes || !o.text || textBad) return;
+  var o = opts(); if (!bytes || !o.text) return;
   var btn = $('#go'); btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
   ui.state('working').step(3).progress(null);
   var doc, pages;
@@ -416,10 +437,10 @@ $('#go').onclick = function () {
     lastOut = { blob: new Blob([out], { type: 'application/pdf' }), name: IT.baseName(file.name) + '-watermarked.pdf' };
     IT.download(lastOut.blob, lastOut.name, { quiet: true });
     ui.state('done').progress(false);
-    LETool.notice($('#note'), { kind: 'done', title: lastOut.name, text: pages.length + ' page' + (pages.length > 1 ? 's' : '') + ' watermarked · ' + IT.formatBytes(lastOut.blob.size) + '. Your download has started.', actions: [{ label: 'Download again', onClick: function () { IT.download(lastOut.blob, lastOut.name, { quiet: true }); } }] });
+    LETool.notice($('#note'), { kind: 'done', title: lastOut.name, text: pages.length + ' page' + (pages.length > 1 ? 's' : '') + ' watermarked · ' + IT.formatBytes(lastOut.blob.size) + '. Your download has started.' + (openNote ? ' ' + openNote : ''), actions: [{ label: 'Download again', onClick: function () { IT.download(lastOut.blob, lastOut.name, { quiet: true }); } }] });
     IT.celebrate('Watermarked PDF ready');
   }).catch(function (e) {
-    fail('Could not add the watermark', (e && e.message || String(e)) + '. Try other text, or save the PDF again from the app that made it.');
+    fail('Could not add the watermark', 'Nothing was saved. Try other text, or save the PDF again from the app that made it.');
   }).then(function () { btn.removeAttribute('aria-busy'); check(); });
 };
 check();

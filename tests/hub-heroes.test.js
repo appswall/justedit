@@ -115,6 +115,15 @@ cases['both tops: hero with the drop card and the cat, four demos, the studio se
   }
 };
 
+cases['both tops on a phone on its side (740 x 360): the drop area and its button are on the first screen'] = async ({ browser, base, h }) => {
+  for (const slug of ['photo', 'pdf']) {
+    const page = await openAt(browser, base, slug, { width: 740, height: 360 });
+    const r = await page.evaluate(() => ({ pick: document.querySelector('[data-hs-pick]').getBoundingClientRect().bottom, zone: document.querySelector('[data-hs-zone]').getBoundingClientRect().top, wide: document.documentElement.scrollWidth }));
+    h.assert(r.zone < 200 && r.pick <= 360 && r.wide <= 740, slug + ': ' + JSON.stringify(r));
+    h.assert.noErrors(page);
+    await page.context().close();
+  }
+};
 cases['both tops: no sideways scroll at 1440, 768 and 360 px, light and dark'] = async ({ browser, base, h }) => {
   for (const slug of PAGES) {
     for (const width of [1440, 768, 360]) {
@@ -386,7 +395,7 @@ cases['hero search: left of the cat, one index with the bar; typing carries over
     const bar = slug === 'tools' ? '[data-dir-search]' : '[data-hs-q]';
     await page.fill('[data-hs-hq]', word);
     await page.waitForTimeout(250);
-    const r = await page.evaluate(([b, w]) => ({ bar: document.querySelector(b).value, hint: (document.querySelector('[data-hs-hfound]') || {}).textContent || '', shown: [].filter.call(document.querySelectorAll(location.pathname.indexOf('/tools/') >= 0 ? '.tl-grid > li' : 'li[data-hc]'), (li) => !li.hidden && !li.closest('[hidden]')).length }), [bar, word]);
+    const r = await page.evaluate(([b, w]) => ({ bar: document.querySelector(b).value, hint: (document.querySelector('[data-hs-hfound]') || {}).textContent || '', shown: [].filter.call(document.querySelectorAll(location.pathname.indexOf('/tools/') >= 0 ? '.tl-grid > li, .tl-more-l > li' : 'li[data-hc]'), (li) => !li.hidden && !li.closest('[hidden]')).length }), [bar, word]);
     h.assert.equal(r.bar, word, slug + ': the bar has the same words');
     h.assert(r.shown >= 1 && new RegExp('^' + r.shown + ' tools? match').test(r.hint), slug + ': the hero says how many match: ' + r.hint + ' / ' + r.shown);
     await page.press('[data-hs-hq]', 'Enter');

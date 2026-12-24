@@ -352,3 +352,18 @@ body.sx-body .lp-notice, body.ps-has-doc .lp-notice { bottom: calc(76px + env(sa
 /* Downloads settings: what this device keeps offline (rendered by le-downloads.js; kept here with the install styles). */
 .ld-keep { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--lp-ink); overflow-wrap: anywhere; }
 .lp-nw { white-space: nowrap; }
+/* "Space on this device": the size once saved, behind a disclosure (le-downloads.js spaceHTML; the install chooser and the
+   Downloads sheet). The size to download is the figure shown first. */
+.ld-space { margin: 6px 0 10px; border: var(--hair-w, 1px) solid var(--lp-line, var(--border)); border-radius: var(--radius-md, 12px); }
+.lp-space { margin-top: 10px; }
+.ld-space summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 600; color: var(--lp-ink, var(--ink)); border-radius: inherit; }
+.ld-space summary::-webkit-details-marker { display: none; }
+.ld-space summary::before { content: ""; width: 7px; height: 7px; margin: 0 3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.16s var(--lp-ease, ease); flex: none; }
+.ld-space[open] summary::before { transform: rotate(45deg); }
+.ld-space summary:focus-visible { outline: 2px solid var(--lp-focus, var(--primary)); outline-offset: 2px; }
+.ld-space-total, .ld-space-later { margin: 0; padding: 0 12px 8px; font-size: 13px; line-height: 1.45; color: var(--lp-muted, var(--muted)); }
+.ld-space-total b { color: var(--lp-ink, var(--ink)); font-variant-numeric: tabular-nums; }
+.ld-space-list { list-style: none; margin: 0; padding: 0 12px 8px; }
+.ld-space-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13.5px; border-top: var(--hair-w, 1px) solid var(--lp-line, var(--border)); }
+.ld-space-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .ld-space summary::before { transition: none; } }

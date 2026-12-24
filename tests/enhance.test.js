@@ -369,21 +369,17 @@ module.exports = {
     h.assert.equal(await page.getAttribute('[data-size="2"]', 'aria-checked'), 'true');
   },
 
-  'Best is unavailable with a reason without WebGPU, and Quick still works': async ({ browser, base, h }) => {
+  'without WebGPU Best and faces stay on, run on the processor and say they may be slower; Quick still works (docs/AI-MEMORY.md)': async ({ browser, base, h }) => {
     const page = await openEditor(browser, base, h, 'desktop', await makeFile(browser, base, 'enh-dark-640x480.png', 640, 480, DARK));
     const st = await state(page);
-    h.assert.equal(st.status.best.state, 'unsupported', 'headless Chromium has no usable graphics card here: ' + JSON.stringify(st.status.best));
-    h.assert(st.status.best.why.length > 10, 'with a reason: ' + st.status.best.why);
-    h.assert.equal(await page.getAttribute('[data-tier="best"]', 'aria-disabled'), 'true');
-    h.assert(await page.locator('[data-tier="best"] small.is-off').count() === 1 && (await page.textContent('[data-tier="best"] small.is-off')).includes(st.status.best.why), 'the reason is shown under Best');
-    await page.click('[data-tier="best"]', { force: true });
-    h.assert.equal((await state(page)).tier, 'quick', 'Best cannot be picked');
-    h.assert(await page.textContent('.bench-status').then((t) => t.includes(st.status.best.why)), 'and the reason is said');
+    h.assert(st.status.best.state === 'download' || st.status.best.state === 'ready', 'headless Chromium has no usable graphics card here, and Best is still offered: ' + JSON.stringify(st.status.best));
+    h.assert(st.status.best.processor && st.status.best.experimental, 'marked as the slower processor path: ' + JSON.stringify(st.status.best));
+    h.assert(await page.getAttribute('[data-tier="best"]', 'aria-disabled') !== 'true', 'Best can be picked');
+    h.assert(/Experimental\. It may be slower/.test(await page.textContent('[data-tier="best"]')), 'Best says it may be slower: ' + await page.textContent('[data-tier="best"]'));
     h.assert(st.status.quick.state === 'ready' || st.status.quick.state === 'download', 'Quick is available: ' + JSON.stringify(st.status.quick));
-    h.assert.equal(await page.getAttribute('[data-tier="quick"]', 'aria-checked'), 'true');
+    h.assert.equal(await page.getAttribute('[data-tier="quick"]', 'aria-checked'), 'true', 'Quick stays the choice when Best would download');
     h.assert(!(await page.locator('[data-act="enhance"]').isDisabled()), 'Enhance is on');
-    h.assert(st.status.faces.state === 'unsupported', 'faces need the same card: ' + JSON.stringify(st.status.faces));
-    h.assert(await page.locator('#enh-face').isHidden(), 'a faces slider that cannot be used is not shown');
+    h.assert(st.status.faces.state !== 'unsupported', 'faces run on the processor too: ' + JSON.stringify(st.status.faces));
   },
 
   'Enhance with every strength at zero says what to do and runs nothing': async ({ browser, base, h }) => {

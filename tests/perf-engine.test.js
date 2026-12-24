@@ -52,7 +52,8 @@ cases['gesture notes: one start and one end per drag, after the last change; a t
   h.assert.equal(log.filter((x) => x === 'end:move').length, 1, 'one end: ' + log.join(' '));
   h.assert.equal(log[log.length - 1], 'end:move', 'the end comes last: ' + log.join(' '));
   h.assert(log.indexOf('start:move') < log.indexOf('change'), 'the start comes before the first change');
-  /* resize by a handle */
+  /* resize by a handle, once the canvas has stopped gliding aside for the Edit panel the tap opened */
+  await page.waitForFunction(() => { const r = document.querySelector('.le-sel [data-h="se"]').getBoundingClientRect(), at = r.left + ',' + r.top; window.__same = at === window.__at ? (window.__same || 0) + 1 : 0; window.__at = at; return window.__same >= 5; }, null, { polling: 50, timeout: 5000 });
   await page.evaluate(() => { window.__log = []; });
   const se = await h.handleBox(page, 'se');
   await h.drag(page, se, { x: se.x + 30, y: se.y + 20 }, 6);
@@ -387,6 +388,31 @@ cases['a big photo is shrunk for its preview in a worker, to the same pixels as 
   await page.context().close();
 };
 
+cases['an edit does not read the whole page back from text, and a listener that asks for the document still gets it'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base, 'desktop');
+  const r = await page.evaluate(() => {
+    const sc = new window.LE.Scene({ still: true, el: document.createElement('div') }), parse = JSON.parse; let big = 0;   /* on its own: the studio's own listeners read the page for their panels */
+    const d = window.LEStudio.scene.toJSON();
+    d.layers.push({ id: 'pen', type: 'path', x: 0, y: 0, w: 700, h: 500, color: '#222222', width: 2, points: Array.from({ length: 20000 }, (x, i) => [i % 700, (i * 7) % 500, 0.5]) });
+    sc.load(d);
+    JSON.parse = function (t) { if (String(t).length > 100000) big++; return parse.apply(this, arguments); };
+    let changes = 0; const off = sc.on('change', () => { changes++; });
+    sc.update('words', { x: 200 }); sc.update('words', { x: 210 }); sc.update('words', { text: 'Edited' });
+    const quiet = big, seen = []; let size = 0;
+    const off2 = sc.on('change', (e) => { const w = e.doc.layers.find((l) => l.id === 'words'); seen.push(w.x + w.text); size = e.doc.layers.length; w.x = -5; seen.push(e.doc === e.doc); });
+    sc.update('words', { x: 333 });
+    const asked = big - quiet;
+    off(); off2(); JSON.parse = parse;
+    const now = sc.layers().find((l) => l.id === 'words').x;
+    sc.undo();
+    return { changes, quiet, asked, seen, size, now, undone: sc.layers().find((l) => l.id === 'words').x };
+  });
+  h.assert(r.changes === 4 && r.quiet === 0, 'three edits, no reading back of the page ' + JSON.stringify(r));
+  h.assert(r.asked === 1 && r.seen[0] === '333Edited' && r.seen[1] === true && r.size === 5, 'a listener gets the document of that change, read once ' + JSON.stringify(r));
+  h.assert(r.now === 333 && r.undone === 210, 'its copy is its own, and undo works ' + JSON.stringify(r));
+  h.assert.noErrors(page);
+};
+
 cases['removeAsset forgets a picture and its drawn copies; historyUses says when an undo step still names it'] = async ({ browser, base, h }) => {
   const page = await studio(h, browser, base, 'desktop');
   const r = await page.evaluate(async () => {
@@ -651,6 +677,31 @@ cases['the canvas is never stretched or squashed: not while held, not between a 
   h.assert.equal(r.rect.box[2], 300);
   h.assert.noErrors(page);
   await page.context().close();
+};
+
+cases['undo keeps the photos it did not change, and remakes the one it did, without copying a photo first'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+  const r = await page.evaluate(async () => {
+    const s = LEStudio.scene, P = LE.Scene.prototype, one = P._processImage, clone = LE.clone, wait = (n) => new Promise((r) => setTimeout(r, n));
+    const px = (id) => Array.from(s._imageCache[id].canvas.getContext('2d').getImageData(5, 5, 1, 1).data).join();
+    for (let i = 0; i < 3; i++) {
+      const c = document.createElement('canvas'); c.width = 4000; c.height = 3000; const x = c.getContext('2d'); x.fillStyle = 'hsl(' + i * 100 + ',60%,45%)'; x.fillRect(0, 0, 4000, 3000);
+      s.addAsset('u' + i, c); s.add({ type: 'image', id: 'p' + i, src: 'u' + i, x: 20 + i * 300, y: 20, w: 280, h: 200, crop: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 } });
+    }
+    await wait(1500);
+    const first = px('p1');
+    s.update('p1', { adjust: { brightness: 60 } }); await wait(1500);
+    const bright = px('p1'), kept = s._imageCache.p0.canvas, made = []; let copies = 0;
+    P._processImage = function (l, m, preview) { if (preview) made.push(l.id); return one.apply(this, arguments); };
+    LE.clone = function () { copies++; return clone.apply(this, arguments); };
+    s.undo(); await wait(1500);
+    P._processImage = one; LE.clone = clone;
+    return { first, bright, back: px('p1'), made, copies, kept: s._imageCache.p0.canvas === kept && kept.width > 1 };
+  });
+  h.assert(r.first !== r.bright && r.back === r.first, 'the photo looks as it did before ' + JSON.stringify(r));
+  h.assert.equal(r.made.join(), 'p1', 'only the photo that changed is made again');
+  h.assert(r.kept && r.copies === 0, 'nothing copied ' + JSON.stringify(r));
+  h.assert.noErrors(page);
 };
 
 module.exports = cases;

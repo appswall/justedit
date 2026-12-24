@@ -111,7 +111,7 @@
     var long = S.w * S.h > U.aiAutoPixels(s.ep);
     var where = s.ep === 'webgpu' ? 'on the graphics card' : 'on the processor', t = ' This photo takes ' + took(U.estimate(S.w, S.h, s.ep)) + '.' + (long ? ' Experimental at this size.' : '');
     if (s.ai === 'ready') return { ok: true, long: long, text: 'Rebuilds fine texture and cleans up blur. Ready. Runs offline ' + where + '.' + t };
-    return { ok: true, long: long, text: 'Rebuilds fine texture and cleans up blur. Downloads ' + mb(s.modelBytes || s.downloadBytes) + ' once from ' + (s.source || 'this site') + (s.engineBytes ? ' (and the ' + mb(s.engineBytes) + ' AI engine from this site)' : '') + ', then works offline. Runs ' + where + '.' + t };
+    return { ok: true, long: long, text: 'Rebuilds fine texture and cleans up blur. Downloads ' + mb(s.modelBytes || s.downloadBytes) + ' once from ' + (s.source || 'this site') + (s.engineBytes ? ' (and the ' + mb(s.engineBytes) + ' AI engine from this site)' : '') + ', then works offline. Runs ' + where + '.' + t + (window.LE && LE.safe && LE.safe.forgetNote ? LE.safe.forgetNote(s.modelBytes || 0) : '') };
   }
   function sync() {
     var ai = aiState(), aiRow = q('[data-tw-m="ai"]'), aiIn = aiRow.querySelector('input'), stdIn = q('[data-tw-m="classic"] input');

@@ -56,4 +56,18 @@ cases['Auto is a stored choice that follows the system on every page'] = async (
   await ctx.close();
 };
 
+cases['the browser bar has the colour of the page\'s bar from the first frame, and long pages end up fully laid out'] = async ({ browser, base, h }) => {
+  for (const [url, mode] of [['/', 'light'], ['/', 'dark'], ['/pdf/', 'dark'], ['/studio/', 'light'], ['/studio/', 'dark']]) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' });
+    await ctx.addInitScript((m) => { try { localStorage.setItem('le-theme', m); } catch (e) {} }, mode);
+    const page = await ctx.newPage();
+    await page.goto(base + url, { waitUntil: 'load' });
+    /* app.js knows the default theme's colours; they must stay the ones in le-skins.css */
+    await page.waitForFunction(() => window.LE && LE.appearance && ![...document.querySelectorAll('section, footer')].some((e) => e.style.contentVisibility));
+    const r = await page.evaluate(() => { const m = document.querySelector('meta[name="theme-color"]:not([media])'), css = getComputedStyle(document.documentElement).getPropertyValue(/\b(sx|ps)-body\b/.test(document.body.className) ? '--side' : '--bar-solid').trim(), M = new Promise((res) => { const seen = []; new MutationObserver(() => seen.push(m.content)).observe(m, { attributes: true }); LE.appearance.setMode(LE.appearance.mode()); setTimeout(() => res(seen), 300); }); return M.then((seen) => ({ now: m.content, css, seen })); });
+    h.assert(r.now === r.css && r.seen.every((c) => c === r.css), url + ' ' + mode + ': ' + JSON.stringify(r));
+    await ctx.close();
+  }
+};
+
 module.exports = cases;

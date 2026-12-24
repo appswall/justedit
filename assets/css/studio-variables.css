@@ -95,6 +95,13 @@
 
 /* Check */
 .vx-problems { display: grid; gap: 8px; }
+/* What the list does not fill (Check step) */
+.vx-gaps { display: grid; gap: 12px; padding: 12px; border-radius: var(--card-radius, 14px); background: var(--surface); border: var(--hair-w, 1px) solid var(--line); min-width: 0; }
+.vx-gaps dl { display: grid; gap: 8px; margin: 0; }
+.vx-gaps dt { font-size: var(--text-xs, 12px); color: var(--muted); }
+.vx-gaps dd { margin: 0; font-size: var(--text-sm, 14px); line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.vx-gaps .is-sample dt { color: var(--err); font-weight: 650; }
+.vx-gaps .btn { justify-self: start; min-height: var(--target, 44px); }
 .vx-prob { padding: 10px 12px; border-radius: var(--card-radius, 14px); background: var(--surface); border: var(--hair-w, 1px) solid var(--line); }
 .vx-prob-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .vx-prob-head b { font-size: var(--text-sm, 14px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

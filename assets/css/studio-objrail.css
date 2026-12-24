@@ -12,12 +12,13 @@
   animation: sx-orail-in 0.16s var(--ease-out, ease-out);
 }
 .sx-orail::-webkit-scrollbar { display: none; }
-.sx-orail[hidden] { display: none; }
+.sx-orail[hidden], .sx-orail.is-wrap[hidden] { display: none; }
 /* fades at the ends while more buttons are scrolled out of view (short landscape canvas) */
 .sx-orail.is-more-down { -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
 .sx-orail.is-more-up { -webkit-mask-image: linear-gradient(transparent, #000 24px); mask-image: linear-gradient(transparent, #000 24px); }
 .sx-orail.is-more-up.is-more-down { -webkit-mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .sx-orail.is-wrap { display: grid; grid-auto-flow: column; grid-auto-columns: 58px; width: auto; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.sx-orail.is-wrap[hidden] { display: none; }   /* (the rule above would show a hidden column again) */
 .sx-orail.is-wrap .sx-orail-b { min-height: 0; height: 48px; }
 .sx-orail.is-wrap .sx-orail-b.is-danger { margin-bottom: 0; }
 .sx-orail.is-wrap .sx-orail-fold { border-top: 0; border-radius: 12px; margin-top: 0; }
@@ -47,7 +48,8 @@
   transition: background-color 0.14s var(--ease-out, ease-out), transform 0.12s var(--ease-out, ease-out);
 }
 .sx-orail-b .sx-ic { width: 20px; height: 20px; flex: none; }
-.sx-orail-b span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The padding (taken back by the margin) keeps the marks above and below Hindi, Thai and Vietnamese letters from being cut. */
+.sx-orail-b span { max-width: 100%; margin: -4px 0; padding: 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-orail-b:active:not(:disabled) { transform: scale(0.98); background: var(--surface-2); }
 .sx-orail-b:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ring, var(--primary)); }
 .sx-orail-b:disabled { opacity: 0.4; cursor: default; }
@@ -65,6 +67,39 @@
 @media (hover: hover) {
   .sx-orail-b:hover:not(:disabled) { background: var(--surface-2); }
 }
+
+/* Add: beside the bar, out of its scrolling, so it is always in view. The row starts after it; the column sits under it. */
+.sx .sx-orail-add {
+  position: absolute; z-index: 7; left: calc(8px + env(safe-area-inset-left, 0px)); top: 8px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 66px; height: 48px; padding: 4px;
+  border: 0; border-radius: 16px; background: var(--primary); color: var(--gold-ink-strong, var(--gold-ink)); box-shadow: var(--shadow-lg);
+  font: inherit; font-size: 12px; font-weight: 700; line-height: 1.1; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  transition: transform 0.12s var(--ease-out, ease-out);
+}
+.sx .sx-orail-add[hidden] { display: none; }
+.sx-orail-add .sx-ic { width: 20px; height: 20px; flex: none; }
+.sx-orail-add:active { transform: scale(0.98); }
+.sx-orail-add:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ring, var(--primary)); }
+.sx .sx-orail-add.is-top { width: 56px; height: 58px; }
+.sx-orail:not(.is-top) { top: calc(50% + 28px); max-height: calc(100% - 72px); }
+.sx-orail.is-top { left: calc(72px + env(safe-area-inset-left, 0px)); }
+/* the bar is folded: Add hangs from the top edge beside its Tools tab */
+.sx .sx-orail-add.is-top.is-fold { flex-direction: row; gap: 6px; width: auto; height: 44px; padding: 4px 16px; border-radius: 0 0 14px 14px; }
+
+/* What Add opens: six picture tiles, all in view on a small phone. */
+.sx-pop.sx-pop-oadd.is-sheet { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sx-oadd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 8px 8px; }
+.sx-oadd-b {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 96px; padding: 8px 4px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface-2); color: var(--ink);
+  font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: transform 0.12s var(--ease-out, ease-out);
+}
+.sx-oadd-b i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--surface); color: var(--accent); }
+.sx-oadd-b .sx-ic { width: 24px; height: 24px; }
+.sx-oadd-b:active { transform: scale(0.98); }
+.sx-oadd-b:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ring, var(--primary)); }
+/* a phone on its side: one row of six */
+@media (max-height: 420px) and (min-width: 480px) { .sx-oadd { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 /* Folded: a small labelled tab on the left edge brings the column back. */
 .sx-orail-tab {
@@ -91,7 +126,7 @@
 }
 
 /* Never on wider screens, whatever the script thinks. */
-@media (min-width: 768px) { .sx-orail, .sx-orail-tab { display: none !important; } }
+@media (min-width: 768px) { .sx-orail, .sx-orail-tab, .sx-orail-add { display: none !important; } }
 
 /* ---------- The Effects list (a sheet on a phone) ---------- */
 .sx-ofx { display: flex; flex-direction: column; gap: 8px; }
@@ -137,4 +172,4 @@
   .sx-ofx-main { gap: 8px; padding: 4px; }
   .sx-ofx-act { min-width: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .sx-orail { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sx-orail { animation: none; } .sx-orail-add, .sx-oadd-b { transition: none; } }

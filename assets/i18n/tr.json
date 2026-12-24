@@ -107,7 +107,7 @@
   "err.notFoundLead": "Bu adres burada yok. Ana sayfaya gidin, bir stüdyo açın ya da şu araçlardan birini deneyin.",
   "offline.eyebrow": "Çevrimdışı",
   "offline.title": "Bu sayfa henüz bu cihazda değil",
-  "offline.lead": "Çevrimdışısınız ve bu sayfa burada daha önce hiç açılmadı. Aşağıdakilerin hepsi bu cihazda kayıtlıdır ve bağlantı olmadan çalışır.",
+  "offline.lead": "Çevrimdışısınız ve bu sayfa bu cihazda kayıtlı değil. Aşağıdakilerin hepsi bu cihazda kayıtlıdır ve bağlantı olmadan çalışır.",
   "lang.label": "Dil",
   "lang.suggest": "JustEdit’i {lang} dilinde kullanmak ister misiniz?",
   "lang.yes": "Evet, değiştir",

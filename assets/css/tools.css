@@ -254,6 +254,22 @@
   .tl-work.tl-split > :not(.tl-side) { grid-column: 1; }
 }
 .tl-side { display: grid; gap: var(--s-4); align-content: start; }
+/* Action bar, settings, then the files (.tl-main, .tl-side, .tl-list): in the markup, so a phone shows the settings before
+   a long list and the Tab key follows the same order. From 900px the settings stand beside both. */
+.tl-main, .tl-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); align-content: start; min-width: 0; }
+.tl-work.tl-first { gap: var(--s-4) var(--s-5); }
+/* Under 900px the settings few people change wait behind "More options", and the totals come after the settings. */
+.tl-opts { display: grid; gap: var(--s-4); min-width: 0; }
+.tl-opts-btn { display: none; }
+@media (max-width: 899px) {
+  .tl-opts-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--target); padding: 0 14px; border: var(--tl-bw) solid var(--border); border-radius: var(--tl-r-chip); background: var(--tl-card); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+  .tl-opts-btn::after { content: ""; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+  .tl-opts-btn[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+  .tl-opts-btn:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-ring); outline-offset: 2px; }
+  .tl-opts-btn[aria-expanded="false"] + .tl-opts { display: none; }
+  .tl-opts-btn:not(:has(+ .tl-opts > :not([hidden]))) { display: none; }   /* nothing to show for this choice */
+  .tl-side > .tl-stat { order: 9; }
+}
 
 /* Settings group: an inner surface, so it takes the light line, not the card's outer edge. */
 .tl-set { margin: 0; padding: var(--s-4); border: var(--tl-bw) solid var(--tl-line); border-radius: var(--tl-r); background: var(--surface-2); display: grid; gap: var(--s-4); min-width: 0; }
@@ -296,6 +312,15 @@
 .tl-chip[aria-pressed="true"]::before { content: ""; width: 14px; height: 14px; flex: none; margin-left: -2px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / contain no-repeat; }
 .tl-chip:disabled { opacity: 0.45; cursor: not-allowed; }
 .tl-chips.tl-fill > .tl-chip { flex: 1 1 0; }
+/* One choice to a line, with what it does under its name. */
+.tl-chips.tl-lines { flex-direction: column; flex-wrap: nowrap; }
+.tl-chips.tl-lines > .tl-chip { flex-direction: column; align-items: flex-start; gap: 0; width: 100%; min-height: 52px; padding: 6px 14px; text-align: start; line-height: 1.3; }
+/* A row of small choices that scrolls sideways inside itself on a narrow screen instead of taking three lines. */
+@media (max-width: 699px) {
+  .tl-scroll-row { flex-wrap: nowrap !important; overflow-x: auto; overscroll-behavior-x: contain; margin: 0 calc(var(--s-4) * -1); padding: 3px var(--s-4); scrollbar-width: none; }
+  .tl-scroll-row::-webkit-scrollbar { display: none; }
+  .tl-scroll-row > * { flex: none !important; }
+}
 /* Check chips: a real checkbox inside the chip (keeps ids, .checked and label clicks), drawn as a toggle chip. */
 .tl-chip > input[type="checkbox"], .tl-chip > input[type="radio"] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 label.tl-chip { position: relative; user-select: none; }
@@ -310,6 +335,12 @@ label.tl-chip { position: relative; user-select: none; }
 .tl-page .btn:active:not(:disabled) { transform: scale(0.98); }
 .tl-ibtn { display: inline-grid; place-items: center; flex: none; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--tl-icon-r); background: transparent; color: var(--muted); cursor: pointer; transition: background-color 160ms var(--ease), color 160ms var(--ease), transform var(--tl-d1) var(--tl-ease); }
 .tl-ibtn svg { width: 20px; height: 20px; }
+/* An icon with its word: under the icon in the narrow page cards, beside it where there is room (tl-ibtn-row). */
+.tl-ibtn-w { width: auto; min-width: var(--target); height: auto; min-height: 48px; padding: 6px 4px; gap: 4px; align-content: center; justify-items: center; font: 600 12px/1.1 var(--font); color: var(--ink); }
+.tl-ibtn-w svg { color: var(--muted); }
+.tl-ibtn-w > span { max-width: 100%; }
+.tl-ibtn-row { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--target); padding: 0 12px; font-size: 14px; }
+.tl-ibtn-row svg { width: 18px; height: 18px; }
 @media (hover: hover) { .tl-ibtn:hover { background: var(--fill); color: var(--ink); } }
 .tl-ibtn:active:not(:disabled) { transform: scale(0.98); }
 .tl-ibtn:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-ring); outline-offset: 1px; }
@@ -329,8 +360,8 @@ label.tl-chip { position: relative; user-select: none; }
 @media (max-width: 599px) {
   .tl-bar { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; background: var(--sheet-bg, var(--surface)); -webkit-backdrop-filter: var(--sheet-filter); backdrop-filter: var(--sheet-filter); box-shadow: var(--shadow-lg); }
   .tl-bar { gap: var(--s-2) var(--s-3); }
-  .tl-bar .btn-primary { flex: 1 1 100%; order: 3; }
-  .tl-bar-sum { flex: 1 1 0; }
+  .tl-bar .btn-primary { flex: 1 1 100%; order: 3; min-width: 0; white-space: normal; }
+  .tl-bar-sum { flex: 1 1 72px; }
   .tl-bar .btn-quiet { min-height: var(--target); padding: 0 12px; }
 }
 .tl-status { margin: 0; min-height: 1.4em; color: var(--muted); font-size: var(--text-sm); }
@@ -356,6 +387,9 @@ label.tl-chip { position: relative; user-select: none; }
 .tl-card-meta { margin: 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .tl-card-meta s { text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
 .tl-card-actions { display: flex; align-items: center; gap: 4px; margin: 2px -6px -4px auto; }
+.tl-card-acts { display: flex; flex-wrap: wrap; gap: 8px; align-self: end; margin-top: 4px; }
+.tl-card-acts .btn { min-height: var(--target); padding: 0 14px; }
+.tl-peek { display: none; }
 .tl-card.is-busy .tl-card-media::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 250%; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--surface) 55%, transparent) 50%, transparent 70%); animation: tl-sheen 1.2s linear infinite; }
 @keyframes tl-sheen { from { transform: translateX(-90%); } to { transform: translateX(60%); } }   /* moved, not repainted: the compositor runs it */
 .tl-card.is-error { border-color: color-mix(in srgb, var(--err) 45%, var(--line)); }
@@ -383,12 +417,32 @@ label.tl-chip { position: relative; user-select: none; }
 /* Rows on phones: the picture on the left, so a list of ten files is not ten screens tall. */
 @media (max-width: 559px) {
   .tl-results.tl-rows { grid-template-columns: minmax(0, 1fr); }
-  .tl-rows > .tl-card { grid-template-rows: none; grid-template-columns: 92px minmax(0, 1fr); }
+  .tl-results.tl-rows > .tl-card { grid-template-rows: none; grid-template-columns: 92px minmax(0, 1fr); }
   .tl-rows > .tl-card .tl-card-media { aspect-ratio: auto; min-height: 112px; padding: 8px; }
   .tl-rows > .tl-card .tl-num { left: 6px; top: 6px; min-width: 24px; height: 24px; font-size: 12px; }
   /* One file per row: "earlier" and "later" point up and down, the way the list runs. */
   .tl-rows [data-a="up"] svg, .tl-rows [data-a="down"] svg { transform: rotate(90deg); }
 }
+
+/* Two or more photos on a phone: small rows, picture on the left. Tapping the picture opens that card at full size. */
+@media (max-width: 599px), (max-width: 899px) and (max-height: 480px) {
+  .tl-photos:has(> .tl-card ~ .tl-card) { gap: var(--s-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .tl-card:not(.is-big) { grid-template: auto / 72px minmax(0, 1fr); align-items: start; column-gap: 12px; padding: 10px; }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .tl-card:not(.is-big) .tl-card-media { width: 72px; height: 72px; aspect-ratio: auto; border-radius: var(--tl-r-sm); --x: 0%; }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .tl-card:not(.is-big) .tl-card-body { gap: 2px; padding: 0; }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .tl-card:not(.is-big) :is(.tl-save, .tl-compare-knob, .tl-compare-tags, input[type="range"]) { display: none; }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .tl-card:not(.is-big) .tl-compare::after { display: none; }
+  .tl-photos:has(> .tl-card ~ .tl-card) .tl-peek { position: absolute; inset: 0; z-index: 4; display: grid; align-items: end; padding: 0; border: 0; background: none; color: #fff; font: 650 11px/1.6 var(--tl-label-font); cursor: pointer; }
+  .tl-peek > span { background: rgba(0, 0, 0, 0.62); }
+  .tl-peek:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-ring); outline-offset: -2px; }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .is-big { grid-column: 1 / -1; }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .is-big .tl-card-media { aspect-ratio: auto; height: min(45vh, 360px); }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .is-big .tl-peek { inset: 8px 8px auto auto; min-width: 76px; min-height: var(--target); align-items: center; border-radius: var(--tl-r-chip); background: rgba(0, 0, 0, 0.72); font-size: 13px; }
+  .tl-photos:has(> .tl-card ~ .tl-card) > .is-big .tl-peek > span { background: none; }
+}
+
+/* Copy in a list of values: a fixed width, so nothing moves when "Copy" turns into "Copied". */
+.tl-copy { width: 92px; min-height: var(--target); padding: 0 12px; }
 
 /* The saving: the payoff, so it is the loudest thing on the card. */
 .tl-save { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 9px; border-radius: var(--tl-r-chip); background: var(--add-bg, var(--fill)); color: var(--ok); font-weight: 760; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -440,6 +494,8 @@ label.tl-chip { position: relative; user-select: none; }
 .tl-preview-nav { display: flex; align-items: center; justify-content: center; gap: var(--s-2); color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .tl-preview-nav b { color: var(--ink); font-weight: 680; }
 @media (max-width: 560px) { .tl-preview-stage { min-height: 240px; padding: var(--s-3); } }
+/* A phone or a small tablet: the page preview leaves room for the settings under it. */
+@media (max-width: 899px) { .tl-first .tl-preview-stage { min-height: 200px; } .tl-first .tl-preview-stage > canvas { max-height: max(220px, 36vh); } }
 
 /* ==========================================================================
    7. Meters, stats, done and error
@@ -665,6 +721,10 @@ li:nth-child(3n+3) > .tl-rel .tl-rel-pic > svg { background: var(--tl-icon-bg-3)
    tl-sz-note: a quiet one-line explanation under a control group. */
 .tl-sz-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-2); }
 .tl-sz-pair > span { color: var(--muted); font-weight: 650; }
+.tl-sz-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tl-sz-range label { display: block; margin-bottom: 6px; font-weight: 600; font-size: var(--text-sm); color: var(--ink); }
+.tl-sz-range .input[aria-invalid="true"] { border-color: var(--err); }
+.tl-sz-err { color: var(--err); font-weight: 600; }
 .tl-sz-note { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
 .tl-sz-stage { display: grid; place-items: center; gap: var(--s-3); min-height: 340px; padding: clamp(16px, 4vw, 40px); border-radius: var(--tl-r); border: var(--tl-bw) solid var(--tl-line); background: var(--tl-field); min-width: 0; }
 .tl-sz-frame { position: relative; width: min(100%, 340px); aspect-ratio: 35 / 45; overflow: hidden; background: #fff; border-radius: 4px; touch-action: none; cursor: grab;
@@ -682,9 +742,18 @@ li:nth-child(3n+3) > .tl-rel .tl-rel-pic > svg { background: var(--tl-icon-bg-3)
 .tl-sz-out { display: block; max-width: 100%; max-height: min(46vh, 420px); width: auto; height: auto; background: #fff; border-radius: 3px; image-rendering: auto;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 14px 34px -14px rgba(0, 0, 0, 0.4); }
 .tl-sz-stage.is-busy .tl-sz-out { opacity: 0.6; transition: opacity 160ms var(--tl-ease, ease-out); }
+.tl-card-tip { display: grid; gap: 8px; justify-items: start; margin-top: 8px; white-space: normal; }
+.tl-card-tip .btn { min-height: 44px; }
 .tl-sz-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.tl-sz-acts > #dl-sheet, .tl-sz-acts > #dl-sheet-pdf { flex: 1 1 160px; }
 .tl-row.is-off { opacity: 0.55; }
-@media (max-width: 560px) { .tl-sz-stage { min-height: 260px; } .tl-sz-frame { width: min(100%, 280px); } }
+@media (max-width: 560px) { .tl-sz-stage { min-height: 0; padding: 16px; } }
+/* One photo at a time: the picture takes at most about 45% of a phone's height, so its main control is in view under it. */
+@media (max-width: 899px) {
+  .tl-sz-stage { min-height: 0; }
+  .tl-sz-stage .tl-sz-out { width: auto; max-width: 100%; max-height: clamp(110px, 30vh, 320px); }
+  .tl-sz-frame { width: auto; max-width: 100%; height: clamp(190px, 34vh, 380px); }
+}
 .tl-sz-color { display: block; width: 72px; height: 44px; padding: 3px; border: var(--tl-bw) solid var(--tl-line); border-radius: var(--tl-r-sm); background: var(--surface); cursor: pointer; }
 .tl-sz-wrap { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .tl-sz-wrap .tl-chip { white-space: nowrap; }
@@ -704,8 +773,8 @@ li:nth-child(3n+3) > .tl-rel .tl-rel-pic > svg { background: var(--tl-icon-bg-3)
   .tl-page .tl-kicker { display: none; }
   .tl-page .breadcrumbs { margin-block: 0 2px; }
   .tl-page .tl-hero { row-gap: 12px; }
-  .tl-page .tl-trust { flex-wrap: nowrap; gap: 14px; overflow-x: auto; scrollbar-width: none; }
-  .tl-page .tl-trust li { flex: none; min-height: 24px; padding: 0; background: none; box-shadow: none; border: 0; }
+  .tl-page .tl-trust { gap: 2px 14px; }   /* wraps on a narrow phone: a row that scrolls cuts the last words off */
+  .tl-page .tl-trust li { flex: 0 1 auto; min-width: 0; min-height: 24px; padding: 0; background: none; box-shadow: none; border: 0; }
   .tl-page .tl-drop .tl-stack { zoom: 0.62; }
   .tl-page .tl-steps { margin-bottom: 8px; }
 }
@@ -721,4 +790,222 @@ li:nth-child(3n+3) > .tl-rel .tl-rel-pic > svg { background: var(--tl-icon-bg-3)
   .tl-app:not([data-state="ready"]):not([data-state="done"]) > .tl-steps { margin-bottom: var(--s-3); }
   .tl-drop:not(.is-compact) { min-height: 250px; padding-block: var(--s-5); gap: var(--s-2); }
   .tl-drop:not(.is-compact) .tl-stack { scale: 0.72; width: 100px; height: 66px; margin: 0; transform-origin: 50% 100%; }
+}
+
+/* ==========================================================================
+   13. The December 2026 tool page (opt in: <body class="tl-page tl-v2">)
+   Phone first: a large centred headline, one line, and the drop zone in the first screen; then an overview row of
+   chips, the steps as one joined line beside the recording, long prose behind "Read more", related tools as a row to
+   swipe, and one labelled button at the foot of the screen once the tool has scrolled away (le-tool-ui.js, T.v2).
+   From 960 px the headline and the empty tool sit side by side; with files in hand the tool takes the full width.
+   Same markup as before plus: the body class, a hero picture with src and srcset (it loads with the page),
+   <nav class="tl-jump"> after the tool, and tl-sec--how on the steps section. Tokens only.
+   ========================================================================== */
+.tl-v2 .tl-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--s-3); padding: var(--s-4) 0 var(--s-5); text-align: center; }
+.tl-v2 .tl-hero-copy { display: grid; justify-items: center; gap: var(--s-3); }
+.tl-v2 .tl-hero .tl-kicker { display: none; }
+:root .tl-v2 .tl-hero h1 { margin: 0; max-width: 13ch; font-size: clamp(2.5rem, 1.2rem + 6.4vw, 4.25rem); line-height: 1.02; }
+.tl-v2 .tl-promise { margin: 0; max-width: 36ch; color: var(--muted); font-size: max(1rem, 16px, min(1.1875rem, 0.95rem + 0.35vw)); line-height: 1.5; }
+.tl-page.tl-v2 .tl-trust { justify-content: center; flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+/* the cut-out: a small, tilted picture of the job above the headline; it is in the page's markup, so it paints with it */
+.tl-v2 .tl-art { order: -1; display: block; width: 84px; margin: 0; aspect-ratio: 1; animation: none; }
+.tl-v2 .tl-art .tl-blob { inset: 10%; border-radius: 50%; box-shadow: none; transform: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--tl-h1) 26%, transparent), transparent); }
+.tl-v2 .tl-art .tl-blob::after, .tl-v2 .tl-art-fb { display: none; }
+.tl-v2 .tl-art img { opacity: 1; transform: rotate(-6deg); transition: none; filter: var(--tl-media-filter) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.16)); }
+@media (max-height: 699px) and (max-width: 959px) { .tl-v2 .tl-art { display: none; } }
+:root[data-skin="contrast"] .tl-v2 .tl-art .tl-blob { display: none; }
+
+/* the tool: a larger, clearly bounded zone with a full-width button on a phone */
+.tl-v2 .tl-drop:not(.is-compact) { min-height: 264px; padding: var(--s-6) var(--s-4); border-radius: calc(var(--tl-radius) - var(--s-4)); }
+.tl-v2 .tl-drop:not(.is-compact) .btn-primary { min-height: 52px; min-width: min(100%, 240px); }
+.tl-v2 .tl-drop-hint { color: var(--muted); }
+@media (min-width: 720px) { .tl-v2 .tl-drop:not(.is-compact) { min-height: 340px; border-radius: calc(var(--tl-radius) - var(--s-6)); } }
+
+@media (min-width: 960px) {
+  .tl-v2 main.container { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-12); align-items: start; }
+  .tl-v2 main.container > * { grid-column: 1 / -1; min-width: 0; }
+  .tl-v2 main.container > .tl-hero { grid-column: 1; grid-row: 1; align-self: center; justify-items: start; gap: var(--s-4); padding: var(--s-10) 0; text-align: left; }
+  .tl-v2 main.container > .tl-app { grid-column: 2; grid-row: 1; align-self: center; margin-block: var(--s-6); }
+  .tl-v2 .tl-hero-copy { justify-items: start; gap: var(--s-4); }
+  :root .tl-v2 .tl-hero h1 { max-width: 11ch; font-size: clamp(3rem, 1.2rem + 3.4vw, 4.5rem); }
+  .tl-v2 .tl-promise { max-width: 40ch; }
+  .tl-page.tl-v2 .tl-trust { justify-content: flex-start; }
+  .tl-v2 .tl-art { width: 136px; margin-left: -12px; }
+  .tl-v2 .tl-drop:not(.is-compact) { min-height: 400px; gap: var(--s-3); }
+  .tl-v2 .tl-drop:not(.is-compact) .tl-stack { scale: 1; width: 120px; height: 92px; margin-bottom: var(--s-2); }
+  /* with files in hand: the headline becomes a short strip and the tool takes the page's width */
+  .tl-v2 main.container:has(> .tl-app:not([data-state="empty"])) > .tl-hero { grid-column: 1 / -1; padding: var(--s-2) 0 var(--s-5); }
+  .tl-v2 main.container:has(> .tl-app:not([data-state="empty"])) > .tl-hero h1 { max-width: none; font-size: clamp(2rem, 1.4rem + 1.2vw, 2.75rem); }
+  .tl-v2 main.container:has(> .tl-app:not([data-state="empty"])) > .tl-hero .tl-art { display: none; }
+  .tl-v2 main.container:has(> .tl-app:not([data-state="empty"])) > .tl-hero .tl-promise { max-width: 70ch; }
+  .tl-v2 main.container:has(> .tl-app:not([data-state="empty"])) > .tl-app { grid-column: 1 / -1; grid-row: 2; margin-block: 0; }
+}
+
+/* the overview: one chip per section */
+.tl-jump { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-6); min-width: 0; }
+.tl-jump a { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--s-4); border-radius: var(--tl-r-chip); border: var(--tl-bw) solid var(--tl-chip-edge); background: var(--tl-chip-bg); color: var(--tl-chip-ink); font: 600 var(--text-sm)/1 var(--tl-label-font); text-decoration: none; white-space: nowrap; -webkit-user-select: none; user-select: none; transition: background-color var(--tl-d1) var(--ease), transform var(--tl-d1) var(--ease); }
+.tl-jump a:active { transform: scale(0.98); }
+.tl-jump a:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .tl-jump a:hover { background: var(--k-accent-soft, var(--accent-soft)); } }
+@media (max-width: 719px) {
+  .tl-jump { flex-wrap: nowrap; margin-inline: calc(-1 * var(--gutter)); padding: 2px var(--gutter); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+  .tl-jump::-webkit-scrollbar { display: none; }
+  .tl-jump a { scroll-snap-align: start; }
+}
+.tl-v2 .tl-sec > h2 { scroll-margin-top: calc(var(--header-h) + var(--s-8)); }
+@media (max-width: 719px) { .tl-v2 .tl-sec { margin-top: var(--s-12); } .tl-v2 .tl-cta { margin-top: var(--s-12); } }
+
+/* the steps: numbers on one line that joins them, the recording beside them from 960 px */
+.tl-v2 .tl-howto { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.tl-v2 .tl-howto li { padding: 0 0 var(--s-5) 56px; min-height: 40px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.tl-v2 .tl-howto li:last-child { padding-bottom: 0; }
+.tl-v2 .tl-howto li::before { left: 0; top: 0; border-radius: 50%; }
+.tl-v2 .tl-howto li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 44px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--tl-line); }
+.tl-v2 .tl-howto h3 { padding-top: 2px; }
+:root:is([data-skin="graphite"], [data-skin="folio"]) .tl-v2 .tl-howto li::before { border-radius: var(--tl-icon-r); }
+.tl-v2 .tl-sec--how .tl-clip { margin-top: var(--s-6); }
+@media (min-width: 960px) {
+  .tl-v2 .tl-sec--how:has(> .tl-clip:not([hidden])) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-12); align-items: start; }
+  .tl-v2 .tl-sec--how:has(> .tl-clip:not([hidden])) > * { grid-column: 1; }
+  .tl-v2 .tl-sec--how:has(> .tl-clip:not([hidden])) > .tl-clip { grid-column: 2; grid-row: 1 / span 5; align-self: center; margin-top: 0; }
+}
+
+/* long prose on a phone: the first paragraph, then "Read more" (T.v2 adds the button; the text stays in the page) */
+.tl-prose.is-clamp > :not(:first-child):not(.tl-more-btn):not(.tl-more-wrap) { display: none; }
+.tl-more-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--k-accent, var(--accent)); font: 650 1rem/1.2 var(--tl-body); cursor: pointer; -webkit-user-select: none; user-select: none; }
+.tl-more-btn::after { content: ""; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tl-more-btn[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(-135deg); }
+.tl-more-btn:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-ring); outline-offset: 2px; border-radius: var(--k-r-xs, 6px); }
+
+/* related tools on a phone: one row to swipe, the studio card first (add tl-swipe to ul.tl-more) */
+@media (max-width: 559px) {
+  .tl-v2 .tl-more.tl-swipe { display: flex; flex-wrap: nowrap; gap: var(--s-3); margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) var(--s-3); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; overscroll-behavior-x: contain; }
+  .tl-v2 .tl-more.tl-swipe::-webkit-scrollbar { display: none; }
+  .tl-v2 .tl-more.tl-swipe > li { flex: 0 0 62%; max-width: 240px; scroll-snap-align: start; }
+  .tl-v2 .tl-more.tl-swipe > .tl-more-hub { flex: 0 0 84%; max-width: 320px; }
+  .tl-v2 .tl-more.tl-swipe .tl-rel { grid-template-columns: none; grid-template-rows: auto 1fr; }
+  .tl-v2 .tl-more.tl-swipe .tl-rel-pic { aspect-ratio: 16 / 10; min-height: 0; }
+  .tl-v2 .tl-more.tl-swipe .tl-rel-body { align-content: start; padding: 12px 14px 14px; }
+}
+
+/* the phone's bottom action (T.v2): one labelled button once the tool has scrolled away */
+.tl-stick { display: none; }
+@media (max-width: 719px) {
+  .tl-stick { display: block; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; padding: var(--s-3) var(--gutter) calc(var(--s-3) + env(safe-area-inset-bottom, 0px)); background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: var(--bar-filter, none); backdrop-filter: var(--bar-filter, none); border-top: var(--tl-bw, 1px) solid var(--bar-border, var(--line)); visibility: hidden; }
+  .tl-stick.is-on { visibility: visible; }
+  .tl-stick .btn { display: flex; width: 100%; min-height: 52px; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .tl-stick, .tl-stick.is-on, .tl-jump a { transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .tl-stick { background: var(--bar-solid, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media print { .tl-stick, .tl-jump, .tl-more-btn { display: none !important; } }
+
+/* ==========================================================================
+   14. tl-v2, the polish pass: depth, type and motion
+   Depth is layered: the card's own shadow, one soft ambient layer and a hairline of light on the top edge. Motion is
+   transform and opacity only, on two curves: --tl-ease (0.23, 1, 0.32, 1) for things that arrive and --tl-drawer
+   (0.32, 0.72, 0, 1) for the bottom bar. The headline and the tool never start hidden (they rise, they do not fade), so
+   the largest paint and the first tap are not delayed. Sections reveal once as they come in (T.v2 adds .tl-rv only to
+   sections below the first screen, so without script everything is simply there). Nothing loops. Under reduced motion
+   nothing moves: states change at once.
+   ========================================================================== */
+.tl-v2 { --tl-drawer: cubic-bezier(0.32, 0.72, 0, 1); --tl-amb: rgba(16, 22, 48, 0.14); --tl-hi: rgba(255, 255, 255, 0.7); }
+:root[data-theme="dark"] .tl-v2 { --tl-amb: rgba(0, 0, 0, 0.55); --tl-hi: rgba(255, 255, 255, 0.06); }
+:root:is([data-skin="contrast"], [data-skin="graphite"]) .tl-v2 { --tl-amb: transparent; --tl-hi: transparent; }
+
+/* the backdrop: a light mesh behind the headline and the tool (gradients only, no picture) */
+.tl-v2 main.container { position: relative; }
+.tl-v2 main.container::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: calc(-1 * var(--header-h, 64px)); height: 760px; pointer-events: none; background:
+  radial-gradient(closest-side at 22% 34%, color-mix(in srgb, var(--tl-h1) 15%, transparent), transparent),
+  radial-gradient(closest-side at 78% 30%, color-mix(in srgb, var(--tl-h2) 13%, transparent), transparent),
+  radial-gradient(closest-side at 52% 72%, color-mix(in srgb, var(--k-accent, var(--accent)) 10%, transparent), transparent); }
+:root[data-skin="contrast"] .tl-v2 main.container::before { display: none; }
+
+/* type: a tighter, surer headline; an even measure under it */
+:root .tl-v2 .tl-hero h1 { letter-spacing: -0.04em; line-height: 1; text-wrap: balance; }
+.tl-v2 .tl-promise { text-wrap: pretty; }
+.tl-v2 .tl-promise strong { color: var(--ink); font-weight: 650; }
+.tl-v2 .tl-sec > h2 { letter-spacing: -0.03em; text-wrap: balance; }
+
+/* the tool: a card that sits above the page; a drop zone that answers a file held over it */
+.tl-v2 .tl-app { box-shadow: var(--tl-shadow), 0 44px 80px -52px var(--tl-amb), inset 0 1px 0 var(--tl-hi); }
+.tl-v2 .tl-drop:not(.is-compact) { background-image: linear-gradient(180deg, var(--tl-hi), transparent 42%), var(--tl-field); border-width: 1.5px; }
+.tl-v2 .tl-drop::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: 0 0 0 5px color-mix(in srgb, var(--k-accent, var(--accent)) 16%, transparent), 0 26px 52px -22px color-mix(in srgb, var(--k-accent, var(--accent)) 55%, transparent); transition: opacity 200ms var(--tl-ease); }
+.tl-v2 .tl-drop.is-drag::after, .tl-v2 .tl-app.is-drag .tl-drop::after { opacity: 1; }
+.tl-v2 .tl-drop:not(.is-compact) .btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 1px 2px var(--tl-amb), 0 12px 24px -12px color-mix(in srgb, var(--k-accent, var(--accent)) 62%, transparent); }
+:root:is([data-skin="contrast"], [data-skin="graphite"]) .tl-v2 .tl-drop:not(.is-compact) .btn-primary { box-shadow: none; }
+:root[data-skin="contrast"] .tl-v2 .tl-drop::after { box-shadow: 0 0 0 4px var(--ink); }
+.tl-v2 .btn { transition-timing-function: var(--tl-ease); }
+.tl-v2 .btn:active:not(:disabled), .tl-v2 .tl-jump a:active, .tl-v2 .tl-more-btn:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: no-preference) {
+  .tl-v2 .tl-drop.is-drag:not(.is-compact), .tl-v2 .tl-app.is-drag .tl-drop:not(.is-compact) { transform: translateY(-4px) scale(1.01); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .tl-v2 .tl-drop:not(.is-compact):hover { border-color: color-mix(in srgb, var(--k-accent, var(--accent)) 55%, transparent); }
+  .tl-v2 .tl-drop:not(.is-compact):hover .tl-stack i:nth-child(3) { transform: translateY(-6px); }
+}
+
+/* chips and steps: a hairline of light, a soft seat, numbers that sit on the line */
+.tl-v2 .tl-jump a { box-shadow: inset 0 1px 0 var(--tl-hi), 0 1px 2px var(--tl-amb); transition: background-color var(--tl-d1) var(--ease), transform 160ms var(--tl-ease); }
+@media (hover: hover) and (pointer: fine) { .tl-v2 .tl-jump a:hover { transform: translateY(-1px); } .tl-v2 .tl-jump a:hover:active { transform: scale(0.97); } }
+.tl-v2 .tl-howto li::before { box-shadow: var(--tl-icon-shadow), 0 0 0 4px var(--bg); }
+.tl-v2 .tl-howto li:not(:last-child)::after { background: linear-gradient(180deg, var(--tl-line), color-mix(in srgb, var(--tl-line) 35%, transparent)); }
+:root[data-skin="contrast"] .tl-v2 .tl-howto li::before { box-shadow: inset 0 0 0 2px var(--ink); }
+
+/* the hero arrives once: headline, line, trust marks, then the tool, 60 ms apart. CSS only. */
+.tl-v2 .tl-hero-copy > * { animation-duration: 480ms; animation-delay: 0ms; }
+.tl-v2 .tl-hero-copy > h1 { animation-name: tl-rise-solid; }
+.tl-v2 .tl-hero-copy > .tl-promise { animation-delay: 60ms; }
+.tl-v2 .tl-hero-copy > .tl-trust { animation-delay: 120ms; }
+.tl-v2 .tl-app { animation: tl-rise-solid 520ms var(--tl-ease) 120ms backwards; }
+@keyframes tl-rise-solid { from { transform: translateY(12px); } }
+
+/* files arriving: on a list the page redraws whole (data-tl-once), only the new cards come in, with a short fade and
+   rise; the page marks them .is-new and sets --d so a redraw picks the entrance up where it was */
+.tl-v2 [data-tl-once] .tl-card { animation: none; }
+.tl-v2 [data-tl-once] .tl-card.is-new { animation: tl-in 260ms var(--tl-ease) var(--d, 0ms) both; }
+
+/* sections reveal once as they enter (T.v2 adds .tl-rv, then .is-in, then takes both away) */
+.tl-rv { opacity: 0; transform: translateY(12px); }
+.tl-rv.is-in { opacity: 1; transform: none; transition: opacity 480ms var(--tl-ease), transform 480ms var(--tl-ease); }
+
+/* Read more opens without a jump: the rest of the prose is one grid row that grows from nothing */
+.tl-more-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 280ms var(--tl-ease); }
+.tl-more-wrap > div { min-height: 0; overflow: hidden; transition: opacity 240ms var(--tl-ease), visibility 0s; }
+.tl-more-wrap > div > :first-child { margin-top: 1em; }
+.tl-prose.is-clamp > .tl-more-wrap { display: grid; grid-template-rows: 0fr; }
+.tl-prose.is-clamp > .tl-more-wrap > div { opacity: 0; visibility: hidden; transition: opacity 160ms var(--tl-ease), visibility 0s linear 280ms; }
+.tl-more-btn::after { transition: transform 200ms var(--tl-ease); }
+
+/* the bottom action slides: its own height, the drawer curve, a transition so a change of mind turns it round mid-way */
+@media (max-width: 719px) {
+  .tl-stick { transform: translateY(100%); box-shadow: 0 -14px 32px -18px var(--tl-amb, rgba(16, 22, 48, 0.14)); transition: transform 280ms var(--tl-drawer, cubic-bezier(0.32, 0.72, 0, 1)), visibility 0s linear 280ms; }
+  .tl-stick.is-on { transform: none; transition: transform 280ms var(--tl-drawer, cubic-bezier(0.32, 0.72, 0, 1)), visibility 0s; }
+}
+
+:root[data-skin="contrast"] .tl-v2 .tl-app { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tl-v2 .tl-app, .tl-v2 [data-tl-once] .tl-card.is-new { animation: none !important; }
+  .tl-rv, .tl-rv.is-in { opacity: 1; transform: none; transition: none; }
+  .tl-more-wrap, .tl-more-wrap > div, .tl-prose.is-clamp > .tl-more-wrap > div, .tl-more-btn::after, .tl-v2 .tl-drop::after, .tl-v2 .tl-jump a { transition: none !important; }
+  .tl-v2 .btn:active:not(:disabled), .tl-v2 .tl-jump a:active, .tl-v2 .tl-jump a:hover, .tl-v2 .tl-more-btn:active { transform: none; }
+}
+@media print { .tl-rv { opacity: 1 !important; transform: none !important; } .tl-v2 main.container::before { display: none; } .tl-prose.is-clamp > .tl-more-wrap { grid-template-rows: 1fr; } .tl-prose.is-clamp > .tl-more-wrap > div { opacity: 1; visibility: visible; } }
+
+/* A phone on its side (or a laptop at 200% zoom): the main button is on the first screen. The same condition in home.css,
+   pages.css, tools.css, recipes-landing.css and gallery.css. */
+/* Before a file is chosen, the words are on the left and the drop area beside them; after that, the tool has the whole width. */
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 1023px) {
+  .tl-page main.container:has(> .tl-app[data-state="empty"] > .tl-drop) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr); column-gap: 20px; align-items: start; padding-top: 12px; }
+  .tl-page main.container:has(> .tl-app[data-state="empty"] > .tl-drop) > :not(.tl-hero):not(.tl-app) { grid-column: 1 / -1; min-width: 0; }
+  main:has(> .tl-app[data-state="empty"] > .tl-drop) > .tl-hero { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 0 24px; }
+  main:has(> .tl-app[data-state="empty"] > .tl-drop) > .tl-hero .tl-art { display: none; }
+  main:has(> .tl-app[data-state="empty"] > .tl-drop) > .tl-hero h1 { margin: 8px 0; font-size: 1.875rem; line-height: 1.1; }
+  main:has(> .tl-app[data-state="empty"] > .tl-drop) > .tl-hero .tl-promise { font-size: 1rem; line-height: 1.4; }
+  .tl-app[data-state="empty"]:has(> .tl-drop) { padding: 12px; }
+  .tl-app[data-state="empty"]:has(> .tl-drop) > .tl-steps { flex-wrap: wrap; gap: 0 8px; margin-bottom: 8px; }
+  .tl-app[data-state="empty"]:has(> .tl-drop) > .tl-steps li { gap: 5px; margin: 0; padding: 0; font-size: 13px; }
+  .tl-app[data-state="empty"]:has(> .tl-drop) > .tl-steps li + li::after { display: none; }
+  .tl-app[data-state="empty"] > .tl-drop { min-height: 0; padding: 12px; gap: 8px; }
+  .tl-app[data-state="empty"] > .tl-drop .tl-stack { display: none; }
+  .tl-app[data-state="empty"] > .tl-drop .tl-drop-title { font-size: 1.25rem; }
 }

@@ -309,6 +309,57 @@ cases['export: one zip keeps names and folders; file by file; a new type and siz
   h.assert.noErrors(page);
 };
 
+cases['on a phone: Close and every button are named and whole; photos are shared as pictures, ten at a time; without sharing it is the zip; one photo is one file'] = async ({ browser, base, h }) => {
+  for (const w of [360, 390]) {
+    const page = await wizard(browser, base, h, w === 360 ? 'small' : 'phone');
+    await page.evaluate(() => { window.__sent = []; navigator.canShare = () => true; navigator.share = (d) => { window.__sent.push(d.files.map((f) => f.type)); return Promise.resolve(); }; });
+    const many = Array.from({ length: 13 }, (x, i) => ({ name: 'P' + i + '.jpg', w: 120, h: 90 }));
+    await addPhotos(page, many);
+    const tidy = async (where) => {
+      const bad = await page.evaluate(() => {
+        const out = [], x = document.querySelector('.bw-x'), r = x.getBoundingClientRect(), t = x.querySelector('span').getBoundingClientRect();
+        if (t.right > r.right || t.left < r.left || r.right > innerWidth) out.push('Close ' + t.right + ' in ' + r.right);
+        document.querySelectorAll('.bw button').forEach((b) => { if (!b.checkVisibility({ visibilityProperty: true }) || b.closest('.bw-tile, .bw-grid')) return; if (!b.innerText.trim() && !b.querySelector('img')) out.push('no words: ' + b.outerHTML.slice(0, 160)); const q = b.getBoundingClientRect(); if (b.closest('.bw-foot') && (q.right > innerWidth + 0.5 || b.scrollWidth > b.clientWidth + 1)) out.push('cut: ' + b.innerText); });
+        return out;
+      });
+      h.assert.equal(bad.join(', '), '', w + ' ' + where);
+    };
+    await tidy('import');
+    await page.click('.bw-next'); await tidy('choose');
+    await page.click('.bw-next'); await tidy('edit');
+    await applyAll(page); await tidy('review');
+    await page.click('.bw-next'); await tidy('export');
+    const label = () => page.textContent('.bw-next span');
+    h.assert.equal(await label(), 'Share photos 1 to 10');
+    await page.click('.bw-next');
+    await page.waitForFunction(() => document.querySelector('.bw-next span').textContent === 'Next 3');
+    await page.click('.bw-next');
+    await page.waitForFunction(() => window.__sent.length === 2 && /^Shared\.$/.test(document.getElementById('sx-toast').innerText.trim()));
+    h.assert.equal(JSON.stringify(await page.evaluate(() => window.__sent.map((s) => s.length + s[0]))), '["10image/jpeg","3image/jpeg"]', 'pictures, not a zip');
+    h.assert(await page.isVisible('.bw-zip button'), 'Download zip is the second button');
+    if (w === 360) {
+      await page.evaluate(() => { navigator.share = undefined; });
+      await page.selectOption('.bw-opts .bw-f:nth-child(2) select', '1080');
+      h.assert.equal(await label(), 'Download zip', 'no sharing: the zip, as before');
+    }
+    h.assert.noErrors(page);
+    await page.context().close();
+  }
+  const page = await wizard(browser, base, h, 'small');
+  await addPhotos(page, SET.slice(3, 4));
+  await page.click('.bw-next'); await page.click('.bw-next'); await applyAll(page); await page.click('.bw-next');
+  h.assert.equal(await page.textContent('.bw-next span'), 'Save photo');
+  await page.evaluate(() => { navigator.share = undefined; });
+  h.assert.equal((await h.capture(page, () => page.click('.bw-next'))).name, 'IMG_004.jpg', 'one photo, no zip');
+  /* the photo workspace: its whole view row fits */
+  await page.evaluate(() => { window.LEStudioBatch.close(true); });
+  await page.evaluate(() => window.LEStudio.cmd('eraseObjects'));
+  await page.waitForSelector('.bench-view', { timeout: 20000 });
+  await page.waitForTimeout(400);
+  const over = await page.evaluate(() => [...document.querySelectorAll('.bench-view button')].filter((b) => b.checkVisibility()).map((b) => [b.innerText.trim(), b.getBoundingClientRect().right]).filter((x) => x[1] > innerWidth));
+  h.assert.equal(JSON.stringify(over), '[]', 'nothing past the edge');
+};
+
 cases['from a design: the look of a photo in a design becomes the workflow'] = async ({ browser, base, h }) => {
   const page = await h.studioWithSample(browser, base, 'desktop');
   await page.evaluate(() => { const S = window.LEStudio; const img = S.scene.layers().find((l) => l.type === 'image'); S.patch(img.id, { adjust: { exposure: 0.5 }, filter: { name: 'mono', intensity: 100 } }); });

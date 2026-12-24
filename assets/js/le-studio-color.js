@@ -1196,7 +1196,7 @@
      added when the open page has nothing to change), and the other pages ride on that step: MU keeps one record per step,
      tied to the scene history it was made in. Loading a page starts a new history, so the records go with the old one.
      MUop says whether a history change came from Undo or Redo, so a new edit is never mistaken for a redo. */
-  var MU = [], MUop = null;
+  var MU = [], MUop = null, TOP = null;
   function muWrap(sc) {
     if (sc.__leMU) return;
     sc.__leMU = true;
@@ -1236,13 +1236,14 @@
     if (changed && h) {
       /* The open page had nothing to change (or came out the same): add an unchanged step, so this change has its own undo. */
       if (sc._snapshot() === s0) {
-        h.undo.push(s0);
-        h.redo = [];
+        sc._pushUndo(s0, sc.selection());
         h.key = null; h.pushed = false; h.base = null;
-        var cap = sc._histCap ? sc._histCap() : 100;
-        while (h.undo.length > cap) h.undo.shift();
       }
-      MU.push({ hist: h, depth: h.undo.length, snap: h.undo[h.undo.length - 1], before: before, after: after, state: 'done' });
+      /* The pages module keeps the one undo line of the design: the other pages ride on this step there (settle). MU is the
+         way without it. */
+      var whole = before.length && c.pages && c.pages.settle ? c.pages.settle(label) : null;
+      if (whole) TOP = { whole: whole };
+      else MU.push({ hist: h, depth: h.undo.length, snap: h.undo[h.undo.length - 1], before: before, after: after, state: 'done' });
       if (MU.length > 50) MU.shift();
       c.onHistory({ canUndo: sc.canUndo(), canRedo: sc.canRedo() });
     }
@@ -1302,6 +1303,7 @@
   hook('page', function () { MU = []; });
   /* The newest change made here, while it is still the newest step of the scene's history (else null). */
   applyAcross.top = function (c) {
+    if (TOP && c.pages && c.pages.newest && c.pages.newest() === TOP.whole) return TOP;
     var r = MU[MU.length - 1], h = c.scene._hist;
     return r && h && r.hist === h && r.state === 'done' && h.undo.length === r.depth && h.undo[r.depth - 1] === r.snap ? r : null;
   };
@@ -1480,6 +1482,22 @@
   function hpc(n, id) { if (n && n.setAttribute) n.setAttribute('data-le-help', id); return n; }
 
   /* ---------- Brand kit panel ---------- */
+  P._logoReady = function (c, id) {
+    return c.mem[id] ? Promise.resolve() : LE.project.assetRecord(id).then(function (rec) { if (!rec) throw new Error('missing'); return c.ingest(new File([rec.blob], rec.name || 'logo.png', { type: rec.type || rec.blob.type })); });
+  };
+  /* Your logo on a photo (the phone's Add): the first logo of the brand kit, small, in the lower right corner. Without one, the Brand kit. */
+  P._addLogo = function (c) {
+    return loadKit().then(function (k) {
+      var id = k && k.logos && k.logos[0];
+      if (!id) { c.openPanel('brand'); c.toast('Add your logo here once, then it is one tap away.'); return null; }
+      return P._logoReady(c, id).then(function () {
+        var m = c.mem[id], d = c.scene.toJSON(), gap = Math.min(d.width, d.height) * 0.04, r = m.canvas.width / m.canvas.height;
+        var w = Math.min(d.width * 0.18, d.height * 0.3 * r), h = w / r;
+        c.scene.setTool('select');
+        return c.scene.add({ type: 'image', src: id, x: d.width - gap - w, y: d.height - gap - h, w: w, h: h, name: 'Logo' });
+      });
+    }).catch(function () { c.toast('That logo is no longer stored on this device.'); return null; });
+  };
   P.brand = {
     title: 'Brand kit', eyebrow: 'Colours, fonts & logos, saved on this device',
     render: function (c, body) {
@@ -1554,12 +1572,12 @@
     host.appendChild(s2);
     var s3 = hpc(c.ui.section('Logos', '<span class="sx-count">' + kit.logos.length + '/12</span>'), 'brand.logos');
     var gg = U.grid('sx-grid-4 sx-thumbs');
+    var logoReady = function (id) { return P._logoReady(c, id); };
     kit.logos.forEach(function (id) {
       var t = c.h('<div class="sx-kit-logo"><button type="button" class="sx-thumb" aria-label="Add logo to design"><img alt=""></button><button type="button" class="sx-iconbtn sx-kit-x" aria-label="Remove logo from brand kit">' + c.ic('x') + '</button></div>');
       c.thumbUrl(id).then(function (u) { if (u) t.querySelector('img').src = u; });
       t.querySelector('.sx-thumb').onclick = function () {
-        var go = c.mem[id] ? Promise.resolve() : LE.project.assetRecord(id).then(function (rec) { if (!rec) throw new Error('missing'); return c.ingest(new File([rec.blob], rec.name || 'logo.png', { type: rec.type || rec.blob.type })); });
-        go.then(function () { if (!c.S.project) c.newDesign(1080, 1080, 'Untitled design'); c.placeImage(id); }).catch(function () { c.toast('That logo is no longer stored on this device.'); });
+        logoReady(id).then(function () { if (!c.S.project) c.newDesign(1080, 1080, 'Untitled design'); c.placeImage(id); }).catch(function () { c.toast('That logo is no longer stored on this device.'); });
       };
       t.querySelector('.sx-kit-x').onclick = function () { saveKit(c, Object.assign({}, kit, { logos: kit.logos.filter(function (x) { return x !== id; }) })); };
       gg.appendChild(t);

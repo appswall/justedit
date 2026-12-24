@@ -9,7 +9,9 @@ async function design(browser, base, h) {
   const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
   await page.waitForFunction(() => window.LE.fontsOriginals && window.LE.fonts);
   const fams = await page.evaluate(() => window.LE.fontsOriginals.list().map((f) => ({ family: f.family, weights: f.weights || [400] })));
-  const layers = fams.map((f, i) => ({ type: 'text', text: 'Hagfmy 3×4 Qk', font: f.family, weight: f.weights[f.weights.length - 1], size: 30, x: 20 + (i % 2) * 530, y: 16 + Math.floor(i / 2) * 50, w: 510, h: 44, color: '#111111' }));
+  /* every family on the page, however many there are */
+  const step = Math.floor(1060 / Math.ceil(fams.length / 2));
+  const layers = fams.map((f, i) => ({ type: 'text', text: 'Hagfmy 3×4 Qk', font: f.family, weight: f.weights[f.weights.length - 1], size: 28, x: 20 + (i % 2) * 530, y: 10 + Math.floor(i / 2) * step, w: 510, h: step - 8, color: '#111111' }));
   const ids = await h.addLayers(page, layers);
   await page.evaluate((fs) => Promise.all(fs.map((f) => Promise.all(f.weights.map((w) => window.LE.fonts.load(f.family, w))))), fams);
   await page.waitForTimeout(600);
@@ -77,6 +79,7 @@ cases['SVG download embeds every original family used; the Print quality PDF kee
   h.assert(p.buf.slice(0, 5).toString() === '%PDF-', 'a PDF');
   const info = await h.pdfRead(browser, base, p.buf);
   const words = (info.text.match(/Hagfmy/g) || []).length;
+  if (words < fams.length) console.log('    PDF text: ' + JSON.stringify(info.text));
   h.assert(words >= fams.length, 'every line can be read back: ' + words + ' of ' + fams.length);
   const raw = p.buf.toString('latin1');
   const progs = (raw.match(/\/FontFile[23]?\b/g) || []).length, names = fams.filter((f) => raw.indexOf(f.family.replace(/\s+/g, '')) < 0).map((f) => f.family);
@@ -84,6 +87,41 @@ cases['SVG download embeds every original family used; the Print quality PDF kee
   h.assert(progs >= fams.length || names.length === 0, 'a font program for every family: ' + progs + ' programs; names not found: ' + names.join(', '));
   h.assert.noErrors(page, [/status of 404/]);
   await page.context().close();
+};
+
+cases['every picture waits for a late script font; cut off, it goes on and says which letters the device drew'] = async ({ browser, base, h }) => {
+  for (const mode of ['late', 'cut off']) {
+    const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+    let on = true;
+    await page.context().route(/devanagari.*woff2/, async (r) => {
+      if (on && mode === 'cut off') return r.abort();
+      if (on) await new Promise((q) => setTimeout(q, 1200));
+      r.continue().catch(() => {});
+    });
+    await h.need(page, ['export']);
+    const run = (first) => page.evaluate(async (first) => {
+      const c = LEStudio;
+      if (first) c.scene.add({ type: 'text', text: 'दिवाली की सेल', font: 'Inter', size: 120, x: 60, y: 200, w: 960, h: 400, color: '#111111' });
+      const px = (cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 7; for (let i = 0; i < d.length; i += 4) n = (Math.imul(n, 31) + d[i]) | 0; return n; };
+      const file = async () => { const b = await createImageBitmap(await c.exportImage({ format: 'png', pages: 'current', dryRun: true, name: 'x', scale: 1 })); const cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height; cv.getContext('2d').drawImage(b, 0, 0); return px(cv); };
+      const t = performance.now();
+      const all = await Promise.all([file(), c.hiddenRender(c.doc(), 1).then(px)]);
+      const ms = performance.now() - t;
+      c.fontWord();
+      return { all, ms, said: document.querySelector('.sx-toast').textContent };
+    }, first);
+    const a = await run(true);
+    on = false;
+    const b = await run(false);
+    h.assert.equal(a.all[0], a.all[1], 'the download and the page picture are the same');
+    if (mode === 'late') h.assert.equal(a.all[0], b.all[0], 'the first download has the right letters');
+    else {
+      h.assert(a.ms < 7000, 'it does not wait for ever: ' + a.ms);
+      h.assert(/^Hindi \(Devanagari\) letters use this device/.test(a.said), 'says which script: ' + a.said);
+      h.assert(a.all[0] !== b.all[0], 'and once the font is there the next download has it');
+    }
+    await page.context().close();
+  }
 };
 
 module.exports = cases;

@@ -70,6 +70,22 @@
 .lh-hero .hp-pdfjobs { justify-content: center; }
 @media (max-width: 959px) { .lh-hero .hp-pdfjobs { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; margin-top: var(--s-2); scrollbar-width: none; max-width: 100%; } .lh-hero .hp-pdfjobs::-webkit-scrollbar { display: none; } .hp-pdfjobs a { white-space: nowrap; } }
 @media (min-width: 960px) { .lh-hero .hp-pdfjobs { justify-content: flex-start; } }
+/* More jobs under the "What are you making?" bento and the template categories: the hero's job pills again, as a
+   centred row; phones get one swipe row, as in the hero. (Its own class: .hp-pdfjobs is the hero's five jobs.) */
+.hp-chiprow { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin: 0; padding: 0; }
+.hp-chiprow a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); background: var(--surface); border: var(--hair-w, 1px) solid var(--line); color: var(--ink); font-size: var(--text-sm); font-weight: 620; text-decoration: none; white-space: nowrap; user-select: none; transition: background 160ms, border-color 160ms; }
+@media (hover: hover) { .hp-chiprow a:hover { background: var(--selected-bg); border-color: var(--accent); } }
+.hp-chiprow a:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .hp-chiprow a { transition: none; } .hp-chiprow a:active { transform: none; } }
+.hp-morejobs { margin-top: var(--s-4); }
+.lh-make .hp-find { margin-top: var(--s-4); }
+.hp-find .btn svg { width: 18px; height: 18px; flex: none; }
+.lh-tpl-cats { margin-bottom: var(--s-8); }
+@media (max-width: 719px) {
+  .hp-chiprow { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding: 2px var(--gutter); scroll-padding-inline: var(--gutter); }
+  .hp-chiprow::-webkit-scrollbar { display: none; }
+  .hp-chiprow li { flex: none; }
+}
 /* The aura: three soft lights drifting behind the hero (gradients only, no blur filter, so phones stay smooth). */
 .lh-aura { position: absolute; z-index: -1; top: -120px; left: 50%; width: 100vw; height: 1100px; transform: translateX(-50%); pointer-events: none; overflow: hidden; }
 .lh-aura i { position: absolute; width: 760px; height: 760px; border-radius: 50%; opacity: 0.55; will-change: transform; }
@@ -1872,6 +1888,11 @@ html:not(.lh-still) .lh-demo:not(.is-saved) .lh-d-saved { opacity: 0; }
 :root:is([data-skin="aqua"], [data-skin="lapis"]) .lh-home .lh-tools .hp-dir-group[data-dir-group="pdf"] { --gg: url("../photos/landing/gg-pdf.webp"); }
 :root:is([data-skin="aqua"], [data-skin="lapis"]) .lh-home .lh-tools .hp-dir-group[data-dir-group="text"] { --gg: url("../photos/landing/gg-text.webp"); }
 :root:is([data-skin="aqua"], [data-skin="lapis"]) .lh-home .lh-tools .hp-dir-group[data-dir-group="dev"] { --gg: url("../photos/landing/gg-dev.webp"); }
+/* Until the list is near (le-home.js adds .is-near), a group shows the average colour of its picture (--gg-flat, home-tools.css)
+   and the picture is not downloaded. With scripts off the pictures load as usual. */
+@media (scripting: enabled) {
+  :root:is([data-skin="aqua"], [data-skin="lapis"]) .lh-home .lh-tools .hp-dir-group.hp-dir-group:not(.is-near) { --gg: linear-gradient(var(--gg-flat), var(--gg-flat)); }
+}
 :root:is([data-skin="aqua"], [data-skin="lapis"]) .lh-home .lh-tools .hp-dir-group.hp-dir-group {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 40%), var(--gg) center / cover no-repeat, #FBF6FF;
   background-blend-mode: normal;
@@ -2208,4 +2229,25 @@ html:not(.lh-still) .lh-demo:not(.is-saved) .lh-d-saved { opacity: 0; }
 }
 @media (min-width: 960px) {
   :root .lh-hero h1.lh-kin.lh-kin-long { font-size: clamp(3.25rem, 0.4rem + 3.9vw, 5rem); line-height: 1.02; }
+}
+
+/* A phone on its side (or a laptop at 200% zoom): the main button is on the first screen. The same condition in home.css,
+   pages.css, tools.css, recipes-landing.css and gallery.css. */
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 1023px) {
+  :root .home > .hp-hero.lh-hero { padding-top: 12px; }
+  .lh-hero .lh-hero-copy { gap: 0; }
+  :root .home .lh-hero h1.lh-kin.lh-kin-long { max-width: 640px; margin: 0 auto 8px; font-size: 2.25rem; line-height: 1.08; }
+  :root .home .lh-hero .hp-lead.lh-lead { max-width: 640px; margin: 0 auto; font-size: 1rem; line-height: 1.4; }
+  :root .home .lh-hero .hp-cta.lh-cta { margin: 12px 0 0; }
+  .lh-hero .lh-hero-copy > .lh-kicker { order: 1; margin: 12px 0 0; }
+}
+/* A folded phone (under 320 px): columns shrink to the screen and button words wrap, so nothing is cut at the right. */
+@media (max-width: 319px) {
+  .lh-hero .lh-hero-copy { grid-template-columns: minmax(0, 1fr); }
+  :root .home .lh-hero h1.lh-kin.lh-kin-long { font-size: 1.875rem; }
+  .lh-hero .hp-cta { flex-direction: column; align-items: stretch; width: 100%; }
+  .lh-hero .hp-cta .btn, .lh-hero .hp-cta .btn.btn-gold { flex: none; width: 100%; white-space: normal; }
+  .lh-hero .hp-lead, .lh-hero ul, .lh-hero li, .lh-hero li a { min-width: 0; max-width: 100%; }
+  .lh-hero li a { white-space: normal; }
+  .pg-hub b { overflow-wrap: anywhere; }
 }

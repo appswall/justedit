@@ -35,6 +35,7 @@ const VIEWPORTS = {
   desktop: { width: 1440, height: 900, isMobile: false, hasTouch: false },
   phone: { width: 390, height: 844, isMobile: true, hasTouch: true },
   small: { width: 360, height: 740, isMobile: true, hasTouch: true },
+  phoneland: { width: 667, height: 375, isMobile: true, hasTouch: true },
   /* A touch tablet: the smallest screen Expert is offered on (spec §5.5). */
   tablet: { width: 820, height: 1180, isMobile: false, hasTouch: true }
 };
@@ -334,7 +335,38 @@ async function settle(page) {
   await page.waitForFunction(() => !(window.LE && LE.modules && LE.modules.list().some((m) => m.state === 'loading')), null, { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(200);
 }
+/* Counts the memory of a page's canvases: every <canvas>, ImageBitmap and page-side OffscreenCanvas, width x height x 4.
+   Call before the first navigation: await h.countCanvases(context). Then h.canvasMB(page) -> { live, peak }, in MB, and
+   h.canvasMB(page, true) starts a new peak at the live value. The peak is read whenever a canvas gets a size or a bitmap is
+   made. It does not see canvases inside workers, decoded <img> pictures or the graphics card. Dropped canvases are found
+   through WeakRef, so call h.collect(page) (a forced garbage collection) before a resting reading. */
+async function countCanvases(ctx) {
+  await ctx.addInitScript(() => {
+    if (window.__cv) return;
+    const refs = new Set(), W = window.__cv = { peak: 0 };
+    const px = () => { let s = 0; for (const r of refs) { const c = r.deref(); if (c) s += c.width * c.height * 4; else refs.delete(r); } return s; };
+    const see = (c) => { refs.add(new WeakRef(c)); note(); return c; };
+    const note = () => { const p = px(); if (p > W.peak) W.peak = p; };
+    W.px = px;
+    W.sizes = () => { const o = {}; for (const r of refs) { const c = r.deref(); if (c && c.width * c.height > 60000) { const k = c.constructor.name + ' ' + c.width + 'x' + c.height; o[k] = (o[k] || 0) + 1; } } return o; };
+    const make = Document.prototype.createElement;
+    Document.prototype.createElement = function (t) { const e = make.apply(this, arguments); return String(t).toLowerCase() === 'canvas' ? see(e) : e; };
+    const bitmap = window.createImageBitmap;
+    if (bitmap) window.createImageBitmap = function () { return bitmap.apply(window, arguments).then(see); };
+    if (window.OffscreenCanvas) window.OffscreenCanvas = new Proxy(window.OffscreenCanvas, { construct: (T, a) => see(new T(...a)) });
+    for (const k of ['width', 'height']) {
+      const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k);
+      Object.defineProperty(HTMLCanvasElement.prototype, k, { configurable: true, enumerable: true, get: d.get, set(v) { d.set.call(this, v); if (v > 256) note(); } });
+    }
+  });
+}
+const canvasMB = (page, restart) => page.evaluate((r) => { const W = window.__cv, live = W.px(), mb = (n) => Math.round(n / 1048576 * 10) / 10, o = { live: mb(live), peak: mb(Math.max(live, W.peak)) }; if (r) W.peak = live; return o; }, !!restart);
+async function collect(page) {
+  const cdp = await page.context().newCDPSession(page);
+  try { for (let i = 0; i < 2; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(60); } } finally { await cdp.detach().catch(() => {}); }
+}
 module.exports = {
+  countCanvases, canvasMB, collect,
   settle,
   ROOT, serve, chromium, VIEWPORTS, open, studioWithSample, openPanel, doc, noOverflow, assert,
   FIXTURE, PHOTO, sleep, makeJpeg, openTheme, sizeCards, newDesign, openPhotoDesign, addPhoto, layers, selection, select, click, addLayers, rect, centerOf, handleBox,

@@ -32,6 +32,8 @@
   M.defer({ id: 'panels2', src: JS + 'le-studio-panels-more.js', css: CSS + 'studio-panels-more.css', label: 'this panel', panels: { layers: 'Layers', projects: '', history: '', settings: 'Settings' }, wrap: { apps: function (o) { return !o.app || MORE_APPS[o.app] === 1; } }, idle: 1, features: ['studio.design', 'studio.apps'] });   /* the Apps tiles are drawn by this module */
   /* Camera details of a re-saved large photo (le-studio.js reencode): only when a JPEG has to be reduced or compressed. */
   M.defer({ id: 'metacarry', src: JS + 'le-meta-carry.js', label: 'photo details' });
+  /* Turning the main photo turns its page (le-page-turn.js): the first tap on Turn left or Turn right. */
+  M.defer({ id: 'pageturn', src: JS + 'le-page-turn.js', label: 'turning' });
   /* Apps → Upscale: AI (Real-ESRGAN, model downloaded on first use) or standard enlargement (le-upscale.js, its worker). */
   M.defer({ id: 'upscalelib', src: JS + 'le-upscale.js', label: 'upscaler' });
   M.defer({ id: 'upscale', src: JS + 'le-studio-upscale.js', css: CSS + 'studio-upscale.css', label: 'upscaler', deps: ['upscalelib'], wrap: { apps: function (o) { return o.app === 'upscale'; } } });
@@ -115,6 +117,8 @@
   /* Find and replace text (le-studio-findtext.js): Replace all › Text. Ctrl+F opens Find and Ctrl+H Replace when focus is in
      the studio but not in a field; with no design open, or from a field, the browser's own find still runs. */
   M.defer({ id: 'findtext', src: JS + 'le-studio-findtext.js', css: CSS + 'studio-findtext.css', label: 'find and replace', deps: ['color'], cmds: ['findText'], idle: 5, features: ['studio.replace'] });
+  /* Every text of the page as one list (le-studio-words.js): the message after a template opens, and the page toolbar. */
+  M.defer({ id: 'words', src: JS + 'le-studio-words.js', css: CSS + 'studio-words.css', label: 'the words', panels: { words: 'Change the words' } });
   P._hooks.key = P._hooks.key || [];
   P._hooks.key.push(function (c, e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !c.S.project) return;
@@ -152,7 +156,14 @@
      waits for it), its command is in the title menu, the app menu and Export → Every size. */
   M.defer({ id: 'resizecopy', src: JS + 'le-studio-resizecopy.js', css: CSS + 'studio-resizecopy.css', label: 'copy to more sizes', deps: ['pages'], cmds: ['resizeCopy'],
     wrap: { design: function (o) { return o.tab === 'sizes'; } }, idle: 4, features: ['studio.design', 'studio.export'] });
-  M.defer({ id: 'tools', src: JS + 'le-studio-tools.js', css: CSS + 'studio-tools.css', label: 'studio tools', deps: ['color'], cmds: ['addQr', 'addQrSticker', 'copyStyle', 'editQr', 'guidesMenu', 'pasteQr', 'pasteStyle'], on: ['select'], replay: ['key'], retool: true,
+  /* A page laid out again for another size (le-resize.js, LE.resize): Design → Resize, Copy to more sizes, Every size, agents.
+     le-studio.js size.ready() loads it; whoever calls size.compute waits for that first. A page that carries its photo's
+     background on beside it (le-studio.js sidesOf) loads it when it opens. After the card above, so the sizes can be pressed while it is on its way. */
+  M.defer({ id: 'resize', src: JS + 'le-resize.js', label: 'resizing',
+    doc: function (pages) { return anyLayer(pages, function (l) { return l.type === 'image' && (l.flipX || l.flipY) && /^Background (left|right|above|below)$/.test(l.name || ''); }); }, idle: 5, features: ['studio.design', 'studio.export'] });
+  /* The Effects panel and the pieces of a photo frame (le-studio-effects.js): the studio tools add their presets to it, so it comes first. */
+  M.defer({ id: 'fxpanel', src: JS + 'le-studio-effects.js', label: 'effects' });
+  M.defer({ id: 'tools', src: JS + 'le-studio-tools.js', css: CSS + 'studio-tools.css', label: 'studio tools', deps: ['color', 'fxpanel'], wrap: { effects: function () { return true; } }, cmds: ['addQr', 'addQrSticker', 'copyStyle', 'editQr', 'guidesMenu', 'pasteQr', 'pasteStyle'], on: ['select'], replay: ['key'], retool: true,
     when: function () { try { var o = JSON.parse(localStorage.getItem('le-studio-ov') || 'null'); return !!(o && (o.rulers || o.grid)); } catch (e) { return false; } },
     doc: function (pages) { return anyLayer(pages, function (l) { return (l.mask && l.mask !== 'none') || /cell/i.test(l.name || ''); }); }, idle: 1 });
   /* Round 4: the right-click menu (also long press, Shift+F10, the menu key) and the "change all" suggestion. The first
@@ -161,6 +172,11 @@
   /* The phone's object toolbar (le-studio-objrail.js): Delete, Duplicate, Effects (a layered list of the item's effects),
      Opacity, Forward, Back, Lock and Layers on the canvas's left edge. The first selection on a phone loads it. */
   M.defer({ id: 'objrail', src: JS + 'le-studio-objrail.js', css: CSS + 'studio-objrail.css', label: 'quick tools' });
+  /* On a phone it is fetched and built while nothing happens, once the studio is ready: the first tap on something then only shows it. */
+  (P._hooks.ready = P._hooks.ready || []).push(function (c) {
+    if (!c.isPhone()) return;
+    Promise.resolve(LE.phoneGate && LE.phoneGate.done).then(function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { M.need('objrail').catch(function () { /* the first selection asks again */ }); }, { timeout: 6000 }); });
+  });
   (P._hooks.select = P._hooks.select || []).push(function (c, ids) { if (ids && ids.length && c.isPhone() && !M.loaded('objrail')) M.need('objrail'); });
   document.addEventListener('contextmenu', function (e) {
     var c = window.LEStudio, t = e.target;
@@ -335,7 +351,7 @@
       return ids;
     };
     (P._hooks['toolbar-add'] = P._hooks['toolbar-add'] || []).push(function (c, kind, l) {
-      return kind === 'image' && l && P._wordartIds()[l.id] ? '<button type="button" class="sx-tb sx-tb-chip has-text" data-cmd="wordArt:edit" data-pri="1" aria-label="Edit word art" title="Change the words or the look in the Word art studio">Edit word art</button>' : '';
+      return kind === 'image' && l && P._wordartIds()[l.id] ? '<button type="button" class="sx-tb sx-tb-chip has-text" data-cmd="wordArt:edit" data-pri="1" aria-label="Edit word art" title="Change the words or the look in the Word art studio">' + c.ic('text') + '<span>Edit word art</span></button>' : '';
     });
   })();
   (function () {
@@ -361,7 +377,7 @@
       owns: function (a) { return /^shapegen:/.test(a || ''); } });
     /* a generated shape selected: Edit shape reopens it in the Shape studio with its settings (kept on this device) */
     (P._hooks['toolbar-add'] = P._hooks['toolbar-add'] || []).push(function (c, kind, l) {
-      return kind === 'svg' && l && /^shapegen:/.test(l.assetId || '') ? '<button type="button" class="sx-tb sx-tb-chip has-text" data-cmd="shapeLab:edit" data-pri="1" aria-label="Edit shape" title="Edit this shape in the Shape studio">Edit shape</button>' : '';
+      return kind === 'svg' && l && /^shapegen:/.test(l.assetId || '') ? '<button type="button" class="sx-tb sx-tb-chip has-text" data-cmd="shapeLab:edit" data-pri="1" aria-label="Edit shape" title="Edit this shape in the Shape studio">' + c.ic('shapes') + '<span>Edit shape</span></button>' : '';
     });
   })();
   M.defer({ id: 'collagelib', src: JS + 'le-collage.js', label: 'collages', deps: ['fontorig', 'assets'] });
@@ -462,19 +478,21 @@
       preview: function (max) { return real().then(function (X) { return X.previewItems(max); }, function () { return []; }); },
       /* only for a search that is about maps: nothing loads for other words */
       search: function (q, n) { return /\b(maps?|street|city|location|route|travel|directions|venue|openstreetmap)\b/i.test(q || '') ? real().then(function (X) { return X.search(q, n); }, function () { return []; }) : Promise.resolve([]); } });
-    (P._hooks['toolbar-add'] = P._hooks['toolbar-add'] || []).push(function (c, kind, l) { return kind === 'image' && l && l.geomap ? '<button type="button" class="sx-tb sx-tb-chip has-text" data-cmd="geomap:edit" data-pri="1" aria-label="Edit map" title="Edit the map: place, theme, shape and pins">Edit map</button>' : ''; });
+    (P._hooks['toolbar-add'] = P._hooks['toolbar-add'] || []).push(function (c, kind, l) { return kind === 'image' && l && l.geomap ? '<button type="button" class="sx-tb sx-tb-chip has-text" data-cmd="geomap:edit" data-pri="1" aria-label="Edit map" title="Edit the map: place, theme, shape and pins">' + c.ic('adjust') + '<span>Edit map</span></button>' : ''; });
   })();
   /* Template fields and Create many (docs/VARIABLES.md). The model, le-variables.js, loads on its own through LE.varBoot when a page with values is drawn. */
   M.defer({ id: 'variables', src: JS + 'le-studio-variables.js', css: CSS + 'studio-variables.css', label: 'template fields', panels: { fields: 'Fill from a list', bulk: 'Create many' }, cmds: ['fields'], on: ['select'], rerender: ['design'],
     doc: function (pages) { return anyPage(pages, function (p) { return p.values || p.variables; }) || anyLayer(pages, function (l) { return typeof l.text === 'string' && l.text.indexOf('{{') >= 0; }); }, idle: 9 });
   /* Recipes 2.0 (Expert looks): the shared reader, also on the recipes page. */
-  M.defer({ id: 'recipes2', src: JS + 'le-recipes-v2.js', label: 'recipes' });
+  /* The built-in recipes (data): Edit photo's quick looks, the Recipes panel, batch, design files and agents that name one. */
+  M.defer({ id: 'recipelist', src: JS + 'le-recipes-builtin.js', label: 'recipes' });
+  M.defer({ id: 'recipes2', src: JS + 'le-recipes-v2.js', label: 'recipes', deps: ['recipelist'] });
   /* Recipe packs by occasion (wedding, holidays, travel, corporate, party, family): plain recipes added to the built-ins. */
-  M.defer({ id: 'recipepacks', src: JS + 'le-recipes-packs.js', label: 'recipes' });
+  M.defer({ id: 'recipepacks', src: JS + 'le-recipes-packs.js', label: 'recipes', deps: ['recipelist'] });
   M.defer({ id: 'recipes', src: JS + 'le-studio-recipes.js', css: CSS + 'studio-recipes.css', label: 'recipes', deps: ['recipes2', 'recipepacks', 'photo'], panels: { recipes: 'Recipes' }, wrap: { apps: function (o) { return o.app === 'batch'; } }, queue: 'onRecipeFile',
     doc: function (pages) { return anyLayer(pages, function (l) { return l.adjust && l.adjust.recipe; }); }, idle: 7 });
   /* Batch edit (le-studio-batch.js): the Import → Choose → Edit → Review → Export wizard that Apps → Batch and ?tool=batch open. */
-  M.defer({ id: 'batch', src: JS + 'le-studio-batch.js', css: CSS + 'studio-batch.css', label: 'batch edit', deps: ['recipes', 'lookslib'], wrap: { apps: function (o) { return o.app === 'batch'; } } });
+  M.defer({ id: 'batch', src: JS + 'le-studio-batch.js', css: CSS + 'studio-batch.css', label: 'batch edit', deps: ['recipes', 'lookslib', 'share', 'photoauto', 'subjectframe'], wrap: { apps: function (o) { return o.app === 'batch'; } } });
   /* Premium looks (Portrait, Scene, Product): the catalogue, then the Filters panel's view of it (it wraps that panel). */
   M.defer({ id: 'lookslib', src: JS + 'le-looks.js', label: 'looks', idle: 3 });
   M.defer({ id: 'looks', src: JS + 'le-studio-looks.js', css: CSS + 'studio-looks.css', label: 'looks', deps: ['lookslib', 'photo'], idle: 4, features: ['studio.filters'] });
@@ -482,16 +500,21 @@
      when it loads, so it is declared after the recipes and looks modules (it wraps the recipes panel stub). The first line keeps the
      earlier Adjust and Filters panels as LEStudioPanels._classic (the Filters fallback). */
   P._classic = P._classic || { adjust: P.adjust, filters: P.filters };
-  M.defer({ id: 'photo', src: JS + 'le-studio-photo.js', css: CSS + 'studio-photo.css', label: 'photo editing', panels: { photo: 'Edit photo' }, cmds: ['photoTextBehind'],
+  M.defer({ id: 'photoauto', src: JS + 'le-auto.js', label: 'Auto' });
+  M.defer({ id: 'photo', src: JS + 'le-studio-photo.js', css: CSS + 'studio-photo.css', label: 'photo editing', deps: ['photoauto', 'recipelist'], panels: { photo: 'Edit photo' }, cmds: ['photoTextBehind'],
     wrap: { adjust: function () { return true; }, filters: function () { return true; }, recipes: function () { return true; },
       edit: function (o, c) { var l = c && c.one && c.one(); return !!(l && l.type === 'image' && !l.model3d); } }, idle: 0, features: ['studio.adjust'] });   /* a selected photo's Edit is the Edit photo home */
   M.defer({ id: 'export', src: JS + 'le-studio-export.js', css: CSS + 'studio-export.css', label: 'file types', panels: { export: 'Download' },
     doc: function (pages) { return anyPage(pages, function (p) { return p.carousel; }); }, idle: 0 });
   /* More ways to export (le-studio-export-more.js): SVG, Print quality and Small file PDFs, print resolution, selection only. Loaded when one is used. */
-  M.defer({ id: 'exportmore', src: JS + 'le-studio-export-more.js', label: 'more export options', deps: ['export'] });
+  M.defer({ id: 'exportmore', src: JS + 'le-studio-export-more.js', label: 'more export options', deps: ['export', 'dpi'] });
+  M.defer({ id: 'pdfmake', src: JS + 'le-pdf-make.js', label: 'PDF files' });   /* writes PDFs in a worker */
+  M.defer({ id: 'sizeencode', src: JS + 'le-size-encode.js', label: 'file sizes' });   /* a picture under a file size: Download, assistants, the upload-size pages */
+  M.defer({ id: 'dpi', src: JS + 'le-dpi.js', label: 'print resolution' });   /* also on the passport photo page */
   /* Round 7, Animate (le-studio-animate.js): entrance animations as plain data (layer.anim, page.anim), the Animate panel, Play
      on the canvas, the "Animated" chip and Download › Video & GIF (MP4 or WebM, and GIF with its own encoder). */
   M.defer({ id: 'gif', src: JS + 'le-gif.js', label: 'GIF maker' });   /* the GIF encoder (own code), only when a GIF is made */
+  M.defer({ id: 'mp4', src: JS + 'le-mp4.js', label: 'video maker' });   /* puts the browser's own H.264 frames into an MP4, only when Video is opened */
   M.defer({ id: 'animate', src: JS + 'le-studio-animate.js', css: CSS + 'studio-animate.css', label: 'animation', deps: ['export'], panels: { animate: 'Animate' }, cmds: ['animate', 'animPreview'], wrap: { apps: function (o) { return o.app === 'animate'; } },
     doc: function (pages) { return anyPage(pages, function (p) { return p.anim; }) || anyLayer(pages, function (l) { return l.anim; }); }, features: ['studio.export'] });
   P._apps.push(['animate', 'Animate', 'animate', 'Make it move: a video or a GIF', 'animation animated motion mp4 gif video reel story invite']);
@@ -540,6 +563,8 @@
   M.defer({ id: 'privacy', deps: ['redactfx'], src: JS + 'le-studio-privacy.js', css: CSS + 'studio-privacy.css', label: 'redaction', panels: { redact: 'Hide parts' }, cmds: ['redactAdd', 'redactBake', 'redactMode', 'redactPanel', 'redactShape', 'redactStart'], on: ['select'], retool: true,
     wrap: { elements: function () { return true; }, apps: function (o) { return o.app === 'metadata'; } },
     doc: function (pages) { return anyLayer(pages, function (l) { return l.redact; }); }, idle: 3, features: ['studio.elements'] });
+  /* Where a cut-out product goes on the page: Ready to sell (le-studio-cutout.js) and Batch edit ask for it. */
+  M.defer({ id: 'subjectframe', src: JS + 'le-subject-frame.js', label: 'framing' });
   M.defer({ id: 'cutout', src: JS + 'le-studio-cutout.js', css: CSS + 'studio-cutout.css', label: 'background remover', panels: { cutout: 'Remove background' }, cmds: ['cutBrush', 'cutCancel', 'cutDone', 'cutRedo', 'cutSoft', 'cutUndo', 'cutout'], on: ['select'], retool: true,
     wrap: { apps: function (o) { return o.app === 'thumbnail'; } },
     doc: function (pages) { return anyLayer(pages, function (l) { return l.cutout; }); }, idle: 6 });
@@ -652,14 +677,34 @@
   };
   /* Its list: the published template catalog (le-template-catalog.js, docs/TEMPLATE-CATALOG.md), checked for new templates when online. */
   M.defer({ id: 'tplcatalog', src: JS + 'le-template-catalog.js', label: 'templates' });
+  /* The home's results page (Enter in its search): le-studio-home.js draws the frame and asks for this. */
+  M.defer({ id: 'homeresults', src: JS + 'le-studio-home-results.js', label: 'the results', idle: 9 });
   M.defer({ id: 'templates', src: JS + 'le-studio-templates.js', css: CSS + 'studio-templates.css', label: 'templates', deps: ['tplcatalog'], idle: 3, features: ['studio.design'] });
   M.defer({ id: 'fonts', src: JS + 'le-studio-fonts.js', css: CSS + 'studio-fonts.css', label: 'fonts', deps: ['fontorig'], panels: { fonts: 'Fonts' }, idle: 1, features: ['studio.text'] });
-  M.defer({ id: 'design', src: JS + 'le-design.js', css: CSS + 'studio-design.css', label: 'design files', deps: ['fontorig', 'assets', 'collagelib', 'makerslib'], hash: /(?:^#|[#&])d=[A-Za-z0-9_-]/, idle: 10 });
+  M.defer({ id: 'design', src: JS + 'le-design.js', css: CSS + 'studio-design.css', label: 'design files', deps: ['recipelist', 'fontorig', 'assets', 'collagelib', 'makerslib'], hash: /(?:^#|[#&])d=[A-Za-z0-9_-]/, idle: 10 });
   /* Charts (docs/CHARTS.md): only when asked. A design with a chart draws without them: its parts are ordinary layers. */
   M.defer({ id: 'chartslib', src: JS + 'le-charts.js', label: 'charts', deps: ['fontorig', 'assets'], when: function () { return window.LE_AGENT_HEADLESS === true; } });
   M.defer({ id: 'charts', src: JS + 'le-studio-charts.js', css: CSS + 'studio-charts.css', label: 'charts', deps: ['chartslib'], panels: { chart: 'Chart' }, cmds: ['chart'], wrap: { apps: function (o) { return o.app === 'chart'; } } });
   P._apps.push(['chart', 'Chart', 'chart', 'Bars, lines and pies from your numbers']);
-  (P._hooks['toolbar-add'] = P._hooks['toolbar-add'] || []).push(function (c, kind, l) { return l && l.chart ? '<button type="button" class="sx-tb sx-tb-chip" data-cmd="chart:edit" data-pri="1">Edit chart</button>' : ''; });
+  (P._hooks['toolbar-add'] = P._hooks['toolbar-add'] || []).push(function (c, kind, l) { return l && l.chart ? '<button type="button" class="sx-tb sx-tb-chip" data-cmd="chart:edit" data-pri="1">' + c.ic(l.chart.type === 'table' ? 'sheet' : 'chart') + '<span>' + (l.chart.type === 'table' ? 'Edit table' : 'Edit chart') + '</span></button>' : ''; });
+  /* A word typed into a table on the page: the table is laid out again when the typing ends (LEStudioCharts.typed). The chart
+     code is fetched as soon as the typing starts. */
+  (P._hooks.init = P._hooks.init || []).push(function (c) {
+    var sc = c && c.scene, t = null;
+    if (!sc || !sc.on) return;
+    sc.on('edit-text', function (e) {
+      if (e.editing) {
+        var l = sc.layer(e.id), g = l && l.groupId ? sc.layer(l.groupId) : null, h = sc._hist;
+        t = g && g.chart && g.chart.type === 'table' ? { gid: g.id, id: l.id, before: sc._snapshot(), hist: h, steps: h.undo.length } : null;
+        if (t) M.need('charts').then(function () { if (window.LEStudioCharts) window.LEStudioCharts.warm(g.chart); }, function () {});
+        return;
+      }
+      var was = t; t = null;
+      if (!was || was.id !== e.id || sc._snapshot() === was.before) return;
+      if (window.LEStudioCharts) { window.LEStudioCharts.typed(was); return; }
+      M.need('charts').then(function () { return window.LEStudioCharts && window.LEStudioCharts.typed(was); }, function () { /* offline and never used: the words stay as typed */ });
+    });
+  });
   /* Elements home (le-studio-elements.js): search, recently used, recommended for you, the category grid (Charts is a
      tile there) and every category view. Loads with the panel; LE.elementsCategories (le-assets.js) adds categories. */
   M.defer({ id: 'elements', src: JS + 'le-studio-elements.js', css: CSS + 'studio-elements.css', label: 'elements', deps: ['assets'], wrap: { elements: function () { return true; } }, idle: 2, features: ['studio.elements'] });
@@ -739,11 +784,13 @@
   /* Agent mode and live links: never warmed; ?agent, #ops=, ?link=, a session to resume, headless mode, the File menu entry
      or a call on window.LEAgent loads them. */
   var agentNow = function () { if (window.LE_AGENT_HEADLESS === true) return true; try { var s = JSON.parse(ss('le-agent') || 'null'); return !!(s && s.session); } catch (e) { return false; } };
-  M.defer({ id: 'agent', src: JS + 'le-agent.js', label: 'agent mode', deps: ['design'], param: ['agent'], hash: /(?:^#|[#&])ops=/, when: agentNow });
+  M.defer({ id: 'names', src: JS + 'le-names.js', label: 'agent mode' });   /* papers, everyday words, did you mean */
+  M.defer({ id: 'agentexport', src: JS + 'le-agent-export.js', label: 'file types' });   /* GIF, MP4 and file sizes for assistants */
+  M.defer({ id: 'agent', src: JS + 'le-agent.js', label: 'agent mode', deps: ['design', 'names'], param: ['agent'], hash: /(?:^#|[#&])ops=/, when: agentNow });
   M.defer({ id: 'agentui', src: JS + 'le-studio-agent.js', css: CSS + 'studio-agent.css', label: 'agent mode', deps: ['agent'], param: ['agent'], hash: /(?:^#|[#&])ops=/, when: agentNow, cmds: ['agentMode'], retool: true });
   /* Hand-over between justedit.io and agents.justedit.io (le-handover.js): File menu, or ?handover=1 in the opened tab. */
   M.defer({ id: 'handover', src: JS + 'le-handover.js', label: 'hand-over', deps: ['design'], param: ['handover'], cmds: ['handoverSend'] });
-  M.defer({ id: 'link', src: JS + 'le-link.js', label: 'live link', deps: ['design', 'agentui'], param: ['link'], when: function () { return window.LE_AGENT_HEADLESS === true; } });
+  M.defer({ id: 'link', src: JS + 'le-link.js', label: 'live link', deps: ['design', 'agentui', 'resize'], param: ['link'], when: function () { return window.LE_AGENT_HEADLESS === true; } });
 
   /* Panel UX (le-panelux.js): fold motion, counts and memory; the "i" explainers. After the first paint: when idle once the
      studio is interactive, or at the first tap or key, whichever is first. Folds work natively until it arrives. */
@@ -1139,7 +1186,7 @@
   M.defer({ id: 'trace', src: JS + 'le-studio-trace.js', css: CSS + 'studio-trace.css', label: 'trace to vector', deps: ['vector', 'tracelib'], panels: { trace: 'Trace to vector' }, cmds: ['trace'] });
   /* A selected photo's toolbar gets Trace; the button is drawn from here, so selecting a photo loads nothing. */
   (P._hooks['toolbar-add'] = P._hooks['toolbar-add'] || []).push(function (c, kind, l) {
-    return kind === 'image' && l && l.type === 'image' && !l.geomap && !l.redact ? '<button type="button" class="sx-tb has-text" data-cmd="trace" data-pri="3" aria-label="Trace to vector" title="Turn this photo into shapes you can recolour"><span>Trace</span></button>' : '';
+    return kind === 'image' && l && l.type === 'image' && !l.geomap && !l.redact ? '<button type="button" class="sx-tb has-text" data-cmd="trace" data-pri="3" aria-label="Trace to vector" title="Turn this photo into shapes you can recolour">' + c.ic('pen') + '<span>Trace</span></button>' : '';
   });
   /* [/vector:trace] */
 

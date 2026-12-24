@@ -179,17 +179,20 @@
 
   var KEEP = ['name', 'OS/2', 'GDEF', 'GSUB', 'GPOS', 'kern', 'gasp', 'BASE', 'JSTF', 'MATH'];
 
-  function variedFont(fontkit, bytes, wght) {
+  function variedFont(fontkit, bytes, wght, opsz) {
     var f = fontkit.create(bytes);
     var axes = f.variationAxes || {};
     if (wght && axes.wght) {
       var w = Math.max(axes.wght.min, Math.min(axes.wght.max, wght));
-      return { font: f.getVariation({ wght: w }), base: f, varied: true, weight: w };
+      var at = { wght: w };
+      if (opsz && axes.opsz) at.opsz = Math.max(axes.opsz.min, Math.min(axes.opsz.max, opsz));
+      return { font: f.getVariation(at), base: f, varied: true, weight: w };
     }
     return { font: f, base: f, varied: false, weight: null };
   }
 
-  /* ttfs: decoded TrueType files of one face (first = main slice). opts.wght: weight for a variable face. */
+  /* ttfs: decoded TrueType files of one face (first = main slice). opts.wght: weight for a variable face. opts.opsz: the size in px it is
+     drawn at, for a face with an optical size axis (Inter, DM Sans, Fraunces); without it the axis stays at its default. */
   function build(ttfs, opts) {
     opts = opts || {};
     if (!opts.wght) return buildAt(ttfs, opts);
@@ -205,7 +208,7 @@
   function buildAt(ttfs, opts) {
     var fontkit = global.fontkit;
     if (!fontkit) throw new Error('fontkit is not loaded');
-    var main = variedFont(fontkit, ttfs[0], opts.wght);
+    var main = variedFont(fontkit, ttfs[0], opts.wght, opts.opsz);
     if (!main.varied && ttfs.length === 1) return ttfs[0];
     var raw = tables(ttfs[0]);
     var font = main.font;
@@ -220,7 +223,7 @@
     var cmap = {};
     var extras = [];
     for (var i = 1; i < ttfs.length; i++) {
-      var ex = variedFont(fontkit, ttfs[i], opts.wght);
+      var ex = variedFont(fontkit, ttfs[i], opts.wght, opts.opsz);
       if (ex.base.unitsPerEm !== upem) continue;
       extras.push(ex);
     }

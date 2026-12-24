@@ -122,6 +122,8 @@
     if (n) slot.appendChild(n);
   }
   T.fillSlot = fillSlot;
+  /* The active tool's options as a live node, for a host other than the toolbar (a phone's sheet: phone.js). */
+  T.optionsNode = function () { var t = REG[cur]; return t && t.options && api ? t.options(api) : null; };
 
   /* ---------- Strip ---------- */
   var strips = [];
@@ -170,6 +172,16 @@
   T.sample = sample;
   /* Compact scrubbable option: "Size 80 px". */
   function opt(label, value, sc, onChange) {
+    /* On a phone the option is a real slider (a finger cannot scrub a small number): same value, same callback. */
+    if (X.phoneUI && C.has('slider')) {
+      /* A size in pixels runs to 2000 for big prints: on a phone the track ends at half the picture's longer side, so the
+         sizes a finger wants are not all in its first tenth. */
+      if (sc.unit === 'px' && sc.max >= 1000 && env && env.ctx.doc) { var dd = env.ctx.doc(); sc = Object.assign({}, sc, { max: clamp(Math.max(Math.round(Math.max(dd.width, dd.height) / 20) * 10, Math.ceil(value / 10) * 10), 200, sc.max) }); }
+      var sl = C.create('slider', { label: label, value: value, schema: Object.assign({ default: value }, sc), onInput: function (x) { onChange(x); }, onCommit: function (x) { onChange(x); } });
+      sl.el.classList.add('xp-opt-row');
+      sl.el.set = function (x) { sl.set(x); };
+      return sl.el;
+    }
     var n = h('<span class="xp-opt"><span class="xp-opt-l">' + esc(label) + '</span><span class="xp-num" role="slider" tabindex="0" aria-label="' + esc(label) + '" aria-valuemin="' + sc.min + '" aria-valuemax="' + sc.max + '"></span></span>');
     var num = n.querySelector('.xp-num'), v = value;
     var g = { start: function () {}, active: function () { return false; }, input: function () {}, end: function () {} };

@@ -1,7 +1,7 @@
 /* JustEdit Design Studio: where your work is kept, and backups (loaded on first use, the "backup" module in le-studio-lazy.js).
    The save status ("Saved on this device") opens a popover: your work is kept in this browser on this device, it is not uploaded,
    clearing this browser's data removes it. Actions: Save a backup file (a design pack, .jepack), Open a backup, See what this page has sent.
-   Also the commands: saveInfo (the popover) and backupAll (every design in one .zip, via LEPwa.backup; used by Your designs). */
+   Also the commands: saveInfo (the popover) and backupAll (every design in one .zip, via LEPwa.saveBackup, le-restore.js; used by Your designs). */
 (function () {
   'use strict';
   var P = window.LEStudioPanels;
@@ -28,12 +28,8 @@
 
   P._cmds.backupAll = function (c) {
     var pwa = window.LEPwa;
-    if (!pwa || !pwa.backup) { c.toast(tt('backup.unavailable', 'Backing up is not available here.')); return; }
-    c.toast(tt('backup.packing', 'Packing every design…'));
-    pwa.backup().then(function (x) {
-      if (!x || (!x.designs && !x.recipes)) { c.toast(tt('backup.none', 'Nothing to back up yet.')); return; }
-      c.download(x.blob, 'justedit-backup-' + new Date().toISOString().slice(0, 10) + '.zip');
-    }).catch(function (err) { c.toast((err && err.message) || tt('backup.failed', 'The backup could not be made.')); });
+    if (!pwa || !pwa.saveBackup) { c.toast(tt('backup.unavailable', 'Backing up is not available here.')); return; }
+    pwa.saveBackup();
   };
 
   window.LEStudioBackup = { firstTime: seen, markSeen: mark };

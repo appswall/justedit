@@ -67,8 +67,8 @@ cases['a font decoder that never answers: the page is drawn in a standard font a
   await page.waitForFunction(() => /did not load, so a standard font is used/.test(document.querySelector('.rsm-pv-info').textContent), null, { timeout: 30000 });
   s = await state(page);
   h.assert(s.pages >= 1 && !s.wait && !s.fail, JSON.stringify(s));
-  /* the download comes too, in the standard font */
-  const [pdf] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('[data-act="resume-pdf"]')]);
+  /* the download comes too, in the standard font, once that is said */
+  const [pdf] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), (async () => { await page.click('[data-act="resume-pdf"]'); await page.click('[data-act="sample-anyway"]'); await page.click('.rsm-ask [data-act="letters-yes"]'); })()]);
   h.assert(/\.pdf$/.test(pdf.suggestedFilename()), 'the PDF downloads: ' + pdf.suggestedFilename());
 };
 
@@ -145,7 +145,7 @@ cases['a layout that never settles ends in words and Try again, never the shimme
   await page.evaluate(() => { LE.resumeRender.layout = function () { throw new Error('boom'); }; });
   await page.click('[data-act="resume-pv-retry"]');
   await page.waitForFunction(() => /boom/.test((document.querySelector('.rsm-pv-fail') || {}).textContent || ''));
-  await page.evaluate(() => { LE.resumeRender.layout = window.__real; });
+  await page.evaluate(() => { LE.resumeRender.layout = window.__real; PS.resume.wait.dog = 20000; });
   await page.click('[data-act="resume-pv-retry"]');
   await drawn(page, 20000);
 };

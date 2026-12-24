@@ -108,6 +108,26 @@ cases['a save while zoomed in keeps the picture of the whole page'] = async ({ b
   h.assert.noErrors(page);
 };
 
+cases['an earlier save whose picture is slow to encode does not replace a newer picture'] = async ({ browser, base, h }) => {
+  h_wait = h.waitForAsync;
+  const page = await h.open(browser, base, '/studio/', 'phone');
+  page.setDefaultTimeout(15000);
+  await page.waitForFunction(() => window.LEStudio && window.LEStudio.scene);
+  await page.evaluate(async () => {
+    const real = LE.toBlob;
+    let slow = 1;
+    LE.toBlob = function () { const p = real.apply(this, arguments); return slow-- > 0 ? p.then((b) => new Promise((ok) => setTimeout(() => ok(b), 1200))) : p; };
+    LEStudio.newDesign(600, 900, 'Tall');   /* its first save: a white page, encoded late */
+    LEStudio.scene.setBackground({ type: 'color', color: '#3366cc' });
+    await LEStudio.saveNow();
+    await new Promise((ok) => setTimeout(ok, 1800));
+    LE.toBlob = real;
+  });
+  const t = await stored(page);
+  h.assert(t && t.mean > 60 && t.mean < 200, 'the newer, blue picture: ' + JSON.stringify(t));
+  h.assert.noErrors(page);
+};
+
 cases['a design saved with a black picture by an earlier build puts it right when it is opened (its date does not change)'] = async ({ browser, base, h }) => {
   h_wait = h.waitForAsync;
   const page = await h.open(browser, base, '/studio/', 'phone');

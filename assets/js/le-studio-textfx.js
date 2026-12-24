@@ -124,9 +124,17 @@
   function k(c) { var d = c.doc(); return Math.max(d.width, d.height) / 1080; }
 
   /* ---------- Poster type ---------- */
+  /* `extra`: more to write with the look. A function is asked once for each text (its box: several texts can take a
+     look at once, a text layout's or texts picked together, and each keeps its own place). One look is one undo step. */
   function write(c, ids, next, key, extra) {
     var t = LE.Scene && LE.Scene.tfxOf ? LE.Scene.tfxOf(next) : next;
-    ids.forEach(function (id) { c.patch(id, Object.assign({ tfx: t || null }, extra || {}), key); });
+    var run = function () {
+      ids.forEach(function (id) {
+        var more = typeof extra === 'function' ? extra(c.L(id)) : extra;
+        c.patch(id, Object.assign({ tfx: t || null }, more || {}), key);
+      });
+    };
+    if (!key && ids.length > 1 && c.batch) c.batch(run); else run();
   }
   function posterType(c, body, ids, l) {
     var fx = clone(l.tfx) || {};
@@ -170,16 +178,19 @@
     lrow.appendChild(lookGrid);
     var looks = [
       { id: 'stack', name: 'Fit to width', hint: 'Stacked headline: short lines grow, long lines shrink', on: function (on) {
-        var cur = c.L(ids[0]), extra = null;
-        if (on && cur && LE.textFx && LE.textFx.stackHeight) {
+        var extra = !on ? null : function (cur) {
+          if (!cur || !LE.textFx || !LE.textFx.stackHeight) return null;
           var hh = LE.textFx.stackHeight(cur, c.fontCss ? c.fontCss(cur.font) : '"' + cur.font + '", sans-serif');
-          extra = { h: hh, y: cur.y + (cur.h - hh) / 2 };
-        }
+          return { h: hh, y: cur.y + (cur.h - hh) / 2 };
+        };
         change(function (f) { if (on) f.stack = true; else delete f.stack; }, null, extra);
       } },
       { id: 'ring', name: 'Circle', hint: 'Words all the way round a circle, for badges and stamps', on: function (on) {
-        var cur = c.L(ids[0]), extra = null;
-        if (on && cur && Math.abs(cur.w - cur.h) > 2) { var side = Math.max(cur.w, cur.h); extra = { w: side, h: side, x: cur.x + (cur.w - side) / 2, y: cur.y + (cur.h - side) / 2 }; }
+        var extra = !on ? null : function (cur) {
+          if (!cur || Math.abs(cur.w - cur.h) <= 2) return null;
+          var side = Math.max(cur.w, cur.h);
+          return { w: side, h: side, x: cur.x + (cur.w - side) / 2, y: cur.y + (cur.h - side) / 2 };
+        };
         change(function (f) { if (on) f.ring = true; else delete f.ring; }, null, extra);
       } },
       { id: 'rough', name: 'Worn print', hint: 'A grungy, printed texture', on: function (on) {
@@ -212,9 +223,10 @@
     if (fx.repeat) {
       var pt = tune(c, sb, 'Repeat band', 'repeat', off('repeat'));
       pt.appendChild(c.ui.slider({ label: 'Rows', min: 1, max: 12, value: fx.repeat.rows, reset: 1, onInput: function (v, key) {
-        var cur = c.L(ids[0]);
-        var need = cur ? (cur.size || 48) * (cur.lineHeight || 1.2) * (1 + (fx.repeat.gap || 0)) * v : null;
-        change(function (f) { f.repeat.rows = v; }, key, need && cur.h < need ? { h: need } : null);
+        change(function (f) { f.repeat.rows = v; }, key, function (cur) {
+          var need = cur ? (cur.size || 48) * (cur.lineHeight || 1.2) * (1 + (fx.repeat.gap || 0)) * v : null;
+          return need && cur.h < need ? { h: need } : null;
+        });
       } }));
       var srow = c.h('<div class="sxtf-row"><span class="sxtf-lab">Separator</span></div>');
       pt.appendChild(srow);
@@ -472,18 +484,19 @@
   function meas() { return MEAS || (MEAS = document.createElement('canvas').getContext('2d')); }
   function shownText(l) { return l.uppercase ? String(l.text || '').toUpperCase() : String(l.text || ''); }
   function fontOf(c, l, size) { return (l.italic ? 'italic ' : '') + (l.weight || 400) + ' ' + size + 'px ' + c.fontCss(l.font); }
+  function gaps(s, ls) { return LE.textSpacing(s, ls) * Math.max(0, LE.textClusters(s).length - 1); }
   /* The widest line of a text at its size, without wrapping, in page pixels. */
   function widest(c, l) {
     var x = meas(), w = 0;
     x.font = fontOf(c, l, 100);
-    shownText(l).split('\n').forEach(function (ln) { var m = x.measureText(ln).width * (l.size || 48) / 100 + (l.letterSpacing || 0) * Math.max(0, ln.length - 1); if (m > w) w = m; });
+    shownText(l).split('\n').forEach(function (ln) { var m = x.measureText(ln).width * (l.size || 48) / 100 + gaps(ln, l.letterSpacing); if (m > w) w = m; });
     return w;
   }
   /* How many lines a text takes in its box (word wrap, as the page draws it), and its widest single word. */
   function wrapCount(c, l) {
     var x = meas(), n = 0, word = 0, ls = l.letterSpacing || 0;
     x.font = fontOf(c, l, l.size || 48);
-    var wd = function (s) { return x.measureText(s).width + ls * Math.max(0, s.length - 1); };
+    var wd = function (s) { return x.measureText(s).width + gaps(s, ls); };
     shownText(l).split('\n').forEach(function (para) {
       var cur = '', lines = 1;
       para.split(' ').forEach(function (w) {

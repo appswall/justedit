@@ -13,8 +13,8 @@
   font-size: var(--text-sm, 14px);
 }
 .sxa-bar[hidden] { display: none; }
-.sxa-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.sxa-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); }
+.sxa-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.sxa-dot { flex: 0 0 auto; width: 10px; height: 10px; margin: 0 4px; border-radius: 50%; background: var(--faint); }
 /* The halo breathes by transform and opacity on a disc around the dot (the compositor's work, so it keeps breathing while an AI
    step holds the page); it was an animated box-shadow. 24 px = the 10 px dot and 7 px on each side; 18 px = 4 px each side. */
 .sxa-bar.is-live .sxa-dot { position: relative; background: var(--sxa-agent); }
@@ -22,10 +22,12 @@
 .sxa-bar.is-wait .sxa-dot { background: var(--warn); }
 .sxa-bar.is-wait { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
 @keyframes sxa-breathe { 50% { transform: none; opacity: 0.27; } }
-.sxa-who { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.sxa-who { display: grid; gap: 1px; min-width: 0; flex: 1 1 200px; }   /* the buttons take a row of their own when the words would be cut short */
 .sxa-who strong { font-weight: 720; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sxa-who small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sxa-acts { display: flex; gap: 4px; flex: 0 0 auto; }
+.sxa-bar.is-done .sxa-dot { background: var(--ok); }
+.sxa-bar.is-done .sxa-who small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.sxa-acts { display: flex; gap: 4px; flex: 0 1 auto; }
 .sxa-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 44px; min-width: 44px; padding: 0 12px;
@@ -55,12 +57,17 @@
 .sxa-seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs, 0 1px 2px rgba(0,0,0,.08)); }
 
 @media (max-width: 767px) {
-  .sxa-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .sxa-btn { padding: 0; }
+  /* Row 1 says who and what; row 2 is equal buttons, the symbol over its word so both fit from 280 px up. */
+  .sxa-bar { padding: 8px; }
+  .sxa-row > .sxa-dot { margin-inline-start: 8px; }
+  .sxa-row > .sxa-orb { margin-inline-start: 4px; }
+  .sxa-who { flex: 1 1 0; }
+  .sxa-acts { flex: 1 0 100%; gap: 6px; }
+  .sxa-acts .sxa-btn { flex: 1 1 0; min-width: max-content; flex-direction: column; gap: 2px; min-height: 48px; padding: 0 6px; border-radius: var(--r-sm, 10px); font-size: 13px; line-height: 16px; }
+  .sxa-acts .sxa-morebtn { flex: 0 0 auto; }
   .sxa-row2 .sxa-btn { padding: 0 12px; }
-  .sxa-row2 .sxa-btn span { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .sxa-seg { width: 100%; }
-  .sxa-seg button { flex: 1 1 0; padding: 0 6px; }
+  .sxa-seg button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
   .sxa-noteform { flex-basis: 100%; }
 }
 @media (min-width: 1100px) {
@@ -145,7 +152,7 @@
 .sxa-tabs { display: flex; gap: 2px; padding: 3px; border-radius: var(--r-pill, 999px); background: var(--surface-2); border: 1px solid var(--line); }
 .sxa-tabs button { flex: 1 1 0; min-height: 40px; border: 0; border-radius: var(--r-pill, 999px); background: transparent; color: var(--muted); font: inherit; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .sxa-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs, 0 1px 2px rgba(0,0,0,.08)); }
-.sxa-feedhead { display: grid; gap: 8px; }
+.sxa-feedhead { display: grid; gap: 8px; margin-bottom: 8px; }
 .sxa-feedhead .sx-note { margin: 0; }
 .sxa-feedhead .btn { justify-self: start; }
 .sxa-feedhead .btn svg, .sxa-entry-acts .btn svg { width: 16px; height: 16px; }

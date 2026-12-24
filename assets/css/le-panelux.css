@@ -44,6 +44,8 @@
 button.le-help-i:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-ring); outline-offset: 1px; }
 .le-help-i.is-inline { margin-left: 6px; }
 .le-help-nb { white-space: nowrap; }
+/* The mark is taller than the words: it takes no extra height, so the last word stays level with the others in a flex title. */
+.le-help-nb > .le-help-i { margin-top: -3px; margin-bottom: -3px; }
 .le-help-i.is-corner {
   position: absolute; top: 4px; right: 4px; z-index: 2; width: 20px; height: 20px;
   background: var(--surface); color: var(--muted); box-shadow: var(--shadow-xs, 0 0 0 1px var(--line));

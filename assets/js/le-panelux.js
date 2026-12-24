@@ -443,7 +443,7 @@
          at a time (about 1.7 MB in all, so the page's own files still get room on a slow link), then shown together. */
       var FIRST = ['core.json', 'shell.json'];
       var first = Promise.all(FIRST.filter(function (f) { return files.indexOf(f) >= 0; }).map(function (f) { return get(HELP + f).then(add, function () {}); }))
-        .then(function () { calm(function () { scan(d.body); }); });
+        .then(scanPage);
       files = files.filter(function (f) { return FIRST.indexOf(f) < 0; });
       var at = 0;
       var lane = function () {
@@ -452,7 +452,7 @@
         return get(HELP + f).then(add, function () { /* not shipped yet: skipped */ }).then(lane);
       };
       return first.then(function () { return Promise.all([lane(), lane(), lane(), lane(), lane(), lane()]); });
-    }).catch(function () {}).then(function () { calm(function () { scan(d.body); }); return DATA; });
+    }).catch(function () {}).then(scanPage).then(function () { return DATA; });
     return loaded;
   }
   /* While a slider is held, the "i" marks wait for the release: adding them restyles and re-lays out the whole panel, which
@@ -524,6 +524,11 @@
     });
     return { steps: steps, css: css.trim() };
   }
+  /* A demo that names a recipe waits for the built-in recipes (a module in the Design Studio). */
+  function recipesFor(demo) {
+    var M = LE.modules;
+    return /(^|\|)\s*recipe:/.test(String(demo)) && M && M.has && M.has('recipelist') ? M.need('recipelist') : Promise.resolve();
+  }
   /* Premium looks (filters.json): "look:<id>" or a bare look id. A look is effect entries, drawn by the effect renderer.
      Anything missing (the looks catalogue, the renderer) rejects, and the card falls back to text. */
   function lookId(demo) {
@@ -567,7 +572,7 @@
       if (!beforeUrl) beforeUrl = src.toDataURL('image/jpeg', 0.86);
       var look = lookId(demo);
       if (look) return renderLook(src, look).then(function (cv) { return { before: beforeUrl, after: cv.toDataURL('image/jpeg', 0.86), split: true }; });
-      var plan = demoSteps(demo);
+      return recipesFor(demo).then(function () { return demoSteps(demo); }).then(function (plan) {
       var run = plan.steps.length && LE.applySteps ? LE.applySteps(src, plan.steps).then(function (r) { return r.canvas; }) : Promise.resolve(src);
       return run.then(function (cv) {
         if (plan.css) {
@@ -576,6 +581,7 @@
         }
         if (cv === src && !plan.css) throw new Error('no demo');
         return { before: beforeUrl, after: cv.toDataURL('image/jpeg', 0.86), split: true };
+      });
       });
     });   /* a failure stays cached: the card shows text or still pictures, without asking again */
     return demoCache[demo];
@@ -1101,6 +1107,28 @@
     q.forEach(function (h, k) { if (flat[k]) h.classList.add('le-help-rel'); });
   }
   function scan(root) { scanOne(root); corners(); }
+  /* The whole page, when its help texts arrive (the first press on a page starts that, a Download too): every position is
+     read before the first mark is added, then the marks go in a few at a time so the page keeps moving. Resolves when done. */
+  function scanPage() {
+    return new Promise(function (done) {
+      calm(function () {
+        [].forEach.call(d.querySelectorAll('details.le-fold'), enhanceFold);
+        var hosts = [].filter.call(d.querySelectorAll('[data-le-help]'), function (h) { return h.__leHelp !== h.getAttribute('data-le-help') && entry(h.getAttribute('data-le-help')); });
+        var flat = hosts.map(function (h) { return getComputedStyle(h).position === 'static'; }), at = 0;
+        (function some() {
+          var end = performance.now() + 8;
+          do {
+            if (at >= hosts.length) { corners(); done(); return; }
+            var h = hosts[at], still = flat[at++], n = cornerQ.length;
+            if (!h.isConnected) continue;
+            decorate(h);
+            if (cornerQ.length > n) { cornerQ.length = n; if (still) h.classList.add('le-help-rel'); }
+          } while (performance.now() < end);
+          setTimeout(function () { calm(some); }, 0);
+        })();
+      });
+    });
+  }
   var pending = [], dirtyFolds = [], raf = 0;
   function flush() {
     raf = 0;

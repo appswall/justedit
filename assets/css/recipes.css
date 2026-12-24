@@ -492,3 +492,71 @@ body.rx-has-photo .rx-nophoto-hint { display: none; }
 /* The first paint block (docs/FEEDBACK.md, "The first paint of the studios") goes when the page's LAST stylesheet is in:
    this one. app.js takes it out too. Keep this rule in the last sheet the page links, or the page shows half styled. */
 .rx-app .le-first { display: none; }
+
+/* ---------- Lighting tab (le-lighting-ui.js) ---------- */
+.rx-lt-go { width: 100%; justify-content: center; min-height: 44px; }
+.rx-lt-size { margin: 8px 0 16px; min-height: 18px; }
+.rx-lt-list { margin: 0 0 14px; font-size: 13.5px; line-height: 1.5; }
+/* The wait: a landscape where the sun rises with the download (--at, 0 to 1). Only transform and opacity move. */
+.rx-lt-wait { margin-bottom: 20px; }
+.rx-lt-wait[hidden] { display: none; }
+.rx-dawn { position: relative; height: 150px; border-radius: 16px; overflow: hidden; isolation: isolate; background: linear-gradient(#141A3C, #4B3B78 62%, #B0607F); }
+.rx-dawn > * { position: absolute; inset: 0; }
+.rx-dawn svg { width: 100%; height: 100%; display: block; }
+.rx-dawn-day { background: linear-gradient(#6FA8E8, #FFD9A0 62%, #FFB36B); opacity: var(--at, 0); transition: opacity 600ms linear; }
+.rx-dawn-stars { opacity: calc(1 - var(--at, 0)); transition: opacity 600ms linear; background: radial-gradient(1.5px 1.5px at 18% 22%, #fff, transparent), radial-gradient(1px 1px at 34% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 57% 26%, #fff, transparent), radial-gradient(1px 1px at 72% 10%, #fff, transparent), radial-gradient(1.5px 1.5px at 88% 30%, #fff, transparent); }
+.rx-dawn .rx-dawn-sun { inset: auto; left: 50%; top: 100%; width: 0; height: 0; transform: translateY(calc(-34px - 84px * var(--at, 0))); transition: transform 600ms linear; }
+.rx-dawn-sun::before { content: ""; position: absolute; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: #FFE08A; }
+.rx-dawn-sun i { position: absolute; width: 170px; height: 170px; margin: -85px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 120, 0.85), rgba(255, 190, 100, 0.28) 45%, transparent 70%); animation: rx-dawn-glow 2.4s ease-in-out infinite alternate; }
+.rx-dawn-shade { transform-origin: 50% 80%; transform: scaleY(calc(1.6 - 0.9 * var(--at, 0))); transition: transform 600ms linear; }
+@keyframes rx-dawn-glow { from { transform: scale(0.86); opacity: 0.65; } to { transform: scale(1.12); opacity: 1; } }
+.rx-lt-wh { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 8px; font-size: 14px; }
+.rx-lt-wh span { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rx-lt-bar { height: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
+.rx-lt-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent, #0A6BE0); transform-origin: 0 50%; transform: scaleX(var(--at, 0)); transition: transform 300ms linear; }
+.rx-lt-wait.is-reading .rx-lt-bar i { width: 40%; transform: none; animation: rx-lt-slide 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+@keyframes rx-lt-slide { from { transform: translateX(0); } to { transform: translateX(150%); } }
+.rx-lt-wait .rx-hint { margin: 10px 0 12px; }
+/* This panel tells the download itself; on the other tabs the app's own download note does. */
+.rx-lt-busy body:has(.rx-tab[data-tab="lighting"][aria-selected="true"]) .ld-chip { display: none; }
+@media (prefers-reduced-motion: reduce) { .rx-dawn-sun i, .rx-lt-wait.is-reading .rx-lt-bar i { animation-duration: 6s; } .rx-dawn *, .rx-lt-bar i { transition: none; } .rx-dawn-sun i { animation: none; } }
+#rx-lt-looks .rx-tile { align-content: start; }
+/* Two steps; one question open at a time. */
+.rx-lt-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 16px; border-radius: 12px; background: var(--surface-2); }
+.rx-lt-steps button { min-height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 650 13.5px var(--font); cursor: pointer; user-select: none; transition: background-color 160ms var(--ease-out, ease), color 160ms var(--ease-out, ease); }
+.rx-lt-steps button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+.rx-lt-steps button:focus-visible, .rx-lt-fb:focus-visible { outline: 3px solid var(--focus-ring, #3F67D9); outline-offset: 2px; }
+.rx-lt-steps[hidden], .rx-lt-next[hidden], .rx-lt-fold[hidden] { display: none; }
+.rx-lt-more { width: 100%; justify-content: center; min-height: 44px; margin: 16px 0 8px; }
+.rx-lt-next { position: sticky; bottom: -24px; z-index: 2; margin: 8px -16px -24px; padding: 12px 16px 16px; background: var(--surface); box-shadow: 0 -1px 0 var(--border); }
+.rx-lt-next .btn { width: 100%; justify-content: center; min-height: 44px; }
+#rx-lt-looks .rx-tile-g { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rx-lt-fold { border-top: 1px solid var(--border); scroll-margin-top: 32px; }
+.rx-lt-fh { margin: 0; font: inherit; letter-spacing: 0; }
+.rx-lt-fb { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; color: var(--ink); font: 650 14.5px var(--font); text-align: left; cursor: pointer; }
+.rx-lt-ft { flex: 1; }
+.rx-lt-fv { color: var(--muted); font-size: 13px; font-weight: 500; }
+.rx-lt-fb svg { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform 160ms var(--ease-out, ease); }
+.rx-lt-fb[aria-expanded="true"] svg { transform: rotate(180deg); }
+.rx-lt-fp { padding: 4px 0 16px; }
+.rx-lt-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin-bottom: 12px; }
+.rx-lt-pics.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rx-lt-pics .rx-tile { align-content: start; }
+.rx-lt-pics .rx-tile-art { aspect-ratio: 4 / 3; }
+.rx-lt-pics .rx-tile-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rx-lt-pics .rx-tile-name { white-space: normal; font-size: 13px; }
+.rx-lt-pics .rx-tile[aria-pressed="true"] .rx-tile-name { font-weight: 650; }
+.rx-lt-pics .rx-tile-g { white-space: normal; }
+.rx-lt-ends { display: flex; justify-content: space-between; margin-top: -4px; color: var(--muted); font-size: 12px; }
+.rx-lt-h4 { margin: 4px 0 8px; font-family: inherit; letter-spacing: 0; font-size: 13.5px; font-weight: 600; }
+.rx-lt-mark { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; transition: opacity 400ms var(--ease-out, ease); }
+.rx-lt-mark.is-out { opacity: 0; }
+.rx-lt-sun {
+  position: absolute; z-index: 5; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; border: 2px solid #fff; padding: 0;
+  background: radial-gradient(circle, #FFE9A8 0%, #F7B733 70%, #E39A12 100%); color: #3A2500; font: 750 13px var(--font); cursor: grab; touch-action: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.rx-lt-sun:active { cursor: grabbing; }
+.rx-lt-sun[hidden], .rx-compare.is-holding .rx-lt-sun, #rx-compare.is-holding .rx-lt-sun, #rx-compare[data-view="split"] .rx-lt-sun { display: none; }
+.rx-lt-sun:focus-visible { outline: 3px solid var(--focus-ring, #3F67D9); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .rx-lt-mark, .rx-lt-fb svg { transition: none; } }

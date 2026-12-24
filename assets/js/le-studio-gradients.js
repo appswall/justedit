@@ -221,6 +221,9 @@
     var strip = c.h('<div class="sx-chips is-scroll sxg-tabs" role="tablist" aria-label="Gradient styles"></div>');
     var panels = c.h('<div class="sxg-panels"></div>');
     body.appendChild(strip);
+    /* True of every tile in every tab. A phone has no right-click: there it is press and hold (tile() listens for it). */
+    var touchy = (c.isPhone && c.isPhone()) || (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+    body.appendChild(c.h('<p class="sxg-hint">' + (touchy ? 'Press and hold a gradient to add it as a shape.' : 'Right-click a gradient, or press the menu key, to add it as a shape.') + '</p>'));
     body.appendChild(panels);
     var built = {};
     tabs.forEach(function (t) {
@@ -280,9 +283,6 @@
       chips.appendChild(b);
     });
     body.appendChild(chips);
-    /* A phone has no right-click: there it is press and hold (the tiles listen for it, below). */
-    var touchy = (c.isPhone && c.isPhone()) || (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
-    body.appendChild(c.h('<p class="sxg-hint">' + (touchy ? 'Press and hold a gradient to add it as a shape.' : 'Right-click a gradient, or press the menu key, to add it as a shape.') + '</p>'));
     var grid = c.h('<div class="sxs-grid" role="list"></div>');
     body.appendChild(grid);
     var more = c.h('<button type="button" class="btn btn-ghost btn-sm sxs-more" data-le-help="gradients.studio"></button>');

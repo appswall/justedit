@@ -55,6 +55,8 @@
     if (!p || !V()) return [];
     return V().definitions(p);
   }
+  /* The fields as a list fills them: a date or a price prints as the row writes it unless the design says otherwise. */
+  function listDefs(c) { var p = project(c); return p && V() ? V().ownWords(V().definitions(p), p) : []; }
   function pageValues(c) { return clone(c.scene._doc.values || {}) || {}; }
   function usesFields(pg) { return (pg.layers || []).some(function (l) { return LE.varBoot.touches(l); }); }
   /* Save the variable list (labels, types, samples) in the document. Pages carry the values. */
@@ -441,7 +443,7 @@
     var p = c.S.project;
     if (!ST.bulk || ST.bulk.project !== (p && p.id) || ST.bulk.page !== (p && p.activePage)) {
       endPreview(c);
-      ST.bulk = { project: p && p.id, page: p && p.activePage, step: 'list', table: null, mapping: {}, fixed: {}, photos: null, rows: null, preview: 0, out: lsGet('le-bulk-out', { kind: 'pdf', format: 'png', scale: 1, name: '', paper: 'a4', cellW: 0, marks: true }), job: null, done: null };
+      ST.bulk = { project: p && p.id, page: p && p.activePage, step: 'list', table: null, mapping: {}, fixed: {}, how: {}, start: {}, blank: {}, photos: null, rows: null, preview: 0, out: lsGet('le-bulk-out', { kind: 'pdf', format: 'png', scale: 1, name: '', paper: 'a4', cellW: 0, marks: true }), job: null, done: null };
     }
     return ST.bulk;
   }
@@ -454,7 +456,16 @@
     var body = el('<div class="vx-body vx-bulk"></div>');
     host.appendChild(body);
     if (!V()) { body.appendChild(el('<p class="sx-note le-load-wait" role="status">Opening…</p>')); ready().then(function () { if (c.S.panel === 'bulk') c.renderPanel(true); }); return; }
-    var list = defs(c);
+    /* A page made with a quick maker in an earlier visit: its maker says which words are only samples. */
+    var mk0 = makerOf(c);
+    if (mk0 && mk0.id && LE.makers && !LE.makers.get(mk0.id) && ST.tried !== mk0.id) {
+      ST.tried = mk0.id;
+      body.appendChild(el('<p class="sx-note le-load-wait" role="status">Opening…</p>'));
+      var again = function () { if (c.S.panel === 'bulk') c.renderPanel(true); };
+      LE.makers.ready([mk0.id]).then(again, again);
+      return;
+    }
+    var list = listDefs(c);
     if (!c.S.project || !list.length) {
       body.appendChild(c.ui.empty('This design has no fields yet', 'Put {{name}} in a text, or open Fields and choose Make this a field. Or start from a ready template.', [{ label: 'Open Fields', gold: true, fn: function () { c.openPanel('fields'); } }]));
       gallery(c, body, 'Ready templates');
@@ -498,9 +509,114 @@
     return head.join(',') + '\n' + one.join(',') + '\n';
   }
   function setTable(c, b, tbl, list) {
+    if (b.numbered) { b.numbered = null; b.out.name = ''; }
     b.table = tbl; b.rows = null; b.done = null; b.preview = 0;
     b.mapping = V().automap(tbl.columns, list);
-    b.fixed = {};
+    b.fixed = {}; b.how = {}; b.start = {};
+    list.forEach(function (d) { if (!(b.mapping[d.key] >= 0)) b.how[d.key] = settle(c, b, d); });
+  }
+  /* ---- A field no column fills ----
+     how: 'keep' (the words on the design, on every copy), 'count' (numbers that go up), 'auto' (a card's contact code,
+     made from the row), else it is left empty. The person's own words stay by themselves; a quick maker's sample words
+     never do: they are kept only when somebody picks "Keep the sample words". */
+  function makerOf(c) { return c.scene && c.scene._doc && c.scene._doc.maker || null; }
+  /* The words the page shows for a field now: { text, own (stored on the page, not only a default) }, or null. */
+  function onPage(c, d) {
+    var doc = c.scene._doc, v = (doc.values || {})[d.key], ls = doc.layers || [];
+    if (d.type === 'image') return ls.some(function (l) { return l.type === 'image' && l.src && l.bind && l.bind.content === d.key; }) ? { text: '', photo: true } : null;
+    if (v != null && v !== '' && !(typeof v === 'string' && V().hasTokens(v))) return { text: String(v), own: true };
+    var hit = null;
+    ls.forEach(function (l) { if (l.type === 'text') V().tokens(l.text).forEach(function (t) { if (t.key === d.key) t.pipes.forEach(function (p) { if (p.name === 'default' && p.arg) hit = hit || { text: p.arg }; }); }); });
+    return hit;
+  }
+  function flatWords(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function isSample(c, d, w) {
+    var X = window.LEStudioMakers, mk = makerOf(c);
+    if (!w || !mk || !X || !X.fieldSamples) return false;
+    var s = X.fieldSamples(mk);
+    return w.photo ? s.photo : s.words.indexOf(flatWords(w.text)) >= 0;
+  }
+  function cardCode(c, d) { var mk = makerOf(c); return !!(d.type === 'url' && d.key === 'qr' && mk && mk.id === 'businesscard' && mk.values && mk.values.qr !== 'site' && LE.makers && LE.makers.cardPayload); }
+  function isNumber(d) { return d.type === 'text' && /^(no|number|code|id|serial|ticket|ref)$/i.test(d.key); }
+  function settle(c, b, d) {
+    if (cardCode(c, d)) return 'auto';
+    if (b.count && b.count.key === d.key) { b.start[d.key] = b.count.start; return 'count'; }
+    var w = onPage(c, d);
+    return w && !isSample(c, d, w) ? 'keep' : '';
+  }
+  /* What the engine needs to fill the rows: { fixed, blank, series }. On a quick maker's page an empty cell prints empty too. */
+  function fillOpts(c, b, list) {
+    var out = { fixed: {}, blank: {}, series: {} }, made = !!makerOf(c);
+    list.forEach(function (d) {
+      var k = d.key, w;
+      if (b.mapping[k] >= 0) { if (made) out.blank[k] = 1; return; }
+      if (own(b.fixed, k)) { out.fixed[k] = b.fixed[k]; if (made) out.blank[k] = 1; return; }
+      if (b.how[k] === 'keep') { w = onPage(c, d); if (w && w.own) out.fixed[k] = w.text; return; }
+      if (b.how[k] === 'count') { out.series[k] = b.start[k] || '1'; return; }
+      out.blank[k] = 1;
+    });
+    return out;
+  }
+  /* The rows of a table as values. first: the number of its first row, when it is one row of the list. */
+  function valuesOf(c, b, list, table, first) {
+    var o = fillOpts(c, b, list), mk = makerOf(c);
+    b.blank = o.blank;
+    o.photos = needsPhotos(list) ? (b.photos || V().photoIndex([])) : null;
+    if (first != null) o.first = first;
+    var conv = V().rowsToValues(table, b.mapping, list, o);
+    list.forEach(function (d) {
+      if (b.how[d.key] !== 'auto' || b.mapping[d.key] >= 0 || own(b.fixed, d.key)) return;
+      conv.rows.forEach(function (r) {
+        var v = Object.assign({}, mk.values);
+        ['name', 'role', 'phone', 'email', 'company', 'site', 'address'].forEach(function (k) { if (own(r.values, k)) v[k] = r.values[k]; });
+        r.values[d.key] = LE.makers.cardPayload(v) || '';
+      });
+    });
+    return conv;
+  }
+  function oneRow(c, b, list, r) {
+    var conv = valuesOf(c, b, list, { columns: b.table.columns, rows: [b.table.rows[r.index]] }, r.index).rows[0];
+    conv.index = r.index; conv.values['#'] = r.index + 1; conv.values['#total'] = b.table.rows.length;
+    return V().checkRows(c.scene.toJSON(), [conv], { blank: b.blank }).then(function () { return conv; });
+  }
+  /* In words, what the list does not fill: shown on the Check step and before a numbered run. */
+  function gaps(c, b, list) {
+    var used = {}, same = [], sample = [], empty = [], count = [], n = b.table.rows.length;
+    var short = function (t) { t = String(t).replace(/\s+/g, ' ').trim(); return '“' + (t.length > 60 ? t.slice(0, 58).trim() + '…' : t) + '”'; };
+    list.forEach(function (d) {
+      var k = d.key, name = d.label || k, w;
+      if (b.mapping[k] >= 0) { used[b.mapping[k]] = 1; return; }
+      if (own(b.fixed, k)) { if (b.fixed[k]) same.push(name + ' ' + short(b.fixed[k])); else empty.push(name); return; }
+      if (b.how[k] === 'count') { count.push(name + ' ' + V().countUp(b.start[k] || '1', 0) + (n > 1 ? ' to ' + V().countUp(b.start[k] || '1', n - 1) : '')); return; }
+      if (b.how[k] === 'auto') return;
+      if (b.how[k] === 'keep') {
+        w = onPage(c, d);
+        if (w) (isSample(c, d, w) ? sample : same).push(w.photo ? name + ' (the one on the design)' : d.type === 'url' ? name : name + ' ' + short(w.text));
+        return;
+      }
+      empty.push(name);
+    });
+    /* The maker's sample words that no field holds (the school, the signatures) are on every copy as well. */
+    var X = window.LEStudioMakers, mk = makerOf(c), s = mk && X && X.fieldSamples ? X.fieldSamples(mk).words : [];
+    if (s.length) (c.scene._doc.layers || []).forEach(function (l) {
+      if (l.type !== 'text' || l.visible === false || V().hasTokens(l.text) || flatWords(l.text).length < 3 || s.indexOf(flatWords(l.text)) < 0) return;
+      var t = (l.name || 'Text') + ' ' + short(l.text);
+      if (sample.indexOf(t) < 0) sample.push(t);
+    });
+    return { spare: b.table.columns.filter(function (x, i) { return !used[i]; }), same: same, sample: sample, empty: empty, count: count };
+  }
+  function gapsBox(c, b, list) {
+    var g = gaps(c, b, list), rows = [];
+    if (g.sample.length) rows.push(['is-sample', 'Sample words on every one', g.sample]);
+    if (g.spare.length) rows.push(['', 'Not used from your list', g.spare]);
+    if (g.empty.length) rows.push(['', 'Left empty on every one', g.empty]);
+    if (g.same.length) rows.push(['', 'The same on every one', g.same]);
+    if (g.count.length) rows.push(['', 'Numbered for you', g.count]);
+    if (!rows.length) return null;
+    var box = el('<div class="vx-gaps"><dl></dl><button type="button" class="btn btn-sm">Change what goes where</button></div>'), dl = box.querySelector('dl');
+    rows.forEach(function (r) { var d = el('<div class="' + r[0] + '"><dt></dt><dd></dd></div>'); d.firstChild.textContent = r[1]; d.lastChild.textContent = r[2].slice(0, 12).join(', ') + (r[2].length > 12 ? ' and ' + (r[2].length - 12) + ' more' : ''); dl.appendChild(d); });
+    box.querySelector('button').onclick = function () { go(c, 'match'); };
+    return box;
   }
   function viewList(c, view, list, b, next) {
     var k0 = (list.filter(function (d) { return d.type === 'text'; })[0] || list[0] || {}).key || 'name';
@@ -509,10 +625,10 @@
     var exampleOn = !!(b.table && b.table.source === 'example');
     if (names) {
       view.appendChild(el('<h3 class="vx-lead vx-names-h" data-le-help="bulk.list">Paste your names (one per line)</h3>'));
-      view.appendChild(el('<p class="mk-hint vx-tokens-explain">You get one copy for each name. Everything else stays as it is in your design. Read on this device, never uploaded.</p>'));
+      view.appendChild(el('<p class="mk-hint vx-tokens-explain">You get one copy for each name. Words you wrote stay the same on every copy; sample words are left out. Read on this device, never uploaded.</p>'));
     } else {
       view.appendChild(el('<p class="vx-lead" data-le-help="bulk.list">Bring a list: one row for each person. The first row names the columns. It is read on this device and never uploaded.</p>'));
-      view.appendChild(el('<p class="mk-hint vx-tokens-explain">Your design has a spot called <b>' + esc(k0) + '</b>. A column with the same title fills that spot, one copy for each row.</p>'));
+      view.appendChild(el('<p class="mk-hint vx-tokens-explain">Your design has a spot called <b>' + esc(((list.filter(function (d) { return d.key === k0; })[0] || {}).label) || k0) + '</b>. A column with the same title fills that spot, one copy for each row.</p>'));
     }
     view.appendChild(clip('quick-makers', 'bulk-create', 'Watch how a list becomes a page for each person'));
     var area = el('<div class="vx-drop"><label for="vx-paste" class="vx-mini-label">' + (names ? 'Names, or a spreadsheet with a column for each part' : 'Paste from a spreadsheet') + '</label><textarea id="vx-paste" class="sx-input vx-paste" rows="5" spellcheck="false" autocomplete="off"></textarea>' +
@@ -631,30 +747,68 @@
     draw();
     return box;
   }
+  /* A run of numbers with no list: { key, start, n, noun }. The design's other words stay on every one. Resolves true. */
+  function numbered(c, run) {
+    var b = B(c), list = listDefs(c), n = Math.max(1, Math.min(1000, Math.round(run.n) || 1)), rows = [[run.key]];
+    if (!list.some(function (d) { return d.key === run.key; })) return Promise.resolve(false);
+    for (var i = 0; i < n; i++) rows.push([V().countUp(run.start, i)]);
+    b.table = V().table(rows, { source: 'count' });
+    b.rows = null; b.done = null; b.preview = 0; b.fileName = ''; b.mapping = {}; b.fixed = {}; b.how = {}; b.start = {};
+    list.forEach(function (d) { b.mapping[d.key] = d.key === run.key ? 0 : -1; if (d.key !== run.key && onPage(c, d)) b.how[d.key] = 'keep'; });
+    b.numbered = { key: run.key, noun: run.noun || 'design' };
+    b.out.name = '';
+    b.step = 'check';
+    c.renderPanel(true);
+    return (b.rows ? Promise.resolve() : convert(c, b, list)).then(function () { if (B(c) === b && b.step === 'check') go(c, 'make'); return true; });
+  }
+
   /* ---- 2. Match columns ---- */
   function viewMatch(c, view, list, b, next) {
     var t = b.table;
-    view.appendChild(el('<p class="vx-lead" data-le-help="bulk.match">Which column is which? Pick the column of your list that fills each blank in your design. Columns with the same name are matched for you.</p>'));
+    view.appendChild(el('<p class="vx-lead" data-le-help="bulk.match">Which column is which? Pick the column of your list that fills each blank in your design. Columns that mean the same are matched for you.</p>'));
     var box = el('<div class="vx-map"></div>');
     list.forEach(function (d) {
       var ci = b.mapping[d.key];
       var row = el('<div class="vx-map-row"><label class="vx-map-f" for="vx-map-' + esc(d.key) + '"><b>' + esc(d.label || d.key) + '</b><small>' + esc(TYPE_NAMES[d.type] || 'Text') + (d.required ? ' · required' : '') + '</small></label><select class="sx-input" id="vx-map-' + esc(d.key) + '"></select><input class="sx-input vx-fixed" type="text" placeholder="Same for every row" hidden></div>');
       var s = row.querySelector('select'), fx = row.querySelector('.vx-fixed');
-      [['-1', 'Leave empty'], ['fixed', 'Same text for every row…']].concat(t.columns.map(function (n, i) { return [String(i), n + (t.rows[0] && t.rows[0][i] ? ', for example ' + String(t.rows[0][i]).slice(0, 24) : '')]; })).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; s.appendChild(op); });
-      s.value = own(b.fixed, d.key) ? 'fixed' : String(ci == null ? -1 : ci);
-      fx.hidden = s.value !== 'fixed'; fx.value = b.fixed[d.key] || '';
-      s.onchange = function () { b.rows = null; if (s.value === 'fixed') { b.mapping[d.key] = -1; b.fixed[d.key] = fx.value; fx.hidden = false; fx.focus(); } else { delete b.fixed[d.key]; b.mapping[d.key] = Number(s.value); fx.hidden = true; } paint(); };
-      fx.oninput = function () { b.fixed[d.key] = fx.value; b.rows = null; };
+      var w = onPage(c, d), k = d.key, cut = function (t) { t = String(t).replace(/\s+/g, ' ').trim(); return t.length > 40 ? t.slice(0, 38).trim() + '…' : t; };
+      var choices = [['-1', 'Leave empty']];
+      if (cardCode(c, d)) choices.push(['auto', 'Made from each row’s contact details']);
+      else if (w) choices.push(['keep', w.photo ? (isSample(c, d, w) ? 'Keep the sample photo' : 'Keep the photo on the design') : d.type === 'url' ? 'Keep the code on the design' : (isSample(c, d, w) ? 'Keep the sample words: “' : 'Keep your words: “') + cut(w.text) + '”']);
+      if (isNumber(d)) choices.push(['count', 'Number them for me…']);
+      if (d.type !== 'image') choices.push(['fixed', 'Same text for every row…']);
+      choices.concat(t.columns.map(function (n, i) { return [String(i), n + (t.rows[0] && t.rows[0][i] ? ', for example ' + String(t.rows[0][i]).slice(0, 24) : '')]; })).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; s.appendChild(op); });
+      s.value = own(b.fixed, k) ? 'fixed' : b.mapping[k] >= 0 ? String(b.mapping[k]) : b.how[k] || '-1';
+      function extra(focus) {
+        var v = s.value;
+        fx.hidden = v !== 'fixed' && v !== 'count';
+        fx.placeholder = v === 'count' ? 'Start at, for example A-0001' : 'Same for every row';
+        fx.setAttribute('aria-label', v === 'count' ? 'Start at' : 'Same text for every row');
+        fx.value = v === 'count' ? b.start[k] || '' : b.fixed[k] || '';
+        if (focus && !fx.hidden) fx.focus();
+      }
+      s.onchange = function () {
+        var v = s.value;
+        b.rows = null; delete b.fixed[k]; delete b.how[k]; b.mapping[k] = -1;
+        if (v === 'fixed') b.fixed[k] = '';
+        else if (v === 'count') { b.how[k] = v; if (!b.start[k]) b.start[k] = w && /\d/.test(w.text) ? w.text : 'A-0001'; }
+        else if (v === 'keep' || v === 'auto') b.how[k] = v;
+        else b.mapping[k] = Number(v);
+        extra(true); paint();
+      };
+      fx.oninput = function () { if (s.value === 'count') b.start[k] = fx.value; else b.fixed[k] = fx.value; b.rows = null; paint(); };
+      extra();
       box.appendChild(row);
     });
     view.appendChild(box);
     var note = el('<p class="vx-status" role="status"></p>');
     view.appendChild(note);
     function paint() {
-      var used = {}, missingReq = [];
-      list.forEach(function (d) { var i = b.mapping[d.key]; if (i >= 0) used[i] = 1; else if (d.required && !own(b.fixed, d.key)) missingReq.push(d.label || d.key); });
-      var spare = t.columns.filter(function (n, i) { return !used[i]; });
-      note.textContent = (missingReq.length ? 'Not matched yet: ' + missingReq.join(', ') + '. ' : '') + (spare.length ? 'Not used: ' + spare.slice(0, 6).join(', ') + (spare.length > 6 ? '…' : '') + '.' : 'Every column is used.');
+      var g = gaps(c, b, list);
+      var need = list.filter(function (d) { return d.required && !(b.mapping[d.key] >= 0) && !own(b.fixed, d.key) && !b.how[d.key]; }).map(function (d) { return d.label || d.key; });
+      var lim = function (l) { return l.slice(0, 6).join(', ') + (l.length > 6 ? '…' : ''); };
+      note.textContent = (need.length ? 'Not matched yet: ' + need.join(', ') + '. ' : '') + (g.spare.length ? 'Not used: ' + lim(g.spare) + '. ' : 'Every column is used. ') +
+        (g.empty.length ? 'Left empty: ' + lim(g.empty) + '. ' : '') + (g.sample.length ? 'Sample words on every one: ' + lim(g.sample) + '. ' : '') + (g.count.length ? 'Numbered: ' + lim(g.count) + '.' : '');
     }
     paint();
     primary(c, view, next === 'photos' ? 'Next: photos' : 'Next: check your rows', function () { go(c, next); });
@@ -686,8 +840,8 @@
   }
   /* ---- 4. Check ---- */
   function convert(c, b, list) {
-    var conv = V().rowsToValues(b.table, b.mapping, list, { photos: needsPhotos(list) ? (b.photos || V().photoIndex([])) : null, fixed: b.fixed });
-    return V().checkRows(c.scene.toJSON(), conv.rows).then(function (rows) { b.rows = rows; return rows; });
+    var conv = valuesOf(c, b, list, b.table);
+    return V().checkRows(c.scene.toJSON(), conv.rows, { blank: b.blank }).then(function (rows) { b.rows = rows; return rows; });
   }
   function viewCheck(c, view, list, b, next) {
     var status = el('<p class="vx-status" role="status" aria-live="polite">Checking ' + plural(b.table.rows.length, 'row') + '…</p>');
@@ -698,8 +852,10 @@
     (b.rows ? Promise.resolve(b.rows) : convert(c, b, list)).then(function (rows) {
       if (B(c) !== b || b.step !== 'check') return;
       var bad = rows.filter(function (r) { return r.problems.length; });
-      status.innerHTML = '<b>' + (rows.length - bad.length) + ' ready</b>' + (bad.length ? ' · ' + plural(bad.length, 'row needs', 'rows need') + ' a look' : ' · nothing to fix');
+      var open = gapsBox(c, b, list), g = open && gaps(c, b, list);
+      status.innerHTML = '<b>' + (rows.length - bad.length) + ' ready</b>' + (bad.length ? ' · ' + plural(bad.length, 'row needs', 'rows need') + ' a look' : g && (g.sample.length || g.spare.length || g.empty.length) ? ' · read the notes below' : ' · nothing to fix');
       btn.disabled = false;
+      if (open) view.insertBefore(open, box);
       if (bad.length) {
         box.appendChild(c.ui.toggle('Leave out rows with missing or wrong values', b.skip !== false, function (on) { b.skip = on; }, 'Long text is shrunk or cut; it is only listed here.'));
         box.lastChild.setAttribute('data-le-help', 'bulk.skip');
@@ -709,7 +865,7 @@
     });
   }
   function rowTitle(b, list, r, n) {
-    var first = list.filter(function (d) { return d.type === 'text'; })[0];
+    var first = b.numbered ? { key: b.numbered.key } : list.filter(function (d) { return d.type === 'text'; })[0];
     var v = first ? r.values[first.key] : '';
     return 'Row ' + (r.index + 1) + (n ? ' of ' + n : '') + (v ? ' · ' + String(v).slice(0, 40) : '');
   }
@@ -733,10 +889,7 @@
       });
       var save = el('<button type="button" class="btn btn-sm">Check this row again</button>');
       save.onclick = function () {
-        var one = { columns: b.table.columns, rows: [b.table.rows[r.index]] };
-        var conv = V().rowsToValues(one, b.mapping, list, { photos: needsPhotos(list) ? (b.photos || V().photoIndex([])) : null, fixed: b.fixed }).rows[0];
-        conv.index = r.index; conv.values['#'] = r.index + 1; conv.values['#total'] = b.table.rows.length;
-        V().checkRows(c.scene.toJSON(), [conv]).then(function () { b.rows[r.index] = conv; c.renderPanel(true); });
+        oneRow(c, b, list, r).then(function (conv) { b.rows[r.index] = conv; c.renderPanel(true); });
       };
       fix.appendChild(save);
       card.appendChild(fix);
@@ -751,7 +904,7 @@
     var v = Object.assign({}, r.values);
     /* Photos of the list are previewed from their files, decoded once. */
     var jobs = [];
-    defs(c).forEach(function (d) {
+    listDefs(c).forEach(function (d) {
       if (d.type !== 'image' || !v[d.key]) return;
       var f = b.photos && b.photos.match(v[d.key]);
       if (!f) { delete v[d.key]; return; }
@@ -762,6 +915,7 @@
     Promise.all(jobs).then(function () {
       c.scene._varPreview = LE.Scene.valuesOf(v) || {};
       c.scene._varMissing = 'empty';
+      c.scene._varBlank = b.blank;
       c.scene._varCache = {};
       c.scene._mark();
     });
@@ -769,7 +923,7 @@
   function endPreview(c) {
     var sc = c && c.scene;
     if (!sc || !sc._varPreview) return;
-    sc._varPreview = null; sc._varMissing = null; sc._varCache = {};
+    sc._varPreview = null; sc._varMissing = null; sc._varBlank = null; sc._varCache = {};
     var b = ST.bulk;
     if (b && b.previewAssets) { b.previewAssets.forEach(function (k) { if (sc._assets[k]) { var cv = sc._assets[k].canvas; delete sc._assets[k]; if (cv) { cv.width = 1; cv.height = 1; } } }); b.previewAssets = []; }
     sc._mark();
@@ -817,10 +971,7 @@
         var save = this;
         save.disabled = true;
         editBox.querySelectorAll('input[data-col]').forEach(function (inp) { b.table.rows[r.index][Number(inp.getAttribute('data-col'))] = inp.value.slice(0, 2000); });
-        var one = { columns: b.table.columns, rows: [b.table.rows[r.index]] };
-        var conv = V().rowsToValues(one, b.mapping, list, { photos: needsPhotos(list) ? (b.photos || V().photoIndex([])) : null, fixed: b.fixed }).rows[0];
-        conv.index = r.index; conv.values['#'] = r.index + 1; conv.values['#total'] = b.table.rows.length;
-        V().checkRows(c.scene.toJSON(), [conv]).then(function () {
+        oneRow(c, b, list, r).then(function (conv) {
           rows[b.preview] = conv;
           closeEdit();
           token = b.sheetToken = (b.sheetToken || 0) + 1;
@@ -867,7 +1018,7 @@
       var batch = idxs.slice(i, i + 6).map(function (ri) { return b.rows[ri]; });
       var start = i;
       i += 6;
-      V().run({ doc: doc, rows: batch.map(function (r) { return { values: r.values, index: r.index }; }), asset: assetFor(c), photos: b.photos, output: { kind: 'jpeg', scale: Math.min(1, 180 / Math.max(doc.width, doc.height)), quality: 0.7, name: '{{#}}' } }).then(function (res) {
+      V().run({ doc: doc, blank: b.blank, rows: batch.map(function (r) { return { values: r.values, index: r.index }; }), asset: assetFor(c), photos: b.photos, output: { kind: 'jpeg', scale: Math.min(1, 180 / Math.max(doc.width, doc.height)), quality: 0.7, name: '{{#}}' } }).then(function (res) {
         if (b.sheetToken !== token) return;
         return unzipFirst(res.blob, batch.length).then(function (blobs) {
           blobs.forEach(function (bl, k) { var n = nodes[start + k]; if (n && bl) { var u = URL.createObjectURL(bl); (b.urls = b.urls || []).push(u); n.style.backgroundImage = 'url(' + u + ')'; } });
@@ -911,28 +1062,43 @@
     ['sheet', 'Several per printed page', 'Fits several on each A4 or Letter page with cut marks, so you can cut them out. Good for name tags and cards.'],
     ['pages', 'Add as pages in this design', 'Adds a page for each person after this one, so you can change any one by hand first.']
   ];
-  function kindList(o, noun, onPick) {
+  function kindList(o, noun, onPick, say) {
+    say = say || function (t) { return t; };
     var box = el('<div class="vx-kindlist vx-kinds" role="radiogroup" aria-label="What to make"></div>');
     KINDS.forEach(function (k) {
-      var b = el('<button type="button" role="radio" class="vx-kind' + (o.kind === k[0] ? ' is-on' : '') + '" aria-checked="' + (o.kind === k[0]) + '" data-k="' + k[0] + '" data-le-help="bulk.kind.' + k[0] + '"><b>' + esc(k[1].replace('{noun}', noun)) + '</b><small>' + esc(k[2]) + '</small></button>');
+      var b = el('<button type="button" role="radio" class="vx-kind' + (o.kind === k[0] ? ' is-on' : '') + '" aria-checked="' + (o.kind === k[0]) + '" data-k="' + k[0] + '" data-le-help="bulk.kind.' + k[0] + '"><b>' + esc(say(k[1]).replace('{noun}', noun)) + '</b><small>' + esc(say(k[2])) + '</small></button>');
       b.onclick = function () { onPick(k[0]); };
       box.appendChild(b);
     });
     return box;
+  }
+  /* A numbered run is light (one design, one number a row): up to 1,000 on any device. */
+  function capOf(b) { return b.numbered ? Math.max(1000, V().rowCap()) : V().rowCap(); }
+  /* "One PDF per person" is "per ticket" in a numbered run. */
+  function wordsFor(b, t) {
+    if (!b.numbered) return t;
+    var n = b.numbered.noun;
+    return t.replace('Everyone in one file', 'All of them in one file').replace('Good for emailing each one', 'Good for sending them one at a time').replace('named after them', 'named by its number').replace(/\b(per|each|for each|a page for each) person\b/g, function (x) { return x.replace('person', n); });
   }
   function viewMake(c, view, list, b) {
     if (!b.rows) { go(c, 'check'); return; }
     var o = b.out, doc = c.scene.toJSON();
     var skip = b.skip !== false;
     var rows = b.rows.filter(function (r) { return !(skip && r.problems.some(function (p) { return p.kind === 'missing' || p.kind === 'type'; })); });
-    if (!o.name) o.name = defaultPattern(list, c);
+    if (!o.name) o.name = b.numbered ? '{{' + b.numbered.key + '}}' : defaultPattern(list, c);
+    if (b.numbered) {
+      var nk = b.numbered.key;
+      view.appendChild(el('<p class="vx-lead"><b>' + esc(plural(rows.length, b.numbered.noun)) + '</b>, ' + esc(rows[0].values[nk]) + ' to ' + esc(rows[rows.length - 1].values[nk]) + '. Each has its own number, in the QR code too when there is one.</p>'));
+      var left = gaps(c, b, list).sample;
+      if (left.length) view.appendChild(el('<p class="vx-status vx-still" role="status">Still sample words on every one: ' + esc(left.join(', ')) + '.</p>'));
+    }
     var prog = el('<div class="vx-progress" hidden><div class="vx-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Creating"><i></i></div><p class="vx-prog-t" aria-live="polite"></p><div class="vx-row"><button type="button" class="btn btn-sm" data-a="pause">Pause</button><button type="button" class="btn btn-sm btn-ghost" data-a="cancel">Cancel</button></div></div>');
     view.appendChild(prog);
     var doneBox = el('<div class="vx-done" hidden role="status"></div>');
     view.appendChild(doneBox);
     if (!KINDS.some(function (k) { return k[0] === o.kind; })) o.kind = 'pdf';
     view.appendChild(el('<span class="vx-mini-label">What do you want to end up with?</span>'));
-    view.appendChild(kindList(o, nounOf(c.S.project), function (v) { o.kind = v; save(); c.renderPanel(true); }));
+    view.appendChild(kindList(o, nounOf(c.S.project), function (v) { o.kind = v; save(); c.renderPanel(true); }, function (t) { return wordsFor(b, t); }));
     var opts = el('<div class="vx-opts"></div>');
     view.appendChild(opts);
     var cap = V().LIMITS.pages - (c.S.project ? c.S.project.pages.length : 1);
@@ -953,7 +1119,7 @@
       names();
       opts.appendChild(nm);
       var k1 = (list.filter(function (d) { return d.type === 'text'; })[0] || {}).key;
-      if (k1) opts.appendChild(el('<small class="mk-hint vx-tokens"></small>')).textContent = '{{' + k1 + '}} is swapped for each person’s ' + k1 + ' from your list, so every file gets its own name. Without it, files are numbered.';
+      if (k1) opts.appendChild(el('<small class="mk-hint vx-tokens"></small>')).textContent = '{{' + k1 + '}} is swapped for each ' + (b.numbered ? b.numbered.noun : 'person') + '’s ' + k1 + ' from your list, so every file gets its own name. Without it, files are numbered.';
       opts.appendChild(prev);
     } else if (o.kind === 'sheet') {
       opts.appendChild(el('<span class="vx-mini-label">Paper</span>'));
@@ -974,9 +1140,9 @@
     } else if (o.kind === 'pages') {
       opts.appendChild(el('<p class="mk-hint">' + (rows.length > cap ? 'A design holds up to ' + V().LIMITS.pages + ' pages, so ' + Math.max(0, cap) + ' of your ' + rows.length + ' rows fit here. Use Images or One PDF for the rest.' : 'Adds ' + plural(rows.length, 'page') + ' after this one, each filled from its row. You can edit any of them.') + '</p>'));
     } else {
-      opts.appendChild(el('<p class="mk-hint">One page for each person, ' + (doc.print ? Math.round(doc.print.w) + ' × ' + Math.round(doc.print.h) + ' mm' : 'at the design size') + '.</p>'));
+      opts.appendChild(el('<p class="mk-hint">One page for each ' + (b.numbered ? esc(b.numbered.noun) : 'person') + ', ' + (doc.print ? Math.round(doc.print.w) + ' × ' + Math.round(doc.print.h) + ' mm' : 'at the design size') + '.</p>'));
     }
-    var cap2 = V().rowCap();
+    var cap2 = capOf(b);
     var note = el('<p class="vx-status" role="status" aria-live="polite"></p>');
     if (rows.length > cap2) note.textContent = 'This device makes up to ' + cap2 + ' at a time; the first ' + cap2 + ' rows are used.';
     if (b.rows.length !== rows.length) note.textContent += ' ' + plural(b.rows.length - rows.length, 'row') + ' with problems left out.';
@@ -1017,7 +1183,7 @@
     var kind = o.kind === 'zip' ? o.format : o.kind === 'pdf' ? 'pdf' : o.kind === 'pdfs' ? 'pdfs' : 'sheet';
     gate(function () {
       return V().run({
-        doc: doc, rows: rows.map(function (r) { return { values: r.values, index: r.index }; }), asset: assetFor(c), photos: b.photos, title: c.S.project && c.S.project.name,
+        blank: b.blank, cap: capOf(b), doc: doc, rows: rows.map(function (r) { return { values: r.values, index: r.index }; }), asset: assetFor(c), photos: b.photos, title: c.S.project && c.S.project.name,
         output: { kind: kind, scale: o.scale || 1, quality: o.format === 'png' ? undefined : 0.92, name: o.name, sheet: { paper: o.paper, cellW: o.cellW || 0, marks: o.marks !== false } },
         control: ctl,
         onProgress: function (p) {
@@ -1049,7 +1215,7 @@
   function addPages(c, b, rows, doc) {
     var p = project(c);
     if (!p) return;
-    var at = p.activePage, made = rows.map(function (r) { var pg = clone(doc); delete pg.id; pg.values = LE.Scene.valuesOf(r.values) || {}; return pg; });
+    var at = p.activePage, made = rows.map(function (r) { var pg = clone(doc); delete pg.id; pg.values = LE.Scene.valuesOf(r.values) || {}; return V().bare(pg, r.values, b.blank); });
     var ids = rows.map(function (r) { return r.values; });
     Array.prototype.splice.apply(p.pages, [at + 1, 0].concat(made));
     c.S.pageThumbs = {};
@@ -1087,7 +1253,7 @@
   (H['toolbar-add'] = H['toolbar-add'] || []).push(function (c, kind, l) {
     if (!l || l.type !== 'text') return '';
     var has = /\{\{/.test(l.text || '');
-    return '<button type="button" class="sx-tb sx-tb-chip vx-tb" data-cmd="fields:' + (has ? 'open' : 'make') + '" data-pri="3" title="' + (has ? 'Fill the fields' : 'Make this text a field for templates') + '">' + (has ? 'Fields' : 'Make field') + '</button>';
+    return '<button type="button" class="sx-tb sx-tb-chip vx-tb" data-cmd="fields:' + (has ? 'open' : 'make') + '" data-pri="3" title="' + (has ? 'Fill the fields' : 'Make this text a field for templates') + '">' + c.ic('sheet') + '<span>' + (has ? 'Fields' : 'Make field') + '</span></button>';
   });
   /* Design → Templates also offers the ready templates. */
   (function wrapDesign() {
@@ -1108,6 +1274,7 @@
     makeField: function () { return makeField(window.LEStudio); },
     setValues: function (v) { return setValues(window.LEStudio, v); },
     bulk: function () { return ST.bulk; },
+    numbered: function (run) { return ready().then(function () { return numbered(window.LEStudio, run); }); },
     useTemplate: function (id) { return loadGallery().then(function (l) { var t = l.filter(function (x) { return x.id === id; })[0]; return t ? useTemplate(window.LEStudio, t) : null; }); },
     templates: loadGallery,
     endPreview: function () { endPreview(window.LEStudio); }

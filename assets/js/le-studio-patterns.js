@@ -398,13 +398,45 @@
     LE.elementsCategories.push({ id: 'patterns', title: 'Patterns', icon: 'sparkle', open: function (c) { c = c || window.LEStudio; if (c && c.openPanel) c.openPanel('background', { tab: 'patterns', back: 'elements' }); } });
   }
 
+  /* A pattern handed over by the Pattern studio (pattern-maker/studio/, meta.kind 'pattern'): a NEW design of w x h filled with
+     it. An icon pattern (LE.Scene.motifOf checks it) and a geometric one (known id, clean colours) become the page background
+     as the Patterns tab sets them; a tile pattern comes as a picture in SVG, sanitised, over the whole page.
+     Resolves null when the record is not usable (docs/PATTERNS.md). */
+  function fromStudio(meta) {
+    var c = window.LEStudio, side = function (v) { v = Math.round(Number(v)); return v >= 16 && v <= 8000 ? v : 1080; };
+    var w = side(meta.w), hh = side(meta.h), hex = function (v, d) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d; };
+    var name = (typeof meta.name === 'string' ? meta.name : '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 80) || 'Pattern';
+    var spec = meta.spec && typeof meta.spec === 'object' ? meta.spec : null, bg = null, geo = null, markup = '';
+    if (spec && spec.kind === 'motif') { var m = LE.Scene.motifOf ? LE.Scene.motifOf(spec) : null; if (m) bg = { type: 'color', color: m.bg, spec: m }; }
+    else if (spec && spec.kind === 'pattern' && /^[\w-]{1,40}$/.test(spec.id || '')) {
+      geo = { kind: 'pattern', id: spec.id, fg: hex(spec.fg, '#17131F'), bg: hex(spec.bg, '#FFFFFF'), scale: Math.max(0.25, Math.min(4, Number(spec.scale) || 1)) };
+      bg = { type: 'color', color: geo.bg };
+    } else if (typeof meta.svg === 'string' && LE.project && LE.project.sanitizeSvg) {
+      markup = LE.project.sanitizeSvg(meta.svg);
+      if (markup) bg = { type: 'color', color: hex(meta.bg, '#FFFFFF') };
+    }
+    if (!bg) return Promise.resolve(null);
+    var ready = geo ? LE.modules.need('color').then(function () { return LE.assets.patterns().some(function (p) { return p.id === geo.id; }); }) : Promise.resolve(true);
+    return ready.then(function (known) {
+      if (!known) return null;
+      c.newDesign(w, hh, name, bg);
+      if (markup) c.scene.add({ type: 'svg', name: name, svg: markup, x: 0, y: 0, w: w, h: hh });
+      return (geo ? window.LEStudioColor.specToBg(c, geo, c.doc()).then(function (b) { c.setBackground(b); }) : Promise.resolve()).then(function () {
+        c.saveNow();
+        return 'ok';
+      });
+    });
+  }
+
   window.LEStudioPatterns = {
+    fromStudio: fromStudio,
     presets: presets, mine: mine, addMine: function (c, s, n) { return addMine(c || window.LEStudio, s, n); },
     open: function (c, o) { return openMaker(c || window.LEStudio, o); },
     maker: function () { return LE.patternMaker && LE.patternMaker.current() || MK; },
     remember: remember,
     apply: function (c, s) { return setBg(c || window.LEStudio, s); },
     addElement: function (c, s, name) { return addElement(c || window.LEStudio, s, name); },
+    tilePic: tilePic,
     tilePics: function () { return TILE_PICS ? JSON.parse(JSON.stringify(TILE_PICS)) : null; },
     presets: function () { return presets(); },
     thumbUrl: function (s, w, h, c) { return thumbUrl(c || window.LEStudio, s, w || 160, h || 160); },   /* a data URL (Elements tiles) */

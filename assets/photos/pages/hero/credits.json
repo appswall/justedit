@@ -243,6 +243,18 @@
     "assets/photos/pages/fam/peek-background.webp"
    ],
    "license": "As the sources (see their credits files); composition is JustEdit's own"
+  },
+  "pattern-maker": {
+   "files": [
+    "pattern-maker-640.webp",
+    "pattern-maker-1040.webp"
+   ],
+   "made_from": [
+    "assets/data/pattern-sets.json",
+    "assets/js/le-pattern-tiles.js",
+    "assets/photos/pages/hub/hub-sellers.webp"
+   ],
+   "license": "As the sources (see their credits files); composition is JustEdit's own"
   }
  }
 }

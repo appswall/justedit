@@ -75,11 +75,13 @@
 @media (max-width: 720px) {
   .td-in { grid-template-columns: minmax(0, 1fr); }
   .td-mid { justify-content: center; }
-  .td-mid .tl-ibtn svg { transform: rotate(90deg); }
+  .td-mid #swap svg { transform: rotate(90deg); }
   .td-box textarea { min-height: 150px; }
   .td-split { grid-template-columns: 1fr; } .td-split > div + div { border-left: 0; border-top: var(--hair-w) solid var(--line); }
   .td-t td.n { width: 2.4em; }
 }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .td-box textarea { font-size: 16px; } }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="text">
@@ -122,7 +124,7 @@
     <div class="tl-work" style="margin-top:0">
       <div class="td-in">
         <div class="td-box"><label for="a">Original <small id="aInfo"></small></label><textarea class="textarea" id="a" spellcheck="false" placeholder="Paste the original text here, or drop a text file"></textarea></div>
-        <div class="td-mid"><button type="button" class="tl-ibtn" id="swap" aria-label="Swap original and changed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button></div>
+        <div class="td-mid"><button type="button" class="btn" id="swap" aria-label="Swap original and changed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>Swap</button></div>
         <div class="td-box"><label for="b">Changed <small id="bInfo"></small></label><textarea class="textarea" id="b" spellcheck="false" placeholder="Paste the changed text here, or drop a text file"></textarea></div>
       </div>
       <div class="td-opts">
@@ -319,7 +321,7 @@ function stats(add,del,same,unit){
   var tot=add+del+same*2,sim=tot?Math.round(same*2/tot*100):100,lvl='ok';
   $('stats').innerHTML='<span class="td-pill add"><b>+'+add.toLocaleString()+'</b>added</span><span class="td-pill del"><b>−'+del.toLocaleString()+'</b>removed</span><span class="td-pill"><b>'+same.toLocaleString()+'</b>'+unit+' unchanged</span>'+
     '<span class="td-sim"><span class="td-pill"><b>'+sim+'%</b>similar</span><span class="tl-meter" data-level="'+lvl+'" style="--p:'+(sim/100)+'"><i></i></span></span><span class="tl-sp"></span>'+
-    '<span class="td-nav" id="nav"><button type="button" class="tl-ibtn" id="prev" aria-label="Previous change"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button><span id="navN"></span><button type="button" class="tl-ibtn" id="next" aria-label="Next change"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>';
+    '<span class="td-nav" id="nav"><button type="button" class="btn btn-sm" id="prev" aria-label="Previous change">Previous</button><span id="navN"></span><button type="button" class="btn btn-sm" id="next" aria-label="Next change">Next</button></span>';
   $('prev').addEventListener('click',function(){go(-1)});$('next').addEventListener('click',function(){go(1)});
 }
 function renderLines(la,lb){

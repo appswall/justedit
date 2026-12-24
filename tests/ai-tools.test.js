@@ -143,6 +143,8 @@ cases['with nothing selected a photo tool asks for a photo, then runs on the one
   await page.waitForSelector('.ai-card');
   const toast = await page.evaluate(() => document.querySelector('.sx-toast').textContent);
   h.assert(/Light and colour fixed/.test(toast) && /Undo/.test(toast), 'toast: ' + toast);
+  await page.click('.sx-toast .sx-toast-act');
+  h.assert(await page.evaluate((i) => { const a = LEStudio.scene.layers().find((x) => x.id === i).adjust; return !a || !a.vibrance; }, id), 'Undo puts the photo back');
   h.assert.noErrors(page);
 };
 
@@ -163,6 +165,20 @@ cases['a photo chosen from the device in the chooser is added, then the tool run
 
 cases['phone: AI tools is in the More sheet, not a primary tab, and opens as a sheet'] = async ({ browser, base, h }) => {
   const page = await withPhoto(browser, base, h, 'phone');
+  /* the new photo is selected: its own tools stand in the tabs' place, and AI tools is two taps away in their More */
+  await page.waitForFunction(() => document.getElementById('sx').classList.contains('is-objsel') && !!document.querySelector('#sx-objrail:not([hidden])'));
+  await h.settle(page);
+  await page.locator('#sx-tool [data-cmd="more"]').tap();
+  const row = page.locator('#sx-pop [data-cmd="openPanel:ai"]');
+  await row.waitFor();
+  h.assert(/AI tools/.test(await row.innerText()) && (await row.boundingBox()).height >= 44, 'a labelled row, finger size');
+  await row.tap();
+  await page.waitForSelector('#sx-panel-body .ai-card');
+  /* Done lets go of the photo and closes the sheet: the tabs are back */
+  await page.locator('.sx-sheet-done:visible').tap();
+  await page.waitForFunction(() => !LEStudio.scene.selection().length && !document.getElementById('sx').classList.contains('is-objsel'));
+  await page.locator('#sx-tabs [data-panel-btn="more"]').waitFor();
+  await h.settle(page);
   const tabs = await page.$$eval('#sx-tabs [data-panel-btn]', (els) => els.map((e) => e.dataset.panelBtn));
   h.assert.equal(tabs.join(','), 'templates,elements,text,photos,more', 'four primary tabs and More');
   await page.click('#sx-tabs [data-panel-btn="more"]');
@@ -171,7 +187,7 @@ cases['phone: AI tools is in the More sheet, not a primary tab, and opens as a s
   await page.waitForSelector('#sx-panel-body .ai-card');
   h.assert.equal(await page.evaluate(() => LEStudio.S.panel), 'ai');
   const cards = await page.$$eval('.ai-card', (els) => els.map((e) => e.dataset.tool));
-  h.assert(cards.indexOf('light') < 0 && cards.indexOf('face') < 0, 'no Expert-mode tools on a phone');
+  h.assert(cards.indexOf('light') >= 0 && cards.indexOf('face') >= 0, 'the tools that open Expert mode are offered on a phone too (tests/expert-phone.test.js)');
   const small = await page.$$eval('.ai-go', (els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
   h.assert.equal(small, 0, 'cards are 44 px targets');
   await h.noOverflow(page);

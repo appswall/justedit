@@ -76,8 +76,8 @@
       <input type="file" aria-label="Choose image files">
     </div>
 
-    <div class="tl-work tl-split" id="app" hidden>
-      <div class="tl-main-col" style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="app" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum"></p>
           <button type="button" class="btn btn-quiet" id="clear">Clear</button>
@@ -85,7 +85,6 @@
         </div>
         <div class="tl-progress" id="prog" hidden><i></i></div>
         <div id="note" hidden></div>
-        <ul class="tl-results" id="list" aria-label="Photos under the size limit"></ul>
       </div>
       <div class="tl-side">
         <div class="k-card k-stat tl-stat" id="res" hidden>
@@ -99,19 +98,24 @@
           <legend>Settings</legend>
           <div class="tl-row">
             <div class="tl-row-head"><span class="tl-label" id="kbs-l">Size limit</span></div>
-            <div class="tl-chips tl-fill" id="kbs" role="radiogroup" aria-labelledby="kbs-l">
+            <div class="tl-chips tl-sz-wrap" id="kbs" role="radiogroup" aria-labelledby="kbs-l">
               <button type="button" class="tl-chip" role="radio" aria-checked="true" data-v="10">10 KB</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="20">20 KB</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="50">50 KB</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="100">100 KB</button>
               <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="200">200 KB</button>
+              <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="10-20">10 to 20 KB</button>
+              <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="20-50">20 to 50 KB</button>
+              <button type="button" class="tl-chip" role="radio" aria-checked="false" data-v="50-100">50 to 100 KB</button>
             </div>
           </div>
           <div class="tl-row">
-            <div class="tl-row-head"><label for="kb">Or type a limit</label><span class="tl-val">KB</span></div>
-            <input class="input" id="kb" type="number" min="5" max="5000" step="1" inputmode="decimal" aria-describedby="kb-h">
-            <p class="tl-help" id="kb-h">Counted as 1 KB = 1,000 bytes, so the file also passes forms that count 1,024.</p>
+            <div class="tl-sz-range"><div><label for="kbmin">At least (KB)</label><input class="input" id="kbmin" type="number" min="5" max="5000" step="1" inputmode="decimal" placeholder="Any" aria-describedby="kb-err kb-h"></div><div><label for="kb">At most (KB)</label><input class="input" id="kb" type="number" min="5" max="5000" step="1" inputmode="decimal" aria-describedby="kb-h"></div></div>
+            <p class="tl-help tl-sz-err" id="kb-err" role="alert" hidden></p>
+            <p class="tl-help" id="kb-h">Fill in At least only if your form asks for it. 1 KB is counted so that forms using 1,000 or 1,024 bytes both accept the file.</p>
           </div>
+          <button type="button" class="tl-opts-btn" aria-expanded="false" aria-controls="opts">More options</button>
+          <div class="tl-opts" id="opts">
           <div class="tl-row">
             <div class="tl-row-head"><span class="tl-label" id="sizes-l">Pixel size</span></div>
             <div class="tl-chips tl-sz-wrap" id="sizes" role="radiogroup" aria-labelledby="sizes-l" aria-describedby="sizes-h">
@@ -126,8 +130,12 @@
             <div class="tl-row-head"><span class="tl-label">Width × height</span><span class="tl-val">px</span></div>
             <div class="tl-sz-pair"><input class="input" id="pw" type="number" min="16" max="8000" inputmode="numeric" aria-label="Width in pixels" placeholder="Width"><span aria-hidden="true">×</span><input class="input" id="ph" type="number" min="16" max="8000" inputmode="numeric" aria-label="Height in pixels" placeholder="Height"></div>
           </div>
+          </div>
         </fieldset>
         <p class="tl-private">Works offline. Your bills, IDs, and photos never leave your device.</p>
+      </div>
+      <div class="tl-list">
+        <ul class="tl-results tl-photos" id="list" aria-label="Photos under the size limit"></ul>
       </div>
     </div>
   </section>
@@ -250,6 +258,7 @@
         <!-- END site footer -->
 <script src="../assets/js/app.js"></script>
 <script src="../assets/js/le-tool-ui.js"></script>
+<script src="../assets/js/le-size-encode.js"></script>
 <script src="../assets/js/le-size-tools.js"></script>
 <script>LESize.mount("target", document.getElementById('tool'), {"kb":10});</script>
 <script src="../assets/js/le-footer.js" defer></script>

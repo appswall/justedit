@@ -41,27 +41,17 @@
   }
 
   function nowMs() { return (global.performance && performance.now) ? performance.now() : Date.now(); }
-  function slowTier() {
-    try { return !!(LE.perf && typeof LE.perf.level === 'function' && LE.perf.level() !== 'high'); } catch (e) { return false; }
-  }
-  function yieldNow() {
+  /* A pause for the page to draw and to answer a tap. Loops call it as often as they like: it waits for one frame, and only
+     when the last pause is 50 ms ago. `rest`: after a page that used a canvas, always, so its memory can go back. */
+  var pausedAt = 0;
+  function yieldNow(rest) {
+    if (!rest && nowMs() - pausedAt < 50) return Promise.resolve();
     return new Promise(function (resolve) {
-      var level = 'high';
-      try {
-        if (LE.perf && typeof LE.perf.level === 'function') level = LE.perf.level() || 'high';
-      } catch (e) { level = 'high'; }
-      var wait = level === 'low' ? 24 : level === 'mid' ? 12 : 0;
-      if (typeof requestAnimationFrame === 'function') {
-        /* A tab in the background draws no frames: go on after a moment, so a PDF still finishes there. */
-        var late = setTimeout(resolve, 250);
-        requestAnimationFrame(function () {
-          clearTimeout(late);
-          if (wait) setTimeout(resolve, wait);
-          else resolve();
-        });
-      } else {
-        setTimeout(resolve, wait || 0);
-      }
+      function on() { pausedAt = nowMs(); resolve(); }
+      if (typeof requestAnimationFrame !== 'function') { setTimeout(on, 0); return; }
+      /* A tab in the background draws no frames: go on after a moment, so a PDF still finishes there. */
+      var late = setTimeout(on, 250);
+      requestAnimationFrame(function () { clearTimeout(late); setTimeout(on, 0); });
     });
   }
 
@@ -120,11 +110,24 @@
     libsReady = (async function () {
       var jobs = [readyView(), loadWriter()];
       if (!global.fontkit) jobs.push(loadScript(asset('assets/vendor/fontkit.umd.min.js')));
+      if (!LE.pdfCopy) jobs.push(loadScript(asset('assets/js/le-pdf-copy.js')));
+      if (!LE.pdfText) jobs.push(loadScript(asset('assets/js/le-pdf-text.js')));
       await Promise.all(jobs);
-      if (!global.pdfjsLib || !global.PDFLib) throw new Error('PDF libraries failed to load');
+      if (!global.pdfjsLib || !global.PDFLib || !LE.pdfCopy || !LE.pdfText) throw new Error('PDF libraries failed to load');
     })();
     libsReady = libsReady.catch(function (err) { libsReady = null; throw err; });
     return libsReady;
+  }
+  /* The same files ahead of time (a download panel that is open on PDF): one after the other, each when the page has nothing to
+     do, since the browser reads each of them in one go. ready() never waits for the idle moments: it asks for the rest itself. */
+  var aheadJob = null;
+  function ahead() {
+    if (libsReady || aheadJob) return libsReady || aheadJob;
+    function idle() { return new Promise(function (r) { if (global.requestIdleCallback) global.requestIdleCallback(function () { r(); }, { timeout: 3000 }); else setTimeout(r, 200); }); }
+    aheadJob = [loadWriter, function () { return global.fontkit ? null : loadScript(asset('assets/vendor/fontkit.umd.min.js')); }, readyView, loadLibs].reduce(function (p, step) {
+      return p.then(idle).then(step);
+    }, Promise.resolve()).catch(function () { aheadJob = null; });
+    return aheadJob;
   }
   function ready() {
     if (!pendingChecks.length) return loadLibs();
@@ -192,6 +195,22 @@
       return input.arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
     }
     return Promise.reject(new Error('Expected a PDF file or bytes'));
+  }
+
+  /* Is this word (plain letters) somewhere in the bytes? Looked for a piece at a time, so a big file does not hold the page. */
+  async function mentions(bytes, word) {
+    var a = word.charCodeAt(0), n = word.length, step = 4194304;
+    for (var from = 0; from < bytes.length; from += step) {
+      var part = bytes.subarray(from, Math.min(bytes.length, from + step + n)), i = part.indexOf(a);
+      while (i >= 0) {
+        var k = 1;
+        while (k < n && part[i + k] === word.charCodeAt(k)) k++;
+        if (k === n) return true;
+        i = part.indexOf(a, i + 1);
+      }
+      await yieldNow();
+    }
+    return false;
   }
 
   function passwordError(reason) {
@@ -731,16 +750,19 @@
     });
   }
 
+  /* White goes under what is on the canvas itself: a copy would be a second full page in memory. */
   function jpegCanvas(canvas, quality) {
-    var c = document.createElement('canvas');
-    c.width = canvas.width;
-    c.height = canvas.height;
-    var ctx = c.getContext('2d');
+    var ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(canvas, 0, 0);
-    return canvasToBytes(c, 'image/jpeg', quality);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    return canvasToBytes(canvas, 'image/jpeg', quality);
   }
+  function freeCanvas(canvas) { try { if (canvas && canvas.getContext) { canvas.width = 1; canvas.height = 1; } } catch (e) {} }
 
   function loadHtmlImage(src) {
     return new Promise(function (resolve, reject) {
@@ -812,7 +834,49 @@
     var canvas = await rasterAny(source);
     if (!canvas) throw new Error('Could not read image');
     var png = await canvasToBytes(canvas, 'image/png');
+    if (canvas !== source) freeCanvas(canvas);
     return doc.embedPng(png);
+  }
+  /* A picture that fills a page: { w, h, draw(page, x, y, width, height) }. JPEG and PNG files go in as they are, so a photo
+     keeps its size and its sharpness; a photo stored turned is drawn upright first; anything else goes through a canvas. */
+  async function pagePicture(doc, source, stop) {
+    var bytes = null, C = LE.pdfCopy;
+    if (typeof Blob !== 'undefined' && source instanceof Blob) bytes = /webp|gif|svg|avif|bmp|hei/i.test(source.type) ? null : new Uint8Array(await source.arrayBuffer());
+    else if (source instanceof Uint8Array) bytes = source;
+    else if (source instanceof ArrayBuffer) bytes = new Uint8Array(source);
+    var jpeg = bytes && C.jpegInfo(bytes), png = !jpeg && bytes && C.pngInfo(bytes);
+    if (jpeg && jpeg.turn > 1 && jpeg.parts !== 4) {
+      var upright = await rasterAny(new Blob([bytes], { type: 'image/jpeg' }));
+      bytes = await jpegCanvas(upright, 0.92);
+      freeCanvas(upright);
+      jpeg = C.jpegInfo(bytes);
+    }
+    if ((jpeg || png) && await showsAs(bytes, jpeg || png)) {
+      var raw = C.rawPicture(doc, bytes) || (png && await C.clearPng(doc, bytes, stop));
+      if (raw) return { w: raw.w, h: raw.h, draw: function (page, x, y, w, h) {
+        var P = global.PDFLib;
+        page.pushOperators(P.pushGraphicsState(), P.concatTransformationMatrix(w, 0, 0, h, x, y), P.drawObject(page.node.newXObject('Photo', raw.ref)), P.popGraphicsState());
+      } };
+    }
+    var canvas = await rasterAny(source);
+    if (!canvas) return null;
+    var size = { w: canvas.width, h: canvas.height }, image = await embedImageSource(doc, canvas);
+    if (canvas !== source) freeCanvas(canvas);
+    size.draw = function (page, x, y, w, h) { page.drawImage(image, { x: x, y: y, width: w, height: h }); };
+    return size;
+  }
+  /* Does the browser read the file, and with the size its header says? */
+  async function showsAs(bytes, info) {
+    var url = URL.createObjectURL(new Blob([bytes]));
+    try { var img = await loadHtmlImage(url); return img.naturalWidth === info.w && img.naturalHeight === info.h; }
+    catch (e) { return false; }
+    finally { URL.revokeObjectURL(url); }
+  }
+  /* A picture used on many pages (a logo as watermark, initials on every page) is read and stored once. */
+  async function embedOnce(doc, source) {
+    var known = doc.__leImages || (doc.__leImages = new Map());
+    if (!known.has(source)) known.set(source, await embedImageSource(doc, source));
+    return known.get(source);
   }
 
   function standardFontName(family, weight, italic) {
@@ -978,6 +1042,12 @@
     return cache[key];
   }
 
+  /* The font for one text: the one asked for, or a stand-in when it lacks a letter (le-pdf-text.js). */
+  async function fontForText(doc, family, weight, italic, text, report) {
+    var font = await embedFont(doc, family, weight, italic, report);
+    return LE.pdfText.plan(doc, font, { family: family, weight: weight, italic: !!italic }, text, report);
+  }
+
   function measureText(font, text, size, spacing) {
     var w = 0;
     try { w = font.widthOfTextAtSize(text || '', size); }
@@ -992,12 +1062,12 @@
     var lines = [];
     function widthOf(value) { return measureText(font, value, size, spacing); }
     function breakWord(word) {
-      var buf = '';
-      for (var i = 0; i < word.length; i++) {
-        var next = buf + word.charAt(i);
+      var buf = '', letters = font.le ? LE.pdfText.clusters(word) : word.split('');
+      for (var i = 0; i < letters.length; i++) {
+        var next = buf + letters[i];
         if (buf && widthOf(next) > maxWidth) {
           lines.push(buf);
-          buf = word.charAt(i);
+          buf = letters[i];
         } else buf = next;
       }
       return buf;
@@ -1108,6 +1178,13 @@
   function drawVisualText(painter, font, text, vx, vy, size, color, opts) {
     opts = opts || {};
     var anchor = painter.pt(vx, vy);
+    if (font.le) {
+      LE.pdfText.draw(painter.page, font, text, {
+        x: anchor.x, y: anchor.y, size: size, color: color, angle: (painter.rotation || 0) - (opts.rotation || 0),
+        opacity: opts.opacity, blend: opts.blend, spacing: opts.spacing, quiet: opts.quiet
+      });
+      return;
+    }
     var drawOpts = {
       x: anchor.x,
       y: anchor.y,
@@ -1174,7 +1251,7 @@
     var label = pageLabel(cfg.format || cfg.fmt || 'n', n, N);
     var size = num(cfg.size || cfg.fontSize, 11);
     var margin = num(cfg.margin, 28);
-    var font = await embedFont(doc, cfg.font || cfg.family || 'Helvetica', cfg.weight || 400, !!cfg.italic, report);
+    var font = await fontForText(doc, cfg.font || cfg.family || 'Helvetica', cfg.weight || 400, !!cfg.italic, label, report);
     var width = measureText(font, label, size, 0);
     var pos = String(cfg.position || cfg.pos || 'bc');
     var ascent = ascentOf(font, size);
@@ -1195,7 +1272,7 @@
     var label = String(cfg.prefix == null ? '' : cfg.prefix) + body + String(cfg.suffix || '');
     var size = num(cfg.size || cfg.fontSize, 10);
     var margin = num(cfg.margin, 28);
-    var font = await embedFont(doc, cfg.font || 'Courier', cfg.weight || 400, false, report);
+    var font = await fontForText(doc, cfg.font || 'Courier', cfg.weight || 400, false, label, report);
     var width = measureText(font, label, size, 0);
     var pos = String(cfg.position || 'br');
     var ascent = ascentOf(font, size);
@@ -1208,8 +1285,6 @@
     if ((cfg.skipFirst || cfg.skipFirstPage) && index === 0) return;
     var size = num(cfg.size || cfg.fontSize, 10);
     var margin = num(cfg.margin, 36);
-    var font = await embedFont(doc, cfg.font || 'Helvetica', cfg.weight || 400, !!cfg.italic, report);
-    var ascent = ascentOf(font, size);
     var info = {
       page: String(index + 1),
       pages: String(total),
@@ -1230,6 +1305,8 @@
       var text = slots[i][0];
       if (!text) continue;
       text = applyTokens(text, info);
+      var font = await fontForText(doc, cfg.font || 'Helvetica', cfg.weight || 400, !!cfg.italic, text, report);
+      var ascent = ascentOf(font, size);
       var width = measureText(font, text, size, 0);
       var vx = slotX(slots[i][2], painter.visW, width, margin);
       var vy = slots[i][1] === 't' ? margin + ascent : painter.visH - margin;
@@ -1247,7 +1324,7 @@
       var source = cfg.image || cfg.src;
       if (!source && cfg.imageKey && fonts.assets) source = fonts.assets[cfg.imageKey];
       if (source) {
-        var embedded = await embedImageSource(doc, source);
+        var embedded = await embedOnce(doc, source);
         var iw = num(cfg.width, Math.min(painter.visW, painter.visH) * 0.45);
         var ih = iw * (embedded.height / embedded.width || 1);
         if (cfg.height) ih = num(cfg.height, ih);
@@ -1260,7 +1337,7 @@
     var text = cfg.text == null ? '' : String(cfg.text);
     if (!text) return;
     var size = num(cfg.size || cfg.fontSize, 64);
-    var font = await embedFont(doc, cfg.font || 'Helvetica', cfg.weight || 700, !!cfg.italic, report);
+    var font = await fontForText(doc, cfg.font || 'Helvetica', cfg.weight || 700, !!cfg.italic, text, report);
     var width = measureText(font, text, size, 0);
     var ascent = ascentOf(font, size);
     var color = parseColor(cfg.color || '#888888');
@@ -1342,7 +1419,8 @@
     report.warnings.push(message);
   }
 
-  async function drawScene(painter, scene, opts, report) {
+  /* onFail(layer, error): called for a mark that cannot be drawn; the others are still drawn. Without it the error goes up. */
+  async function drawScene(painter, scene, opts, report, onFail) {
     if (!scene) return;
     var layers = (scene.layers || []).slice();
     layers.sort(function (a, b) { return num(a && a.z, 0) - num(b && b.z, 0); });
@@ -1367,7 +1445,8 @@
         else if (layer.type === 'image') await drawImageLayer(painter, layer, opts, scene);
         else if (layer.type === 'svg') await drawSvgLayer(painter, layer, opts);
       } catch (e) {
-        if (report) report.warnings.push('A ' + (layer.type || 'layer') + ' could not be drawn' + (e && e.message ? ': ' + e.message : '.'));
+        if (!onFail) throw e;
+        onFail(layer, e);
       }
     }
   }
@@ -1375,6 +1454,7 @@
   async function paintRasterResult(painter, ras, layer) {
     var source = ras.png || ras.bytes || ras.canvas || ras.dataURL || ras.image;
     var embedded = await embedImageSource(painter.page.doc, source);
+    if (source === ras.canvas) freeCanvas(source);
     var x = ras.x != null ? ras.x : (layer.x || 0);
     var y = ras.y != null ? ras.y : (layer.y || 0);
     var w = ras.w || ras.width || layer.w || embedded.width;
@@ -1389,7 +1469,7 @@
     var size = num(layer.size || layer.fontSize, 18);
     var weight = layer.weight || layer.fontWeight || 400;
     var italic = !!(layer.italic || layer.fontStyle === 'italic');
-    var font = await embedFont(doc, layer.font || layer.fontFamily || layer.family || 'Helvetica', weight, italic, report);
+    var font = await fontForText(doc, layer.font || layer.fontFamily || layer.family || 'Helvetica', weight, italic, text, report);
     var spacing = num(layer.letterSpacing, 0);
     var boxW = num(layer.w, 0);
     if (!boxW) boxW = Math.max(40, measureText(font, text.split('\n')[0] || ' ', size, spacing) + 4);
@@ -1417,7 +1497,7 @@
       var lx = ox;
       if (align === 'center' || align === 'middle') lx = ox + (boxW - lw) / 2;
       else if (align === 'right' || align === 'end') lx = ox + boxW - lw;
-      var baseline = oy + i * lineH + lineH / 2 + (metrics.ascent - metrics.descent) / 2;
+      var baseline = oy + i * lineH + lineH / 2 + (font.middle ? font.middle(size) : (metrics.ascent - metrics.descent) / 2);
       if (align === 'justify' && i < lines.length - 1 && line.indexOf(' ') >= 0) {
         var words = line.split(/\s+/).filter(Boolean);
         var wordsW = 0;
@@ -1455,7 +1535,7 @@
       var s = layer.shadow;
       var sp = rotatePoint(x + num(s.x, 2), y + num(s.y, 2), cx, cy, rotation);
       drawVisualText(painter, font, text, sp.x, sp.y, size, parseColor(s.color || 'rgba(0,0,0,0.35)'), {
-        rotation: rotation, opacity: opacity * 0.45, spacing: spacing, blend: blend, report: report
+        rotation: rotation, opacity: opacity * 0.45, spacing: spacing, blend: blend, report: report, quiet: true
       });
     }
     if (layer.stroke && layer.stroke.width) {
@@ -1465,7 +1545,7 @@
       for (var i = 0; i < steps.length; i++) {
         var o = rotatePoint(x + steps[i][0], y + steps[i][1], cx, cy, rotation);
         drawVisualText(painter, font, text, o.x, o.y, size, sc, {
-          rotation: rotation, opacity: opacity, spacing: spacing, report: report
+          rotation: rotation, opacity: opacity, spacing: spacing, report: report, quiet: true
         });
       }
     }
@@ -1658,8 +1738,8 @@
 
   async function drawImageLayer(painter, layer, opts, scene) {
     var source = await resolveLayerImage(layer, opts, scene);
-    if (!source) return;
-    var canvas = null;
+    if (!source) { if (opts.missing) opts.missing(layer); return; }
+    var canvas = null, own = false;
     if (layer.flipX || layer.flipY) {
       canvas = await rasterAny(source);
       if (canvas) {
@@ -1670,10 +1750,13 @@
         ctx.translate(layer.flipX ? canvas.width : 0, layer.flipY ? canvas.height : 0);
         ctx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
         ctx.drawImage(canvas, 0, 0);
+        if (canvas !== source) freeCanvas(canvas);
         source = flipped;
+        own = true;
       }
     }
-    var embedded = await embedImageSource(painter.page.doc, source);
+    var embedded = own ? await embedImageSource(painter.page.doc, source) : await embedOnce(painter.page.doc, source);
+    if (own) freeCanvas(source);
     var w = num(layer.w, embedded.width);
     var h = num(layer.h, embedded.height);
     drawVisualImage(painter, embedded, num(layer.x, 0), num(layer.y, 0), w, h, num(layer.rotation, 0), unitInterval(layer.opacity, 1), blendMode(layer.blend));
@@ -1689,6 +1772,7 @@
     var h = Math.max(1, num(layer.h, 64));
     var canvas = await rasterSvg(markup, w, h);
     var embedded = await embedImageSource(painter.page.doc, canvas);
+    freeCanvas(canvas);
     drawVisualImage(painter, embedded, num(layer.x, 0), num(layer.y, 0), w, h, num(layer.rotation, 0), unitInterval(layer.opacity, 1), blendMode(layer.blend));
   }
 
@@ -1736,19 +1820,21 @@
        yet, the answer pdf.js gives stands in until pdf-lib has loaded: ready() and doc.checked() wait for the real one. */
     var checkJob = null;
     var checkPdfLib = async function () {
-      try { await global.PDFLib.PDFDocument.load(bytes.slice(0), { updateMetadata: false }); return false; }
+      /* A file without the word /Encrypt in it cannot be locked for the writer: a big scan is not read a second time just to
+         learn that (it cost twice the file in memory). Any other file gets the writer's own answer. */
+      if (encrypted) return true;      /* the reader found the lock: the writer need not parse the file to say so too */
+      if (!(await mentions(bytes, '/Encrypt'))) return false;
+      try { await global.PDFLib.PDFDocument.load(bytes, { updateMetadata: false }); return false; }
       catch (e) { return !!isEncryptedError(e); }
     };
     var deferred = !!(opts.deferCheck && !global.PDFLib);
-    if (deferred) {
-      try { encrypted = !!(await pdfjs.getPermissions()); } catch (e) { encrypted = false; }
-    } else encrypted = await checkPdfLib();
+    try { encrypted = !!(await pdfjs.getPermissions()); } catch (e) { encrypted = false; }
+    if (!deferred) encrypted = await checkPdfLib();
     if (pdfjs.numPages > 500) {
       try { pdfjs.destroy(); } catch (e2) {}
       throw new Error('PDF has too many pages');
     }
     var pages = [];
-    var lastYield = nowMs();
     for (var i = 1; i <= pdfjs.numPages; i++) {
       var page = await pdfjs.getPage(i);
       var vp = page.getViewport({ scale: 1 });
@@ -1764,10 +1850,7 @@
         rotation: page.rotate || 0
       });
       page.cleanup();
-      /* Every getPage is a round trip to the reader's worker, so this loop never holds the main thread; the pause is for
-         a frame to be drawn in between. One every four pages as before, but not more often than every 50 ms: waiting
-         for a frame after each four pages made a 30-page file wait seven frames it did not need on a busy phone. */
-      if (i % 4 === 0 && (slowTier() || nowMs() - lastYield > 50)) { await yieldNow(); lastYield = nowMs(); }
+      if (i % 4 === 0) await yieldNow();
     }
     var doc = {
       id: uid('doc'),
@@ -1803,7 +1886,44 @@
     }
     doc._pdfjs = pdfjs;
     doc._bytes = bytes;
+    /* the file as the person chose it: what the studio keeps on the device, with no copy in memory */
+    doc.source = typeof Blob !== 'undefined' && fileOrBytes instanceof Blob ? fileOrBytes : null;
     doc.bytes = function () { return bytes.slice(0); };
+    /* The same document from other bytes with the same pages (its password taken off, le-pdf-studio.js): everything that
+       holds this document goes on with it. The old reader is closed before the new one opens, so the two never stand side by
+       side; what is asked in between waits. make() -> the new bytes, called with the reader still open, or, with `lean`, once
+       it is closed. If anything fails the old file is opened again with `password`, and the error is passed on. */
+    var asked = 0, idle = null, swap = null;
+    function track(fn) {
+      if (swap) return swap.then(function () { return track(fn); });
+      asked++;
+      var end = function () { asked--; if (!asked && idle) idle(); }, p;
+      try { p = Promise.resolve(fn(pdfjs)); } catch (e) { p = Promise.reject(e); }
+      p.then(end, end);
+      return p;
+    }
+    doc.adopt = async function (make, password, lean) {
+      var fresh = lean ? null : await make(), go;
+      swap = new Promise(function (res) { go = res; });
+      try {
+        if (asked) await new Promise(function (res) { idle = res; });
+        idle = null;
+        await pdfjs.destroy();
+        try {
+          if (lean) fresh = await make();
+          var next = await openPdfJs(fresh);
+          if (next.numPages !== doc.pageCount) { next.destroy(); throw new Error('The pages of the unlocked copy do not match.'); }
+          pdfjs = doc._pdfjs = next;
+          bytes = doc._bytes = fresh;
+          doc.source = null;
+          doc.encrypted = encrypted = false;
+        } catch (e) {
+          pdfjs = doc._pdfjs = await openPdfJs(bytes, password || undefined);
+          throw e;
+        }
+      } finally { swap = null; go(); }
+      return doc;
+    };
     doc.close = function () {
       try { pdfjs.destroy(); } catch (e) {}
       delete openDocs[doc.id];
@@ -1811,7 +1931,7 @@
     doc.render = function (pageIndex, scale, canvas) {
       if (pageIndex < 0 || pageIndex >= doc.pageCount) return Promise.reject(new Error('Page out of range'));
       var sc = capScale(scale);
-      return pdfjs.getPage(pageIndex + 1).then(function (page) {
+      return track(function (reader) { return reader.getPage(pageIndex + 1).then(function (page) {
         var vp = page.getViewport({ scale: sc });
         var edge = pixelCap();
         var area = pixelArea();
@@ -1829,7 +1949,23 @@
           page.cleanup();
           return c;
         });
-      });
+      }); });
+    };
+    /* One part of a page into `canvas`, as sharp as asked (the viewer's detail layer: the caps above are for whole pages).
+       o: { scale, rotation, x, y } in the pixels of the turned page at that scale. -> { promise, cancel() } */
+    doc.region = function (pageIndex, canvas, o) {
+      var task = null, off = false;
+      return {
+        cancel: function () { off = true; if (task) { try { task.cancel(); } catch (e) {} } },
+        promise: track(function (reader) { return reader.getPage(pageIndex + 1).then(function (page) {
+          if (off) throw new Error('cancelled');
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          task = page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: o.scale, rotation: ((page.rotate + (o.rotation || 0)) % 360 + 360) % 360, offsetX: -o.x, offsetY: -o.y }) });
+          return task.promise;
+        }); })
+      };
     };
     doc.thumb = function (pageIndex, maxPx) {
       maxPx = maxPx || 160;
@@ -1859,13 +1995,13 @@
             var one = await doc.text(p);
             all.push(one);
             parts.push(one.text);
-            if (p % 2 === 1) await yieldNow();
+            await yieldNow();
           }
           return { pages: all, text: parts.join('\n') };
         })();
       }
       if (pageIndex < 0 || pageIndex >= doc.pageCount) return Promise.reject(new Error('Page out of range'));
-      return pdfjs.getPage(pageIndex + 1).then(function (page) {
+      return track(function (reader) { return reader.getPage(pageIndex + 1).then(function (page) {
         var vp = page.getViewport({ scale: 1 });
         return page.getTextContent().then(function (tc) {
           var items = [];
@@ -1907,11 +2043,11 @@
           page.cleanup();
           return { page: pageIndex, items: items, text: chunks.join('').replace(/[ ]+\n/g, '\n').trim() };
         });
-      });
+      }); });
     };
-    doc.formFields = function () { return readFormFields(pdfjs); };
-    doc.outline = function () { return readOutline(pdfjs); };
-    doc.metadata = function () { return readMetadata(pdfjs); };
+    doc.formFields = function () { return track(readFormFields); };
+    doc.outline = function () { return track(readOutline); };
+    doc.metadata = function () { return track(readMetadata); };
     openDocs[doc.id] = doc;
     return doc;
   }
@@ -1947,6 +2083,7 @@
         else if (ann.fieldType === 'Btn') type = ann.checkBox ? 'checkbox' : ann.radioButton ? 'radio' : 'button';
         var value = ann.fieldValue == null ? '' : ann.fieldValue;
         if (type === 'checkbox') value = !!(ann.fieldValue && ann.fieldValue !== 'Off');
+        if (Array.isArray(value) && value.length < 2) value = value.length ? value[0] : '';   /* a list with nothing chosen is empty */
         var options = [];
         if (ann.options && ann.options.length) {
           options = ann.options.map(function (opt) {
@@ -1964,11 +2101,12 @@
           pdfRect: { x: Math.min(rect[0], rect[2]), y: Math.min(rect[1], rect[3]), width: Math.abs(rect[2] - rect[0]), height: Math.abs(rect[3] - rect[1]) },
           readOnly: !!ann.readOnly,
           exportValue: type === 'radio' && ann.buttonValue != null ? String(ann.buttonValue) : undefined,
+          multiline: type === 'text' ? !!ann.multiLine : undefined,
           tooltip: ann.alternativeText || ''
         });
       });
       page.cleanup();
-      if (i % 3 === 0) await yieldNow();
+      await yieldNow();
     }
     /* A radio group is one field with a widget per choice: every widget lists the group's choices, so it can be filled. */
     var radios = {};
@@ -2064,7 +2202,7 @@
       err.code = 'encrypted';
       throw err;
     }
-    var loaded = await global.PDFLib.PDFDocument.load(doc._bytes.slice(0), { updateMetadata: false, ignoreEncryption: false });
+    var loaded = await global.PDFLib.PDFDocument.load(doc._bytes, { updateMetadata: false, ignoreEncryption: false });
     plCache.set(doc, loaded);
     return loaded;
   }
@@ -2118,10 +2256,12 @@
     var canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.ceil(vp.width));
     canvas.height = Math.max(1, Math.ceil(vp.height));
-    var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    try {
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    } catch (e) { freeCanvas(canvas); throw e; }
     page.cleanup();
     return { canvas: canvas, scale: scale, width: vp.width / scale, height: vp.height / scale };
   }
@@ -2135,11 +2275,12 @@
   }
 
   async function paintFullImage(doc, page, canvas, mime, quality) {
-    var bytes = mime === 'image/jpeg' ? await jpegCanvas(canvas, quality == null ? 0.86 : quality) : await canvasToBytes(canvas, 'image/png');
+    var bytes;
+    try { bytes = mime === 'image/jpeg' ? await jpegCanvas(canvas, quality == null ? 0.86 : quality) : await canvasToBytes(canvas, 'image/png'); }
+    finally { freeCanvas(canvas); }
     var image = mime === 'image/jpeg' ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
     var size = page.getSize();
     page.drawImage(image, { x: 0, y: 0, width: size.width, height: size.height });
-    try { canvas.width = 1; canvas.height = 1; } catch (e) {}
   }
 
   function blankSize(blank) {
@@ -2180,62 +2321,112 @@
     return { pw: pw, ph: ph, x: (pw - dw) / 2, y: (ph - dh) / 2, w: dw, h: dh };
   }
 
-  /* Form fields survive a rebuild. copyPages() copies each page's widget annotations (and their field dictionaries) but
-     not the document's AcroForm, so without this a fillable PDF that was annotated, reordered or merged in the studio
-     came out with dead boxes. The copied widgets' top-level fields go back into a new AcroForm, with the source
-     forms' default resources (fonts named by the fields' /DA) so viewers can draw typed answers. */
-  async function carryForms(out, model, report) {
-    var P = global.PDFLib, N = function (n) { return P.PDFName.of(n); }, ctx = out.context;
-    var roots = [], seen = {};
-    out.getPages().forEach(function (pg) {
-      var annots = pg.node.Annots();
-      if (!annots) return;
-      for (var i = 0; i < annots.size(); i++) {
-        var ref = annots.get(i), a = ctx.lookup(ref);
-        if (!(a instanceof P.PDFDict) || String(a.get(N('Subtype'))) !== '/Widget') continue;
-        var curRef = ref, cur = a, guard = 0;
-        while (guard++ < 32) {
-          var par = cur.get(N('Parent'));
-          if (!(par instanceof P.PDFRef)) break;
-          var pd = ctx.lookup(par);
-          if (!(pd instanceof P.PDFDict)) break;
-          curRef = par; cur = pd;
+  /* One carrier for all pages of a save (le-pdf-copy.js): each source is copied once, whatever the number of pages, and
+     links, bookmarks and form fields keep pointing at the right page. A page that will be a picture still has its place,
+     so links to it work. A page whose file the writer cannot read has none: it is drawn from the reader instead. */
+  async function carrierFor(out, model, redactions) {
+    var slots = [];
+    for (var i = 0; i < model.pages.length; i++) {
+      var ref = model.pages[i] || {}, slot = null;
+      if (!(ref.blank || ref.image || ref.imageKey || ref.imagePage)) {
+        var src = findDoc(ref, model), pl = null;
+        if (!src.encrypted) {
+          try { pl = await pdfLibOf(src); }
+          catch (e) { if (global.console) console.warn('[pdf] the writer could not read ' + (src.name || 'a file'), e); }
         }
-        if (!(curRef instanceof P.PDFRef) || (!cur.get(N('T')) && !cur.get(N('FT')))) continue;
-        var k = curRef.toString();
-        if (seen[k]) continue;
-        seen[k] = 1;
-        roots.push(curRef);
+        if (pl) {
+          pl._leName = src.name || '';
+          slot = { src: pl, index: ref.pageIndex | 0, copy: !((redactions[i] || []).length || sceneRedactions(ref.scene).length) };
+        }
       }
-    });
-    if (!roots.length) return;
+      slots.push(slot);
+    }
+    var car = LE.pdfCopy.carrier(out, slots);
+    await car.prepare();
+    return car;
+  }
+  async function noteCovered(covered, src, pageIndex, rotation, rects, i) {
     try {
-      var acro = out.catalog.getOrCreateAcroForm();
-      roots.forEach(function (r) { acro.addField(r); });
-      var dr = null, da = null, done = {};
-      for (var p = 0; p < model.pages.length; p++) {
-        var ref2 = model.pages[p];
-        if (!ref2 || ref2.blank || ref2.image || ref2.imageKey || ref2.imagePage) continue;
-        var src;
-        try { src = findDoc(ref2, model); } catch (e) { continue; }
-        if (done[src.id] || src.encrypted) continue;
-        done[src.id] = 1;
-        var pl = await pdfLibOf(src);
-        var af = pl.catalog.lookupMaybe(N('AcroForm'), P.PDFDict);
-        if (!af) continue;
-        if (!da && af.get(N('DA'))) da = af.get(N('DA'));
-        var sdr = af.lookupMaybe(N('DR'), P.PDFDict);
-        if (!sdr) continue;
-        var copied = P.PDFObjectCopier.for(pl.context, ctx).copy(sdr);
-        if (!dr) { dr = copied; continue; }
-        var fonts = copied.lookupMaybe(N('Font'), P.PDFDict), mine = dr.lookupMaybe(N('Font'), P.PDFDict);
-        if (fonts && mine) fonts.entries().forEach(function (e) { if (!mine.has(e[0])) mine.set(e[0], e[1]); });
-        else if (fonts && !mine) dr.set(N('Font'), fonts);
+      var page = await src._pdfjs.getPage(pageIndex + 1);
+      var got = await LE.pdfCopy.coveredWords(page, page.getViewport({ scale: 1, rotation: rotation }), rects);
+      Object.assign(covered.words, got.words);
+      if (!got.text) covered.scans.push(i);
+    } catch (e) { covered.scans.push(i); }
+  }
+  /* What belongs to the document and not to a page: form fields, layers, bookmarks, page labels, title and author, language.
+     The title and author come from the first file unless the person set them. Words covered by a redaction do not come
+     back through a bookmark or the title. */
+  function carryDocument(out, car, model, opts, covered, report) {
+    var C = LE.pdfCopy, srcs = car.sources(), info = srcs.length ? C.infoText(srcs[0]) : {}, hidden = [], renamed = 0;
+    if (covered) ['title', 'author', 'subject', 'keywords'].forEach(function (k) {
+      if (info[k] && C.hasWord(info[k], covered.words)) { delete info[k]; if (!opts.metadata || opts.metadata[k] == null) hidden.push(k); }
+      if (opts.metadata && opts.metadata[k] && C.hasWord(opts.metadata[k], covered.words)) report.warnings.push('The document ' + k + ' has words you covered. Change it in Document properties, then save again.');
+    });
+    applyMetadata(out, Object.assign({ creator: 'JustEdit', producer: 'JustEdit' }, info, opts.metadata || {}));
+    C.setLang(out, opts.metadata && opts.metadata.lang != null ? opts.metadata.lang : info.lang);
+    try { C.carryForms(out, car); }
+    catch (e) { report.warnings.push('Some form fields may not be fillable in the saved copy.'); }
+    function rename(title, slot) {
+      if (!covered || !(C.hasWord(title, covered.words) || covered.scans.indexOf(slot) >= 0)) return title;
+      renamed++;
+      return slot >= 0 ? 'Page ' + (slot + 1) : 'Bookmark';
+    }
+    try {
+      C.carryLayers(out, car);
+      C.carryLabels(out, car);
+      if (opts.outline) {
+        C.setOutline(out, outlineNodes(opts.outline, car, rename));
+      } else C.carryOutline(out, car, { rename: rename, nameOf: function (src) { return String(src._leName || '').replace(/\.pdf$/i, ''); } });
+    } catch (e2) {
+      if (global.console) console.warn('[pdf] bookmarks', e2);
+      report.warnings.push('The bookmarks of this file could not be kept in the saved copy.');
+    }
+    if (hidden.length) report.warnings.push('The document ' + hidden.join(' and ') + ' had words you covered, so the saved copy does not have ' + (hidden.length > 1 ? 'them.' : 'it.'));
+    if (renamed) report.warnings.push(renamed + (renamed === 1 ? ' bookmark was renamed to its page number because it could show words you covered.' : ' bookmarks were renamed to their page number because they could show words you covered.'));
+    if (covered && covered.scans.length && (info.title || info.subject)) report.warnings.push('Page ' + (covered.scans[0] + 1) + ' is a scan, so the words you covered could not be compared with the document title. Check the title in Document properties before you share.');
+  }
+  /* opts.outline (bookmarks the person edited): [{ title, slot: place of its page in this save, view, open, children }] */
+  function outlineNodes(list, car, rename) {
+    return list.map(function (n) {
+      return Object.assign({}, n, { title: rename(n.title, n.slot == null ? -1 : n.slot), ref: n.slot == null ? null : car.refs[n.slot], children: outlineNodes(n.children || [], car, rename) });
+    });
+  }
+
+  function markName(layer) {
+    if (/^(signature|initials)/i.test(layer.name || '') || layer.type === 'signature') return 'signature';
+    return { text: 'text box', image: 'picture', shape: 'shape', path: 'drawing', ink: 'drawing', draw: 'drawing', svg: 'sticker' }[layer.type] || 'mark';
+  }
+  function pageList(nums) {
+    var list = nums.filter(function (n, i) { return nums.indexOf(n) === i; });
+    if (list.length === 1) return 'page ' + list[0];
+    return 'pages ' + list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  }
+  /* What a caller gets instead of a file with something missing: err.code 'page-failed', err.pages (from 1), and
+     err.marks ([{ page, what }]) when the pages are fine but marks on them could not be drawn. */
+  function pageError(list, marks) {
+    var pages = [], what = list[0].what;
+    list.forEach(function (f) { if (pages.indexOf(f.page) < 0) pages.push(f.page); });
+    var where = pageList(pages);
+    var err = new Error((marks ? (list.length === 1 ? 'A ' + what : 'Some marks') + ' on ' + where : where.charAt(0).toUpperCase() + where.slice(1)) + ' could not be saved.');
+    err.code = 'page-failed';
+    err.pages = pages;
+    err.marks = marks ? list.map(function (f) { return { page: f.page, what: f.what }; }) : null;
+    err.cause = list[0].cause;
+    return err;
+  }
+  var REPORT_LISTS = ['warnings', 'redactedPages', 'rasterizedPages', 'compressedPages', 'keptVectorPages'];
+  function reportMark(report) { return { at: REPORT_LISTS.map(function (k) { return report[k].length; }), once: Object.assign({}, report._once) }; }
+  function reportBack(report, had) { REPORT_LISTS.forEach(function (k, n) { report[k].length = had.at[n]; }); report._once = had.once; }
+  /* One step of a page that draws a picture, with the same second try. */
+  async function twice(page, fn) {
+    try { return await fn(); }
+    catch (e1) {
+      await yieldNow(true);
+      try { return await fn(); }
+      catch (e2) {
+        if (global.console) console.warn('[pdf] page ' + page, e2);
+        throw pageError([{ page: page, cause: e2 }]);
       }
-      if (dr) acro.dict.set(N('DR'), dr);
-      if (da) acro.dict.set(N('DA'), da);
-    } catch (e) {
-      if (report) report.warnings.push('Some form fields may not be fillable in the saved copy.');
     }
   }
 
@@ -2251,111 +2442,129 @@
     if (opts.onProgress) opts.onProgress(0, total);
     var assets = ownCopy(Object.create(null), model.assets || {}, model.images || {}, opts.assets || {}, opts.images || {});
     var fontBag = { assets: assets };
+    var car = await carrierFor(out, model, redactions);
+    var covered = null;   /* the words under redactions, once there are any */
     var behind = opts.watermark && (opts.watermark.behind === true || opts.watermark.layer === 'behind' || opts.watermark.position === 'behind');
 
-    for (var i = 0; i < total; i++) {
+    var drawsChrome = !!(opts.pageNumbers || opts.bates || opts.headerFooter || opts.watermark);
+
+    /* One page. `second`: the other try, after a pause; marks that fail again are listed instead of stopping the page. */
+    async function writePage(i, second) {
       var ref = model.pages[i] || {};
+      report.page = i + 1;
       var rects = (redactions[i] || []).concat(sceneRedactions(ref.scene));
       var painter = null;
       report.textSelectable[i] = true;
-      try {
-        if (ref.blank) {
-          var blank = blankSize(ref.blank);
-          var bpage = out.addPage([blank.w, blank.h]);
-          bpage.drawRectangle({ x: 0, y: 0, width: blank.w, height: blank.h, color: parseColor(blank.color || '#ffffff') });
-          painter = makePainter(bpage);
-        } else if (ref.image || ref.imageKey || ref.imagePage) {
-          var imgSource = ref.image || ref.imagePage || assets[ref.imageKey];
-          var canvas = await rasterAny(imgSource);
-          if (!canvas) throw new Error('Image page is missing image data');
-          var lay = layoutImage(canvas.width, canvas.height, ref.imageOptions || ref.options || opts.image || {
-            pageSize: ref.pageSize, margin: ref.margin, orientation: ref.orientation
-          });
-          var ipage = out.addPage([lay.pw, lay.ph]);
-          ipage.drawRectangle({ x: 0, y: 0, width: lay.pw, height: lay.ph, color: parseColor((ref.blank && ref.blank.color) || '#ffffff') });
-          var embedded = await embedImageSource(out, canvas);
-          ipage.drawImage(embedded, { x: lay.x, y: lay.ph - lay.y - lay.h, width: lay.w, height: lay.h });
-          painter = makePainter(ipage);
-        } else {
-          var src = findDoc(ref, model);
-          var pageIndex = ref.pageIndex | 0;
-          var finalRot = 0;
-          var baseRot = (src.pages[pageIndex] && src.pages[pageIndex].rotation) || 0;
-          finalRot = norm90(baseRot + num(ref.rotation, 0));
-          if (Math.abs(normAngle(baseRot + num(ref.rotation, 0)) - finalRot) > 1) {
-            warnOnce(report, 'rot', 'Page rotation was snapped to the nearest 90 degrees.');
+      if (opts.watermark) opts.watermark.__behindDone = false;
+      if (ref.blank) {
+        var blank = blankSize(ref.blank);
+        var bpage = car.blank(i, [blank.w, blank.h]);
+        bpage.drawRectangle({ x: 0, y: 0, width: blank.w, height: blank.h, color: parseColor(blank.color || '#ffffff') });
+        painter = makePainter(bpage);
+      } else if (ref.image || ref.imageKey || ref.imagePage) {
+        var imgSource = ref.image || ref.imagePage || assets[ref.imageKey];
+        var photo = await pagePicture(out, imgSource);
+        if (!photo) throw new Error('Image page is missing image data');
+        var lay = layoutImage(photo.w, photo.h, ref.imageOptions || ref.options || opts.image || {
+          pageSize: ref.pageSize, margin: ref.margin, orientation: ref.orientation
+        });
+        var ipage = car.blank(i, [lay.pw, lay.ph]);
+        ipage.drawRectangle({ x: 0, y: 0, width: lay.pw, height: lay.ph, color: parseColor((ref.blank && ref.blank.color) || '#ffffff') });
+        photo.draw(ipage, lay.x, lay.ph - lay.y - lay.h, lay.w, lay.h);
+        painter = makePainter(ipage);
+      } else {
+        var src = findDoc(ref, model);
+        var pageIndex = ref.pageIndex | 0;
+        var finalRot = 0;
+        var baseRot = (src.pages[pageIndex] && src.pages[pageIndex].rotation) || 0;
+        finalRot = norm90(baseRot + num(ref.rotation, 0));
+        if (Math.abs(normAngle(baseRot + num(ref.rotation, 0)) - finalRot) > 1) {
+          warnOnce(report, 'rot', 'Page rotation was snapped to the nearest 90 degrees.');
+        }
+        if (src.encrypted || rects.length || !car.slots[i]) {
+          var dpi = num(opts.dpi || opts.redactDpi, rects.length ? 150 : 120);
+          var rendered = await renderPdfPage(src._pdfjs, pageIndex, finalRot, dpi / 72);
+          if (rects.length) paintBoxes(rendered.canvas, rects, rendered.scale);
+          var rpage = car.blank(i, [rendered.width, rendered.height]);
+          await paintFullImage(out, rpage, rendered.canvas, 'image/jpeg', rects.length ? 0.86 : 0.8);
+          painter = makePainter(rpage);
+          report.rasterizedPages.push(i);
+          report.textSelectable[i] = false;
+          if (rects.length) {
+            report.redactedPages.push(i);
+            report.warnings.push('Page ' + (i + 1) + ' text is no longer selectable because the page was rasterized for redaction.');
+            covered = covered || { words: {}, scans: [] };
+            await noteCovered(covered, src, pageIndex, finalRot, rects, i);
+          } else if (!src.encrypted) {
+            report.warnings.push('Page ' + (i + 1) + ' was saved as a picture because the file is damaged. Its text is no longer selectable.');
+          } else {
+            report.warnings.push('Page ' + (i + 1) + ' was rasterized because the source PDF is encrypted. Its text is no longer selectable.');
           }
-          if (src.encrypted || rects.length) {
-            var dpi = num(opts.dpi || opts.redactDpi, rects.length ? 150 : 120);
-            var rendered = await renderPdfPage(src._pdfjs, pageIndex, finalRot, dpi / 72);
-            if (rects.length) paintBoxes(rendered.canvas, rects, rendered.scale);
-            var rpage = out.addPage([rendered.width, rendered.height]);
-            await paintFullImage(out, rpage, rendered.canvas, 'image/jpeg', rects.length ? 0.86 : 0.8);
-            painter = makePainter(rpage);
-            report.rasterizedPages.push(i);
-            report.textSelectable[i] = false;
-            if (rects.length) {
-              report.redactedPages.push(i);
-              report.warnings.push('Page ' + (i + 1) + ' text is no longer selectable because the page was rasterized for redaction.');
-            } else {
-              report.warnings.push('Page ' + (i + 1) + ' was rasterized because the source PDF is encrypted. Its text is no longer selectable.');
-            }
-          } else if (behind) {
-            var pl = await pdfLibOf(src);
-            var srcPage = pl.getPage(pageIndex);
-            var crop = cropOf(srcPage);
-            var vis = visualSize(crop, finalRot);
-            var npage = out.addPage([vis.width, vis.height]);
-            painter = makePainter(npage);
+        } else {
+          var npage = car.page(i);
+          npage.setRotation(global.PDFLib.degrees(finalRot));
+          if (ref.scene || drawsChrome) car.own(npage);
+          painter = makePainter(npage);
+          if (behind) {
             opts.watermark.__behindDone = false;
             await drawWatermark(painter, out, opts.watermark, fontBag, report);
-            var embeddedPage = await out.embedPage(srcPage, {
-              left: crop.x, bottom: crop.y, right: crop.x + crop.width, top: crop.y + crop.height
-            });
-            var place = placement(finalRot, crop.width, crop.height);
-            npage.drawPage(embeddedPage, { x: place.x, y: place.y, rotate: global.PDFLib.degrees(place.rotate) });
+            car.behind(npage);
             opts.watermark.__behindDone = true;
-          } else {
-            var srcPl = await pdfLibOf(src);
-            var copied = await out.copyPages(srcPl, [pageIndex]);
-            copied[0].setRotation(global.PDFLib.degrees(finalRot));
-            out.addPage(copied[0]);
-            painter = makePainter(copied[0]);
           }
         }
-        if (ref.scene && ref.scene.background && ref.blank) {
-          var bg = ref.scene.background;
-          if (bg.type === 'color' && bg.color) {
-            painter.page.drawRectangle({
-              x: 0, y: 0, width: painter.visW, height: painter.visH, color: parseColor(bg.color)
-            });
-          } else if (bg.type === 'gradient') {
-            warnOnce(report, 'bg-gradient', 'Page background gradients were drawn as a solid color. Pass opts.rasterize for a true gradient.');
-            var gcolor = (bg.colors && bg.colors[0]) || bg.color || '#ffffff';
-            painter.page.drawRectangle({ x: 0, y: 0, width: painter.visW, height: painter.visH, color: parseColor(gcolor) });
-          }
+      }
+      if (ref.scene && ref.scene.background && ref.blank) {
+        var bg = ref.scene.background;
+        if (bg.type === 'color' && bg.color) {
+          painter.page.drawRectangle({
+            x: 0, y: 0, width: painter.visW, height: painter.visH, color: parseColor(bg.color)
+          });
+        } else if (bg.type === 'gradient') {
+          warnOnce(report, 'bg-gradient', 'Page background gradients were drawn as a solid color. Pass opts.rasterize for a true gradient.');
+          var gcolor = (bg.colors && bg.colors[0]) || bg.color || '#ffffff';
+          painter.page.drawRectangle({ x: 0, y: 0, width: painter.visW, height: painter.visH, color: parseColor(gcolor) });
         }
-        var sceneOpts = Object.assign({}, opts, { assets: assets, workspace: model });
-        if (ref.scene) await drawScene(painter, ref.scene, sceneOpts, report);
-        await drawChrome(painter, i, total, opts, fontBag, report);
-        if (opts.watermark) opts.watermark.__behindDone = false;
-      } catch (e) {
-        if (report) report.warnings.push('Page ' + (i + 1) + ' failed: ' + (e && e.message ? e.message : e));
-        if (!painter) {
-          var fallback = out.addPage([595.28, 841.89]);
-          fallback.drawRectangle({ x: 0, y: 0, width: 595.28, height: 841.89, color: global.PDFLib.rgb(1, 1, 1) });
+      }
+      var sceneOpts = Object.assign({}, opts, { assets: assets, workspace: model, missing: function (layer) {
+        report.warnings.push('A ' + markName(layer) + ' on page ' + (i + 1) + ' has lost its picture file, so it is not in the saved copy.');
+      } });
+      if (ref.scene) await drawScene(painter, ref.scene, sceneOpts, report, second || opts.skipMarks ? function (layer, e) {
+        if (global.console) console.warn('[pdf] page ' + (i + 1) + ', a mark', e);
+        lost.push({ page: i + 1, what: markName(layer), cause: e });
+        if (opts.skipMarks) report.warnings.push('A ' + markName(layer) + ' on page ' + (i + 1) + ' could not be saved. It is not in the saved copy.');
+      } : null);
+      await drawChrome(painter, i, total, opts, fontBag, report);
+      if (opts.watermark) opts.watermark.__behindDone = false;
+    }
+
+    /* A page that fails is tried once more when memory had a moment to come back. If it fails again nothing is saved:
+       an empty page in a contract is worse than no file. A page to redact never falls back to the original. */
+    var failed = [], lost = [];
+    for (var i = 0; i < total; i++) {
+      var had = reportMark(report), pictures = report.rasterizedPages.length;
+      try { await writePage(i, false); }
+      catch (e1) {
+        reportBack(report, had);
+        await yieldNow(true);
+        try { await writePage(i, true); }
+        catch (e2) {
+          if (global.console) console.warn('[pdf] page ' + (i + 1), e2);
+          failed.push({ page: i + 1, cause: e2 });
         }
       }
       if (opts.onProgress) opts.onProgress(i + 1, total);
-      await yieldNow();
+      await yieldNow(report.rasterizedPages.length > pictures || !!(model.pages[i] && (model.pages[i].image || model.pages[i].imageKey || model.pages[i].imagePage)));
     }
+    if (failed.length) throw pageError(failed);
+    if (lost.length && !opts.skipMarks) throw pageError(lost, true);
 
-    applyMetadata(out, Object.assign({ creator: 'JustEdit', producer: 'JustEdit' }, opts.metadata || {}));
-    await carryForms(out, model, report);
+    carryDocument(out, car, model, opts, covered, report);
     if (opts.formValues || opts.flattenForms || (opts.flatten && opts.formValues)) {
-      writeForm(out, opts.formValues || {}, !!(opts.flattenForms || opts.flatten), report);
+      await writeForm(out, opts.formValues || {}, !!(opts.flattenForms || opts.flatten), report);
     }
-    var bytes = await out.save();
+    noteLost(report);
+    await LE.pdfCopy.sweep(out);
+    var bytes = await out.save({ objectsPerTick: 20 });   /* short steps: the page answers in between */
     report.pageCount = out.getPageCount();
     if (opts.flatten) {
       bytes = await flattenAnnotations(bytes, opts, report);
@@ -2364,6 +2573,11 @@
       bytes = await compressPdf(bytes, opts.compress, opts, report);
     }
     return attachReport(bytes, report);
+  }
+
+  /* Words no font on this device can draw: report.lostWords holds their pages, counted from 1. */
+  function noteLost(report) {
+    (report.lostWords || []).forEach(function (n) { report.warnings.push('Some words on page ' + n + ' could not be saved as typed.'); });
   }
 
   function applyMetadata(doc, meta) {
@@ -2406,7 +2620,7 @@
     else if (type === 'option-list') field.select(Array.isArray(value) ? value.map(String) : [String(value)]);
   }
 
-  function writeForm(doc, values, doFlatten, report) {
+  async function writeForm(doc, values, doFlatten, report) {
     var form;
     try { form = doc.getForm(); } catch (e) {
       if (report) report.warnings.push('This document has no form to fill.');
@@ -2422,6 +2636,7 @@
       try { writeFieldValue(form.getField(name), values[name]); }
       catch (e) { if (report) report.warnings.push('Could not set form field "' + name + '".'); }
     });
+    await LE.pdfText.dress(doc, form, report);
     if (doFlatten) {
       try { form.flatten(); }
       catch (e) { if (report) report.warnings.push('The form could not be flattened.'); }
@@ -2431,7 +2646,7 @@
   async function loadPL(input, opts) {
     await ready();
     var bytes;
-    if (input && input._bytes) bytes = input._bytes.slice(0);
+    if (input && input._bytes) bytes = input._bytes;   /* the writer copies what it keeps and never writes into what it reads */
     else bytes = await readBytes(input);
     try {
       return await global.PDFLib.PDFDocument.load(bytes, {
@@ -2545,12 +2760,7 @@
     var parsedBytes = parseRanges(ranges, pl.getPageCount());
     var parts = [];
     for (var g = 0; g < parsedBytes.groups.length; g++) {
-      var out = await global.PDFLib.PDFDocument.create();
-      var indexes = parsedBytes.groups[g].map(function (n) { return n - 1; });
-      var copied = await out.copyPages(pl, indexes);
-      copied.forEach(function (p) { out.addPage(p); });
-      applyMetadata(out, { creator: 'JustEdit', producer: 'JustEdit' });
-      parts.push(await savePL(out));
+      parts.push(await savePL(await LE.pdfCopy.subset(pl, parsedBytes.groups[g].map(function (n) { return n - 1; }))));
       if (opts.onProgress) opts.onProgress(g + 1, parsedBytes.groups.length);
       await yieldNow();
     }
@@ -2569,13 +2779,9 @@
     if (doc.encrypted) return extract(workspaceFromDoc(doc), ranges, opts);
     var pl = await pdfLibOf(doc);
     var parsedBytes = parseRanges(ranges, pl.getPageCount());
-    var out = await global.PDFLib.PDFDocument.create();
     var indexes = parsedBytes.pages.map(function (n) { return n - 1; });
     if (!indexes.length) throw new Error('No pages selected');
-    var copied = await out.copyPages(pl, indexes);
-    copied.forEach(function (p) { out.addPage(p); });
-    applyMetadata(out, { creator: 'JustEdit', producer: 'JustEdit' });
-    return savePL(out);
+    return savePL(await LE.pdfCopy.subset(pl, indexes));
   }
 
   async function fromImages(images, opts) {
@@ -2585,20 +2791,49 @@
     var doc = await global.PDFLib.PDFDocument.create();
     var report = freshReport();
     for (var i = 0; i < list.length; i++) {
-      var canvas = await rasterAny(list[i]);
-      if (!canvas) continue;
-      var lay = layoutImage(canvas.width, canvas.height, opts);
+      var photo = await pagePicture(doc, list[i]);
+      if (!photo) continue;
+      var lay = layoutImage(photo.w, photo.h, opts);
       var page = doc.addPage([lay.pw, lay.ph]);
       page.drawRectangle({ x: 0, y: 0, width: lay.pw, height: lay.ph, color: parseColor(opts.background || '#ffffff') });
-      var embedded = await embedImageSource(doc, canvas);
-      page.drawImage(embedded, { x: lay.x, y: lay.ph - lay.y - lay.h, width: lay.w, height: lay.h });
+      photo.draw(page, lay.x, lay.ph - lay.y - lay.h, lay.w, lay.h);
       if (opts.onProgress) opts.onProgress(i + 1, list.length);
-      await yieldNow();
+      await yieldNow(true);
     }
     if (!doc.getPageCount()) throw new Error('No images to place');
     applyMetadata(doc, Object.assign({ creator: 'JustEdit', producer: 'JustEdit' }, opts.metadata || {}));
     report.pageCount = doc.getPageCount();
     return attachReport(await savePL(doc), report);
+  }
+
+  /* A PDF from pages that are made one at a time: fromPages({ count, page, onProgress, signal, background, metadata }) → bytes.
+     page(i) gives (a promise of) { blob or bytes: a PNG or JPEG, width, height: the page in points, 1/72 inch }. Without a
+     size the page is the picture at 96 pixels an inch, as fromImages makes it. The next page is asked for only when the last
+     one is packed, and a PNG or JPEG is never drawn again. Anything else (WebP, a canvas) goes through a canvas, as in fromImages. */
+  async function fromPages(opts) {
+    await ready();
+    function stop() { if ((opts.signal && opts.signal.aborted) || (opts.isCancelled && opts.isCancelled())) { var e = new Error('Cancelled'); e.name = 'AbortError'; e.cancelled = true; throw e; } }
+    var doc = await global.PDFLib.PDFDocument.create(), report = freshReport(), paper = parseColor(opts.background || '#ffffff');
+    for (var i = 0; i < opts.count; i++) {
+      stop();
+      var made = await opts.page(i);
+      stop();
+      var photo = made && await pagePicture(doc, made.blob || made.bytes || made.canvas, stop);
+      if (!photo) throw new Error('Page ' + (i + 1) + ' has no picture');
+      var w = num(made.width, 0) || photo.w * 0.75, h = num(made.height, 0) || photo.h * 0.75;
+      made = null;
+      var page = doc.addPage([w, h]);
+      page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: paper });
+      photo.draw(page, 0, 0, w, h);
+      if (opts.onProgress) opts.onProgress(i + 1, opts.count);
+      await yieldNow();
+    }
+    if (!doc.getPageCount()) throw new Error('No pages to save');
+    applyMetadata(doc, Object.assign({ creator: 'JustEdit', producer: 'JustEdit' }, opts.metadata || {}));
+    report.pageCount = doc.getPageCount();
+    var bytes = await savePL(doc);
+    stop();
+    return attachReport(bytes, report);
   }
 
   async function toImages(input, opts) {
@@ -2617,7 +2852,7 @@
         height: canvas.height
       });
       if (opts.onProgress) opts.onProgress(i + 1, doc.pageCount);
-      await yieldNow();
+      await yieldNow(true);
     }
     return images;
   }
@@ -2626,10 +2861,9 @@
     opts = opts || {};
     var doc = await loadPL(base, opts);
     var other = await loadPL(extra, opts);
-    var copied = await doc.copyPages(other, other.getPageIndices());
     var at = index == null ? doc.getPageCount() : (index | 0);
     at = clamp(at, 0, doc.getPageCount());
-    for (var i = 0; i < copied.length; i++) doc.insertPage(at + i, copied[i]);
+    await LE.pdfCopy.join(doc, other, at);
     if (opts.onProgress) opts.onProgress(1, 1);
     return savePL(doc);
   }
@@ -2637,17 +2871,18 @@
   async function duplicatePage(input, pageIndex, opts) {
     var doc = await loadPL(input, opts);
     var index = pageIndex | 0;
-    var copied = await doc.copyPages(doc, [index]);
-    doc.insertPage(Math.min(doc.getPageCount(), index + 1), copied[0]);
+    LE.pdfCopy.carrier(doc, [{ src: doc, index: index }], { at: Math.min(doc.getPageCount(), index + 1) }).page(0);
     return savePL(doc);
   }
 
   async function deletePages(input, indices, opts) {
     var doc = await loadPL(input, opts);
-    var list = normalizeIndexList(indices, doc.getPageCount()).sort(function (a, b) { return b - a; });
-    list.forEach(function (i) { if (i >= 0 && i < doc.getPageCount()) doc.removePage(i); });
-    if (!doc.getPageCount()) throw new Error('A PDF needs at least one page');
-    return savePL(doc);
+    var gone = normalizeIndexList(indices, doc.getPageCount());
+    var keep = doc.getPageIndices().filter(function (i) { return gone.indexOf(i) < 0; });
+    if (!keep.length) throw new Error('A PDF needs at least one page');
+    if (keep.length === doc.getPageCount()) return savePL(doc);
+    /* a new file of the pages that stay: taking a page out of the old one leaves its words in the file */
+    return savePL(await LE.pdfCopy.subset(doc, keep));
   }
 
   function normalizeIndexList(indices, count) {
@@ -2709,16 +2944,7 @@
   }
 
   async function reorderCopy(doc, order) {
-    var out = await global.PDFLib.PDFDocument.create();
-    var copied = await out.copyPages(doc, order);
-    copied.forEach(function (p) { out.addPage(p); });
-    try {
-      if (doc.getTitle()) out.setTitle(doc.getTitle());
-      if (doc.getAuthor()) out.setAuthor(doc.getAuthor());
-    } catch (e) {}
-    out.setCreator('JustEdit');
-    out.setProducer('JustEdit');
-    return savePL(out);
+    return savePL(await LE.pdfCopy.subset(doc, order));
   }
 
   async function sortOddEven(input, mode, opts) {
@@ -2766,10 +2992,25 @@
     }
   };
 
+  /* A PDF made again page by page, some pages as pictures; everything that belongs to the document stays. */
+  async function rebuilder(opened) {
+    await ready();
+    var pl = await pdfLibOf(opened), out = await global.PDFLib.PDFDocument.create();
+    var car = LE.pdfCopy.carrier(out, pl.getPageIndices().map(function (i) { return { src: pl, index: i }; }));
+    return {
+      out: out,
+      car: car,
+      save: async function () {
+        carryDocument(out, car, null, {}, null, freshReport());
+        await LE.pdfCopy.sweep(out);
+        return savePL(out);
+      }
+    };
+  }
+
   async function flattenAnnotations(bytes, opts, report) {
     var opened = await open(bytes);
-    var pl = await global.PDFLib.PDFDocument.load(bytes.slice(0), { updateMetadata: false });
-    var out = await global.PDFLib.PDFDocument.create();
+    var re = await rebuilder(opened);
     var dpi = num(opts.dpi, 144);
     for (var i = 0; i < opened.pageCount; i++) {
       var page = await opened._pdfjs.getPage(i + 1);
@@ -2779,60 +3020,41 @@
         return a && a.subtype && a.subtype !== 'Link' && a.subtype !== 'Popup';
       });
       if (opts.all || meaningful.length) {
-        var rendered = await renderPdfPage(opened._pdfjs, i, page.rotate || 0, dpi / 72);
-        var np = out.addPage([rendered.width, rendered.height]);
-        await paintFullImage(out, np, rendered.canvas, 'image/jpeg', 0.85);
+        await twice(i + 1, async function () {
+          var rendered = await renderPdfPage(opened._pdfjs, i, page.rotate || 0, dpi / 72);
+          var np = re.car.blank(i, [rendered.width, rendered.height]);
+          await paintFullImage(re.out, np, rendered.canvas, 'image/jpeg', 0.85);
+        });
         report.rasterizedPages.push(i);
         report.textSelectable[i] = false;
         report.warnings.push('Page ' + (i + 1) + ' annotations were flattened. Text on that page is no longer selectable.');
       } else {
-        var copied = await out.copyPages(pl, [i]);
-        out.addPage(copied[0]);
+        re.car.page(i);
       }
       page.cleanup();
       if (opts.onProgress) opts.onProgress(i + 1, opened.pageCount);
-      await yieldNow();
+      await yieldNow(report.rasterizedPages[report.rasterizedPages.length - 1] === i);
     }
     opened.close();
-    applyMetadata(out, { creator: 'JustEdit', producer: 'JustEdit' });
-    report.pageCount = out.getPageCount();
-    return savePL(out);
+    report.pageCount = opened.pageCount;
+    return re.save();
   }
 
+  /* Balanced and Smallest: the pictures inside get lighter, text and drawings are not touched (le-pdf-bulk.js, loaded on the
+     first use). opts.compressPictures: whole pages may also become pictures, when that makes the file smaller. */
+  var LEVELS = { balanced: { dpi: 150, quality: 0.75 }, small: { dpi: 96, quality: 0.6 } };
   async function compressPdf(bytes, mode, opts, report) {
-    var quality = mode === 'small' ? 0.55 : 0.75;
-    var dpi = mode === 'small' ? 110 : 150;
-    var opened = await open(bytes);
-    var pl = await global.PDFLib.PDFDocument.load(bytes.slice(0), { updateMetadata: false });
-    var out = await global.PDFLib.PDFDocument.create();
-    for (var i = 0; i < opened.pageCount; i++) {
-      var single = await global.PDFLib.PDFDocument.create();
-      var one = await single.copyPages(pl, [i]);
-      single.addPage(one[0]);
-      var original = await single.save();
-      var rendered = await renderPdfPage(opened._pdfjs, i, opened.pages[i].rotation || 0, dpi / 72);
-      var jpeg = await jpegCanvas(rendered.canvas, quality);
-      if (jpeg.length + 12000 >= original.length) {
-        var kept = await out.copyPages(pl, [i]);
-        out.addPage(kept[0]);
-        report.keptVectorPages.push(i);
-        if (report.textSelectable[i] == null) report.textSelectable[i] = true;
-      } else {
-        var np = out.addPage([rendered.width, rendered.height]);
-        var image = await out.embedJpg(jpeg);
-        np.drawImage(image, { x: 0, y: 0, width: rendered.width, height: rendered.height });
-        report.compressedPages.push(i);
-        report.rasterizedPages.push(i);
-        report.textSelectable[i] = false;
-        report.warnings.push('Page ' + (i + 1) + ' was compressed to JPEG. Text on that page is no longer selectable.');
-      }
-      if (opts.onProgress) opts.onProgress(i + 1, opened.pageCount);
-      await yieldNow();
+    if (!LE.pdfBulk || !LE.pdfBulk.compress) {
+      try { if (LE.modules && LE.modules.need && LE.modules.has && LE.modules.has('bulk')) await LE.modules.need('bulk'); } catch (e) {}
+      if (!LE.pdfBulk || !LE.pdfBulk.compress) await loadScript(asset('assets/js/le-pdf-bulk.js'));
     }
-    opened.close();
-    applyMetadata(out, { creator: 'JustEdit', producer: 'JustEdit' });
-    report.pageCount = out.getPageCount();
-    return savePL(out);
+    var res = await LE.pdfBulk.compress(bytes, {
+      level: LEVELS[mode] || LEVELS.balanced, pictures: !!opts.compressPictures, signal: opts.signal, isCancelled: opts.isCancelled,
+      onProgress: opts.onProgress ? function (done, total, label) { opts.onProgress(done, total, label); } : null
+    });
+    report.compress = res.report;
+    if (res.report.rasterized) report.textSelectable.forEach(function (v, i) { report.compressedPages.push(i); report.textSelectable[i] = false; });
+    return res.bytes;
   }
 
   function pageNumbers(input, settings, opts) { return pipe(input, { pageNumbers: settings || {} }, opts); }
@@ -2840,7 +3062,17 @@
   function headerFooter(input, settings, opts) { return pipe(input, { headerFooter: settings || {} }, opts); }
   function bates(input, settings, opts) { return pipe(input, { bates: settings || {} }, opts); }
   function redactDoc(input, redactions, opts) { return pipe(input, { redactions: redactions || [], dpi: opts && opts.dpi }, opts); }
-  function compressDoc(input, mode, opts) { return pipe(input, { compress: mode || 'balanced' }, opts); }
+  async function compressDoc(input, mode, opts) {
+    opts = opts || {};
+    await ready();
+    var bytes = isWorkspace(input) || (input && input.encrypted) ? null : input && input._bytes ? input._bytes : await readBytes(input), report = freshReport();
+    if (bytes) {
+      try { return attachReport((await compressPdf(bytes, mode, opts, report)).slice(0), report); }
+      catch (e) { if (!e || e.code !== 'password') throw e; }
+    }
+    /* a workspace, or a locked file: its pages are built first */
+    return pipe(input, { compress: mode || 'balanced' }, opts);
+  }
   function flattenDoc(input, opts) { return pipe(input, { flatten: true, dpi: opts && opts.dpi }, opts); }
 
   async function setMetadata(input, meta, opts) {
@@ -2853,7 +3085,8 @@
     opts = opts || {};
     var doc = await loadPL(input, opts);
     var report = freshReport();
-    writeForm(doc, values || {}, !!opts.flatten, report);
+    await writeForm(doc, values || {}, !!opts.flatten, report);
+    noteLost(report);
     var bytes = await savePL(doc);
     report.pageCount = doc.getPageCount();
     return attachReport(bytes, report);
@@ -3095,12 +3328,14 @@
 
   LE.pdf = {
     ready: ready,
+    ahead: ahead,
     readyView: readyView,
     open: open,
     build: build,
     split: split,
     extract: extract,
     fromImages: fromImages,
+    fromPages: fromPages,
     toImages: toImages,
     insert: insertPages,
     duplicate: duplicatePage,

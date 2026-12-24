@@ -55,7 +55,7 @@ Use photo, Download) or alongside (another panel open, an agent driving the tool
 | Picture tiles loading (panels, cards, the background sheet after a cut-out) | `app.css` `.le-iwp`, `app.js` image watcher | was: animated `background-position` | page thread every frame | **fixed** where the tile can hold it: a layer moved by transform (`.le-iws`) on tiles that are positioned and clip already; other tiles keep the painted sweep (changing their box could move their contents) |
 | Skeleton blocks | `app.css` `.skel` | a pseudo-element moved by transform | compositor | already |
 | Phone preload, the pet race loader | `le-phone-gate.js` | pets, trails and bar by transform; hop and sway keyframes | compositor | already |
-| Refine brush overlay (painting by hand on a cut-out) | `le-studio-cutout.js` `liveUpdate()`, `drawOverlay()` | canvas redrawn each frame of a stroke | page thread (canvas) | kept (a canvas has to be drawn); **changed**: no whole-mask read-back and no preview copy per frame (below) |
+| Refine brush overlay (painting by hand on a cut-out) | `le-studio-cutout.js` `liveUpdate()`, `drawOverlay()` | canvas redrawn each frame of a stroke | page thread (canvas) | kept (a canvas has to be drawn); **changed**: only the part under the brush and the cursor is drawn again while a stroke paints, no whole-mask read-back and no preview copy per frame (below) |
 | Canvas zoom and pan easing, Fit after a run | `le-studio.js` view tween, `le-objects.js` | rAF, the scene redrawn per frame | page thread (canvas) | kept: the design is a canvas |
 | Studio AI panel's job painter | `le-studio-ai.js` `paintJobs` every 160 ms | words and `--p` | page thread (light DOM) | kept; the bar eases on the compositor |
 | Background editor's stage | `le-studio-cutout-editor.js` `draw` | canvas, on change | page thread (canvas) | kept |
@@ -69,20 +69,27 @@ Use photo, Download) or alongside (another panel open, an agent driving the tool
 | Loading tiles sweep by transform where safe | `app.js`, `app.css` | background-position repaints every frame |
 | The wave re-places itself only for transitions that can move it | `le-orb.js` | every bar's ease fired `transitionrun`, and each one made the wave measure the page and hit-test the canvas foot on every frame for half a second: during a run with a bar moving, that never stopped |
 | The pill's spot: fewer hit tests | `le-feedback.js` `foot()` | 32 px steps, then 8: the same spot (tested against the old scan) with a quarter of the page walks |
-| Background removal: the worker scales the photo | `le-bgremove.js` | the page drew the 12 MP photo down to the model's size, its longest task in a cut-out; up to 12.6 MP and not on an older phone, the photo goes to the worker whole and the worker scales it (the same mask, tested); `LE_BGREMOVE_PAGE_SCALE` keeps the old way |
+| Background removal: the worker scales the photo | `le-bgremove.js` | the page drew the 12 MP photo down to the model's size, its longest task in a cut-out; up to 12.6 MP and not on an older phone or an iPhone or iPad (Safari ends a tab holding a second whole copy; tests/cutout-ios.test.js), the photo goes to the worker whole and the worker scales it (the same mask, tested); `LE_BGREMOVE_PAGE_SCALE` keeps the old way |
 | Refine brush: no read-back, no copy, a smaller mask while painting | `le-studio-cutout.js`, `le-objects.js` | the working mask is marked white with alpha, so the scene does not read 12 MP back on every frame; a cut-out layer's preview is lent to the cut-out step (which draws into a canvas of its own) instead of copied first; while the finger is down the layer is drawn at screen size from a 2048 px copy of the mask (smoothing the 12 MP mask for quality rebuilt its smaller sizes on every frame), and from the whole mask once it lifts; `LE_BRUSH_FULL` keeps the old way |
 | Use photo and Download encode in a worker | `le-engine.js` `LE.encode`, `le-studio-eraser.js`, `le-studio-enhance.js`, `le-studio-upscale.js` | the browser's PNG encoder fell back to one long task on a busy page (0.8 s at 4x for 12 MP); the same file, made off the page (tested, pixel for pixel); `LE_ENCODE_ON_PAGE` keeps the old way |
 | The object finder keeps its small copy | `le-detect.js` | the background editor asks twice per opening; each scaled the 12 MP photo down again |
+| Refine brush: only the part under the brush is drawn again while painting | `le-studio-cutout.js` | the overlay (two full-screen picture draws at a phone's pixel ratio), the picture of what is removed and the mask copy were drawn whole on every frame |
+| Depth, face and segment maps: the worker scales the photo | `le-maps.js`, `le-maps-worker.js` | the page drew the 12 MP photo down before handing it over; same rule and switch style as background removal (`LE_MAPS_PAGE_SCALE`) |
+
+Also fixed on the way, in the tests (each failed on main too): `feedback` and `icon-motion` placed a button in the header or
+tapped a tab while a layer was selected, and on a phone a selection swaps the tabs for the object's toolbar, whose row lies
+over the header; `upscale` waited 90 s when its model file is missing (the stand-in for the backup host read that file and
+never answered); `detect`'s site-copy case now skips when the git-ignored copy is not on disk (it passes with it).
 
 ## The leftovers from docs/AI-FLUID.md
 
 | Leftover | Now |
 |---|---|
-| Refine brush re-reads the whole mask every frame | **fixed**: the mask is marked white with alpha (no read-back), the preview is lent instead of copied, and while the finger is down the layer is drawn from a copy of the mask at most 2048 px a side, at screen size; when the finger lifts it is drawn from the whole mask, as before. The overlay itself is still a canvas redrawn per frame. |
-| Photo scaled on the page before background removal | **fixed** up to 12.6 MP on devices that are not `older`; bigger photos and older phones keep the page's scaling to hold one copy at a time. The object finder's copy is kept for a second ask; the maps still copy theirs. |
+| Refine brush re-reads the whole mask every frame | **fixed**: the mask is marked white with alpha (no read-back), the preview is lent instead of copied, and while the finger is down the layer is drawn from a copy of the mask at most 2048 px a side, at screen size; when the finger lifts it is drawn from the whole mask, as before. While a stroke paints, the overlay, the picture of what is removed and that copy are drawn again only where the stroke changed them since the last frame (and where the cursor was and is); everything is drawn once the finger lifts (tested: the overlay drawn in parts equals a whole redraw). |
+| Photo scaled on the page before background removal | **fixed** up to 12.6 MP on devices that are not `older`; bigger photos and older phones keep the page's scaling to hold one copy at a time. The object finder's copy is kept for a second ask. The depth and face maps (and the segment maps) send the whole photo too, and their worker scales it with the same draw: the same maps (tested); `LE_MAPS_PAGE_SCALE` keeps the old way. |
 | Studio panel redraw when a run starts and ends | **partly**: the wave no longer measures the page on every frame while bars ease, and the finder no longer scales twice. What is left at the end of a cut-out is one task of about 0.3 s at 4x (the scene drawing the cut-out layer for the first time and the panel's redraw); the background editor's first layout when it opens (about 0.23 s at 4x) has to happen before its first frame. |
 | PDF Studio's progress card bar sets a width | **fixed** |
-| Full-size encode on Use photo or Download | **fixed** for Remove objects, Enhance and Upscale (`LE.encode`). The studio's ingest of the new photo still decodes it on the page. |
+| Full-size encode on Use photo or Download | **fixed** for Remove objects, Enhance and Upscale (`LE.encode`), and since 23 December 2026 for every download of 3 MP or more (`LE.exportImage` hands it to `LE.encode`, one at a time, same bytes; AVIF and a target file size are still written on the page). Measured after the change, the studio taking in the new photo is small on the page: the photo is decoded off the page, then one draw, its thumbnail and a hash (about 0.15 s at 4x in all, in short tasks). |
 | The wave's style sheet on the first AI run | kept (as before: not fetched before an AI tool runs) |
 
 ## The numbers
@@ -101,7 +108,7 @@ a stand-in (`tests/fixtures/ai/fake-ort.js`), everything around it is real.
 |---|---|---|---|---|---|---|
 | cutout (Quick model) | 5365 → 4934 | 951 → 468 | 486 → 297 | 483 → 350 | 734 → 743 | 42 → 41 |
 | cutout touch-up: Refine hair | 11395 → 11069 | 483 → 510 | 280 → 294 | 350 → 400 | 801 → 799 | 40 → 42 |
-| refine brush: a stroke on a 12 MP cut-out | 26849 → 12695 | 16876 → 7690 | 347 → 392 | 450 → 467 | - → - | - → - |
+| refine brush: a stroke on a 12 MP cut-out | 26849 → 4384 | 16876 → 564 | 347 → 119 | 450 → 133 | - → - | - → - |
 | background editor (open + run) | 7323 → 6695 | 2142 → 1335 | 914 → 658 | 967 → 700 | - → - | - → - |
 | text behind subject | 6649 → 6294 | 1756 → 1402 | 460 → 477 | 750 → 917 | 278 → 255 | 28 → 28 |
 | upscale Standard 2x (1600x1200) | 2757 → 2774 | 328 → 327 | 154 → 160 | 200 → 200 | 67 → 66 | 56 → 56 |
@@ -110,8 +117,8 @@ a stand-in (`tests/fixtures/ai/fake-ort.js`), everything around it is real.
 | object remover: Use photo (12 MP) | 5700 → 1523 | 440 → 430 | 197 → 200 | 200 → 200 | 267 → 57 | 50 → 51 |
 | text reading: prepare 9 MP (page) | 3091 → 3172 | 0 → 0 | 0 → 0 | 3083 → 3150 | - → - | - → - |
 | text reading: prepare 9 MP (worker) | 670 → 712 | 0 → 0 | 0 → 0 | 67 → 67 | - → - | - → - |
-| depth map (12 MP) | 5647 → 5393 | 818 → 834 | 306 → 307 | 300 → 317 | 733 → 729 | 42 → 42 |
-| face maps (12 MP) | 2326 → 2318 | 764 → 766 | 450 → 461 | 450 → 467 | 106 → 71 | 50 → 50 |
+| depth map (12 MP) | 5647 → 3738 | 818 → 330 | 306 → 141 | 300 → 150 | 733 → 416 | 42 → 46 |
+| face maps (12 MP) | 2326 → 1257 | 764 → 134 | 450 → 134 | 450 → 133 | 106 → 37 | 50 → 52 |
 
 ### Canvases on a graphics card (`--gpu`, SwiftShader), the three runs with the most canvas work
 
@@ -119,7 +126,7 @@ On a phone a 2D canvas lives on the graphics card, so this is the closer picture
 
 | AI run | run time ms | frozen ms (long tasks) | longest freeze ms | worst frame gap ms | overlay still at most ms | overlay changes per s |
 |---|---|---|---|---|---|---|
-| refine brush: a stroke on a 12 MP cut-out | 7189 → 6214 | 3695 → 2886 | 278 → 374 | 283 → 467 | - → - | - → - |
+| refine brush: a stroke on a 12 MP cut-out | 7189 → 3505 | 3695 → 946 | 278 → 278 | 283 → 267 | - → - | - → - |
 | object remover: Use photo (12 MP) | 7037 → 1959 | 534 → 444 | 179 → 213 | 167 → 200 | 145 → 67 | 18 → 26 |
 | cutout (Quick model) | 6979 → 6353 | 983 → 186 | 778 → 87 | 783 → 300 | 715 → 742 | 26 → 26 |
 
@@ -131,14 +138,17 @@ What this means on a phone:
 - The background editor: 2.1 → 1.3 s frozen, the longest freeze 0.91 → 0.66 s (the object finder no longer scales the photo
   twice, the worker scales it for the model).
 - Painting with the Refine brush on a 12 MP cut-out: a one-second stroke took 27 s at 4x with canvases drawn in memory (17 s
-  frozen); now 13 s (7.7 s frozen). With canvases on the graphics card 3.7 → 2.9 s frozen; its single longest frame grows
-  (0.28 → 0.37 s): the one redraw from the whole mask when the finger lifts. What is left per frame is the overlay canvas.
+  frozen, the screen updated 4 times a second); now 4.4 s (0.56 s frozen, the longest freeze 0.12 s, 20 times a second).
+  With canvases on the graphics card 3.7 → 0.95 s frozen; its longest frame, the redraw from the whole mask when the finger
+  lifts, is as long as before (0.28 s).
 - Use photo after Remove objects: 5.7 → 1.5 s from the tap to the photo in the design (7.0 → 2.0 s on the graphics card);
   the encode no longer waits for idle moments on a busy page.
 - The wave over the photo was already smooth; the bars, the done ring, the agent's dot and ring and the loading tiles now are
   too (tests/anim-load.test.js holds the page for 1.6 s and checks the compositor's frames).
-- Refine hair, Standard upscale, the object remover's run, depth and face maps, text reading: the same (within noise). Their
-  remaining freezes are the studio's own redraws and the maps' photo copies.
+- Depth map: 818 → 330 ms frozen, the longest freeze 0.31 → 0.14 s; face maps 764 → 134 ms, longest 0.45 → 0.13 s (the
+  worker scales the photo).
+- Refine hair, Standard upscale, the object remover's run, text reading: the same (within noise). Their remaining freezes
+  are the studio's own redraws of the layer.
 
 ## Not changed: page-thread animations away from AI runs
 
@@ -168,7 +178,8 @@ None of these play while a model works; each is short and starts from a tap, a h
   and opacity (from `document.getAnimations()`); the agent dot and a loading tile keep changing on screen in the compositor's
   frames while the page's thread is held for 1.6 s; a bar's ease no longer makes the wave measure; the pill's spot equals
   the old scan's; the Refine brush reads no whole mask during a stroke; background removal's mask is the same both ways;
-  `LE.encode` makes the same file. Eight of the nine cases fail on main (the ninth checks that a spot did not move).
+  `LE.encode` makes the same file. Eight of the first nine cases fail on main (the ninth checks that a spot did not move); a tenth checks that the depth and face
+  maps are the same whoever scales the photo. The brush and maps rows were measured after the other rows, the same way.
 - `tools/ai-bench/run.js` gained two scenarios (a Refine brush stroke on a 12 MP cut-out, and Use photo after Remove
   objects), a `--gpu` switch (canvases drawn by a software graphics card, as phones draw them) and, with `--profile`, the
   callers of the slowest built-ins.

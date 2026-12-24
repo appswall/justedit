@@ -269,6 +269,7 @@ cases['phone: one tap, refine with the brush, no sideways scroll at 360 px'] = a
   h.assert(await h.noOverflow(page), 'Sideways scroll after the cut-out');
   await page.tap('.sxc-refine');
   await page.waitForSelector('.sxc-brush');
+  await page.waitForTimeout(300);   /* the mode bar slides in for 180 ms: measured mid-slide its height reads 43.999996 */
   const bar = await page.evaluate(() => {
     const t = document.getElementById('sx-tool');
     const btns = [...t.querySelectorAll('button, input')].filter((b) => b.offsetParent);

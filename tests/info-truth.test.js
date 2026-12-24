@@ -102,14 +102,14 @@ cases['a browser feature that really is missing is explained, and does not run']
   h.assert(f.label === 'Didn\u2019t finish last time' && f.failed && f.status === 'ok' && !f.experimental, JSON.stringify(f));
 };
 
-cases['a person without a graphics card is told which fact stops Best'] = async ({ browser, base, h }) => {
+cases['a person without a graphics card still gets Best, on the processor, marked as slower'] = async ({ browser, base, h }) => {
   const page = await page2GB(browser, base, h, '/about/');
   await page.addScriptTag({ url: base + '/assets/js/le-inpaint.js' });
   const r = await page.evaluate(async () => {
     Object.defineProperty(navigator, 'gpu', { configurable: true, value: undefined });
     return (await LE.inpaint.status()).best;
   });
-  h.assert(r.state === 'unsupported' && /cannot use the graphics card/.test(r.why), JSON.stringify(r));
+  h.assert(r.state !== 'unsupported' && r.processor && r.experimental, JSON.stringify(r));
 };
 
 cases['the device check on a 2 GB phone: experimental in a calm colour, sizes once, no memory needs'] = async ({ browser, base, h }) => {
@@ -138,11 +138,11 @@ cases['sizes shown equal the real files: models.json, the engine files and the c
   const r = await page.evaluate(async () => {
     return { bg: LE.bgRemove.models().map((m) => [m.id, m.bytes, m.downloadMB]), defs: LE.support.features().filter((d) => d.downloadMB).map((d) => [d.id, d.downloadMB, d.note]) };
   });
-  const key = { 'birefnet-lite': 'birefnet-lite-1024-fp16', birefnet: 'birefnet-1024-fp16', ben2: 'ben2-1024-fp16' };
+  const key = { 'birefnet-lite': 'birefnet-lite-1024-fp16', 'birefnet-lite-512': 'birefnet-lite-512-fp16', birefnet: 'birefnet-1024-fp16', ben2: 'ben2-1024-fp16' };
   r.bg.forEach(([id, b, mb]) => { const want = SIZES[key[id] || id]; h.assert(b === want && mb === Math.round(want / 1e6), id + ': ' + b + ' / ' + mb + ' MB, file ' + want); });
   const sum = (...ids) => Math.round(ids.reduce((a, i) => a + SIZES[i], 0) / 1e6);
   const want = { 'studio.upscale-ai': sum('realesr-general-x4v3'), 'studio.enhance': sum('realesr-general-x4v3'), 'studio.enhance-best': sum('realesrgan-x4plus'), 'studio.object-remover': sum('migan-512'), 'studio.object-remover-best': sum('lama-512'),
-    'maps.depth': sum('depth_anything_v2_small_q4'), 'maps.face': sum('face_detector', 'face_landmarks', 'face_blendshapes'), 'maps.faceparts': sum('selfie_multiclass'),
+    'maps.depth': sum('depth_anything_v2_small_q4'), 'maps.areas': sum('scene_areas', 'scene_figures'), 'maps.face': sum('face_detector', 'face_landmarks', 'face_blendshapes'), 'maps.faceparts': sum('selfie_multiclass'),
     'ocr.paddle-small': sum('ppocr6-small-det', 'ppocr6-small-rec', 'ppocr6-small-rec-dict'), 'ocr.paddle-medium': sum('ppocr6-medium-det', 'ppocr6-medium-rec', 'ppocr6-medium-rec-dict') };
   const got = Object.fromEntries(r.defs.map((d) => [d[0], d[1]]));
   Object.keys(want).forEach((id) => h.assert.equal(got[id], want[id], id));

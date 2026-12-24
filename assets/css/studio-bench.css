@@ -106,6 +106,8 @@
   .bench-view > * { flex: none; }
   .bench-sp { flex: 1 0 0; }
 }
+.bench-cmp-s { display: none; }
+@media (max-width: 379px) { .bench-cmp-s { display: inline; } .bench-cmp-l { display: none; } }
 @media (max-width: 420px) { .bench-acts .btn:not(.btn-gold) svg, .bench-top [data-act="cancel"] svg { display: none; } }
 @media (prefers-reduced-motion: reduce) { .bench-bar i { transition: none; } .bench-bar.is-ind i { animation: none; width: 100%; transform: none; opacity: .5; } }
 

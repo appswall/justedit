@@ -154,7 +154,7 @@ cases['each maker offers 4–6 styles; social makers square, 4:5 and 9:16; print
   /* The first set offers every social size; the second set picks the sizes its formats need (and may print). */
   const social = ['quote', 'review', 'receipt', 'milestone', 'palette', 'film'];
   list.forEach((m) => {
-    h.assert(m.styles >= 4 && m.styles <= (PACK.indexOf(m.id) >= 0 || WIDE[m.id] || STYLED[m.id] || ['certificate', 'businesscard', 'idbadge', 'letterhead', 'loyaltycard', 'voucher', 'ticket', 'paycounter', 'weddingsuite', 'menu'].indexOf(m.id) >= 0 ? 48 : 8), m.id + ' styles');
+    h.assert(m.styles >= 4 && m.styles <= (PACK.indexOf(m.id) >= 0 || WIDE[m.id] || STYLED[m.id] || ['certificate', 'businesscard', 'idbadge', 'letterhead', 'loyaltycard', 'voucher', 'ticket', 'paycounter', 'weddingsuite', 'menu'].indexOf(m.id) >= 0 ? 64 : 8), m.id + ' styles');
     if (m.category === 'Print') { h.assert(m.print, m.id + ' print sizes'); return; }
     if (social.indexOf(m.id) >= 0) { ['1080x1080', '1080x1350', '1080x1920'].forEach((s) => h.assert(m.sizes.indexOf(s) >= 0, m.id + ' ' + s)); return; }
     /* The menu offers twelve formats in a grouped size menu; its A3 poster is 240 dpi to stay under the 4096 px edge. */
@@ -648,8 +648,8 @@ Object.keys(STYLED).forEach((id) => {
   };
 });
 
-/* ---------- The style picker: thumbnails drawn by the maker, Luxury first, the rest folded ---------- */
-cases['style picker: ready-made pictures of each style, Luxury first, folds, choosing a style'] = async ({ browser, base, h }) => {
+/* ---------- The style picker: best picks first, then every other look by group ---------- */
+cases['style picker: ready-made pictures of each style, best picks first, all looks on request, choosing a style'] = async ({ browser, base, h }) => {
   const page = await studio(h, browser, base);
   const meta = await page.evaluate(() => {
     const ids = ['certificate', 'businesscard', 'idbadge', 'letterhead', 'loyaltycard', 'voucher', 'ticket'];
@@ -657,17 +657,16 @@ cases['style picker: ready-made pictures of each style, Luxury first, folds, cho
   });
   meta.forEach((m) => { const [id, n, lux, uniq] = m.split(':'); h.assert(+n >= 30 && +lux === 10 && +uniq === +n, id + ' has 30+ unique styles, 10 of them luxury: ' + m); });
   await page.evaluate(() => LEStudioMakers.open('certificate', { values: { name: 'Zanele Mbeki-Thompson' } }));
-  await page.waitForFunction(() => document.querySelectorAll('.mk-style-thumb.is-ready img').length >= 6, null, { timeout: 60000 });
+  await page.waitForFunction(() => document.querySelectorAll('.mk-style').length === 6);
+  await page.click('.mk-all-looks');
+  await page.evaluate(() => document.querySelector('.mk-looks').scrollIntoView());
+  await page.waitForFunction(() => document.querySelector('.mk-style-thumb.is-ready img'), null, { timeout: 60000 });
   const r = await page.evaluate(() => {
     const box = document.querySelector('.mk-stylebox');
     const heads = [...box.querySelectorAll('.mk-style-head')].map((n) => n.textContent.trim());
-    const folds = [...box.querySelectorAll('details.le-fold')];
-    const first = box.querySelector('.mk-style-grid');
     const img = box.querySelector('.mk-style-thumb.is-ready img');
     return {
-      heads, folds: folds.length, foldIds: folds.every((d) => /^mk-styles-certificate-/.test(d.getAttribute('data-le-fold'))),
-      openFold: folds.filter((d) => d.open).map((d) => d.querySelector('summary').textContent.trim()),
-      firstLux: [...first.querySelectorAll('.mk-style')].map((b) => b.getAttribute('data-style')).slice(0, 2).join(','),
+      heads, luxury: [...box.querySelectorAll('[data-group="luxury"] .mk-style')].length,
       pressed: [...box.querySelectorAll('.mk-style[aria-pressed="true"]')].map((b) => b.getAttribute('data-style')),
       help: [...box.querySelectorAll('.mk-style')].every((b) => /^mk-style-certificate-[\w-]+$/.test(b.getAttribute('data-le-help'))) && box.getAttribute('data-le-help') === 'maker-style-picker',
       /* Ready-made pictures of each style (scripts/maker-style-thumbs.js), never drawn on the device. */
@@ -675,10 +674,8 @@ cases['style picker: ready-made pictures of each style, Luxury first, folds, cho
       total: box.querySelectorAll('.mk-style').length
     };
   });
-  h.assert(/^Luxury/.test(r.heads.filter((x) => !/^Your brand/.test(x))[0]), 'Luxury comes first after Your brand: ' + r.heads.join(' | '));
-  h.assert.equal(r.firstLux, 'noir-gilt,private-bank');
-  h.assert(r.folds >= 1 && r.foldIds, 'the rest fold away');
-  h.assert(r.openFold.length === 1 && /^Essentials/.test(r.openFold[0]), 'the fold with the chosen style is open: ' + r.openFold);
+  h.assert(/^Best picks/.test(r.heads[0]) && r.heads.some((x) => /^Luxury/.test(x)), 'best picks lead, the groups follow: ' + r.heads.join(' | '));
+  h.assert.equal(r.luxury, 10, 'the luxury looks are together');
   h.assert.equal(r.pressed.join(), 'classic', 'the default style is chosen');
   h.assert(r.help, 'every style card has its help id');
   h.assert(r.img, 'thumbnails are rendered pictures');
@@ -686,9 +683,6 @@ cases['style picker: ready-made pictures of each style, Luxury first, folds, cho
   /* Choosing a luxury style makes it the form's style and redraws the preview. */
   await page.click('.mk-style[data-style="private-bank"]');
   await page.waitForFunction(() => LEStudioMakers.form().style === 'private-bank' && document.querySelector('.mk-style[data-style="private-bank"]').getAttribute('aria-pressed') === 'true');
-  /* Opening a fold draws its thumbnails on demand. */
-  await page.evaluate(() => { const d = [...document.querySelectorAll('.mk-stylebox details.le-fold')].find((x) => !x.open); d.open = true; d.scrollIntoView(); });
-  await page.waitForFunction(() => [...document.querySelectorAll('.mk-stylebox details.le-fold')].every((d) => !d.open || d.querySelector('.mk-style-thumb.is-ready')), null, { timeout: 60000 });
   /* A new size redraws the cards in that shape. */
   await page.evaluate(() => { const b = [...document.querySelectorAll('.mk-sheet .sx-seg button')].find((x) => /A4 tall/.test(x.textContent)); b.click(); });
   await page.waitForFunction(() => LEStudioMakers.form().size === 'a4' && parseFloat(document.querySelector('.mk-style-thumb').style.aspectRatio) < 1);
@@ -787,7 +781,7 @@ cases['each maker loads on its own with its helpers, and builds every style as i
 cases['DEPS names the helper file for every helper a maker reads'] = async ({ browser, base, h }) => {
   const fs = require('fs');
   const path = require('path');
-  const PROVIDERS = [[/\b(?:M|LE\.makers)\.kit\b/, 'printkit'], [/\b(?:M|LE\.makers)\.luxe\b/, 'luxe'], [/\b(?:M|LE\.makers)\.lux\b/, 'flyer'], [/\b(?:M|LE\.makers)\.rsvp\b/, 'rsvpkit']];
+  const PROVIDERS = [[/\b(?:M|LE\.makers)\.kit\b/, 'printkit'], [/\b(?:M|LE\.makers)\.luxe\b/, 'luxe'], [/\b(?:M|LE\.makers)\.modern\b/, 'modern'], [/\b(?:M|LE\.makers)\.lux\b/, 'flyer'], [/\b(?:M|LE\.makers)\.rsvp\b/, 'rsvpkit']];
   const page = await h.open(browser, base, '/studio/', 'desktop');
   await h.need(page, ['makers']);
   const r = await page.evaluate(() => { const o = {}; window.LE.makers.FILES.forEach((id) => { o[id] = window.LE.makers.deps(id); }); return o; });
@@ -834,7 +828,7 @@ cases['style pictures: every style at every size, within budget, in step with it
     if (!e) { bad.push(m.id + ': not in STYLE_THUMBS (node scripts/maker-style-thumbs.js --add=' + m.id + ')'); return; }
     if (e[2] !== makerSrcHash(h.ROOT, m.id, m.deps)) bad.push(m.id + ': pictures older than the maker (--only=' + m.id + ')');
     if (e[1].join() !== m.sizes.join()) bad.push(m.id + ': sizes out of step');
-    m.styles.forEach((st) => m.sizes.forEach((sz) => {
+    m.styles.forEach((st) => m.sizes.concat(e[4] ? m.sizes.map((s) => s + '-back') : []).forEach((sz) => {
       const f = path.join(h.ROOT, 'assets/img/makers/styles', m.id, st + '-' + sz + '.webp');
       if (!fs.existsSync(f)) { bad.push(m.id + ': no picture ' + st + '-' + sz); return; }
       const n = fs.statSync(f).size; bytes += n; files++;

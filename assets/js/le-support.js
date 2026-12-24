@@ -449,7 +449,14 @@
   }
 
   /* ---------- Device numbers ---------- */
-  function memoryGB() { try { var m = navigator.deviceMemory; return typeof m === 'number' && m > 0 ? m : null; } catch (e) { return null; } }
+  /* The browser's figure; an iPhone or iPad, where Safari gives none, counts as 6 GB (LE.device.memoryGB, le-engine.js). */
+  function memoryGB() {
+    try {
+      var m = navigator.deviceMemory;
+      if (typeof m === 'number' && m > 0) return m;
+      return window.LE && LE.device && typeof LE.device.memoryGB === 'function' ? LE.device.memoryGB() : (env().os === 'ios' ? 6 : null);
+    } catch (e) { return null; }
+  }
   function cpuCores() { try { var n = navigator.hardwareConcurrency; return typeof n === 'number' && n > 0 ? n : null; } catch (e) { return null; } }
   /* Largest canvas this browser will draw. Area limits cannot be measured safely (a test would allocate up to
      1 GB), so they come from a conservative table per engine; the edge length is checked with a 1 px tall
@@ -1010,7 +1017,7 @@
     var installed = has('standalone') || !!(window.LEPwa && LEPwa.isInstalled && safeCall(LEPwa.isInstalled));
     var rows = [
       ['Browser', (e.inApp ? 'An app’s built-in browser' : (BROWSER_NAMES[e.browser] || 'Unknown browser') + (e.version ? ' ' + e.version : '')) + ' on ' + e.osName + (e.osVersion ? ' ' + e.osVersion : '')],
-      ['Memory', gb == null ? 'Not reported by this browser' : gb + ' GB' + (gb >= 8 ? ' or more' : '') + ', rounded by the browser'],
+      ['Memory', gb == null ? 'Not reported by this browser' : !navigator.deviceMemory ? 'Not reported by this browser; ' + gb + ' GB assumed for ' + e.deviceWord : gb + ' GB' + (gb >= 8 ? ' or more' : '') + ', rounded by the browser'],
       ['Processor', cores == null ? 'Not reported by this browser' : cores + ' cores reported by the browser'],
       ['Storage', st ? 'About ' + fmtBytes(Math.max(0, st.quota - st.usage)) + ' free (' + fmtBytes(st.usage) + ' used)' : 'Not reported by this browser'],
       ['Installed', installed ? 'Yes' : 'No'],

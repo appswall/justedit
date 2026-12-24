@@ -6,7 +6,12 @@
  * le-inpaint-core.js):
  *   quick  MI-GAN (MIT), about 28 MB, on the processor. Runs on any device with WebAssembly SIMD.
  *   best   LaMa (Apache-2.0), about 208 MB, on the graphics card (WebGPU). Better at large areas and repeating patterns.
+ *          Where the graphics card cannot run it, or it runs out of memory, Best runs once more on the processor: the same
+ *          model and the same fill, only slower (LE.modelFetch.tryBest; docs/AI-MEMORY.md). A device whose tab was ended
+ *          under the graphics card starts on the processor from then on. A first download is stored and let go before
+ *          the model starts (fetchFirst), and a failure just after it tries the graphics card once more instead.
  * Only the painted area changes. Every other pixel of the photo is left exactly as it was.
+ * The model leaves memory LE.modelFetch.keepMs() after the last fill (at once on a phone): the next fill starts it again.
  *
  *   LE.inpaint.TIERS                        -> { quick: {...}, best: {...} }
  *   LE.inpaint.status()                     -> Promise<{ quick: S, best: S }>
@@ -69,7 +74,7 @@
 
   (global.LE_SUPPORT_DEFS = global.LE_SUPPORT_DEFS || []).push(
     { id: 'studio.object-remover', name: 'Object remover', group: 'On-device AI', needs: ['wasm', 'wasm-simd', 'worker'], wants: ['device-memory-4gb'], memoryMB: 600, downloadMB: 28, engineMB: 2, note: 'Runs on the processor.' },
-    { id: 'studio.object-remover-best', name: 'Object remover, Best', group: 'On-device AI', needs: ['wasm', 'wasm-simd', 'worker', 'webgpu'], wants: ['device-memory-8gb'], memoryMB: 2000, downloadMB: 208, engineMB: 4, note: 'Needs a graphics card the browser can use (WebGPU).' });
+    { id: 'studio.object-remover-best', name: 'Object remover, Best', group: 'On-device AI', needs: ['wasm', 'wasm-simd', 'worker'], wants: ['webgpu', 'device-memory-8gb'], memoryMB: 1500, downloadMB: 208, engineMB: 4, note: 'Fastest with a graphics card. Without one it takes longer.' });
   function describe() {
     if (!global.LEPwa || typeof global.LEPwa.describeModel !== 'function') return;
     global.LEPwa.describeModel(QUICK.id, { name: 'Object remover (Quick)', about: 'MI-GAN (MIT)' });
@@ -104,7 +109,7 @@
         try { localStorage.setItem('le-gpu-ok', '1'); } catch (e) { /* private window */ }
         var room = a.limits ? Math.min(a.limits.maxStorageBufferBindingSize || 0, a.limits.maxBufferSize || 0) / 1048576 : 0;
         if (room && room < 120) return { ok: false, why: 'The graphics card in this device does not have the room it needs.' };
-        if (LE.perf && LE.perf.mode && LE.perf.mode() === 'saver') return { ok: false, why: 'Battery saver is on in Settings. Switch it off to use Best.' };
+        if (LE.perf && LE.perf.mode && LE.perf.mode() === 'saver') return { ok: false, saver: true, why: 'Battery saver is on in Settings. Switch it off to use Best.' };
         return { ok: true, why: '' };
       });
     }).catch(function () { gpuP = null; return { ok: true, why: '' }; });   /* no answer now: a try says what happens */
@@ -117,6 +122,13 @@
     if (typeof Worker !== 'function') return 'This browser cannot run background workers, which the object remover needs.';
     return '';
   }
+  /* Under 4 GB, or an iPhone or iPad (Safari gives no figure; 6 GB is assumed, and a Safari page gets far less than Best's
+     2 GB of that): Best is offered all the same, marked experimental. */
+  function small() {
+    var m = navigator.deviceMemory;
+    if (m) return m < 4;
+    return !!(LE.device && LE.device.ios && LE.device.ios());
+  }
   /* What is remembered about Best: it never switches it off, it only stops it being picked by itself. */
   function past() {
     var h = LE.support && LE.support.history ? LE.support.history('studio.object-remover-best') : null;
@@ -128,15 +140,21 @@
   }
   function one(t) {
     var why = base();
-    var can = why ? Promise.resolve(why) : t.ep === 'webgpu' ? gpu().then(function (g) { return g.ok ? '' : g.why; }) : Promise.resolve('');
+    /* no graphics card for Best: it runs on the processor instead (slower), so only Battery saver turns it off */
+    var can = why ? Promise.resolve(why) : t.ep === 'webgpu' ? gpu().then(function (g) { return g.ok || !g.saver ? '' : g.why; }) : Promise.resolve('');
     return Promise.all([can, cached(t.model.url), cached(new URL(t.engine, ROOT).href)]).then(function (r) {
       if (r[0]) return { state: 'unsupported', why: r[0], downloadBytes: 0, modelBytes: 0, cached: r[1] };
       /* deviceMemory is a guess (rounded, capped): Best is offered all the same, marked experimental. */
       var p = t.id === 'best' ? past() : {};
-      return { state: r[1] ? 'ready' : 'download', why: '', failed: !!p.failed, crashed: !!p.crashed, experimental: t.ep === 'webgpu' && !!(navigator.deviceMemory && navigator.deviceMemory < 4), modelBytes: r[1] ? 0 : t.model.bytes, downloadBytes: (r[1] ? 0 : t.model.bytes) + (r[2] ? 0 : t.engineBytes), cached: r[1] };
+      return { state: r[1] ? 'ready' : 'download', why: '', failed: !!p.failed, crashed: !!p.crashed, experimental: t.ep === 'webgpu' && small(), modelBytes: r[1] ? 0 : t.model.bytes, downloadBytes: (r[1] ? 0 : t.model.bytes) + (r[2] ? 0 : t.engineBytes), cached: r[1] };
     });
   }
-  function status() { return Promise.all([one(TIERS.quick), one(TIERS.best)]).then(function (r) { return { quick: r[0], best: r[1] }; }); }
+  function status() {
+    return Promise.all([one(TIERS.quick), one(TIERS.best), gpu()]).then(function (r) {
+      if (!r[2].ok && r[1].state !== 'unsupported') { r[1].experimental = true; r[1].processor = true; }   /* says it may be slower */
+      return { quick: r[0], best: r[1] };
+    });
+  }
   function pick(s, wish) {
     if (wish === 'best' && s.best.state === 'unsupported') return { tier: 'quick', note: s.best.why + ' Quick was used instead.' };
     return { tier: wish === 'best' ? 'best' : 'quick', note: '' };
@@ -144,7 +162,15 @@
 
   /* ---------- the model and its worker ---------- */
   var worker = null, loaded = null, seq = 0, pending = {}, onEngine = null;   /* onEngine: the AI engine's own download (le-ai-engine.js) */
+  var idleT = null, busy = 0;
+  /* After the last fill the model leaves memory (LE.modelFetch.keepMs(): at once on a phone, after a minute elsewhere). */
+  function idle() {
+    if (idleT) clearTimeout(idleT);
+    var ms = LE.modelFetch && LE.modelFetch.keepMs ? LE.modelFetch.keepMs() : 60000;
+    idleT = setTimeout(function () { idleT = null; if (worker && !busy && !Object.keys(pending).length) kill(); }, ms);
+  }
   function kill(err) {
+    if (idleT) { clearTimeout(idleT); idleT = null; }
     if (worker) { worker.terminate(); worker = null; }
     loaded = null;
     Object.keys(pending).forEach(function (k) { pending[k].reject(err || cancelled()); delete pending[k]; });
@@ -179,9 +205,9 @@
       throw e;
     }
   }
-  async function load(t, onProgress, signal) {
-    if (loaded === t.id && worker) return;
-    var bytes = await bytesOf(t, onProgress, signal);
+  async function load(t, onProgress, signal, given) {
+    if (loaded === t.id + '@' + t.ep && worker) return;
+    var bytes = given && given.byteLength ? given : await bytesOf(t, onProgress, signal);
     if (signal && signal.aborted) throw cancelled();
     if (onProgress) onProgress({ stage: 'start', fraction: 0 });
     if (worker) kill();
@@ -192,7 +218,7 @@
       if (!isAbort(e)) kill(e);
       throw e;
     } finally { onEngine = null; }
-    loaded = t.id;
+    loaded = t.id + '@' + t.ep;
   }
 
   /* ---------- the fill ---------- */
@@ -215,11 +241,59 @@
     x.putImageData(im, 0, 0);
     return c;
   }
+  /* A first download of Best is the heaviest moment of a run: the 208 MB file arrives, is checked and is stored, all in
+     memory at once, and the model starting on top of that ended the first run on an iPhone, while Try again (the model
+     read back from storage) worked. So a first download is stored and let go, the page waits a moment for that memory to
+     be given back, and the model is then read back from storage, as Try again does. Where it could not be stored (no
+     room), the downloaded bytes are used as they are, so nothing downloads twice.
+       -> { fresh: this run downloaded it, stored: and it is now in storage, bytes: the file when it could not be stored } */
+  var SETTLE_MS = 800;
+  function settle() { return new Promise(function (r) { setTimeout(r, SETTLE_MS); }); }
+  async function fetchFirst(F, o) {
+    var t = TIERS.best;
+    if ((worker && loaded && loaded.indexOf(t.id + '@') === 0) || (await cached(t.model.url))) return { fresh: false };
+    var say = o.onProgress || function () {}, r;
+    try { r = await F.get(t.model, { onProgress: function (q) { say({ stage: 'download', loaded: q.loaded, total: q.total, fraction: q.fraction, cached: q.cached }); }, signal: o.signal, root: ROOT }); }
+    catch (e) {
+      if (isAbort(e)) throw cancelled();
+      if (e.code === 'offline') e.message = 'You are offline, and the object remover has not been downloaded yet. Connect once, then it works offline.';
+      throw e;
+    }
+    if (r.cached || !(await cached(t.model.url))) return { fresh: !r.cached, stored: false, bytes: r.buf };
+    r = null;
+    await settle();
+    return { fresh: true, stored: true };
+  }
+  /* The one lighter try: just after a first download that is now stored, Best once more on the graphics card with the
+     model read back from storage (what Try again did); otherwise Best on the processor. */
+  function retryOn(pre) { return pre && pre.fresh && pre.stored ? 'webgpu' : 'wasm'; }
   /* Best is watched (LE.support.guard): a tab it takes down is remembered, so it is asked about before it starts again. */
+  /* Best: the graphics card first; when that fails for memory or the engine, once more on the processor (the same model,
+     slower). Without a graphics card it starts on the processor. Either way the model then leaves memory (idle()). */
+  function bestFill(o) {
+    return Promise.all([fetcher(), gpu()]).then(async function (r) {
+      var F = r[0], pre = await fetchFirst(F, o);
+      var take = function () { var b = pre.bytes; pre.bytes = null; return b; };   /* unstored bytes go to the first start only */
+      var on = function (ep) { return fillNow(Object.assign({}, o, { ep: ep, bytes: take() })); };
+      if (!r[1].ok) return on('wasm');
+      if (!F.tryBest) return on('webgpu');   /* an older le-model-fetch.js */
+      return F.tryBest('inpaint-best', function () { return on('webgpu'); }, function () {
+        if (o.signal && o.signal.aborted) return Promise.reject(cancelled());
+        var ep = retryOn(pre);
+        kill();
+        return (ep === 'webgpu' ? settle() : Promise.resolve()).then(function () { return on(ep); });
+      });
+    });
+  }
   function fill(o) {
-    var S = LE.support;
-    if (!o || o.tier !== 'best' || !S || !S.guard) return fillNow(o);
-    return S.guard('studio.object-remover-best', function () { return fillNow(o); }).then(function (r) { S.reportSuccess('studio.object-remover-best'); return r; });
+    var S = LE.support, run;
+    busy++;
+    if (idleT) { clearTimeout(idleT); idleT = null; }
+    if (!o || o.tier !== 'best') run = fillNow(o);
+    else if (!S || !S.guard) run = bestFill(o);
+    else run = S.guard('studio.object-remover-best', function () { return bestFill(o); }).then(function (r) { S.reportSuccess('studio.object-remover-best'); return r; });
+    var done = function () { busy--; idle(); };
+    return run.then(function (r) { done(); return r; }, function (e) { done(); throw e; });
   }
   async function fillNow(o) {
     var t0 = performance.now(), signal = o.signal, cv = o.canvas, m = o.mask, say = o.onProgress || function () {};
@@ -231,11 +305,12 @@
     if (painted > m.data.length * 0.8) throw coded('Almost the whole photo is painted, so there is nothing to fill it from. Paint a smaller area.', 'all');
     var s = await status(), p = pick(s, o.tier), t = TIERS[p.tier];
     if (s[p.tier].state === 'unsupported') throw coded(s[p.tier].why, 'unsupported');
+    if (o.ep && o.ep !== t.ep) t = Object.assign({}, t, { ep: o.ep, engine: ENGINE.wasm, engineBytes: ENGINE.wasmBytes });   /* Best on the processor */
     var undo = [], x = cv.getContext('2d');
     var onAbort = function () { kill(cancelled()); };
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
     try {
-      await load(t, function (q) { say(q.stage === 'start' ? q : { stage: 'download', loaded: q.loaded, total: q.total, fraction: q.fraction, cached: q.cached }); }, signal);
+      await load(t, function (q) { say(q.stage === 'start' ? q : { stage: 'download', loaded: q.loaded, total: q.total, fraction: q.fraction, cached: q.cached }); }, signal, o.bytes);
       var edge = Math.max(2, Math.round(Math.max(W, H) * 0.0022));   /* the painted line plus a hair, so no outline of the object is left */
       var list = C.regions(m.data, m.width, m.height, { W: W, H: H, min: MODEL_SIDE, grow: edge * 2 });
       var mcv = maskCanvas(m), sx = m.width / W, sy = m.height / H, pics = pictures(), sent = false;
@@ -308,6 +383,8 @@
     prefetch: function (tier, onProgress, signal) { return bytesOf(TIERS[tier] || TIERS.quick, onProgress, signal).then(function (b) { return { bytes: b.byteLength }; }); },
     remove: function (tier) { kill(); return global.caches ? caches.open(CACHE).then(function (c) { return c.delete((TIERS[tier] || TIERS.quick).model.url); }) : Promise.resolve(false); },
     unload: function () { if (worker) kill(); },
-    _reset: function () { gpuP = null; }   /* tests */
+    _reset: function () { gpuP = null; },   /* tests */
+    _alive: function () { return !!worker; },   /* tests: is a model in memory */
+    _fetchFirst: fetchFirst, _retryOn: retryOn   /* tests */
   };
 })(window);

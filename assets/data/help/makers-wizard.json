@@ -1,14 +1,14 @@
 {
   "maker-mode": {
     "title": "Guided or all fields",
-    "short": "Answer a few questions, or see every field on one page.",
-    "long": "Guided asks one question a screen and ends with the look and the size. All fields shows everything at once, with the parts most people need open and the rest folded away. Switch any time: nothing you typed is lost. Each maker remembers the way you chose.",
+    "short": "Go step by step, or see every field on one page.",
+    "long": "Guided has three steps: choose a look, add your words, then the size and colours. All fields shows everything at once, with the parts most people need open and the rest folded away. Switch any time: nothing you typed is lost. Each maker remembers the way you chose.",
     "where": ["Guided for a first design", "All fields when you know exactly what to change"]
   },
   "maker-mode-guided": {
-    "title": "Guide me",
-    "short": "A few quick questions, then pick a look.",
-    "long": "Each screen asks one thing, with big fields and the design updating beside it. Skip any question to keep what is there; Skip to the look jumps to the styles. Everything you skip stays as the sample, ready to change later with Edit details.",
+    "title": "Guided",
+    "short": "Pick a look, add your words, finish.",
+    "long": "Three short steps with the design updating beside them. Every step can be skipped, and Make it is there from the first one. What you leave alone stays as the sample, ready to change later with Edit details.",
     "where": ["Your first certificate, card or flyer", "On a phone"]
   },
   "maker-mode-full": {
@@ -19,39 +19,42 @@
   },
   "maker-wizard-progress": {
     "title": "Steps",
-    "short": "Where you are in the guided form.",
-    "long": "The guided form has at most six screens: up to five questions, then the look. The bar fills as you go. Back returns to the previous question; going back from the first one shows the start again.",
-    "where": ["Seeing how much is left"]
-  },
-  "maker-wizard-skip-all": {
-    "title": "Skip to the look",
-    "short": "Go straight to the styles with the design as it is.",
-    "long": "Every answer you skip keeps what the preview shows: your business profile, your last values or the sample. Pick a look and make it; every word stays editable on the page and in Edit details.",
-    "where": ["Trying the styles first", "When the sample is close to what you need"]
+    "short": "Look, Words and Finish: where you are, and a way to any of them.",
+    "long": "Tap a step to go straight to it. Your look and your words are kept when you move between steps.",
+    "where": ["Trying another look after typing", "Going straight to the size"]
   },
   "maker-wizard-back": {
     "title": "Back",
-    "short": "The previous question.",
-    "long": "Your answers are kept when you go back and forward.",
-    "where": ["Changing an earlier answer"]
-  },
-  "maker-wizard-skip": {
-    "title": "Skip",
-    "short": "Keep what is there and go on.",
-    "long": "Skipping keeps the value the preview shows (the sample, your profile or last time's words). You can change it later in All fields or with Edit details.",
-    "where": ["A question that does not apply", "When the sample already fits"]
+    "short": "The step before this one.",
+    "long": "Your look and your words are kept when you go back and forward.",
+    "where": ["Changing the look after typing your words"]
   },
   "maker-wizard-next": {
     "title": "Next",
-    "short": "Check this answer and go to the next question.",
-    "long": "Next checks the answer first: a required field left empty or a value the design cannot use (a UPI ID or a link in the wrong shape) is pointed out under the field. Enter does the same.",
-    "where": ["After answering a question"]
+    "short": "Go to the next step.",
+    "long": "After your words, Next checks them first: a required field left empty or a value the design cannot use (a UPI ID or a link in the wrong shape) is pointed out under the field. Enter goes to the next field, and from the last one to the next step.",
+    "where": ["After choosing a look", "After typing your words"]
+  },
+  "maker-count": {
+    "title": "How many?",
+    "short": "Numbered copies without a spreadsheet.",
+    "long": "Type how many you want and the first number. Each copy gets the next number, in its QR code too when it has one. Up to 1,000 at a time, as one PDF, a print sheet or separate files.",
+    "where": [
+      "Entry tickets for a school play",
+      "Gift vouchers numbered from GV-1001"
+    ]
   },
   "maker-wizard-look": {
     "title": "Pick a look",
-    "short": "Every style drawn with your words, Your brand first.",
-    "long": "Each card is the real design in that style with what you typed. Your brand puts your colours and fonts on the maker's first style; the switch puts them on every style. Then choose the size and make it.",
-    "where": ["The last step of the guided form"]
+    "short": "Big pictures of every design, the best picks first.",
+    "long": "Tap a picture and the preview shows it. The arrow keys, the buttons under the preview and a sideways swipe on it go through the looks one by one. Designs with two sides show the front and the back. The pictures show sample words; yours go in on the next step.",
+    "where": ["The first step of the guided form"]
+  },
+  "maker-preview-larger": {
+    "title": "See it larger",
+    "short": "Shows the preview big, over the form.",
+    "long": "On a phone the preview gets small while you scroll, so there is room for the fields. This shows it large over the form. Scroll, or tap the button again, and it is small again. Nothing you typed changes.",
+    "where": ["Checking small words on a phone"]
   },
   "maker-sample-clear": {
     "title": "Clear the sample",
@@ -94,5 +97,11 @@
     "short": "Choose the business profile this design is for.",
     "long": "With more than one business profile, pick the one this design belongs to. Its name, logo, contact details and colours fill the form at once; anything you typed yourself stays.",
     "where": ["Running two businesses", "Making something for a client"]
+  },
+  "maker-look-filter": {
+    "title": "Filter the looks",
+    "short": "Show only looks that are minimal, bold, elegant, dark and so on.",
+    "long": "One tap narrows the pictures to that kind of look; All brings every look back. The look you chose stays chosen.",
+    "where": ["When there are many looks to go through"]
   }
 }

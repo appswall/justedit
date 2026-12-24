@@ -33,6 +33,19 @@
       about: { model: 'BiRefNet lite (Swin-T backbone), 1024 px input, half precision; exported by JustEdit', licence: 'MIT (code and weights)', source: 'github.com/ZhengPeng7/BiRefNet', notes: 'Trained on DIS5K, DUTS, HRSOD, UHRSD, P3M and others; some of these datasets are for research use only. Needs a graphics card (WebGPU).' }
     },
     {
+      /* Not an option of its own: the one lighter try when a large model above runs out of memory or stops
+         (le-bgremove.js LIGHT_ID, docs/AI-MEMORY.md). The Fine detail model exported at 512 px (scripts/models/build_pro.py
+         --only birefnet-lite --size 512): about a third of the memory, a slightly softer edge. */
+      id: 'birefnet-lite-512', label: 'Fine detail (light)', level: 'better', rank: 0, quality: 2, listed: false,
+      bestFor: 'Used by itself when a larger option does not fit this device',
+      speed: 'medium', example: 'assets/img/cutout/fine.jpg',
+      supportId: 'cutout.fine-light', tier: 'pro', runtime: 'webgpu', fp16: true, warmup: false, minmax: false, subject: 'general',
+      path: 'assets/models/pro/birefnet-lite-512-fp16.onnx', bytes: 0, downloadMB: 0, size: 512, memoryMB: 700, bufferMB: 64,
+      sha256: 'cdf6689a59cfe42c384887a7ae024676c77862fb1c3290cfdeea857f65ad69a8',
+      sources: [{ host: 'huggingface', url: 'https://huggingface.co/withevergrow/justedit-models/resolve/396bdcc89cc0a042aa5de6f044860bfeee1f415f/pro/birefnet-lite-512-fp16.onnx' }, { host: 'site', url: 'assets/models/pro/birefnet-lite-512-fp16.onnx' }],
+      about: { model: 'BiRefNet lite (Swin-T backbone), 512 px input, half precision; exported by JustEdit', licence: 'MIT (code and weights)', source: 'github.com/ZhengPeng7/BiRefNet', notes: 'The low-memory fallback of the larger cut-out options. Needs a graphics card (WebGPU).' }
+    },
+    {
       id: 'birefnet', label: 'Best detail', level: 'best', rank: 10, quality: 3,
       bestFor: 'Sharpest edges for products, plants and busy photos',
       speed: 'slow', example: 'assets/img/cutout/best.jpg',
@@ -58,7 +71,7 @@
     }
   ];
   /* Exact artefact sizes (scripts/fetch-models.js writes these files; keep both in step). */
-  var BYTES = { 'birefnet-lite': 108834041, birefnet: 480500583, ben2: 222932053 };
+  var BYTES = { 'birefnet-lite': 108834041, 'birefnet-lite-512': 106820739, birefnet: 480500583, ben2: 222932053 };
   DEFS.forEach(function (d) {
     d.bytes = BYTES[d.id];
     d.downloadMB = Math.max(1, Math.round(d.bytes / 1e6));
@@ -129,5 +142,5 @@
     });
   }
 
-  LE.bgRemovePro = { ids: DEFS.map(function (d) { return d.id; }), gpu: gpu, available: available, check: check };
+  LE.bgRemovePro = { ids: DEFS.filter(function (d) { return d.listed !== false; }).map(function (d) { return d.id; }), gpu: gpu, available: available, check: check };
 })(window);

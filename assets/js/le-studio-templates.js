@@ -84,15 +84,15 @@
   var STOCK = /^stock:([a-z][a-z0-9-]{1,40})(?:#(\d{1,4}))?$/;
   /* When the generated library (le-stock-local.js) is not on this copy: the sample pool in assets/photos/collage/. */
   var POOL = {
-    'portrait-business': ['people-03', 'people-05', 'people-01', 'people-07'], 'portrait-lifestyle': ['people-02', 'people-04', 'people-06', 'people-08'],
+    'portrait-business': ['portrait-02', 'portrait-01', 'portrait-03', 'people-07'], 'portrait-lifestyle': ['people-08', 'portrait-03', 'people-06', 'portrait-02'],
     'product-beauty': ['still-02', 'still-04', 'soft-01', 'still-01'], 'product-tech': ['screen-01', 'still-03', 'still-01'], 'product-luxury': ['still-04', 'still-02', 'soft-02'],
-    fashion: ['people-06', 'street-02', 'people-04', 'street-04'], food: ['still-01', 'still-03', 'garden-03'], 'drinks-coffee': ['still-03', 'still-01', 'books-02'],
+    fashion: ['people-06', 'street-02', 'portrait-02', 'street-04'], food: ['still-01', 'still-03', 'garden-03'], 'drinks-coffee': ['still-03', 'still-01', 'books-02'],
     interiors: ['books-01', 'arch-02', 'books-03'], architecture: ['arch-01', 'arch-03', 'arch-04', 'arch-02'], 'real-estate': ['arch-02', 'arch-04', 'arch-01'],
     'travel-landscape': ['travel-01', 'travel-03', 'travel-05', 'travel-07', 'travel-02'], 'nature-botanical': ['garden-01', 'garden-02', 'nature-01', 'garden-04', 'nature-02'],
     'wellness-fitness': ['nature-02', 'people-08', 'garden-05'], 'events-celebration': ['people-07', 'soft-02', 'street-03'], wedding: ['soft-01', 'garden-06', 'soft-02'],
-    'kids-family': ['people-02', 'people-08', 'garden-02'], education: ['books-02', 'books-04', 'books-01'], 'business-office': ['screen-01', 'books-03', 'arch-03'],
+    'kids-family': ['people-07', 'people-08', 'garden-02'], education: ['books-02', 'books-04', 'books-01'], 'business-office': ['screen-01', 'books-03', 'arch-03'],
     'abstract-gradient': ['sky-01', 'sky-03', 'soft-02', 'sky-02'], 'texture-paper-marble': ['paper-01', 'paper-02'], 'luxury-backdrop': ['soft-02', 'paper-02', 'sky-04'],
-    'seasonal-holiday': ['soft-01', 'garden-06', 'sky-04'], automotive: ['street-01', 'street-03', 'street-02'], pets: ['garden-05', 'people-02', 'nature-01']
+    'seasonal-holiday': ['soft-01', 'garden-06', 'sky-04'], automotive: ['street-01', 'street-03', 'street-02'], pets: ['pet-01', 'garden-05', 'nature-01']
   };
   var libJob = null;
   function stockLib() {
@@ -291,7 +291,10 @@
       /* phone: the sheet closes and the new design fills the screen, so it is clear the pick worked */
       var phone = c.isPhone && c.isPhone();
       if (phone && c.S.panel) c.closePanel();
-      return c.startProject(res.project, { toast: '“' + t.name + '” is ready. ' + (phone ? 'Tap any words or picture to change it.' : 'Everything in it can be edited.') });
+      var words = (res.project.pages[0].layers || []).filter(function (l) { return l.type === 'text'; }).length;
+      clearTimeout(tick);
+      return c.startProject(res.project, { toast: '“' + t.name + '” is ready. ' + (phone ? 'Tap any words or picture to change it.' : 'Everything in it can be edited.'),
+        action: words > 2 ? { label: 'Change the words', fn: function () { c.openPanel('words'); } } : null });
     }).then(function () { return c.saveNow({ created: true }); }).then(function () { return 'new'; });
   }
   /* Into the open design: its photos go through the studio's own import (same checks and caps as a photo you add). */
@@ -351,7 +354,7 @@
       setTimeout(function () { var f = box.querySelector('[data-m="page"]'); if (f) f.focus(); }, 30);
     });
   }
-  var busy = false;
+  var busy = false, tick = 0;   /* tick: the wait before "Opening…" is said; it ends when the design is there, not when it is saved */
   /* mode: 'new' | 'page' | 'replace'; left out: a new design when nothing is open, the empty page when it is blank, else ask. */
   function apply(c, id, mode) {
     if (busy) return Promise.resolve(null);
@@ -364,7 +367,7 @@
         busy = true;
         /* the wait says it on the canvas until the design is there (docs/FEEDBACK.md); without it, a toast */
         var said = window.LE && LE.fb && LE.fb.label && LE.fb.label('Opening “' + t.name + '”');
-        var tick = said ? 0 : setTimeout(function () { c.toast('Opening “' + t.name + '”…', { ms: 1600 }); }, 250);
+        tick = said ? 0 : setTimeout(function () { c.toast('Opening “' + t.name + '”…', { ms: 1600 }); }, 250);
         return parse(id).then(function (res) {
           if (!res.ok) { showErrors(c, t, res.errors); return null; }
           if (m === 'new' || !c.S.project) return asNew(c, res, t);
@@ -818,7 +821,8 @@
       var live = holder.querySelector('.tpg-live');
       var srow = el('<div class="tpg-searchrow"></div>');
       holder.appendChild(srow);
-      var sf = pk.search(srow, { placeholder: 'Search ' + ix.count + ' templates', label: 'Search templates', help: 'tpl-search', value: f.q, onInput: function (v) {
+      /* (touch fields have 16 px letters, so the hint is short enough to be read whole) */
+      var sf = pk.search(srow, { placeholder: c.sideSheet && c.sideSheet() ? 'Search' : coarse() ? 'Search templates' : 'Search ' + ix.count + ' templates', label: 'Search templates', help: 'tpl-search', value: f.q, onInput: function (v) {
         v = v.slice(0, 60);
         if (v === f.q) return;
         f.q = v;

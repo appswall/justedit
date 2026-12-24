@@ -398,7 +398,7 @@
     return ready().then(function () {
       var m = find(family);
       if (!m) return { family: family, fallbacks: [] };
-      var mainJob = load(m.family, { weights: [opts.weight || 400], italic: !!opts.italic, text: text }).catch(function () {});
+      var mainJob = load(m.family, { weights: [opts.weight || 400], italic: !!opts.italic, text: text }).then(function () { return true; }, function () { return false; });
       var miss = missing(m.family, text);
       var jobs = Object.keys(miss).map(function (sc) {
         var fb = fallbackFamily(sc, m.style);
@@ -413,7 +413,7 @@
         });
       });
       return Promise.all([mainJob].concat(jobs)).then(function (r) {
-        return { family: m.family, fallbacks: r.slice(1).filter(Boolean) };
+        return { family: m.family, main: r[0], fallbacks: r.slice(1).filter(Boolean) };
       });
     });
   }
@@ -461,6 +461,11 @@
       if (m.genre) o.genre = m.genre;
     }
     return o;
+  }
+  /* one(family): its line of list(), by exact name, without building the list. */
+  function one(family) {
+    for (var i = 0; i < core.length; i++) if (core[i].family === family) return entry(core[i]);
+    return null;
   }
   function collectionIds(m) {
     var ids = ['style-' + m.style];
@@ -601,11 +606,41 @@
       loadScript('assets/js/le-fonts-sfnt.js', function () { return !!window.LEFontSfnt; })
     ]);
   }
+  /* the same step in a worker (le-fonts-worker.js); it is let go after 30 s without work, and once it fails the page does it */
+  var sfntW = null, sfntDead = false, sfntJobs = {}, sfntN = 0, sfntIdle = 0;
+  function sfntEnd(dead) {
+    if (dead) sfntDead = true;
+    if (sfntW) sfntW.terminate();
+    sfntW = null;
+    Object.keys(sfntJobs).forEach(function (k) { var j = sfntJobs[k]; delete sfntJobs[k]; j.no(new Error('The font worker stopped')); });
+  }
+  function sfntInWorker(files, wght, opsz) {
+    if (sfntDead || typeof Worker !== 'function') return Promise.reject(new Error('no worker'));
+    return new Promise(function (ok, no) {
+      try {
+        if (!sfntW) {
+          sfntW = new Worker(asset('assets/js/le-fonts-worker.js'));
+          sfntW.onerror = function () { sfntEnd(true); };
+          sfntW.onmessage = function (e) { var j = sfntJobs[e.data.id]; if (!j) return; delete sfntJobs[e.data.id]; if (e.data.error) j.no(new Error(e.data.error)); else j.ok(e.data.bytes); };
+        }
+        clearTimeout(sfntIdle);
+        sfntIdle = setTimeout(function idle() { if (Object.keys(sfntJobs).length) sfntIdle = setTimeout(idle, 30000); else sfntEnd(); }, 30000);
+        var id = ++sfntN, t = setTimeout(function () { sfntEnd(true); }, 20000);
+        sfntJobs[id] = { ok: function (b) { clearTimeout(t); ok(b); }, no: function (e) { clearTimeout(t); no(e); } };
+        sfntW.postMessage({ id: id, files: files.map(function (f) { return f instanceof Uint8Array ? f : new Uint8Array(f); }), wght: wght, opsz: opsz });
+      } catch (e) { sfntEnd(true); no(e); }
+    });
+  }
   var sfntCache = {};
   /* bytes(family, weight, italic[, text]) -> TrueType bytes pdf-lib can embed.
      Decodes the face's woff2 slices, instances a variable font at `weight`, merges the slices (main script first).
-     With `text`, only the slices that text needs are fetched. */
-  function bytes(family, weight, italic, text) {
+     With `text`, only the slices that text needs are fetched. With `opsz` (px) a font whose shapes change with the size
+     (Inter, DM Sans, Fraunces ...) is made for that size, as a browser draws it. fontkit is on the page when it resolves (documents
+     and the PDF tools measure with it); bytesOnly() leaves it out, for a PDF that is written in a worker. */
+  function bytes(family, weight, italic, text, opsz) {
+    return Promise.all([bytesOnly(family, weight, italic, text, opsz), pdfTools()]).then(function (r) { return r[0]; });
+  }
+  function bytesOnly(family, weight, italic, text, opsz) {
     weight = Number(weight) || 400;
     return ready().then(function () {
       var m = find(family);
@@ -621,12 +656,13 @@
           var pa = scriptOfSubset(a) === primary ? (a === 'latin-ext' ? 1 : 0) : 2, pb = scriptOfSubset(b) === primary ? (b === 'latin-ext' ? 1 : 0) : 2;
           return pa - pb;
         });
-        var key = m.slug + '|' + f.key + '|' + (m.wght ? weight : '') + '|' + subs.join(',');
+        var key = m.slug + '|' + f.key + '|' + (m.wght ? weight : '') + (opsz ? '@' + opsz : '') + '|' + subs.join(',');
         if (sfntCache[key]) return sfntCache[key];
-        sfntCache[key] = pdfTools().then(function () {
-          return Promise.all(subs.map(function (s) { return fetchBytes(fileFor(m, s, f.key)).then(window.LEFontSfnt.decode); }));
-        }).then(function (ttfs) {
-          return window.LEFontSfnt.build(ttfs, { wght: m.wght ? weight : null });
+        sfntCache[key] = Promise.all(subs.map(function (s) { return fetchBytes(fileFor(m, s, f.key)); })).then(function (files) {
+          var wght = m.wght ? weight : null;
+          return sfntInWorker(files, wght, opsz).catch(function () {
+            return pdfTools().then(function () { return Promise.all(files.map(window.LEFontSfnt.decode)); }).then(function (ttfs) { return window.LEFontSfnt.build(ttfs, { wght: wght, opsz: opsz }); });
+          });
         }).catch(function (err) {
           delete sfntCache[key];
           /* The original 44 families still ship one WOFF per face; use it if the woff2 path fails. */
@@ -858,7 +894,7 @@
   var LE = window.LE = window.LE || {};
   LE.fonts = {
     /* existing API */
-    list: list, load: load, register: register, isOffline: isOffline, saveAllOffline: saveAllOffline, css: css, bytes: bytes, previewCSS: previewCSS, ensurePreview: ensurePreview,
+    list: list, one: one, load: load, register: register, isOffline: isOffline, saveAllOffline: saveAllOffline, css: css, bytes: bytes, bytesOnly: bytesOnly, previewCSS: previewCSS, ensurePreview: ensurePreview,
     /* library */
     ready: ready, find: function (f) { var m = find(f); return m ? entry(byName[m.family.toLowerCase()] || m) : (byName[String(f || '').toLowerCase()] ? entry(byName[String(f).toLowerCase()]) : null); },
     search: search, collections: collections, recent: recent, favourites: favourites, setFavourite: setFavourite, pairs: pairs, details: details,

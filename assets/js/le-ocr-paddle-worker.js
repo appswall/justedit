@@ -16,6 +16,7 @@
 (function () {
   'use strict';
   try { importScripts('le-ai-engine.js'); } catch (e) { /* the engine then comes from its full file */ }
+  try { importScripts('le-ai-lean.js'); } catch (e) { /* the model then starts the plain way (le-ai-lean.js: less memory) */ }
   var ort = null, ep = 'wasm', gpuBase = null, ortBase = null, sessions = {};
   var DET_MEAN = [0.485, 0.456, 0.406], DET_STD = [0.229, 0.224, 0.225];
   function now() { return self.performance.now(); }
@@ -55,11 +56,11 @@
     if (sessions[m.name]) { try { await sessions[m.name].release(); } catch (e) { /* ignore */ } delete sessions[m.name]; }
     var bytes = new Uint8Array(m.bytes);
     try {
-      s = await ort.InferenceSession.create(bytes, { executionProviders: ep === 'webgpu' ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
+      s = await (self.LEAiLean ? self.LEAiLean.create(ort, bytes, { executionProviders: ep === 'webgpu' ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 }) : ort.InferenceSession.create(bytes, { executionProviders: ep === 'webgpu' ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 }));
     } catch (e) {
       if (ep !== 'webgpu') throw new Error('session create failed: ' + explain(e));
       /* a graphics adapter that cannot build this graph: the processor (the WebGPU build carries the WASM provider too) */
-      s = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
+      s = await (self.LEAiLean ? self.LEAiLean.create(ort, bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 }) : ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 }));
     }
     sessions[m.name] = s;
     return { inputs: s.inputNames, outputs: s.outputNames, ep: ep, ms: now() - t0 };

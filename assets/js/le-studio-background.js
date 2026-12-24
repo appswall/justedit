@@ -324,7 +324,8 @@
     buildOverlay(c);
     buildBar(c);
     /* A studio mode with its own bar (Done, Cancel, Esc, Enter are its own): starting another mode finishes this one. */
-    if (c.modes) c.modes.enter('bgedit', { label: 'Edit background', bar: false, enter: false, keepSheet: true, done: function () { finish(true); }, cancel: function () { finish(false); } });
+    if (c.modes) c.modes.enter('bgedit', { label: 'Edit background', bar: false, enter: false, keepSheet: true, done: function () { finish(true); }, cancel: function () { finish(false); },
+      history: { can: function (w) { return !!ED && ED[w].length > 0; }, go: function (w) { if (!ED) return false; localUndo(w === 'redo'); return true; } } });
     c.renderToolbar();
     ED.view = { prev: c.scene.view ? c.scene.view() : null, auto: !!c.S.autoFit };
     frameView(c);

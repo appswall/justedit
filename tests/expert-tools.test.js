@@ -352,7 +352,7 @@ cases['add-effect list: Common first, sections with headings, ranked search, ui.
 
 /* ---------- Deep links ---------- */
 const xpOn = (page) => page.waitForFunction(() => window.LE.expert && window.LE.expert.active() && window.LE.expert.links);
-cases['deep links: tab opens the pane on desktop; a phone stays in Simple; the saved mode is untouched'] = async ({ browser, base, h }) => {
+cases['deep links: tab opens the pane on desktop and its sheet on a phone; the saved mode is untouched'] = async ({ browser, base, h }) => {
   let page = await studio(browser, base, { query: '?mode=expert&tab=layers', ls: { 'le-expert-layout': JSON.stringify({ rightW: 340, split: 0.6, scopes: true, dev: true, lay: false }) } });
   await xpOn(page);
   await page.waitForTimeout(300);
@@ -363,12 +363,13 @@ cases['deep links: tab opens the pane on desktop; a phone stays in Simple; the s
   h.assert(await page.evaluate(() => window.LE.expert.workspace.show('mask') && window.LE.expert.workspace.components().develop.isOpen('Mask')), 'tab=mask opens the layer mask section');
   h.assert.noErrors(page);
   await page.context().close();
-  /* Expert is not offered under 768 px (WP1, spec §5.5): on a phone the link opens the studio as usual and is not kept. */
+  /* A phone opens Expert too (assets/js/expert/phone.js): the link opens that pane's sheet and is not kept. */
   for (const tab of ['scopes', 'layers']) {
     page = await studio(browser, base, { w: 390, h: 844, query: '?mode=expert&tab=' + tab });
-    await page.waitForTimeout(800);
-    r = await page.evaluate(() => ({ on: document.documentElement.classList.contains('is-expert'), url: location.search, mode: localStorage.getItem('le-studio-mode') }));
-    h.assert(!r.on && r.url === '' && r.mode !== '"expert"' && r.mode !== 'expert', 'phone: tab=' + tab + ' stays in Simple and the link is removed: ' + JSON.stringify(r));
+    await page.waitForFunction(() => window.LE.expert && window.LE.expert.active && window.LE.expert.active() && document.querySelector('.xp-dock'));
+    await page.waitForFunction((t) => window.LEStudio.S.panel === 'expert' && window.LEStudio.S.panelOpts.tab === t, tab);
+    r = await page.evaluate(() => ({ url: location.search, mode: localStorage.getItem('le-studio-mode') }));
+    h.assert(!/mode=|tab=/.test(r.url) && r.mode !== '"expert"' && r.mode !== 'expert', 'phone: tab=' + tab + ' opens its sheet in Expert, the link is removed and not remembered: ' + JSON.stringify(r));
     h.assert.noErrors(page);
     await page.context().close();
   }

@@ -6,7 +6,7 @@ const cases = {};
 
 async function inject(page, base) {
   await page.evaluate(() => { document.documentElement.dataset.root = '/'; });
-  for (const f of ['app.js', 'le-engine.js', 'gallery/gallery-core.js', 'gallery/gallery-bulk.js']) await page.addScriptTag({ url: base + '/assets/js/' + f });
+  for (const f of ['app.js', 'le-engine.js', 'le-recipes-builtin.js', 'gallery/gallery-core.js', 'gallery/gallery-bulk.js']) await page.addScriptTag({ url: base + '/assets/js/' + f });
   await page.waitForFunction(() => window.LE && LE.load && window.LEGallery && LEGallery.bulk);
   /* The in-memory folder and the helpers the cases share (window.T). */
   await page.evaluate(() => {

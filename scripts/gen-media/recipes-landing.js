@@ -2,7 +2,7 @@
 /* Writes the generated parts of the recipes landing (recipes/index.html) from the recipe data, so the page and the
    recipes it opens never drift apart.
      node scripts/gen-media/recipes-landing.js [--check]
-   Data: the built-in recipes (assets/js/le-engine.js) and the occasion packs plus what the landing shows first
+   Data: the built-in recipes (assets/js/le-recipes-builtin.js) and the occasion packs plus what the landing shows first
    (assets/js/le-recipes-packs.js, LE.recipes.packs.list and .landing). Both files run here in a sandbox, as in the browser.
    Marked blocks it fills:
      recipe ld         JSON-LD: CollectionPage, BreadcrumbList, ItemList of every recipe shown, HowTo, FAQPage
@@ -32,6 +32,7 @@ function data() {
   win.window = win;
   const ctx = vm.createContext(Object.assign(win, { console, navigator: {} }));
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/js/le-engine.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/js/le-recipes-builtin.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/js/le-recipes-packs.js'), 'utf8'), ctx);
   const R = win.LE.recipes;
   const byId = {};

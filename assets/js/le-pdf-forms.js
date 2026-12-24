@@ -202,7 +202,7 @@
   async function readFields(input) {
     await ready();
     var P = PL();
-    var doc = await P.PDFDocument.load(u8(input).slice(0), { updateMetadata: false });
+    var doc = await P.PDFDocument.load(u8(input), { updateMetadata: false });
     var pages = doc.getPages(), boxes = pages.map(boxOf), where = widgetPages(doc);
     var out = [], skipped = [];
     var form;
@@ -294,7 +294,7 @@
     opts = opts || {};
     await ready();
     var P = PL();
-    var doc = await P.PDFDocument.load(u8(input).slice(0), { updateMetadata: false });
+    var doc = await P.PDFDocument.load(u8(input), { updateMetadata: false });
     var form = doc.getForm(), pages = doc.getPages(), report = { warnings: [], fields: 0 };
     var taken = {}, only = Array.isArray(opts.pages) ? opts.pages : null, where = only ? widgetPages(doc) : null;
     var onPages = function (fl) { return !only || fl.acroField.getWidgets().some(function (w) { var at = where.get(w.dict); return at && only.indexOf(at.page) >= 0; }); };
@@ -419,26 +419,21 @@
     field.acroField.dict.delete(N('Opt'));
     if (sel) field.acroField.dict.set(N('V'), P.PDFName.of(sel)); else field.acroField.dict.delete(N('V'));
   }
-  /* Saving with appearance streams for every field. Text Helvetica cannot show (Ł, Greek, Cyrillic...) is drawn with
-     an embedded Unicode font; if even that fails, viewers are asked to draw the fields themselves (NeedAppearances). */
-  async function unicodeLook(doc, form) {
-    if (!LE.pdf || !LE.pdf.embedFont) throw new Error('no fonts');
-    var font = await LE.pdf.embedFont(doc, 'Inter', 400, false, { warnings: [] });
-    if (!font || /^Helvetica/.test(font.name || '')) throw new Error('no Unicode font');
-    form.updateFieldAppearances(font);
-  }
+  /* Saving with appearance streams for every field. Answers Helvetica cannot show are drawn by le-pdf-text.js first; if a
+     field still cannot be drawn, viewers are asked to draw the fields themselves (NeedAppearances). */
   async function saveForm(doc, form, report) {
     var P = PL();
+    await LE.pdfText.dress(doc, form, report);
     try { return u8(await doc.save({ updateFieldAppearances: true })); } catch (e) {}
-    try { await unicodeLook(doc, form); return u8(await doc.save({ updateFieldAppearances: false })); } catch (e2) {}
     form.acroForm.dict.set(N('NeedAppearances'), P.PDFBool.True);
     if (report) report.warnings.push('Some text uses characters the standard font cannot show; viewers will draw those fields themselves.');
     return u8(await doc.save({ updateFieldAppearances: false }));
   }
   async function flattenForm(doc, form) {
     form.getFields().forEach(function (fl) { if (kindOf(fl) === 'button') { try { form.removeField(fl); } catch (e) {} } });
+    await LE.pdfText.dress(doc, form);
     try { form.flatten({ updateFieldAppearances: true }); }
-    catch (e) { await unicodeLook(doc, form); form.flatten({ updateFieldAppearances: false }); }
+    catch (e) { form.flatten({ updateFieldAppearances: false }); }
     doc.catalog.delete(N('AcroForm'));
     /* no widget (or a reference to one that is gone) stays behind in a page's annotations */
     var P = PL();
@@ -490,7 +485,7 @@
     opts = opts || {};
     await ready();
     var P = PL();
-    var doc = await P.PDFDocument.load(u8(input).slice(0), { updateMetadata: false });
+    var doc = await P.PDFDocument.load(u8(input), { updateMetadata: false });
     var form = doc.getForm();
     if (opts.values) applyValues(form, opts.values);
     return flattenForm(doc, form);
@@ -517,7 +512,7 @@
   async function fill(input, values, opts) {
     opts = opts || {};
     await ready();
-    var doc = await PL().PDFDocument.load(u8(input).slice(0), { updateMetadata: false });
+    var doc = await PL().PDFDocument.load(u8(input), { updateMetadata: false });
     var form = doc.getForm();
     var probs = applyValues(form, values);
     var report = { warnings: probs.map(function (n) { return 'Could not set “' + n + '”.'; }) };
@@ -528,7 +523,7 @@
   /* Current values of every field (for export). */
   async function values(input) {
     await ready();
-    var doc = await PL().PDFDocument.load(u8(input).slice(0), { updateMetadata: false });
+    var doc = await PL().PDFDocument.load(u8(input), { updateMetadata: false });
     var out = {};
     doc.getForm().getFields().forEach(function (fl) {
       var k = kindOf(fl), n = fl.getName();
@@ -903,7 +898,7 @@
   async function scriptFree(input) {
     await ready();
     var P = PL();
-    var doc = await P.PDFDocument.load(u8(input).slice(0), { updateMetadata: false });
+    var doc = await P.PDFDocument.load(u8(input), { updateMetadata: false });
     var bad = [];
     doc.context.enumerateIndirectObjects().forEach(function (pair) {
       var o = pair[1];

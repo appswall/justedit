@@ -8,6 +8,7 @@
      - a tap on a thing that is seen selects it; a drag moves it by d / zoom; the Move handle does the same;
      - a corner handle resizes with the opposite corner still; the turn handle turns about the middle;
      - two fingers on the selection scale and turn it about the point between them; elsewhere they zoom the view;
+     - the main photo, while it fills the page, is the page: a swipe or two fingers on it never change it;
      - every handle of the selection is on screen and is what a finger would touch there;
      - every number is finite, sizes stay sane, and nothing drifts;
      - the page reports no error. */
@@ -30,13 +31,13 @@ function pageState() {
     return { name: n.getAttribute('data-h'), x: cx, y: cy, w: own.w, h: own.h, shown, hit: String(hit), label: n.getAttribute('aria-label') || '' };
   });
   return {
-    layers: s._doc.layers.map((l) => ({ id: l.id, type: l.type, x: l.x, y: l.y, w: l.w, h: l.h, rotation: l.rotation || 0, groupId: l.groupId || null, locked: !!l.locked, visible: l.visible !== false, flipX: !!l.flipX, flipY: !!l.flipY, size: l.size, shape: l.shape })),
+    base: c.S.baseId, layers: s._doc.layers.map((l) => ({ cut: !!((l.cutout && l.cutout.enabled !== false) || l.removeBg), id: l.id, type: l.type, x: l.x, y: l.y, w: l.w, h: l.h, rotation: l.rotation || 0, groupId: l.groupId || null, locked: !!l.locked, visible: l.visible !== false, flipX: !!l.flipX, flipY: !!l.flipY, size: l.size, shape: l.shape })),
     sel: s._sel.slice(), zoom: s._zoom, panX: s._panX, panY: s._panY, doc: { w: s._doc.width, h: s._doc.height },
     box: { left: r.left, top: r.top, width: r.width, height: r.height }, win: { w: innerWidth, h: innerHeight },
     input: st, editing: !!s._editing, crop: !!s._crop, tool: s._tool, held: !!s._held, handles, coarse: matchMedia('(pointer: coarse)').matches,
     panel: c.S.panel, sheet: c.S.sheet, undo: s._hist.undo.length,
     /* what the studio has laid over the canvas: a finger there is not on the canvas */
-    cover: ['#sx-panel', '.sx-stage-chips', '#sx-mini', '.sx-cutbar', '#sx-ra', '.sx-modebar'].map((q) => { const n = document.querySelector(q), b = n && !n.hidden && n.getClientRects().length ? n.getBoundingClientRect() : null; return b && b.width ? { l: b.left, t: b.top, r: b.right, b: b.bottom } : null; }).filter(Boolean),
+    cover: ['#sx-panel', '.sx-stage-chips', '#sx-mini', '.sx-cutbar', '#sx-ra', '.sx-modebar', '#sx-objrail', '#sx-objrail-tab', '#sx-objrail-add'].map((q) => { const n = document.querySelector(q), b = n && !n.hidden && n.getClientRects().length ? n.getBoundingClientRect() : null; return b && b.width ? { l: b.left, t: b.top, r: b.right, b: b.bottom } : null; }).filter(Boolean),
     menu: !!document.querySelector('.sx-ctx-sheet, .sx-ctx'), modal: !!document.querySelector('dialog[open]')
   };
 }
@@ -122,6 +123,15 @@ function emptyPoint(st, rnd) {
   }
   return null;
 }
+/* The main photo while it fills the page: a finger on it moves the view (null when it was moved, turned askew, sized or cut out). */
+function pagePhoto(st) {
+  const l = st.base && byId(st, st.base), side = l && Math.abs(l.rotation % 180) === 90;
+  if (!l || l.rotation % 90 || l.cut || l.groupId || !l.visible) return null;
+  const c = centre(l), w = side ? l.h : l.w, h = side ? l.w : l.h;
+  return Math.abs(w - st.doc.w) < 1 && Math.abs(h - st.doc.h) < 1 && Math.abs(c.x - st.doc.w / 2) < 1 && Math.abs(c.y - st.doc.h / 2) < 1 ? l.id : null;
+}
+/* A drag that starts at the thing `sid` moves the view, not the thing. */
+const isPage = (st, sid) => sid === pagePhoto(st) && !(st.sel.length > 1 && st.sel.indexOf(sid) >= 0);
 const leaves = (st) => st.layers.filter((l) => l.type !== 'group' && l.type !== 'adjust' && !lockedOrHidden(st, l));
 const centre = (l) => ({ x: l.x + l.w / 2, y: l.y + l.h / 2 });
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
@@ -250,7 +260,9 @@ async function walk(page, fingers, o) {
       else {
         const m0 = byId(st, tgt.sid), m1 = byId(a, tgt.sid), tol = SNAP / st.zoom + 0.6;
         if (!m1) bad('the dragged thing is gone');
-        else {
+        else if (isPage(st, tgt.sid)) {
+          if (m1.x !== m0.x || m1.y !== m0.y || a.undo !== st.undo) bad('a swipe on the opened photo moved it or left an undo step');
+        } else {
           const gx = (m1.x - m0.x) * st.zoom, gy = (m1.y - m0.y) * st.zoom;
           if (!near(gx, d.x, SNAP + 0.6) || !near(gy, d.y, SNAP + 0.6)) bad('a drag of ' + [d.x, d.y].map(Math.round) + ' px on ' + m0.type + ' moved it ' + [gx, gy].map((v) => Math.round(v * 10) / 10) + ' px (zoom ' + st.zoom.toFixed(3) + ', tolerance ' + tol.toFixed(1) + '; selected before [' + st.sel + '], finger on ' + l.type + ' ' + l.id + ' at page ' + [at.p.x, at.p.y].map(Math.round) + '; ' + st.layers.map((x) => x.id + ':' + x.type + (x.groupId ? '<' + x.groupId : '') + ' ' + [x.x, x.y, x.w, x.h, x.rotation].map(Math.round)).join(' / ') + ')');
           if (!lost && a.sel.indexOf(tgt.sid) < 0) bad('the dragged thing is not selected after the drag: [' + a.sel + ']');
@@ -305,7 +317,7 @@ async function walk(page, fingers, o) {
         if (Math.abs(n.w - one.w) > 0.01 || Math.abs(n.h - one.h) > 0.01) bad('turning changed the size');
       }
     } else if (act === 'pinchItem' || act === 'lostPinch') {
-      const cand = ls.filter((l) => Math.min(l.w, l.h) * st.zoom > 50), l = cand.length ? rnd.pick(cand) : null, at = l && pointOn(st, l, rnd);
+      const cand = ls.filter((l) => Math.min(l.w, l.h) * st.zoom > 50 && l.id !== pagePhoto(st)), l = cand.length ? rnd.pick(cand) : null, at = l && pointOn(st, l, rnd);
       if (!at) { lost = wasLost; log.push(tag + ' skipped'); continue; }
       await page.waitForTimeout(340);
       await G.tap(at.q);
@@ -382,7 +394,8 @@ async function walk(page, fingers, o) {
       await settle(page);
       const a = await state(), b1 = byId(a, t2.sid);
       if (Math.abs(a.zoom - z0) > 1e-6 && a.sheet === before.sheet && a.panel === before.panel) bad('a resting thumb turned a one-finger drag into a zoom');
-      if (b1 && (!near((b1.x - b0.x) * before.zoom, d.x, SNAP + 0.6) || Math.abs(b1.w - b0.w) > 0.01)) bad('with a thumb resting, a drag of ' + d.x + ' px moved it ' + ((b1.x - b0.x) * before.zoom).toFixed(1) + ' px and changed its width by ' + (b1.w - b0.w).toFixed(1));
+      if (b1 && isPage(before, t2.sid)) { if (b1.x !== b0.x || b1.w !== b0.w) bad('with a thumb resting, a swipe changed the opened photo'); }
+      else if (b1 && (!near((b1.x - b0.x) * before.zoom, d.x, SNAP + 0.6) || Math.abs(b1.w - b0.w) > 0.01)) bad('with a thumb resting, a drag of ' + d.x + ' px moved it ' + ((b1.x - b0.x) * before.zoom).toFixed(1) + ' px and changed its width by ' + (b1.w - b0.w).toFixed(1));
       note = 'sel ' + sel0 + ' ' + tgt.sid;
     } else if (act === 'undo') {
       if (!st.undo) { lost = wasLost; log.push(tag + ' skipped'); continue; }
@@ -488,4 +501,4 @@ async function launchWebkit() {
   }
 }
 
-module.exports = { launchWebkit, walk, checkCommon, drift, populate, openPhone, pageState, settle, closeMenus, model: { wordsUnder, topAt, dragTarget, toScreen, toPage, toWorld, toLocal, byId, topGroup, centre, pointOn, leaves, onScreen } };
+module.exports = { launchWebkit, walk, checkCommon, drift, populate, openPhone, pageState, settle, closeMenus, model: { isPage, wordsUnder, topAt, dragTarget, toScreen, toPage, toWorld, toLocal, byId, topGroup, centre, pointOn, leaves, onScreen } };

@@ -165,7 +165,7 @@
   function shareOrDownload(c, items, zipName) {
     if (LE.share && LE.share.send) {
       var nm = c.S.project && c.S.project.name;
-      return LE.share.send(items, { title: nm, text: caption(c), zipName: zipName, base: base(c), say: function (m) { c.toast(m); }, download: function (b, n) { c.download(b, n); } });
+      return LE.share.send(items, { title: nm, text: caption(c), zipName: zipName, base: base(c), say: function (m) { c.toast(m); }, download: function (b, n) { c.download(b, n); } }).then(function (r) { if (r === 'shared') setTimeout(c.fontWord, 1500); return r; });
     }
     return share(c, items, { title: c.S.project && c.S.project.name }).then(function (r) {
       if (r === 'shared') { c.toast('Shared'); if (LE.support && LE.support.reportSuccess) LE.support.reportSuccess('export.share'); return r; }
@@ -194,6 +194,7 @@
     catch (e) { write = png.then(function (b) { return navigator.clipboard.write([new window.ClipboardItem({ 'image/png': b })]); }); }
     return write.then(function () {
       c.toast('Copied as PNG. Paste it into any app');
+      setTimeout(c.fontWord, 1500);
       if (LE.support && LE.support.reportSuccess) LE.support.reportSuccess('export.copy');
       return true;
     }, function (err) {
@@ -206,25 +207,36 @@
   /* Blobs for the image tab: current page, or every page. */
   /* Pages "all pages" covers: the visible ones (c.exportPages leaves hidden pages out). */
   function outIdx(c) { var p = c.S.project; return c.exportPages ? c.exportPages() : p.pages.map(function (x, i) { return i; }); }
+  /* A page under a file size (o.maxBytes): le-size-encode.js, loaded the first time. draw() gives the page's canvas. */
+  function fitPage(draw, o) {
+    var M = LE.modules;
+    return Promise.resolve(window.LESize && LESize.fitPage ? null : M && M.need ? M.need('sizeencode') : LE.lazy(rootUrl() + 'assets/js/le-size-encode.js')).then(function () {
+      return window.LESize.fitPage(draw, { bytes: o.maxBytes, type: mimeOf(o.format), quality: o.quality }, o.signal);
+    });
+  }
   function pageItems(c, o, numbered) {
     var p = c.S.project;
     c.syncProject();
-    var ext = extOf(o.format);
     var idx = o.pages === 'all' || numbered ? outIdx(c) : [p.activePage];
     var out = [];
     var chain = Promise.resolve();
     idx.forEach(function (i, k) {
-      chain = chain.then(function () {
+      function draw() {
         var scale = Math.min(o.scale || 1, c.maxScale());
         var transparent = !!o.transparent && o.format !== 'jpeg';
-        var r = i === p.activePage ? c.scene.render(scale, { includeBackground: !transparent }) : c.hiddenRender(p.pages[i], scale, { includeBackground: !transparent });
-        return r;
-      }).then(function (cv) {
-        return encodeCanvas(cv, o.format, o.quality).then(function (b) {
-          release(cv);
-          var nm = idx.length === 1 ? base(c) + '.' + ext : numbered ? base(c) + '-' + pad2(k + 1) + '.' + ext : base(c) + '-page-' + (i + 1) + '.' + ext;
-          out.push({ name: nm, blob: b });
+        return i === p.activePage ? c.scene.render(scale, { includeBackground: !transparent }) : c.hiddenRender(p.pages[i], scale, { includeBackground: !transparent });
+      }
+      chain = chain.then(function () {
+        if (o.signal && o.signal.cancelled) throw cancelled();
+        if (o.onPage) o.onPage(k, idx.length);
+        return o.maxBytes ? fitPage(draw, o) : Promise.resolve(draw()).then(function (cv) {
+          var w = cv.width, h = cv.height;
+          return encodeCanvas(cv, o.format, o.quality).then(function (b) { release(cv); return { blob: b, w: w, h: h, q: o.quality, under: true }; });
         });
+      }).then(function (r) {
+          var ext = r.blob.type === mimeOf(o.format) ? extOf(o.format) : extOf(r.blob.type.split('/')[1]);
+          var nm = idx.length === 1 ? base(c) + '.' + ext : numbered ? base(c) + '-' + pad2(k + 1) + '.' + ext : base(c) + '-page-' + (i + 1) + '.' + ext;
+          out.push({ name: nm, blob: r.blob, width: r.w, height: r.h, quality: r.q, under: r.under });
       });
     });
     return chain.then(function () { return out; });
@@ -271,8 +283,7 @@
       chain = chain.then(function () {
         if (opts.signal && opts.signal.cancelled) throw cancelled();
         if (opts.onProgress) opts.onProgress(i, list.length, z);
-        var d = adaptedDoc(c, z, (opts.over || {})[z.id]);
-        return c.hiddenRender(d, 1, { includeBackground: true });
+        return c.size.ready(true).then(function () { return c.hiddenRender(adaptedDoc(c, z, (opts.over || {})[z.id]), 1, { includeBackground: true }); });
       }).then(function (cv) {
         return encodeCanvas(cv, fmt, q).then(function (b) {
           var item = { name: sizeFileName(c, z, extOf(fmt)), blob: b, width: cv.width, height: cv.height, size: z };
@@ -286,9 +297,8 @@
   }
   function cancelled() { var e = new Error('Cancelled'); e.cancelled = true; return e; }
   function thumbFor(c, z, over, max) {
-    var d = adaptedDoc(c, z, over);
     var scale = Math.min(1, (max || 240) / Math.max(z.w, z.h));
-    return c.hiddenRender(d, scale, { small: true }).then(function (cv) {
+    return c.size.ready(true).then(function () { return c.hiddenRender(adaptedDoc(c, z, over), scale, { small: true }); }).then(function (cv) {
       return LE.toBlob(cv, 'image/jpeg', 0.82).then(function (b) { release(cv); return URL.createObjectURL(b); });
     });
   }
@@ -594,7 +604,7 @@
     host.style.cssText = 'position:fixed;left:-10000px;top:0;width:96px;height:96px;pointer-events:none;';
     host.setAttribute('aria-hidden', 'true');
     document.body.appendChild(host);
-    var sc = new LE.Scene({ el: host, width: d.width, height: d.height });
+    var sc = new LE.Scene({ el: host, width: d.width, height: d.height, still: true });
     Object.keys(c.mem).forEach(function (id) {
       var m = c.mem[id];
       if (!m || !m.canvas) return;
@@ -902,16 +912,56 @@
   function xoOf(c) {
     if (c.S._xo) return c.S._xo;
     var s = c.lsGet(XO_KEY, null) || {};
-    c.S._xo = { selection: false, customW: 0, dpi: [72, 150, 300].indexOf(s.dpi) >= 0 ? s.dpi : 0, pdfMode: s.pdfMode === 'print' || s.pdfMode === 'small' ? s.pdfMode : '', fonts: s.fonts !== false };
+    c.S._xo = { selection: false, customW: 0, dpi: [72, 150, 300].indexOf(s.dpi) >= 0 ? s.dpi : 0, pdfMode: s.pdfMode === 'print' || s.pdfMode === 'small' ? s.pdfMode : '',
+      printMode: s.printMode === '' || s.printMode === 'small' ? s.printMode : 'print', fonts: s.fonts !== false };   /* printMode: designs with a paper size, sharp text first */
     return c.S._xo;
   }
-  function xoSave(c) { var x = xoOf(c); c.lsSet(XO_KEY, { dpi: x.dpi, pdfMode: x.pdfMode, fonts: x.fonts }); }
+  function xoSave(c) { var x = xoOf(c); c.lsSet(XO_KEY, { dpi: x.dpi, pdfMode: x.pdfMode, printMode: x.printMode, fonts: x.fonts }); }
   function xoNow(c) { var x = xoOf(c); return Object.assign({}, x, { selection: !!(x.selection && c.scene.selection().length) }); }
   /* True when any of the extra options changes what Download makes (so the default path is left alone otherwise). */
   function xoActive(c, o) {
     var x = xoNow(c);
-    if (o.format === 'pdf') return x.selection || !!x.pdfMode;
+    if (o.format === 'pdf') return x.selection || (!!x.pdfMode && !onPaper(c, o));   /* a paper size: printPdf below */
     return x.selection || x.customW > 0 || x.dpi > 0;
+  }
+  /* The pages a PDF would hold, and whether one of them has a paper size. */
+  function pdfDocs(c, o) { var p = c.S.project; return !p ? [] : o.pages === 'all' && p.pages.length > 1 ? outIdx(c).map(function (i) { return i === p.activePage ? c.doc() : p.pages[i]; }) : [c.doc()]; }
+  function onPaper(c, o) { return pdfDocs(c, o).some(function (d) { return d.print; }); }
+  /* The code a PDF needs, before Download is pressed: the panel is open on PDF. Most PDFs are written in a worker, which only has
+     to start; a Standard one, and links on any page, use the library on this page, read bit by bit when nothing else happens. */
+  function pdfAhead(c, o) {
+    var x = xoOf(c), paper = onPaper(c, o), mode = paper ? x.printMode : x.pdfMode;
+    IDLE(function () {
+      if (paper || mode) needMaker().then(function () { LE.pdfMake.warm(); }, function () { /* asked again at the download */ });
+      if (mode) needMore().catch(function () {});
+      if ((!paper && !mode) || pdfDocs(c, o).some(function (d) { return (d.layers || []).some(function (l) { return l.link; }); }))
+        (LE.pdf ? Promise.resolve() : LE.lazy(rootUrl() + 'assets/js/le-pdf.js')).then(function () { return LE.pdf.ahead(); }).catch(function () {});
+    });
+  }
+  function docsKey(docs) { return hashOf(JSON.stringify(docs)); }
+  function hashOf(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) | 0; return h + ':' + s.length; }
+  /* PDF type: Standard, Print quality or Small file; on a paper size, sharp text comes first and the picture is the second choice.
+     One line says when words will be (or were: SHOWN, counted as the file was made) saved as a picture. */
+  var SHOWN = null;
+  function pdfType(c, o, covered, refresh) {
+    var x = xoOf(c), paper = onPaper(c, o), mode = paper ? x.printMode : x.pdfMode, ps = hp(c.ui.section('PDF type'), 'export.pdftype'), b = ps.querySelector('.sx-sec-body');
+    b.appendChild(c.ui.seg(paper ? [['print', 'Sharp text'], ['', 'One picture'], ['small', 'Small file']] : [['', 'Standard'], ['print', 'Print quality'], ['small', 'Small file']], mode, function (v) { if (paper) x.printMode = v; else x.pdfMode = v; xoSave(c); refresh(); }, 'sx-seg-sm'));
+    b.appendChild(note(c, mode && covered ? covered : mode === 'print' ? (paper ? 'Sharp text for print shops. Words and shapes stay sharp at any size. Photos keep about 300 dpi.' : 'Text stays text you can select and search, in embedded fonts. Shapes stay sharp at any zoom. Photos keep about 300 dpi.') :
+      mode === 'small' ? 'Selectable text and sharp shapes, with photos at about 110 dpi. Good for email and WhatsApp.' : paper ? 'Every page is one picture at 300 dpi. Choose it when a print shop asks for pictures.' : 'Every page is one picture. It looks the same everywhere.', 'is-muted'));
+    ps.classList.add('sxe-pdftype');
+    if (!mode || covered) return ps;
+    var line = c.h('<p class="sx-note sxe-aspic" role="status" hidden></p>'), docs = pdfDocs(c, o);
+    b.appendChild(line);
+    function say(n) { line.hidden = !n; if (n) line.textContent = (n === 1 ? 'One text is' : n + ' texts are') + ' saved as a picture, so ' + (n === 1 ? 'it looks' : 'they look') + ' right. The words can still be searched.'; }
+    ps.sync = function () { if (SHOWN && SHOWN.key === docsKey(pdfDocs(c, o))) say(SHOWN.n); };
+    if (SHOWN && SHOWN.key === docsKey(docs)) say(SHOWN.n);
+    else IDLE(function () { if (line.isConnected) needMore().then(function () { if (line.isConnected && line.hidden) say(window.LEStudioExportMore.pictured(docs)); }, function () { /* the line is extra */ }); });
+    return ps;
+  }
+  function noteShown(c, docs, n) {
+    SHOWN = { key: docsKey(docs), n: n || 0 };
+    var s = c.E && c.E.panelBody && c.E.panelBody.querySelector('.sxe-pdftype');
+    if (s && s.sync) s.sync();
   }
   /* The export scale the size options ask for, or 0 when the Size chips decide. */
   function xoScale(c, o, d) {
@@ -923,25 +973,26 @@
   }
   function needMore() {
     var M = LE.modules;
-    return M && M.need ? M.need('exportmore') : LE.lazy(rootUrl() + 'assets/js/le-studio-export-more.js');
+    return M && M.need ? M.need('exportmore') : LE.lazy(rootUrl() + 'assets/js/le-dpi.js').then(function () { return LE.lazy(rootUrl() + 'assets/js/le-studio-export-more.js'); });
   }
   /* Makes (and with dl, downloads) the file(s) the extra options describe: resolves the items. */
   function doMore(c, o, name, dl) {
     return needMore().then(function () {
       var X = window.LEStudioExportMore;
       if (!X) throw new Error('The export options file did not load. Check your connection and try again.');
-      return dl ? X.run(c, Object.assign({}, o), xoNow(c), name) : X.make(c, Object.assign({}, o), xoNow(c), name);
+      var docs = o.format === 'pdf' ? pdfDocs(c, o) : null;
+      return (dl ? X.run(c, Object.assign({}, o), xoNow(c), name) : X.make(c, Object.assign({}, o), xoNow(c), name)).then(function (items) { if (docs && items && !xoNow(c).selection) noteShown(c, docs, items.pictured); return items; });
     });
   }
+  function coveredNote(d) { return (d.layers || []).some(function (l) { return l.redact && l.visible !== false; }) ? 'This page has a hidden part, so it is saved as one picture. Nothing under the cover is in the file.' : ''; }
   function moreControls(c, o, b, d, fname, refresh) {
     var x = xoOf(c), sel = c.scene.selection().length, sz = pdfPageSize(d), maxW = Math.floor(d.width * c.maxScale());
     var g = c.h('<div class="sxe-xo"></div>');
     if (sel) g.appendChild(hp(c.ui.toggle('Selected layers only', !!x.selection, function (v) { x.selection = v; refresh(); }, 'Exports just the ' + sel + ' selected layer' + (sel > 1 ? 's' : '') + ', cropped to them, on a transparent page.'), 'export.selection'));
+    /* A page with a hidden part is one picture in these files (le-studio-export-more.js), so nothing under the cover is in them. */
+    var covered = !x.selection ? coveredNote(d) : '';
     if (o.format === 'pdf') {
-      var ps = hp(c.ui.section('PDF type'), 'export.pdftype');
-      ps.querySelector('.sx-sec-body').appendChild(c.ui.seg([['', 'Standard'], ['print', 'Print quality'], ['small', 'Small file']], x.pdfMode, function (v) { x.pdfMode = v; xoSave(c); refresh(); }, 'sx-seg-sm'));
-      ps.querySelector('.sx-sec-body').appendChild(note(c, x.pdfMode === 'print' ? 'Text stays text you can select and search, in embedded fonts. Shapes stay sharp at any zoom. Photos keep about 300 dpi.' : x.pdfMode === 'small' ? 'Selectable text and sharp shapes, with photos at about 110 dpi as JPEG. Smallest file for email.' : 'Each page is one picture, the same as before.'));
-      g.appendChild(ps);
+      if (!onPaper(c, o)) g.appendChild(pdfType(c, o, covered, refresh));   /* on paper it is in view, under File type */
     } else if (o.format !== 'svg') {
       if (!x.selection) {
         var wv = x.customW > 0 ? x.customW : '', hv = x.customW > 0 ? Math.round(x.customW * d.height / d.width) : '';
@@ -969,7 +1020,7 @@
     sv.setAttribute('data-xo', 'svg');
     var svw = hp(c.h('<div class="sxe-xo-svgrow"></div>'), 'export.svg');
     svw.appendChild(sv);
-    svw.appendChild(note(c, 'Shapes, lines and text stay vectors you can edit in Figma, Illustrator or Inkscape. Photos and effects are pictures inside it.', 'is-muted'));
+    svw.appendChild(note(c, covered || 'Shapes, lines and text stay vectors you can edit in Figma, Illustrator or Inkscape. Photos and effects are pictures inside it.', 'is-muted'));
     g.appendChild(svw);
     g.appendChild(c.ui.toggle('Embed fonts in SVG', x.fonts !== false, function (v) { x.fonts = v; xoSave(c); }, 'Keeps the text looking the same on computers without these fonts. Makes the file larger.'));
     b.appendChild(g);
@@ -977,10 +1028,58 @@
 
   /* Defaults that follow the design, until the person picks something themselves:
      - a cut-out photo (Remove background) with nothing behind it: a transparent PNG, the switch in view;
-     - a print maker's design (a menu, business card, certificate): a PDF, with every page when it has more than one.
-     The person's own saved choices are put back for the next design. AUTO: { pid, kind, was }; MINE: designs where the
-     person changed a setting by hand. */
-  var AUTO = null, MINE = {};
+     - a print maker's design (a menu, business card, certificate): a PDF, with every page when it has more than one;
+     - a photo from a camera or a phone that fills the page, also with words, marks or small shapes on it: a JPG (a PNG of it
+       is ten times as large and shows nothing more). A design on a page of flat colour stays a PNG.
+     A type picked by hand always wins and is kept with the design (meta.studio.download). The person's own saved choices are
+     put back for the next design. AUTO: { pid, kind, was, set }; MINE: designs where the person picked a type or see-through by
+     hand; PAGES: this page or all of them, as picked for a design. */
+  var AUTO = null, MINE = {}, PAGES = {};
+  function ownType(c) { var m = c.S.project && c.S.project.meta, t = m && m.studio && m.studio.download && m.studio.download.format; return /^(png|jpeg|webp|pdf)$/.test(t || '') ? t : ''; }
+  function dropAuto(o) {
+    if (!AUTO) return;
+    Object.keys(AUTO.set).forEach(function (k) { if (o[k] === AUTO.set[k]) o[k] = AUTO.was[k]; });
+    AUTO = null;
+  }
+  /* For this design only: what was there comes back for the next one. */
+  function setAuto(o, pid, kind, set) {
+    if (!AUTO) AUTO = { pid: pid, kind: kind, was: {}, set: {} };
+    Object.keys(set).forEach(function (k) { if (!(k in AUTO.was)) AUTO.was[k] = o[k]; AUTO.set[k] = o[k] = set[k]; });
+  }
+  /* The choices to keep on this device, without what was only set for this design. */
+  function saveOpts(c, o) {
+    var own = Object.assign({}, o);
+    if (AUTO) Object.keys(AUTO.set).forEach(function (k) { if (o[k] === AUTO.set[k]) own[k] = AUTO.was[k]; });
+    c.lsSet('le-studio-export', own);
+  }
+  /* The photo that hides the whole page: { l, cv, type }, or null. */
+  function coverPhoto(c, d) {
+    for (var i = d.layers.length - 1; i >= 0; i--) {
+      var l = d.layers[i], m = l.type === 'image' && c.S.mem[l.src];
+      if (!m || !m.canvas || l.hidden || l.visible === false || (l.opacity != null && l.opacity < 1) || (l.blend && !/^(normal|source-over)$/.test(l.blend)) || (l.rotation || 0) % 90 || l.radius ||
+        (l.mask && l.mask !== 'none') || l.maskCells || l.layerMask || l.transform || l.art || l.model3d || (l.cutout && l.cutout.enabled !== false)) continue;
+      var odd = (l.rotation || 0) % 180, bw = odd ? l.h : l.w, bh = odd ? l.w : l.h, x = l.x + (l.w - bw) / 2, y = l.y + (l.h - bh) / 2;
+      if (x > 1 || y > 1 || x + bw < d.width - 1 || y + bh < d.height - 1) continue;
+      return { l: l, cv: m.canvas, type: (m.meta && m.meta.type) || '' };
+    }
+    return null;
+  }
+  function clearPixels(cv) {
+    var t = LE.fit(cv, 64), a = t.getContext('2d').getImageData(0, 0, t.width, t.height).data;
+    for (var i = 3; i < a.length; i += 4) if (a[i] < 250) return true;
+    return false;
+  }
+  /* Only photos that were saved with loss (JPG, HEIC, WebP), one of them over the whole page: PNG would keep nothing more. */
+  function photoPage(c, d) {
+    var cover = coverPhoto(c, d), lossy = /jpe?g|webp|hei[cf]|avif/;
+    if (!cover) return false;
+    var over = d.layers.slice(d.layers.indexOf(cover.l) + 1).filter(function (l) { return l.type !== 'group' && l.type !== 'adjust' && !l.hidden && l.visible !== false; });
+    /* a solid panel over half of the photo makes it a flat design again */
+    var flat = over.some(function (l) { return l.type === 'shape' && (typeof l.fill === 'string' || (l.fill && /^(color|solid)$/.test(l.fill.type))) && (l.opacity == null || l.opacity > 0.9) && l.w * l.h > d.width * d.height * 0.5; });
+    return lossy.test(cover.type) && !d.print && !flat && over.length <= 16 && !over.some(function (l) {
+      return l.type === 'image' && l.w * l.h > d.width * d.height * 0.25 && !lossy.test((((c.S.mem[l.src] || {}).meta) || {}).type || '');
+    }) && !(!/jpe?g/.test(cover.type) && clearPixels(cover.cv));
+  }
   function cutoutPage(c, d) {
     var bg = d.background, clear = !bg || bg === 'transparent' || bg.type === 'none' || (bg.type === 'color' && !bg.spec && /^(transparent|rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\))$/i.test(String(bg.color || '')));
     /* a page colour or picture the person chose is part of the design: only the plain white page steps aside */
@@ -992,29 +1091,128 @@
     });
   }
   function autoDefaults(c, o, d) {
-    var p = c.S.project, pid = p ? p.id : '';
-    var want = !pid ? '' : cutoutPage(c, d) ? 'cut' : d.print ? 'print' : '';
-    if (AUTO && AUTO.pid === pid && AUTO.kind === want) return want;
-    if (AUTO) {
-      var w = AUTO.was, set = AUTO.set;
-      Object.keys(set).forEach(function (k) { if (o[k] === set[k]) o[k] = w[k]; });
-      AUTO = null;
+    var p = c.S.project, pid = p ? p.id : '', own = ownType(c), nw = {};
+    var docs = p && o.pages === 'all' ? outIdx(c).map(function (i) { return i === p.activePage ? d : p.pages[i]; }) : [d];
+    var want = !pid ? '' : cutoutPage(c, d) ? 'cut' : d.print ? 'print' : docs.every(function (x) { return photoPage(c, x); }) ? 'photo' : '';
+    if (AUTO && AUTO.pid === pid && (AUTO.kind === want + own || (LIMIT.pid === pid && LIMIT.was))) return want;   /* (a size limit made it a JPG) */
+    dropAuto(o);
+    if (want && !MINE[pid + '|' + want]) {
+      if (want === 'cut') nw = { format: o.format === 'webp' ? 'webp' : 'png', transparent: true };
+      else if (want === 'print') nw = { format: 'pdf', pages: PAGES[pid] || (p.pages.length > 1 ? 'all' : (o.pages || 'current')) };
+      else if (o.format === 'png') nw = { format: 'jpeg' };
     }
-    if (!want || MINE[pid + '|' + want]) return want;
-    var nw = want === 'cut' ? { format: o.format === 'webp' ? 'webp' : 'png', transparent: true }
-      : { format: 'pdf', pages: p.pages.length > 1 ? 'all' : (o.pages || 'current') };
-    AUTO = { pid: pid, kind: want, was: { format: o.format, pages: o.pages, transparent: o.transparent }, set: nw };
-    Object.keys(nw).forEach(function (k) { o[k] = nw[k]; });
+    if (own && nw.format !== own) nw = want === 'cut' && own === 'webp' ? { format: own, transparent: true } : { format: own };
+    if (Object.keys(nw).length) setAuto(o, pid, want + own, nw);
     return want;
   }
+  hook('page', function (c) { if (AUTO && c.S.project && c.S.project.id !== AUTO.pid) dropAuto(c.S.exportOpts); });
+
+  /* ---------- The panel opens at once ----------
+     On a slow phone one layout of the whole panel stopped the page for over half a second. All of it is built at once, so every
+     option and button is there; the bar with Download and the tabs are shown first, then one section a frame, in order, while
+     the panel is still sliding in. The filler keeps the bar at the bottom meanwhile. */
+  function slices(c, body) {
+    if (!c.S.freshAt || Date.now() - c.S.freshAt > 1000 || document.hidden) return;   /* drawn again in place: whole, or its scroll place would jump */
+    c.S.freshAt = 0;
+    var kids = [].slice.call(body.children), bar = body.querySelector(':scope > .sxe-actions'), rest = kids.filter(function (k) { return k !== bar; });
+    if (!bar || rest.length < 4) return;
+    rest.unshift(bar);
+    rest.forEach(function (k) { k.classList.add('sxe-next'); });
+    var fill = c.h('<div class="sxe-fill" aria-hidden="true"></div>');
+    body.insertBefore(fill, bar);
+    var after = function (k) { return !k || (k !== bar && !(k.compareDocumentPosition(bar) & 4)); };   /* the bar's own place is reached */
+    var done = function () { rest.forEach(function (k) { k.classList.remove('sxe-next'); }); rest = []; fill.remove(); };
+    (function next() {
+      requestAnimationFrame(function () {
+        setTimeout(function () {
+          if (!body.contains(bar)) { done(); return; }
+          var k = rest.shift();
+          if (k) k.classList.remove('sxe-next');
+          if (after(rest[0])) fill.remove();
+          if (rest.length) next();
+        }, 0);
+      });
+    })();
+    setTimeout(done, 1500);   /* a tab sent to the back draws no frames */
+  }
+  /* Ahead of the first opening, one small step each time nothing else happens: the share code (its stylesheet restyles the
+     whole studio when it arrives) and the cuts of the interface font this panel uses (each is made the first time a size
+     and weight is drawn, 5 to 30 ms on a slow phone, and there are over twenty). Nothing here is needed for the panel to work. */
+  var CUTS = '650/13/d 400/13 700/10.5 560/13 700/13 600/13.5 400/12 500/11 650/13 560/12.5 400/12.5 560/12 650/11 640/13 650/13.5 640/12 650/12.5 500/14 780/16 650/14 680/14 600/13'.split(' '), primed = 0;
+  function prime(c) {
+    if (primed || !c.S.project) return;
+    primed = 1;
+    var host = document.createElement('div'), i = 0;
+    host.className = 'sxe-cuts'; host.setAttribute('aria-hidden', 'true');
+    IDLE(function () {
+      shareMod().then(function () {
+        document.body.appendChild(host);
+        (function cut() {
+          if (i >= CUTS.length) return;
+          IDLE(function () {
+            var a = CUTS[i++].split('/'), s = document.createElement('i');
+            s.style.fontWeight = a[0]; s.style.fontSize = a[1] + 'px';
+            if (a[2]) s.className = 'is-d';
+            s.setAttribute('data-t', 'Ag'); host.appendChild(s);
+            cut();
+          });
+        })();
+      });
+    });
+  }
+
+  /* ---------- What a file will weigh ----------
+     A page under a photo: six pieces of the photo at the size they will have, so the grain counts. Any other page: a small
+     copy, and a smaller one to see how the size grows. Both within about a fifth of the real file. */
+  var IDLE = window.requestIdleCallback ? function (f) { window.requestIdleCallback(f, { timeout: 1200 }); } : function (f) { setTimeout(f, 80); };
+  function sample(c, d, scale, clear) {
+    var W = d.width * scale, H = d.height * scale, cover = W * H > 6e5 && coverPhoto(c, d), T = 256;
+    if (!cover) {
+      return c.scene.render(Math.min(scale, 720 / Math.max(d.width, d.height)), { includeBackground: !clear }).then(function (cv) {
+        var n = W * H / (cv.width * cv.height);
+        return { cv: cv, n: n, half: n > 1.05 ? LE.fit(cv, Math.max(cv.width, cv.height) / 2) : null };
+      });
+    }
+    var l = cover.l, m = cover.cv, r = l.crop || { x: 0, y: 0, w: 1, h: 1 }, w = r.w * m.width, h = r.h * m.height, mo = document.createElement('canvas');
+    mo.width = T * 3; mo.height = T * 2;
+    var x = mo.getContext('2d'), sw = Math.min(w, T * w / (l.w * scale)), sh = Math.min(h, T * h / (l.h * scale));
+    x.imageSmoothingQuality = 'high';
+    for (var i = 0; i < 6; i++) x.drawImage(m, r.x * m.width + (w - sw) * [0.05, 0.5, 0.95][i % 3], r.y * m.height + (h - sh) * (i < 3 ? 0.2 : 0.8), sw, sh, i % 3 * T, (i / 3 | 0) * T, T, T);
+    return Promise.resolve({ cv: mo, n: W * H / (mo.width * mo.height) });
+  }
+  function weigh(sm, fmt, q) {
+    var size = function (cv) { return encodeCanvas(cv, fmt, q).then(function (b) { return b.size; }); };
+    return size(sm.cv).then(function (a) {
+      if (!sm.half) return a * sm.n;
+      return size(sm.half).then(function (b) { return a * Math.pow(sm.n, Math.max(0.3, Math.min(1, Math.log(a / b) / Math.log(4)))); });
+    });
+  }
+  /* Two figures: "4.1 MB", "340 KB" (a guess should not look exact). */
+  function rough(b) {
+    if (b < 1024) return Math.max(1, Math.round(b)) + ' B';
+    var mb = b >= 1048576, v = b / (mb ? 1048576 : 1024);
+    return (v >= 100 ? Math.round(v / 10) * 10 : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + (mb ? ' MB' : ' KB');
+  }
+  /* "Keep the file small": the limit is this design's, for this visit. FIT: the page as it was last made under a limit. */
+  var LIMITS = [[0, 'No limit'], [2e6, 'Under 2 MB'], [1e6, 'Under 1 MB'], [5e5, 'Under 500 KB'], [2e5, 'Under 200 KB'], [1e5, 'Under 100 KB']];
+  var LIMIT = { pid: '', bytes: 0, other: false, was: '' }, FIT = null;
+  function limitName(b) { return b >= 1e6 ? b / 1e6 + ' MB' : b / 1e3 + ' KB'; }
+  function limitOf(c) { var id = c.S.project ? c.S.project.id : ''; if (LIMIT.pid !== id) LIMIT = { pid: id, bytes: 0, other: false, was: '' }; return LIMIT; }
   function renderImage(c, body) {
     var o = c.S.exportOpts;
     var d = c.doc();
     var maxS = c.maxScale();
     var auto = autoDefaults(c, o, d);
     c.S.exportMine = MINE;
-    /* A choice made here is the person's own: it is kept, and this design's automatic default steps aside. */
-    function save() { if (c.S.project) MINE[c.S.project.id + '|' + auto] = 1; AUTO = null; c.lsSet('le-studio-export', o); }
+    /* A type (typed) or see-through picked here is the person's own: it is kept, and this design's automatic default steps
+       aside. Size, quality and pages are kept too, and leave the type as it is (saveOpts). */
+    function save(typed) {
+      if (typed && c.S.project) { c.S.project.meta.studio = c.S.project.meta.studio || {}; c.S.project.meta.studio.download = { format: o.format }; c.markDirty(); }
+      if (c.S.project) MINE[c.S.project.id + '|' + auto] = 1;
+      AUTO = null; c.lsSet('le-studio-export', o);
+    }
+    var lim = limitOf(c);
+    if (lim.bytes && (o.format === 'png' || o.format === 'pdf')) lim.bytes = 0;
     var cutNow = auto === 'cut' && o.format !== 'jpeg' && o.format !== 'pdf';
     if (moves(c)) {   /* a moving page: the video is one tap away */
       var mv = c.h('<button type="button" class="sxe-moves" data-le-help="animate.download"><span>This page moves. Download it as MP4 or GIF</span>' + c.ic('chev') + '</button>');
@@ -1022,23 +1220,34 @@
       body.appendChild(mv);
     }
     var s1 = hp(c.ui.section('File type'), 'export.format.' + o.format);
-    s1.querySelector('.sx-sec-body').appendChild(c.ui.seg([['png', 'PNG'], ['jpeg', 'JPG'], ['webp', 'WebP'], ['pdf', 'PDF']], o.format, function (v) { o.format = v; save(); c.renderPanel(true); }));
-    s1.querySelector('.sx-sec-body').appendChild(note(c, o.format === 'png' ? 'Best for graphics and text. Supports transparency.' : o.format === 'jpeg' ? 'Smallest for photos. No transparency: the design is flattened.' : o.format === 'pdf' ? (paperLabel(c) ? 'Print-ready: ' + paperLabel(c) + ', at 100% scale. One PDF page per design page.' : 'One PDF page per design page, sized to your design. Great for printing and sharing.') : 'Modern and small. Supports transparency.'));
+    var types = ['png', 'jpeg', 'webp', 'pdf'];
+    var tseg = c.ui.seg([['png', 'PNG'], ['jpeg', 'JPG'], ['webp', 'WebP'], ['pdf', 'PDF']], o.format, function (v) { o.format = v; if (v === 'png' || v === 'pdf') lim.bytes = 0; lim.was = ''; save(true); c.renderPanel(true); });
+    tseg.classList.add('sxe-types');
+    if (lim.bytes) tseg.classList.add('is-limited');
+    /* The size each type would have, on a second line (est below). The space is there from the start, so nothing moves. */
+    var typeB = tseg.querySelectorAll('button');
+    typeB.forEach(function (b) { b.appendChild(c.h('<small aria-hidden="true">&nbsp;</small>')); });
+    s1.querySelector('.sx-sec-body').appendChild(tseg);
+    s1.querySelector('.sx-sec-body').appendChild(note(c, auto === 'photo' && o.format === 'jpeg' ? (c.scene.layers().length > 1 ? 'Best for a photo with words on it: a much smaller file that apps and forms take. Pick PNG for the sharpest edges.' : 'Best for this photo: just as clear, in a much smaller file that apps and forms take.') : o.format === 'png' ? 'Best for graphics and text. Supports transparency.' : o.format === 'jpeg' ? 'Smallest for photos. No transparency: the design is flattened.' : o.format === 'pdf' ? (paperLabel(c) ? 'Print-ready: ' + paperLabel(c) + ', at 100% scale. One PDF page per design page.' : 'One PDF page per design page, sized to your design. Great for printing and sharing.') : 'Modern and small. Supports transparency.'));
     body.appendChild(s1);
+    if (o.format === 'pdf') pdfAhead(c, o);
+    if (o.format === 'pdf' && onPaper(c, o)) body.appendChild(pdfType(c, o, coveredNote(d), function () { c.renderPanel(true); }));
     var s2 = hp(c.ui.section('Size'), 'export.scale');
     var chips = c.h('<div class="sx-chips sxe-scales"></div>');
-    if (o.scale > maxS) { o.scale = Math.max(0.5, Math.floor(maxS * 2) / 2); save(); }
+    if (o.scale > maxS) { o.scale = Math.max(0.5, Math.floor(maxS * 2) / 2); saveOpts(c, o); }
     [0.5, 1, 1.5, 2, 3, 4].forEach(function (sc) {
       var ok = sc <= maxS + 1e-6;
       var b = c.h('<button type="button" class="sx-chip" aria-pressed="' + (o.scale === sc && !xoScale(c, o, d)) + '"' + (ok ? '' : ' disabled title="Too large for this device"') + '>' + sc + '×<small>' + Math.round(d.width * sc) + '×' + Math.round(d.height * sc) + '</small></button>');
-      b.onclick = function () { o.scale = sc; var xs = xoOf(c); xs.customW = 0; xs.dpi = 0; xoSave(c); save(); c.renderPanel(true); };
+      b.onclick = function () { o.scale = sc; var xs = xoOf(c); xs.customW = 0; xs.dpi = 0; xoSave(c); saveOpts(c, o); c.renderPanel(true); };
       chips.appendChild(b);
     });
     s2.querySelector('.sx-sec-body').appendChild(chips);
     body.appendChild(s2);
-    if (o.format !== 'png' && o.format !== 'pdf') {
+    var s2b = o.format === 'pdf' ? null : limitSection(c, o, lim, function () { c.renderPanel(true); });
+    if (s2b) body.appendChild(s2b);
+    if (o.format !== 'png' && o.format !== 'pdf' && !lim.bytes) {
       var s3 = c.ui.section('Quality');
-      s3.querySelector('.sx-sec-body').appendChild(hp(c.ui.slider({ label: 'Quality', min: 40, max: 100, value: Math.round(o.quality * 100), fmt: function (v) { return v + '%'; }, onInput: function (v) { o.quality = v / 100; save(); est(); } }), 'export.quality'));
+      s3.querySelector('.sx-sec-body').appendChild(hp(c.ui.slider({ label: 'Quality', min: 40, max: 100, value: Math.round(o.quality * 100), fmt: function (v) { return v + '%'; }, onInput: function (v) { o.quality = v / 100; saveOpts(c, o); estSoon(); } }), 'export.quality'));
       body.appendChild(s3);
     }
     /* Which pages stays in view; transparency and the file name wait under More options (open when transparency is on). */
@@ -1052,37 +1261,79 @@
     moreControls(c, o, b4, d, function () { return nm.querySelector('input').value; }, function () { c.renderPanel(true); });
     var s5 = hp(c.ui.section('Pages'), 'export.pages');
     var nOut = outIdx(c).length, nHid = c.S.project.pages.length - nOut;   /* hidden pages (le-studio-pages.js) stay out */
-    if (multi) s5.querySelector('.sx-sec-body').appendChild(c.ui.seg([['current', 'This page'], ['all', 'All ' + nOut + ' pages' + (o.format === 'pdf' ? '' : ' (zip)')]], o.pages || 'current', function (v) { o.pages = v; save(); c.renderPanel(true); }, 'sx-seg-sm'));
+    if (multi) s5.querySelector('.sx-sec-body').appendChild(c.ui.seg([['current', 'This page'], ['all', 'All ' + nOut + ' pages' + (o.format === 'pdf' ? '' : ' (zip)')]], o.pages || 'current', function (v) { o.pages = v; PAGES[c.S.project.id] = v; saveOpts(c, o); c.renderPanel(true); }, 'sx-seg-sm'));
     if (multi && nHid > 0) s5.querySelector('.sx-sec-body').appendChild(c.h('<p class="sx-note is-muted">' + nHid + ' hidden page' + (nHid > 1 ? 's are' : ' is') + ' left out.</p>'));
     if (multi && o.pages === 'all') s5.querySelector('.sx-sec-body').appendChild(c.h('<p class="sx-note is-muted sxe-pages-note">' + (nOut === 2 ? 'Downloads both pages' : 'Downloads all ' + nOut + ' pages') + (o.format === 'pdf' ? ' in one PDF.' : ' in one zip.') + '</p>'));
     if (multi) body.appendChild(s5);
     var nm = c.h('<label class="sx-field" data-le-help="export.name"><span>File name</span><input class="sx-input" maxlength="80" value="' + c.esc(c.safeName(c.S.project.name)) + '"></label>');
     b4.appendChild(nm);
     body.appendChild(s4);
-    var info = c.h('<div class="sx-export-info"><span class="sx-eyebrow">Estimated</span><strong>…</strong><small></small></div>');
-    body.appendChild(info);
+    var info = c.h('<div class="sx-export-info"' + (lim.bytes ? ' role="status"' : '') + '><span class="sx-eyebrow">' + (lim.bytes ? 'Your file' : 'Estimated') + '</span><strong>…</strong><small></small></div>');
+    (lim.bytes ? s2b.querySelector('.sx-sec-body') : body).appendChild(info);   /* under a limit: right below the choice */
+    var host = c.h('<div></div>');
+    body.appendChild(host);
+    var allNow = multi && o.pages === 'all';
+    if (lim.fresh) { lim.fresh = false; requestAnimationFrame(function () { if (info.isConnected) info.scrollIntoView({ block: 'nearest' }); }); }
     function paintInfo() {
+      if (lim.bytes) return;
       var clear = cutNow && !!o.transparent;
-      info.querySelector('small').textContent = clear ? (o.format === 'webp' ? 'Transparent WebP' : 'Transparent PNG') + '. Background removed. Made on this device' : 'Saved as one picture · made on this device';
+      info.querySelector('small').textContent = clear ? (o.format === 'webp' ? 'Transparent WebP' : 'Transparent PNG') + '. Background removed. Made on this device' : (o.format === 'pdf' && (onPaper(c, o) ? xoOf(c).printMode : xoOf(c).pdfMode) ? 'Words stay sharp · made on this device' : 'Saved as one picture · made on this device');
     }
     paintInfo();
     function fname() { return nm.querySelector('input').value; }
     function items() {
       var oo = Object.assign({}, o);
-      if (xoActive(c, o)) return doMore(c, Object.assign({}, o, { pages: multi ? (o.pages || 'current') : 'current' }), fname(), false);
-      if (oo.format === 'pdf') return c.exportImage({ name: fname(), dryRun: true }).then(function (b) { return b ? [{ name: c.safeName(fname()) + '.pdf', blob: b }] : []; });
-      return pageItems(c, Object.assign(oo, { pages: multi ? (o.pages || 'current') : 'current' })).then(function (list) {
+      if (xoActive(c, o)) return more1(false).then(function (list) { return list || []; });
+      if (lim.bytes) return fitted().then(function (list) { return list || []; });
+      if (oo.format === 'pdf') return paged(function (sig, page) { return c.exportImage({ name: fname(), dryRun: true, signal: sig, onPage: page }); }).then(function (b) { return b ? [{ name: c.safeName(fname()) + '.pdf', blob: b }] : []; });
+      return paged(function (sig, page) { return pageItems(c, Object.assign(oo, { pages: multi ? (o.pages || 'current') : 'current', signal: sig, onPage: page })); }).then(function (list) {
         var bn = c.safeName(fname());
-        return list.map(function (it) { return { name: it.name.replace(base(c), bn), blob: it.blob }; });
+        return (list || []).map(function (it) { return { name: it.name.replace(base(c), bn), blob: it.blob }; });
+      });
+    }
+    /* The pages under the limit, with Page 2 of 5 and Cancel. One page that was already made for the line above is used as it is. */
+    function fitted() {
+      var key = fitKey(), bn = c.safeName(fname());
+      function named(list) { return list.map(function (it) { return Object.assign({}, it, { name: it.name.replace(base(c), bn) }); }); }
+      if (!allNow && FIT && FIT.key === key) return Promise.resolve(named(FIT.list));
+      token++;
+      return steps(allNow ? 'Page 1 of ' + nOut : 'Finding the best quality…', function (sig, page) {
+        return pageItems(c, Object.assign({}, o, { pages: allNow ? 'all' : 'current', maxBytes: lim.bytes, signal: sig, onPage: allNow ? page : null }));
+      }).then(function (list) { if (list && !allNow) { FIT = { key: key, list: list }; paintFit(list[0]); } return list && named(list); });
+    }
+    /* Runs a long job with its progress line. Resolves null when it was stopped. */
+    function steps(label, run) {
+      var sig = { cancelled: false }, pr = progressUI(c, host, label, sig), at = 0;
+      return Promise.resolve(run(sig, function (i, n) {
+        if (sig.cancelled || (i % 1 && performance.now() - at < 250)) return;   /* within a page: four times a second is enough */
+        at = performance.now();
+        pr.set(i / n, i < n ? 'Page ' + (Math.floor(i) + 1) + ' of ' + n : 'Putting the file together…');
+      })).then(function (r) { pr.done(); return r; },
+        function (err) { pr.done(); if (err && err.cancelled) { c.toast('Cancelled'); return null; } throw err; });
+    }
+    /* Every page: with the progress line and Cancel. One page: as it is. */
+    function paged(run, one) { return allNow && !one ? steps('Page 1 of ' + nOut, run) : Promise.resolve(run(null, null)); }
+    /* More options in use (le-studio-export-more.js) */
+    function more1(dl) {
+      return paged(function (sig, page) { return doMore(c, Object.assign({}, o, { pages: multi ? (o.pages || 'current') : 'current', maxBytes: lim.bytes, signal: sig, onPage: page }), fname(), dl); }, xoNow(c).selection);
+    }
+    function saveFitted(list) {
+      if (!list || !list.length) return null;
+      var over = list.filter(function (it) { return !it.under; }).length;
+      return (list.length === 1 ? Promise.resolve(list[0].blob) : zipOf(list)).then(function (b) {
+        c.download(b, list.length === 1 ? list[0].name : c.safeName(fname()) + '.zip');
+        LE.project.log('exported', c.S.project.id, { format: o.format, pages: list.length, bytes: b.size, limit: lim.bytes });
+        c.toast(over ? 'Saved, but ' + (list.length === 1 ? 'the smallest clear file is ' + c.fmtBytes(list[0].blob.size) : over + ' of the ' + list.length + ' pages could not be made that small') + '.' : 'Downloaded ' + c.fmtBytes(b.size));
       });
     }
     actions(c, body, {
       download: function () {
-        if (xoActive(c, o)) return doMore(c, Object.assign({}, o, { pages: multi ? (o.pages || 'current') : 'current' }), fname(), true);   /* More options in use (le-studio-export-more.js) */
-        /* A PDF of every page holds them all in memory at once: LE.support explains first when that is not ok here. */
+        if (lim.bytes && !xoActive(c, o)) return fitted().then(saveFitted);
+        if (xoActive(c, o)) return more1(true);
+        /* LE.support explains first when a PDF of every page is not ok here. */
         var pdfAll = o.format === 'pdf' && multi && o.pages === 'all';
         function go() {
-          return c.exportImage({ name: fname() }).then(function (blob) {
+          return (allNow ? steps('Page 1 of ' + nOut, function (sig, page) { return c.exportImage({ name: fname(), signal: sig, onPage: page }); }) : c.exportImage({ name: fname() })).then(function (blob) {
             if (!blob) return;
             if (pdfAll && LE.support && LE.support.reportSuccess) LE.support.reportSuccess('studio.pdf-export');
           });
@@ -1090,7 +1341,7 @@
         return pdfAll && LE.support && LE.support.gate ? LE.support.gate('studio.pdf-export', { title: 'PDF of all ' + c.S.project.pages.length + ' pages', run: go }) : go();
       },
       share: function () { return items().then(function (list) { if (list.length) return shareOrDownload(c, list, c.safeName(fname()) + '.zip'); }); },
-      print: function () { return printNow(c); }
+      print: function () { return nOut > 1 ? steps('Page 1 of ' + nOut, function (sig, page) { return printNow(c, { signal: sig, onPage: page }); }) : printNow(c); }
     });
     var more = c.h('<div class="sxe-rows"></div>');
     var cp = btn(c, 'Copy image', 'clip', 'sxe-row', function () { gate(c, 'export.copy', 'Copy image', function () { return copy(c); }); });
@@ -1124,17 +1375,89 @@
     more.appendChild(ways);
     body.appendChild(more);
     body.appendChild(privacyLine(c));
-    var token = 0;
+    var token = 0, soon = 0;
+    function alive(my) { return my === token && info.isConnected; }
+    function estSoon() { clearTimeout(soon); soon = setTimeout(est, 200); }
+    function sizeLine(W, H, tail) { var x = xoNow(c); info.querySelector('strong').textContent = W + ' × ' + H + ' px' + (xoScale(c, o, d) && x.dpi ? ' at ' + x.dpi + ' dpi' : '') + tail; }
+    /* The type in use first, then the others, each when the page has nothing else to do. */
     function est() {
-      var my = ++token;
-      info.querySelector('strong').textContent = '…';
-      var xs = xoScale(c, o, d);
-      c.estimate(xs ? { scale: xs } : undefined).then(function (r) {
-        if (my !== token) return;
-        info.querySelector('strong').textContent = r.width + ' × ' + r.height + ' px' + (xs && xoNow(c).dpi ? ' at ' + xoNow(c).dpi + ' dpi' : '') + (r.bytes ? ' · ~' + c.fmtBytes(r.bytes) : '');
+      var my = ++token, xs = xoScale(c, o, d), scale = Math.min(xs || o.scale || 1, maxS), W = Math.round(d.width * scale), H = Math.round(d.height * scale);
+      if (lim.bytes && !xoActive(c, o)) { estFit(my); return; }
+      sizeLine(W, H, lim.bytes ? ' or less · under ' + limitName(lim.bytes) : '');
+      if (lim.bytes) info.querySelector('small').textContent = 'Made as large and as clear as the limit allows';
+      var clear = !!o.transparent, sm = null, queue = [o.format].concat(types.filter(function (t) { return t !== o.format; }));
+      function free() { if (sm) { release(sm.cv); release(sm.half); sm = null; } }
+      IDLE(function () {
+        if (!alive(my)) return;
+        sample(c, d, scale, clear).then(function (r) {
+          sm = r;
+          return queue.reduce(function (job, t) {
+            return job.then(function () { return new Promise(function (go) { if (t === o.format) go(); else IDLE(go); }); }).then(function () {
+              if (!alive(my)) return null;
+              /* a PDF holds each page as a lossless picture; one with a paper size holds it as a JPG */
+              return weigh(sm, t !== 'pdf' ? t : d.print ? 'jpeg' : 'png', t === 'pdf' ? 0.92 : o.quality).then(function (bytes) {
+                if (!alive(my)) return;
+                var b = typeB[types.indexOf(t)];
+                b.querySelector('small').textContent = rough(bytes);
+                b.title = 'About ' + rough(bytes) + (allNow ? ' a page' : '');
+                if (t === o.format && !lim.bytes) sizeLine(W, H, ' · about ' + rough(bytes) + (allNow ? ' a page' : ''));
+              });
+            });
+          }, Promise.resolve());
+        }).then(free, free);
+      });
+    }
+    function fitKey() { return JSON.stringify([lim.bytes, o.format, o.quality, o.scale, !!o.transparent, c.doc()]); }
+    function paintFit(it) {
+      info.querySelector('strong').textContent = it.width + ' × ' + it.height + ' px · ' + c.fmtBytes(it.blob.size);
+      info.querySelector('small').textContent = !it.under ? 'The smallest clear file is ' + c.fmtBytes(it.blob.size) + '. That is over ' + limitName(lim.bytes) + '.' :
+        it.width < Math.round(d.width * Math.min(o.scale || 1, maxS)) ? 'Made smaller to stay clear under ' + limitName(lim.bytes) : 'Full size, under ' + limitName(lim.bytes);
+      info.classList.toggle('is-over', !it.under);
+    }
+    /* Under a limit the file is really made, in a worker, so what is shown is what is saved. */
+    function estFit(my) {
+      if (allNow) { info.querySelector('strong').textContent = 'Each page under ' + limitName(lim.bytes); info.querySelector('small').textContent = nOut + ' pages in one zip'; return; }
+      var key = fitKey();
+      if (FIT && FIT.key === key) { paintFit(FIT.list[0]); return; }
+      info.querySelector('small').textContent = 'Finding the best quality under ' + limitName(lim.bytes);
+      var sig = {};
+      Object.defineProperty(sig, 'cancelled', { get: function () { return !alive(my); } });
+      IDLE(function () {
+        if (!alive(my)) return;
+        pageItems(c, Object.assign({}, o, { pages: 'current', maxBytes: lim.bytes, signal: sig })).then(function (list) {
+          if (!alive(my)) return;
+          FIT = { key: key, list: list };
+          paintFit(list[0]);
+        }, function (err) { if (alive(my) && !(err && err.cancelled)) info.querySelector('small').textContent = 'The size shows when you download.'; });
       });
     }
     est();
+  }
+  /* No limit, five common limits, or one of your own. Limits need a type whose quality can be lowered: PNG becomes JPG. */
+  function limitSection(c, o, lim, redraw) {
+    var sec = c.ui.section('Keep the file small'), b = sec.querySelector('.sx-sec-body'), row = c.h('<div class="sx-chips sxe-limits" role="group" aria-label="Largest file size"></div>');
+    var preset = LIMITS.some(function (x) { return x[0] === lim.bytes; });
+    function set(bytes, other) {
+      lim.other = !!other;
+      if (bytes && o.format === 'png') { lim.was = 'png'; setAuto(o, lim.pid, AUTO ? AUTO.kind : 'limit', { format: 'jpeg' }); }
+      else if (!bytes && lim.was) { setAuto(o, lim.pid, AUTO ? AUTO.kind : 'limit', { format: lim.was }); lim.was = ''; }
+      lim.bytes = bytes; lim.fresh = bytes > 0;
+      redraw();
+    }
+    LIMITS.concat([[-1, 'Other']]).forEach(function (x) {
+      var on = x[0] < 0 ? lim.other || !preset : !lim.other && lim.bytes === x[0];
+      var k = c.h('<button type="button" class="sx-chip" aria-pressed="' + on + '">' + x[1] + '</button>');
+      k.onclick = function () { set(x[0] < 0 ? lim.bytes : x[0], x[0] < 0); };
+      row.appendChild(k);
+    });
+    b.appendChild(row);
+    if (lim.other || !preset) {
+      var f = c.h('<label class="sx-field sxe-limit-own"><span>Largest size in KB</span><input class="sx-input" type="number" inputmode="numeric" min="5" max="50000" placeholder="300" value="' + (lim.bytes ? lim.bytes / 1000 : '') + '"></label>');
+      f.querySelector('input').onchange = function (e) { var v = Math.round(Number(e.target.value)); set(v > 0 ? Math.max(5, Math.min(50000, v)) * 1000 : 0, true); };
+      b.appendChild(f);
+    }
+    if (lim.bytes && lim.was) b.appendChild(note(c, 'Changed to JPG to fit under ' + limitName(lim.bytes) + '.' + (o.transparent ? ' A JPG has no see-through parts: they are white.' : '')));
+    return sec;
   }
 
   var thumbUrls = [];
@@ -1143,9 +1466,11 @@
   function progressUI(c, host, label, signal) {
     var n = c.h('<div class="sxe-progress" role="status" aria-live="polite"><div class="sxe-progress-top"><span>' + c.esc(label) + '</span><button type="button" class="btn btn-sm btn-ghost">Cancel</button></div><div class="sxe-bar"><i></i></div></div>');
     n.querySelector('button').onclick = function () { signal.cancelled = true; n.querySelector('span').textContent = 'Stopping…'; };
-    host.appendChild(n);
+    /* In the bar with Download, which is always in view: below the fold, or behind that bar, nobody found Cancel. */
+    var pb = host.closest && host.closest('.sx-panel-body');
+    ((pb && pb.querySelector(':scope > .sxe-actions')) || host).appendChild(n);
     return {
-      set: function (f, text) { if (window.LE && LE.fb) LE.fb.progress(null, f); n.querySelector('i').style.setProperty('--p', String(Math.round(Math.max(0, Math.min(1, f)) * 100) / 100)); if (text) n.querySelector('span').textContent = text; },
+      set: function (f, text) { if (window.LE && LE.fb) LE.fb.progress(null, f); n.querySelector('i').style.setProperty('--p', String(Math.round(Math.max(0, Math.min(1, f)) * 100) / 100)); if (text && !signal.cancelled && n.querySelector('span').textContent !== text) n.querySelector('span').textContent = text; },
       done: function () { n.remove(); }
     };
   }
@@ -1286,8 +1611,8 @@
     var row = c.h('<div class="sxe-detail-act"></div>');
     row.appendChild(btn(c, 'Reset', 'reset', 'btn btn-sm btn-ghost', function () { delete s.over[z.id]; cur = { fit: def.fit, focal: def.focal }; paint(); }));
     row.appendChild(btn(c, 'Edit at this size', 'resize', 'btn btn-sm', function () {
-      c.closeModal(); c.closePanel(); c.size.preview(z.w, z.h, z.name, s.over[z.id]);
-      c.toast('Previewing ' + z.name + '. Use this size to keep it, or Cancel');
+      c.closeModal(); c.closePanel(); 
+      Promise.resolve(c.size.preview(z.w, z.h, z.name, s.over[z.id])).then(function (ok) { if (ok) c.toast('Previewing ' + z.name + '. Use this size to keep it, or Cancel'); });
     }));
     row.appendChild(btn(c, 'Done', 'check', 'btn btn-sm btn-ink', function () { c.closeModal(); }));
     ctl.appendChild(row);
@@ -1482,15 +1807,27 @@
   function hasPrint(c) { return !!(c.S.project && c.S.project.pages.some(function (pg, i) { return !!(i === c.S.project.activePage ? c.doc() : pg).print; })); }
   function rootUrl() { var r = document.documentElement.getAttribute('data-root') || ''; if (r && r.charAt(r.length - 1) !== '/') r += '/'; return r; }
   /* One page at a time: render, encode to JPEG, drop the canvas (a 26-page A4 catalogue never holds 26 canvases). */
+  function needMaker() { var M = LE.modules; return LE.pdfMake ? Promise.resolve() : M && M.need ? M.need('pdfmake') : LE.lazy(rootUrl() + 'assets/js/le-pdf-make.js'); }
   function printPdf(c, o) {
-    var p = c.S.project;
+    var p = c.S.project, mode = o.picture ? '' : xoOf(c).printMode;
     c.syncProject();
+    if (mode) {
+      /* Sharp text (le-studio-export-more.js). If it cannot be made here, the pages are pictures, as they always were. */
+      var docs = pdfDocs(c, o);
+      return needMore().then(function () {
+        return window.LEStudioExportMore.make(c, { format: 'pdf', pages: o.pages, signal: o.signal, onPage: o.onPage }, { pdfMode: mode }, o.name);
+      }).then(function (items) { noteShown(c, docs, items.pictured); return items[0].blob; }, function (err) {
+        if (err && err.cancelled) throw err;
+        return printPdf(c, Object.assign({}, o, { picture: true }));
+      });
+    }
     var idx = o.pages === 'all' ? outIdx(c) : [p.activePage];
-    var ready = LE.pdf && LE.pdf.ready ? LE.pdf.ready() : LE.lazy(rootUrl() + 'assets/js/le-pdf.js').then(function () { return LE.pdf.ready(); });
     var parts = [];
-    var chain = ready;
-    idx.forEach(function (i) {
+    var chain = needMaker();
+    idx.forEach(function (i, k) {
       chain = chain.then(function () {
+        if (o.signal && o.signal.cancelled) throw cancelled();
+        if (o.onPage) o.onPage(k, idx.length);
         var d = p.pages[i], sz = pdfPageSize(d);
         var scale = Math.min(sz.print ? 1 : (o.scale || 1), c.maxScale());
         return c.hiddenRender(d, scale, { includeBackground: true }).then(function (cv) {
@@ -1499,22 +1836,9 @@
       });
     });
     return chain.then(function () {
-      var PL = window.PDFLib;
-      return PL.PDFDocument.create().then(function (pdf) {
-        var jobs = Promise.resolve();
-        parts.forEach(function (pt) {
-          jobs = jobs.then(function () { return pdf.embedJpg(pt.bytes); }).then(function (img) {
-            var pg = pdf.addPage([pt.size.w, pt.size.h]);
-            pg.drawImage(img, { x: 0, y: 0, width: pt.size.w, height: pt.size.h });
-          });
-        });
-        return jobs.then(function () {
-          pdf.setTitle(String(p.name || 'Design').slice(0, 120));
-          pdf.setCreator('JustEdit');
-          pdf.setProducer('JustEdit');
-          return pdf.save();
-        });
-      });
+      if (o.signal && o.signal.cancelled) throw cancelled();
+      if (o.onPage) o.onPage(idx.length, idx.length);
+      return LE.pdfMake.run('pictures', { parts: parts, title: p.name || '' }, o.signal);
     }).then(function (bytes) {
       var PS = window.LEStudioPanels;   /* links on layers (le-studio-links.js) */
       return PS && PS._pdfLinks ? PS._pdfLinks(bytes, idx.map(function (i) { return p.pages[i]; })) : bytes;
@@ -1541,8 +1865,8 @@
     };
   }
   /* Opens the browser's print dialog for the PDF of every page (a hidden frame; a new tab where frames cannot print). */
-  function printNow(c) {
-    return printPdf(c, Object.assign({}, c.S.exportOpts, { pages: 'all' })).then(function (blob) {
+  function printNow(c, o) {
+    return printPdf(c, Object.assign({}, c.S.exportOpts, o || {}, { pages: 'all', picture: true })).then(function (blob) {
       var url = URL.createObjectURL(blob);
       var old = document.getElementById('sxe-print-frame');
       if (old) old.remove();
@@ -1556,6 +1880,7 @@
       };
       f.src = url;
       document.body.appendChild(f);
+      c.fontWord();
       setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
       return blob;
     });
@@ -1569,15 +1894,12 @@
   }
 
   P.export = {
-    title: 'Download', eyebrow: 'Export & share',
+    title: function (c, o) { return c.S.project ? 'Download' : ({ sizes: 'Every size', slides: 'Carousel', motion: 'Video and GIF', replay: 'Replay video' })[o && o.tab] || 'Download'; }, eyebrow: 'Export & share',
     render: function (c, body, opts) {
-      if (!c.S.project) {
-        body.appendChild(c.ui.empty('Start with a photo or a blank page', 'Open a photo from this device, try the sample, or pick a size in Design.', [
-          { label: 'Open photo', gold: true, fn: function () { c.pickFiles('add'); } },
-          { label: 'Try sample', fn: function () { c.useSample(); } }
-        ]));
-        return;
-      }
+      var job = (opts || {}).tab, designs = ['Your designs', function () { c.cmd('yourDesigns'); }];
+      if (P._u.needProject(c, body, job === 'motion' ? P._moving(c) :
+        job === 'sizes' ? { title: 'Every size', text: 'Open a design or photo and get it in every size.', photo: 'Open a photo', more: designs } :
+        job === 'slides' ? { title: 'Make a carousel', text: 'Open a photo or a design. It is cut into slides that swipe as one picture.', photo: 'Open a photo', more: designs } : null)) return;
       body.classList.add('sxe-body');
       var tab = (opts && opts.tab) || (moves(c) && (!tabPicked || tabPicked === 'motion') ? 'motion' : carInfo(c) ? 'slides' : 'image');
       tabsRow(c, body, tab);
@@ -1591,6 +1913,7 @@
       if (tab === 'replay') return renderReplayTab(c, body);
       if (tab === 'motion') return motionTab(c, body);
       renderImage(c, body);
+      slices(c, body);
     },
     close: function (c) { dropThumbs(); c.E.panelBody.classList.remove('sxe-body'); }
   };
@@ -1607,7 +1930,7 @@
   }
   /* What the Video & GIF tab reuses from here (the replay's video path, the panel's progress, actions and share). */
   var KIT = { frameScene: frameScene, videoTypes: videoTypes, videoCap: videoCap, even: even, release: release, base: base, cancelled: cancelled,
-    progress: progressUI, actions: actions, note: note, help: hp, gate: gate, check: check, share: shareOrDownload, pages: outIdx };
+    progress: progressUI, rough: rough, actions: actions, note: note, help: hp, gate: gate, check: check, share: shareOrDownload, pages: outIdx };
   P._exportKit = KIT;
 
   /* "Starts from" entry in Design → Resize and the New design list. */
@@ -1636,8 +1959,9 @@
     wrapDesign();
     wrapCarouselSnap(c);
     wrapPrintPdf(c);
+    prime(c);
   });
-  hook('page', function (c) { tlRecord(c, true); paintStrip(c); });
+  hook('page', function (c) { prime(c); tlRecord(c, true); paintStrip(c); });
   hook('history', function (c) { tlRecord(c); });
   hook('change', function (c) {
     var sd = c.scene._doc;
@@ -1655,6 +1979,7 @@
     },
     share: function (c, items, opts) { return share(c || window.LEStudio, items, opts); },
     shareOrDownload: function (c, items, zipName) { return shareOrDownload(c || window.LEStudio, items, zipName); },
+    fitPage: fitPage,
     copy: function (c, opts) { return copy(c || window.LEStudio, opts); },
     pages: function (c, opts, numbered) { c = c || window.LEStudio; return pageItems(c, Object.assign({}, c.S.exportOpts, opts || {}), !!numbered); },
     replay: {

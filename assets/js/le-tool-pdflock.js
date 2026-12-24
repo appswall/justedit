@@ -11,7 +11,7 @@
   var app = root.querySelector('[data-tw-app]');
   var h = K.h, LE = window.LE = window.LE || {};
   var ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var S = { file: null, mode: 'add', busy: false, out: null, name: '', locked: false };
+  var S = { file: null, mode: 'add', busy: false, out: null, name: '', locked: false, free: null };   /* free: opens without a password; 'limits' or 'open' */
   var seq = 0;
   function field(label, key, fresh) {
     var id = 'tw-pw-' + (++seq);
@@ -34,7 +34,7 @@
     '<div class="tw-sec" data-tw-add>' + field('Password to open the PDF', 'pw', true) + '<p class="tw-strength" data-tw-strength aria-live="polite"></p>' + field('Type it again', 'pw2', true) +
       '<p class="tw-strength is-bad" data-tw-mismatch aria-live="polite"></p>' +
       '<p class="tw-callout"><b>Keep the password safe.</b> If it is lost, nobody can open the file again: not JustEdit, not anyone. Send it to the reader another way than the PDF, for example by text message.</p></div>' +
-    '<div class="tw-sec" data-tw-remove hidden>' + field('Current password', 'cur', false) + '<p class="tw-note">You need the password to take it off. The unlocked copy opens without one.</p></div>' +
+    '<div class="tw-sec" data-tw-remove hidden>' + '<div data-tw-need>' + field('Current password', 'cur', false) + '<p class="tw-note">You need the password to take it off. The unlocked copy opens without one.</p></div><p class="tw-callout" data-tw-free hidden></p></div>' +
     '<div class="tw-actions" data-tw-gorow><button type="button" class="btn btn-gold" data-tw-go>Protect PDF</button></div>' +
     '<div class="tw-prog" data-tw-prog hidden><p data-tw-stage>Working…</p><div class="tw-meter is-wait"><i></i></div></div>' +
     '<div class="tw-err" data-tw-err hidden role="alert"></div>' +
@@ -76,7 +76,9 @@
     S.mode = m === 'remove' ? 'remove' : 'add';
     [].forEach.call(modeSeg.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === S.mode)); });
     q('[data-tw-add]').hidden = S.mode !== 'add'; q('[data-tw-remove]').hidden = S.mode !== 'remove';
-    goBtn.textContent = S.mode === 'add' ? 'Protect PDF' : 'Unlock PDF';
+    q('[data-tw-need]').hidden = !!S.free; q('[data-tw-free]').hidden = !S.free;
+    if (S.free) q('[data-tw-free]').textContent = S.free === 'limits' ? 'This PDF opens without a password but limits changes. Remove the limits only if you are allowed to.' : 'This PDF opens without a password, but it is still protected, so some apps turn it away.';
+    goBtn.textContent = S.mode === 'add' ? 'Protect PDF' : S.free === 'limits' ? 'Remove the limits' : S.free ? 'Remove the protection' : 'Unlock PDF';
     clear(); hideErr(); refresh();
   }
   function clear() { S.out = null; result.hidden = true; q('[data-tw-gorow]').hidden = false; }
@@ -89,7 +91,7 @@
       strength.classList.toggle('is-bad', !!st && st.score < 2);
       mismatch.textContent = pw2.value && pw.value !== pw2.value ? 'The two passwords are different.' : '';
     }
-    goBtn.disabled = S.busy || !S.file || (add ? !pw.value || pw.value !== pw2.value : !cur.value);
+    goBtn.disabled = S.busy || !S.file || (add ? !pw.value || pw.value !== pw2.value : !S.free && !cur.value);
   }
   [pw, pw2, cur].forEach(function (i) {
     i.addEventListener('input', function () { if (S.out) { clear(); say(''); } refresh(); });
@@ -100,7 +102,7 @@
     if (!file || S.busy) return;
     hideErr();
     if (!/pdf$/i.test(file.type || '') && !/\.pdf$/i.test(file.name || '')) { showErr(['That is not a PDF', 'Choose a file that ends in .pdf.'], dropErr); return; }
-    S.file = file; S.locked = false; wipe(); say('');
+    S.file = file; S.locked = false; S.free = null; wipe(); say('');
     q('[data-tw-name]').textContent = file.name || 'document.pdf';
     q('[data-tw-size]').textContent = size(file.size);
     drop.el.hidden = true; work.hidden = false;
@@ -110,19 +112,25 @@
     /* A PDF that is already locked goes straight to "Remove a password". */
     engine().then(function (B) { refresh(); return B.encryptionInfo(file); }).then(function (info) {
       if (file !== S.file || !info || !info.encrypted) return;
-      S.locked = true; setMode('remove'); say('This PDF already has a password. Type it to make an unlocked copy.');
-      try { cur.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+      /* Encrypted, but it may open without a password: then there is nothing to type, only limits to take off. */
+      return K.load('assets/js/le-tool-open.js').then(function () { return file.arrayBuffer(); }).then(function (b) { return LE.toolOpen.look(b); }).catch(function () { return { state: 'password' }; /* could not look closer: ask for the password */ }).then(function (r) {
+        if (file !== S.file || S.mode !== 'add' && S.busy) return;
+        S.locked = true;
+        if (r.state === 'open' || r.state === 'limits') S.free = r.limited ? 'limits' : 'open';
+        setMode('remove'); say(S.free ? '' : 'This PDF already has a password. Type it to make an unlocked copy.');
+        try { (S.free ? goBtn : cur).focus({ preventScroll: true }); } catch (e) { /* fine */ }
+      });
     }).catch(function () { /* run() reports a failed load */ });
   }
   function run() {
     if (!S.file || S.busy) return Promise.resolve();
     var add = S.mode === 'add', file = S.file;
-    if (add ? !pw.value || pw.value !== pw2.value : !cur.value) { refresh(); return Promise.resolve(); }
+    if (add ? !pw.value || pw.value !== pw2.value : !S.free && !cur.value) { refresh(); return Promise.resolve(); }
     hideErr(); result.hidden = true; say('');
     S.busy = true; q('[data-tw-gorow]').hidden = true; prog.hidden = false;
     q('[data-tw-stage]').textContent = add ? 'Locking the PDF…' : 'Unlocking the PDF…';
     return engine().then(function (B) {
-      return add ? B.protect(file, { userPassword: pw.value, name: file.name }) : B.unlock(file, cur.value, { name: file.name });
+      return add ? B.protect(file, { userPassword: pw.value, name: file.name }) : B.unlock(file, S.free ? '' : cur.value, { name: file.name });
     }).then(function (bytes) {
       S.busy = false; prog.hidden = true;
       if (file !== S.file) return;
@@ -143,12 +151,14 @@
     var head = h('<p class="tw-big"></p>');
     head.textContent = add ? 'Locked with AES-256.' : 'Unlocked.';
     result.appendChild(head);
-    result.appendChild(h(add ? '<p>Opening the copy needs the password. Open it once with the password to check it before you send it.</p>' : '<p>The copy opens without a password.</p>'));
+    result.appendChild(h(add ? '<p>Opening the copy needs the password. Open it once with the password to check it before you send it.</p>' : S.free ? '<p>The copy opens without a password and has no limits.</p>' : '<p>The copy opens without a password.</p>'));
     var row = h('<div class="tw-actions"><button type="button" class="btn btn-gold" data-tw-dl></button></div>'), dl = row.firstChild;
     dl.textContent = 'Download PDF (' + size(n) + ')';
     dl.onclick = function () { K.save(new Blob([S.out], { type: 'application/pdf' }), S.name); say('Saved to Downloads: ' + S.name + ' (' + size(n) + ')'); };
     result.appendChild(row);
     result.hidden = false;
+    /* A locked copy can be shared, but the next tool would only ask for the password again. */
+    K.next(result, { blob: new Blob([S.out], { type: 'application/pdf' }), name: S.name }, add ? ['small', 'sign', 'join', 'word'] : ['password']);
     say(add ? 'Protected. Your original file is not changed.' : 'Unlocked. Your original file is not changed.');
     try { dl.focus({ preventScroll: true }); } catch (e) { /* fine */ }
   }
@@ -181,5 +191,5 @@
   K.busy('Password-protect a PDF', function () { return !!S.file; });
   /* For tests and agents. Never reports what was typed. */
   window.LEPdfLockPage = { open: openFile, run: run, setMode: setMode, studioUrl: studioUrl,
-    state: function () { return { file: !!S.file, mode: S.mode, locked: S.locked, busy: S.busy, done: !!S.out, bytes: S.out ? S.out.length : 0, name: S.name, ready: !goBtn.disabled }; } };
+    state: function () { return { file: !!S.file, mode: S.mode, locked: S.locked, free: S.free, busy: S.busy, done: !!S.out, bytes: S.out ? S.out.length : 0, name: S.name, ready: !goBtn.disabled }; } };
 })();

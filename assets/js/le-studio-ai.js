@@ -36,6 +36,8 @@
     'yolos_tiny_q8': ['assets/models/pro/detect/yolos_tiny_q8.onnx', 9661148],
     'realesr-general-x4v3': ['assets/models/upscale/realesr-general-x4v3.onnx', 4866420],
     'depth_anything_v2_small_q4': ['assets/models/maps/depth_anything_v2_small_q4.onnx', 15737423],
+    'scene_areas': ['assets/models/maps/scene_areas.onnx', 16041788],
+    'scene_figures': ['assets/models/maps/scene_figures.onnx', 11298281],
     'migan-512': ['assets/models/inpaint/migan-512.onnx', 28079181],
     'lama-512': ['assets/models/inpaint/lama-512.onnx', 208044816],
     'face_detector': ['assets/models/maps/face_detector.onnx', 228409],
@@ -106,7 +108,8 @@
   /* Bytes still to download for a tool, or 0 when it is ready. */
   function cutFirst() {
     var S = LE.support, gb = S && S.memoryGB ? S.memoryGB() : null, cores = S && S.cpuCores ? S.cpuCores() : null, cn = navigator.connection;
-    var small = gb != null ? gb < 4 : !!(S && S.env && S.env().mobile);
+    /* an assumed figure (an iPhone's 6 GB, le-engine.js) does not count: a phone starts with the light cut-out as before */
+    var small = gb != null && navigator.deviceMemory ? gb < 4 : !!(S && S.env && S.env().mobile);
     var metered = !!(cn && (cn.saveData || cn.type === 'cellular' || /(^|-)2g$|^3g$/.test(cn.effectiveType || '')));
     return small || metered || (cores != null && cores < 4) ? 'u2netp' : CUT[0];
   }
@@ -124,8 +127,7 @@
   function photos(c) { return (c.scene.layers() || []).filter(function (x) { return x.type === 'image' && x.src && x.visible !== false && !x.redact; }); }
   function hasCut(l) { return !!(l && l.cutout && l.cutout.enabled !== false && l.cutout.asset); }
   function histLen(c) { var hh = c.scene && c.scene._hist; return hh && hh.undo ? hh.undo.length : 0; }
-  function phone(c) { try { return !!c.isPhone(); } catch (e) { return false; } }
-  function list(c) { return TOOLS.filter(function (t) { return !t.expert || !phone(c); }); }
+  function list() { return TOOLS; }
   function status(c, t, l) {
     if (t.photo && !l) return { cls: 'is-need', text: 'Needs a photo' };
     if ((t.id === 'removebg' || t.id === 'person') && hasCut(l)) return { cls: 'is-done', text: 'Done' };

@@ -79,8 +79,14 @@
       var msg = Object.assign({}, payload, { id: id, type: type }); worker.postMessage(msg, transfer || []);
     });
   }
-  var idleT = null, IDLE_MS = 60000;
-  function idle() { if (idleT) clearTimeout(idleT); idleT = setTimeout(function () { idleT = null; if (!Object.keys(pending).length) kill(); }, IDLE_MS); }
+  var idleT = null;
+  function keepMs() {   /* how long a model stays loaded after its last use: le-model-fetch.js keepMs (3 s on a phone, 60 s elsewhere) */
+    if (global.LE && LE.modelFetch && LE.modelFetch.keepMs) return LE.modelFetch.keepMs();
+    if (typeof global.LE_MODEL_KEEP_MS === 'number') return global.LE_MODEL_KEEP_MS;
+    var m = navigator.deviceMemory, u = navigator.userAgent || '', ios = /iPad|iPhone|iPod/.test(u) || (/Macintosh/.test(u) && (navigator.maxTouchPoints || 0) > 1);
+    return (m ? m <= 6 : ios) ? 3000 : 60000;
+  }
+  function idle() { if (idleT) clearTimeout(idleT); idleT = setTimeout(function () { idleT = null; if (!Object.keys(pending).length) kill(); }, keepMs()); }
   function kill(err) {
     if (idleT) { clearTimeout(idleT); idleT = null; }
     if (worker) worker.terminate(); worker = null; ready = null;

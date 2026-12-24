@@ -169,6 +169,26 @@
         }
       ],
       "launch_type": "single-client"
+    },
+    {
+      "action": "./pdf-studio/",
+      "accept": {
+        "application/pdf": [
+          ".pdf"
+        ],
+        "application/vnd.justedit.flow+json": [
+          ".jeflow",
+          ".lepdfworkflow"
+        ]
+      },
+      "icons": [
+        {
+          "src": "assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ],
+      "launch_type": "single-client"
     }
   ],
   "share_target": {
@@ -184,10 +204,14 @@
           "name": "media",
           "accept": [
             "image/*",
+            "application/pdf",
+            ".pdf",
             ".jepack",
             ".leproject",
             ".jerecipe",
-            ".leworkflow"
+            ".leworkflow",
+            ".jeflow",
+            ".lepdfworkflow"
           ]
         }
       ]

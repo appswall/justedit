@@ -10,6 +10,12 @@ All are licensed under the Apache License, Version 2.0, reproduced below. The co
     - Google LLC. Tasks package https://www.npmjs.com/package/@mediapipe/tasks-vision (Apache-2.0); the model files are
     published by Google at https://storage.googleapis.com/mediapipe-models/ .
 
+  EfficientViT-Seg B2 (ADE20K) - Han Cai, Junyan Li, Muyan Hu, Chuang Gan, Song Han (MIT HAN Lab).
+    Code https://github.com/mit-han-lab/efficientvit , weights https://huggingface.co/han-cai/efficientvit-seg .
+
+  RTMDet-Ins small (COCO) - Copyright OpenMMLab. Code https://github.com/open-mmlab/mmdetection . ONNX conversion
+    (MMDeploy) https://huggingface.co/tori29umai/rtmdet-ins-onnx-person-masks .
+
 The files shipped here are derived from those weights by JustEdit (format conversion, quantisation): see the Models section of
 assets/vendor/LICENSES.md for the exact sources and hashes. The derived files carry this same notice.
 

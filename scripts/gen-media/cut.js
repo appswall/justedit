@@ -1,7 +1,7 @@
 // Cut photos out with JustEdit's own background remover, headless.
 // node scripts/gen-media/cut.js jobs.json outdir
 //   jobs: { name: { src: 'path/under/repo.jpg', model: 'u2net-int8' | 'u2net_human_seg-int8', maxSide: 1280 } }
-// Needs a static server on 8790 serving the repo root: python -m http.server 8790 --bind 127.0.0.1
+// Needs a static server on 8790 serving the repo root: node scripts/serve.js 8790
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');

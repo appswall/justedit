@@ -665,7 +665,7 @@
     opts = opts || {};
     var P = L(), geo = opts.geo;
     if (!P || !geo) throw new Error('PDF tools are not ready');
-    var doc = await P.PDFDocument.load(bytes.slice(0), { updateMetadata: false });
+    var doc = await P.PDFDocument.load(bytes, { updateMetadata: false });
     var page = doc.getPage(pageIndex), ctx = doc.context;
     var clean = opts.clean !== false, look = opts.look !== false;
     var byId = {};
@@ -742,7 +742,7 @@
     var cleanParas = st.paras.filter(function (p) { return dirty.indexOf(p.id) < 0 && p.source === 'ocr' && (p._lines || []).length; });
     if (cleanParas.length && hexOf && addFont) {
       fonts.set(N(F_OCR), addFont(doc));
-      cleanParas.forEach(function (p) { layer += invisibleOps(p, geo, hexOf); });
+      cleanParas.forEach(function (p) { layer += invisibleOps(p, geo, function (s) { return hexOf(s, doc); }); });
     }
     var holders = {};
     if (dirty.length) {
@@ -972,7 +972,7 @@
     var scope = opts.scope || ST.scope;
     var refs = pagesFor(scope, opts.uid);
     if (!refs.length) { setStatus({ error: scope === 'choose' ? 'Type the pages to read, for example 1-3, 5.' : 'Open a PDF first.' }); return null; }
-    if (refs.some(function (r) { return S.docs[r.docId].encrypted; })) { setStatus({ error: 'This PDF is locked with a password. Remove the lock first (Protect), then edit its text.' }); return null; }
+    if (refs.some(function (r) { return S.docs[r.docId].encrypted; }) && !await PS.unlockFor('to change its text', refs)) return null;
     ST.busy = true; ST.ctrl = new AbortController();
     var ctrl = ST.ctrl, card = PS.progress('Making text editable', true), done = 0, read = 0, paras = 0, modern = 0, skipped = 0, weak = [];
     var cancel = d.querySelector('#ps-progress .ps-prog-cancel');
@@ -990,7 +990,7 @@
         checkSignal(ctrl.signal);
         var r = refs[i], doc = S.docs[r.docId];
         card.set(i, refs.length, 'Looking at page ' + (S.pages.indexOf(r) + 1));
-        if (!libs[r.docId]) { try { libs[r.docId] = await L().PDFDocument.load(doc._bytes.slice(0), { updateMetadata: false }); } catch (e) { libs[r.docId] = null; } }
+        if (!libs[r.docId]) { try { libs[r.docId] = await L().PDFDocument.load(doc._bytes, { updateMetadata: false }); } catch (e) { libs[r.docId] = null; } }
         var c = await classify(doc._pdfjs, r.pageIndex, libs[r.docId]);
         if (c.scan) jobs.push({ ref: r, kind: 'scan', c: c });
         else if (scope !== 'scans' && (ST.useModern || scope === 'page' || scope === 'choose')) jobs.push({ ref: r, kind: 'modern', c: c });

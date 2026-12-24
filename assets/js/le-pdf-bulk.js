@@ -26,6 +26,7 @@
   function PL() { return global.PDFLib; }
   function num(v, dflt) { v = Number(v); return isFinite(v) ? v : dflt; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function now() { return (global.performance && performance.now) ? performance.now() : Date.now(); }
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function safeKey(k) { return k !== '__proto__' && k !== 'constructor' && k !== 'prototype'; }
@@ -381,6 +382,27 @@
     return e;
   }
 
+  /* Where the dictionary that starts at from ends. The keys in it are strings of any bytes, so << >> and ( ) inside a
+     string are skipped, and a string that ends right before the end of the dictionary (<...A79>>>) is closed first. */
+  function dictEnd(text, from) {
+    var depth = 0, k = from, n = text.length;
+    while (k < n) {
+      var c = text.charAt(k);
+      if (c === '<' && text.charAt(k + 1) === '<') { depth++; k += 2; }
+      else if (c === '>' && text.charAt(k + 1) === '>') { depth--; k += 2; if (depth <= 0) return k; }
+      else if (c === '<') { k = text.indexOf('>', k); if (k < 0) return n; k++; }
+      else if (c === '(') {
+        for (var d = 0; k < n; k++) {
+          c = text.charAt(k);
+          if (c === '\\') k++;
+          else if (c === '(') d++;
+          else if (c === ')' && !--d) { k++; break; }
+        }
+      } else if (c === '%') { while (k < n && !/[\r\n]/.test(text.charAt(k))) k++; }
+      else k++;
+    }
+    return n;
+  }
   /* Reads the /Encrypt dictionary without decrypting anything. */
   /* Finds the /Encrypt dictionary by reading the file's bytes (trailer or cross-reference stream), so encrypted
      object streams are never parsed and nothing is decrypted. */
@@ -393,19 +415,14 @@
     var from, to;
     if (last.direct) {
       from = text.indexOf('<<', last.at);
-      var depth = 0, k = from;
-      for (; k < text.length - 1; k++) {
-        if (text.charAt(k) === '<' && text.charAt(k + 1) === '<') { depth++; k++; }
-        else if (text.charAt(k) === '>' && text.charAt(k + 1) === '>') { depth--; k++; if (!depth) break; }
-      }
-      to = k + 1;
+      to = dictEnd(text, from);
     } else {
       var objRe = new RegExp('(^|[^0-9])' + last.n + '\\s+' + last.g + '\\s+obj\\b', 'g'), om, found = -1;
       while ((om = objRe.exec(text))) found = om.index + om[1].length;
       if (found < 0) return { encrypted: true, filter: null, algorithm: 'unknown' };
       from = text.indexOf('<<', found);
-      to = text.indexOf('endobj', from);
-      if (to < 0) to = Math.min(text.length, from + 4096);
+      if (from < 0) return { encrypted: true, filter: null, algorithm: 'unknown' };
+      to = dictEnd(text, from);
     }
     var dict = null;
     lexContent(bytes.subarray(from, to)).forEach(function (o) { o.args.forEach(function (a) { if (!dict && a.t === 'dict') dict = a.v; }); });
@@ -461,16 +478,16 @@
 
   /* protect(bytes, { userPassword, ownerPassword, permissions, algorithm }) → Uint8Array (AES-256, revision 6, by default).
      permissions: { printing: 'high' | 'low' | false, copying, modifying, annotating, fillingForms, assembly } (all allowed when omitted).
-     If the input is already encrypted, pass opts.currentPassword. */
+     If the input is already encrypted, pass opts.currentPassword. opts.noOpenPassword: no password to open, only the limits. */
   async function protect(input, opts) {
     opts = opts || {};
     var user = opts.userPassword == null ? '' : String(opts.userPassword);
-    if (!user) throw new Error('Choose a password to open the PDF.');
+    if (!user && !opts.noOpenPassword) throw new Error('Choose a password to open the PDF.');
     var lib = await cryptLib();
     var bytes = await toBytes(input);
     var doc;
     try {
-      doc = await lib.PDFDocument.load(u8(bytes).slice(0), opts.currentPassword != null ? { password: String(opts.currentPassword), updateMetadata: false } : { updateMetadata: false });
+      doc = await lib.PDFDocument.load(u8(bytes), opts.currentPassword != null ? { password: String(opts.currentPassword), updateMetadata: false } : { updateMetadata: false });
     } catch (e) {
       if (/password|encrypt/i.test(String(e && e.message))) throw passwordError(opts.currentPassword != null ? 'incorrect' : 'required', opts.name);
       throw new Error('This file could not be read as a PDF.');
@@ -488,17 +505,19 @@
       documentAssembly: perm.assembly !== false
     };
     var owner = opts.ownerPassword ? String(opts.ownerPassword) : randomPassword(32);
-    doc.encrypt({ userPassword: user, ownerPassword: owner, permissions: permissions, algorithm: opts.algorithm === 'AES-128' ? 'AES-128' : 'AES-256' });
+    doc.encrypt({ userPassword: user || undefined, ownerPassword: owner, permissions: permissions, algorithm: opts.algorithm === 'AES-128' ? 'AES-128' : 'AES-256' });
     var out = await doc.save({ useObjectStreams: true });
     user = owner = null;
     return u8(out);
   }
 
-  /* unlock(bytes, password) → Uint8Array without encryption. Wrong password → Error with code 'password', reason 'incorrect'. */
+  /* opts.opened: pdf.js has already opened the file with this password, so it is not asked again.
+     unlock(bytes, password) → Uint8Array without encryption. Wrong password → Error with code 'password', reason 'incorrect'. */
   async function unlock(input, password, opts) {
     opts = opts || {};
     var lib = await cryptLib();
     var bytes = await toBytes(input);
+    input = null;
     var info = await encryptionInfo(bytes);
     if (!info.encrypted) {
       var e0 = new Error((opts.name ? '“' + opts.name + '”' : 'This PDF') + ' has no password.');
@@ -507,7 +526,7 @@
     }
     if (info.filter && info.filter !== 'Standard') throw new Error('This PDF uses a certificate or a custom security handler, which cannot be unlocked here.');
     /* Check the password with pdf.js first: it opens with the user password or the owner password, and nothing else. */
-    try {
+    if (!opts.opened) try {
       var probe = await pdfjsOpen(bytes, password == null ? '' : String(password));
       probe.destroy();
     } catch (e) {
@@ -515,13 +534,15 @@
       throw new Error('This PDF could not be read.');
     }
     var doc;
-    try { doc = await lib.PDFDocument.load(u8(bytes).slice(0), { password: String(password == null ? '' : password), updateMetadata: false }); }
+    try { doc = await lib.PDFDocument.load(u8(bytes), { password: String(password == null ? '' : password), updateMetadata: false }); }
     catch (e) {
       if (/password/i.test(String(e && e.message))) throw passwordError('incorrect', opts.name);
       throw new Error('This PDF could not be decrypted: ' + (e && e.message ? e.message : e));
     }
+    if (opts.opened) bytes = null;      /* its own copy of a big file: not kept while the new one is written */
     cleanupDecrypted(doc, lib);
     var out = u8(await doc.save({ useObjectStreams: true }));
+    doc = null;
     var after = await encryptionInfo(out);
     if (after.encrypted) throw new Error('The unlocked copy still looks encrypted. Nothing was saved.');
     return out;
@@ -1129,36 +1150,19 @@
     }
     return true;
   }
-  /* A font that can draw this text: a standard font when it fits WinAnsi, else a bundled Unicode font (LE.fonts). */
+  /* A font that can draw this text: a standard font when it fits WinAnsi, else what le-pdf-text.js plans for it. */
   async function fontFor(doc, text, style, cache) {
     var lib = PL();
     cache = cache || doc.__lebFonts || (doc.__lebFonts = {});
-    if (winAnsiOk(text)) {
-      var nm = stdNameFor(style);
-      if (!cache[nm]) cache[nm] = await doc.embedFont(lib.StandardFonts[nm]);
-      return cache[nm];
-    }
-    var fam = UNI_FONTS[(style && style.family) || 'sans'] || 'Plus Jakarta Sans';
-    var key = 'u:' + fam + (style && style.bold ? 'b' : '');
-    if (cache[key]) return cache[key];
-    if (LE.fonts && LE.fonts.bytes) {
-      try {
-        var buf = await LE.fonts.bytes(fam, style && style.bold ? 700 : 400, false);
-        if (!doc.__lebFk) { doc.registerFontkit(global.fontkit); doc.__lebFk = true; }
-        cache[key] = await doc.embedFont(u8(buf), { subset: true });
-        return cache[key];
-      } catch (e) {}
-    }
-    var e2 = new Error('The text “' + text.slice(0, 40) + '” has characters no available font can show.');
-    e2.code = 'font';
-    throw e2;
+    var nm = stdNameFor(style);
+    if (!cache[nm]) cache[nm] = await doc.embedFont(lib.StandardFonts[nm]);
+    if (winAnsiOk(text)) return cache[nm];
+    var fam = UNI_FONTS[(style && style.family) || 'sans'] || 'Plus Jakarta Sans', w = style && style.bold ? 700 : 400;
+    return LE.pdfText.plan(doc, await LE.pdf.embedFont(doc, fam, w, false), { family: fam, weight: w }, text);
   }
-  function safeText(font, text) {
-    /* drops characters the font cannot encode instead of failing the whole file */
-    try { font.encodeText(text); return text; } catch (e) {}
-    var out = '';
-    for (var i = 0; i < text.length; i++) { try { font.encodeText(text.charAt(i)); out += text.charAt(i); } catch (e2) { out += '?'; } }
-    return out;
+  function putText(page, font, text, o) {
+    if (font.le) LE.pdfText.draw(page, font, text, o);
+    else page.drawText(text, { x: o.x, y: o.y, size: o.size, font: font, color: o.color, opacity: o.opacity, rotate: PL().degrees(o.angle || 0) });
   }
 
   async function drawSlots(doc, slots, row, opts) {
@@ -1176,7 +1180,7 @@
       if (!text.trim()) continue;
       var font = await fontFor(doc, text, s.style);
       var c = s.color || [0, 0, 0];
-      page.drawText(safeText(font, text), { x: s.x, y: s.y, size: s.size, font: font, color: lib.rgb(clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1)), rotate: lib.degrees(s.angle || 0) });
+      putText(page, font, text, { x: s.x, y: s.y, size: s.size, color: lib.rgb(clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1)), angle: s.angle || 0 });
     }
   }
 
@@ -1308,8 +1312,7 @@
         res.problems.forEach(function (p) { report.warnings.push('Row ' + (i + 1) + ': ' + p); });
         if (res.needsUnicode) {
           try {
-            var uf = await fontFor(doc, 'Ā', { family: 'sans' });
-            res.form.updateFieldAppearances(uf);
+            await LE.pdfText.dress(doc, res.form);
             report.unicodeFonts++;
           } catch (e) { report.warnings.push('Row ' + (i + 1) + ': some characters could not be shown in the form fields.'); }
         }
@@ -1380,7 +1383,6 @@
     cfg = cfg || {};
     var style = cfg.style || 'diagonal';
     var font = await fontFor(doc, text + (cfg.traceId || ''), { family: 'sans', bold: style !== 'footer' });
-    text = safeText(font, text);
     var color = lib.rgb.apply(null, hexRgb(cfg.color || '#C62828'));
     var opacity = clamp(num(cfg.opacity, 0.18), 0.03, 1);
     var pages = doc.getPages();
@@ -1393,7 +1395,7 @@
       var vw = rot % 180 ? box.height : box.width, vh = rot % 180 ? box.width : box.height;
       function put(t, vx, vy, size, angle, f, col, op) {
         var p = visualToUser(box, rot, vx, vy);
-        page.drawText(t, { x: p.x, y: p.y, size: size, font: f, color: col, opacity: op, rotate: lib.degrees(angle + rot) });
+        putText(page, f, t, { x: p.x, y: p.y, size: size, color: col, opacity: op, angle: angle + rot });
       }
       function centred(t, cx, cy, size, angle, f, col, op) {
         var w = f.widthOfTextAtSize(t, size), h = f.heightAtSize(size, { descender: false }) * 0.72;
@@ -1779,11 +1781,7 @@
       progress(opts, i, groups.length, 'File ' + (i + 1) + ' of ' + groups.length);
       var pages = (groups[i].pages || []).filter(function (p) { return p >= 0 && p < total; });
       if (!pages.length) continue;
-      var out = await lib.PDFDocument.create();
-      var copied = await out.copyPages(src, pages);
-      copied.forEach(function (p) { out.addPage(p); });
-      out.setProducer('JustEdit');
-      out.setCreator('JustEdit');
+      var out = await LE.pdfCopy.subset(src, pages);   /* nothing of the other files' pages comes along */
       if (groups[i].value) out.setTitle(groups[i].value);
       var b = u8(await out.save({ useObjectStreams: true }));
       files.push({ name: names[i], bytes: b, pages: pages });
@@ -1973,7 +1971,7 @@
     if (dp instanceof lib.PDFArray) dp = dp.lookup(0);
     if (dp instanceof lib.PDFDict) {
       var pr = dp.lookup(N.of('Predictor'));
-      if (pr && pr.asNumber() > 1 && filter === 'FlateDecode') return 'predictor-encoded images';
+      if (pr && pr.asNumber() > 1 && pr.asNumber() < 10 && filter === 'FlateDecode') return 'predictor-encoded images';
       var ct = dp.lookup(N.of('ColorTransform'));
       if (ct && filter === 'DCTDecode') return 'JPEGs with unusual colour transforms';
     }
@@ -1992,6 +1990,24 @@
     return null;
   }
 
+  /* PNG rows (a PNG file put into a PDF as it is) back to plain pixels. */
+  function unpredict(raw, W, H) {
+    var row = raw.length / H - 1, n = Math.round(row / W), out = new Uint8Array(row * H);
+    if (row % 1 || row !== n * W) throw new Error('unexpected pixel data');
+    for (var y = 0; y < H; y++) {
+      var kind = raw[y * (row + 1)], from = y * (row + 1) + 1, to = y * row;
+      for (var x = 0; x < row; x++) {
+        var left = x >= n ? out[to + x - n] : 0, up = y ? out[to + x - row] : 0, corner = y && x >= n ? out[to + x - row - n] : 0, add = 0;
+        if (kind === 1) add = left;
+        else if (kind === 2) add = up;
+        else if (kind === 3) add = (left + up) >> 1;
+        else if (kind === 4) { var p = left + up - corner, a = Math.abs(p - left), b = Math.abs(p - up), c = Math.abs(p - corner); add = a <= b && a <= c ? left : b <= c ? up : corner; }
+        out[to + x] = raw[from + x] + add;
+      }
+    }
+    return out;
+  }
+
   async function decodeImage(stream) {
     var lib = PL(), N = lib.PDFName, dict = stream.dict;
     var W = dict.lookup(N.of('Width')).asNumber(), H = dict.lookup(N.of('Height')).asNumber();
@@ -2000,6 +2016,8 @@
       return { source: bmp, w: bmp.width, h: bmp.height, close: function () { try { bmp.close(); } catch (e) {} } };
     }
     var raw = lib.decodePDFRawStream(stream).decode();
+    var dp = dict.lookup(N.of('DecodeParms')), pr = dp instanceof lib.PDFDict && dp.lookup(N.of('Predictor'));
+    if (pr && pr.asNumber() >= 10) raw = unpredict(raw, W, H);
     var comps = raw.length / (W * H);
     if (comps !== 1 && comps !== 3) throw new Error('unexpected pixel data');
     var c = d.createElement('canvas');
@@ -2024,7 +2042,9 @@
     });
   }
 
-  async function recompressImages(doc, level, opts, rep) {
+  /* `goal`: the bytes the whole file may have. When the pictures alone are already past it, this level cannot reach it:
+     rep.over is set and the rest of the pictures are left for the next level. `step`: called after each picture. */
+  async function recompressImages(doc, level, opts, rep, goal, step) {
     var lib = PL(), N = lib.PDFName, ctx = doc.context;
     var inv = imageInventory(doc);
     var maskRefs = new Set();
@@ -2040,8 +2060,14 @@
     rep.recompressed = 0;
     rep.skipped = {};
     rep.savedBytes = 0;
+    var weight = 0, rested = now();
+    if (goal) list.sort(function (a, b) { return sizeOf(b) - sizeOf(a); });   /* the heavy ones tell soonest */
+    function sizeOf(e) { var s = ctx.lookup(e.ref); return s && s.contents ? s.contents.length : 0; }
     for (var i = 0; i < list.length; i++) {
       checkCancel(opts);
+      if (i) { weight += sizeOf(list[i - 1]); if (goal && weight > goal) { rep.over = true; return; } }
+      if (step) step(i, list.length);
+      if (now() - rested > 40) { await tick(); rested = now(); }
       var e = list[i];
       var stream = ctx.lookup(e.ref);
       if (!(stream instanceof lib.PDFRawStream)) continue;
@@ -2087,7 +2113,6 @@
       } catch (err) {
         rep.skipped['images the browser could not decode'] = (rep.skipped['images the browser could not decode'] || 0) + 1;
       } finally { if (img) img.close(); }
-      if (i % 2 === 1) await tick();
     }
   }
 
@@ -2138,7 +2163,9 @@
     return parts.join('\n');
   }
 
-  /* compress(bytes, { targetBytes | preset, stripMetadata, allowRaster, onProgress, signal }) → { bytes, report }
+  /* compress(bytes, { level: { dpi, quality }, pictures }) makes the pictures inside lighter once, at that level; with
+     `pictures` it also tries whole pages as pictures and keeps the smaller file. Never larger than the file given.
+     compress(bytes, { targetBytes | preset, stripMetadata, allowRaster, onProgress, signal }) → { bytes, report }
      Order: lossless clean-up → recompress/downsample RGB and grey images (JPEG, Flate) level by level → only with allowRaster,
      turn pages into images. Text and vector drawings are never touched before the raster step. */
   async function compress(input, opts) {
@@ -2160,21 +2187,28 @@
     report.steps.push({ step: 'lossless', bytes: best.length });
     report.lossless = clean;
     if (best.length >= original.length && !opts.stripMetadata) { best = original; report.notes.push('The file was already tidy; the clean-up did not make it smaller.'); }
+    /* a scan has no text to keep: hasText says whether the file draws with any font */
+    report.hasText = doc.context.enumerateIndirectObjects().some(function (e) { return e[1] instanceof lib.PDFDict && String(e[1].get(lib.PDFName.of('Type'))) === '/Font'; });
     doc = null;
-    if (!target || best.length <= target) {
+    var fixed = opts.level || null;
+    if (!fixed && (!target || best.length <= target)) {
       report.reached = true;
       report.bytes = best.length;
       progress(opts, 1, 1, 'Done');
       return { bytes: best, report: report };
     }
-    var imgRep = null;
-    for (var L = 0; L < IMAGE_LEVELS.length; L++) {
+    var imgRep = null, levels = fixed ? [fixed] : IMAGE_LEVELS, bar = 0;
+    function step(i, n) {
+      bar = Math.max(bar, (L + i / n) / levels.length);
+      progress(opts, bar, 1, n ? 'Making the photos lighter, ' + (i + 1) + ' of ' + n : 'Making the photos lighter');
+    }
+    for (var L = 0; L < levels.length; L++) {
       checkCancel(opts);
-      var level = IMAGE_LEVELS[L];
-      progress(opts, L, IMAGE_LEVELS.length, 'Images at ' + level.dpi + ' dpi');
+      var level = levels[L];
       var work = await lib.PDFDocument.load(cleanBytes.slice(0), { updateMetadata: false });
       var rep = {};
-      await recompressImages(work, level, opts, rep);
+      await recompressImages(work, level, opts, rep, L < levels.length - 1 ? target : 0, step);
+      if (rep.over) { report.steps.push({ step: 'images', dpi: level.dpi, quality: level.quality, bytes: null }); continue; }
       if (!rep.found) { report.notes.push('This PDF has no images to recompress; its size comes from text, fonts or drawings.'); imgRep = rep; break; }
       if (!rep.recompressed) { imgRep = imgRep || rep; continue; }
       var out = u8(await work.save({ useObjectStreams: true }));
@@ -2185,6 +2219,16 @@
       await tick();
     }
     report.images = imgRep;
+    if (fixed) {
+      if (opts.pictures) {
+        var flat = await rasterize(original, fixed, opts);
+        if (flat.length < best.length) { best = flat; report.rasterized = true; report.textSelectable = false; }
+      }
+      report.reached = best.length < original.length;
+      report.bytes = best.length;
+      progress(opts, 1, 1, 'Done');
+      return { bytes: best, report: report };
+    }
     report.reached = best.length <= target;
     if (!report.reached && opts.allowRaster) {
       for (var R = 0; R < RASTER_LEVELS.length; R++) {
@@ -2449,6 +2493,7 @@
     return { name: name, pages: S.pages.length, plain: plain, doc: single, encrypted: !!(single && single.encrypted) };
   }
   async function openDocBytes(info, pr) {
+    if (info.plain && info.doc && info.doc.encrypted && PS.unlockFor) await PS.unlockFor('to do this');
     if (info.plain && info.doc) return info.doc.bytes ? info.doc.bytes() : info.doc._bytes.slice(0);
     return PS.buildPdf({ progress: pr ? { set: function () {}, cancelled: function () { return false; } } : null });
   }
@@ -3531,7 +3576,7 @@
         if (sk.length) lines.push('Left exactly as they were: ' + sk.map(function (k) { return k + ' (' + r.images.skipped[k] + ')'; }).join(', ') + '.');
         if (r.lossless && (r.lossless.duplicatesMerged || r.lossless.unusedRemoved)) lines.push('Tidied: ' + (r.lossless.duplicatesMerged ? plural(r.lossless.duplicatesMerged, 'duplicate') + ' merged' : '') + (r.lossless.duplicatesMerged && r.lossless.unusedRemoved ? ', ' : '') + (r.lossless.unusedRemoved ? plural(r.lossless.unusedRemoved, 'unused part') + ' removed' : '') + '.');
         /* Once pages are pictures, the notes already say so; say it only once. */
-        if (r.textSelectable) lines.push('Text is still selectable.');
+        if (r.textSelectable && r.hasText !== false) lines.push('Text is still selectable.');
         r.notes.forEach(function (n) { if (!/already tidy/.test(n) || lines.length < 3) lines.push(n); });
         if (!r.reached) unreachable.push(o);
         html += '<div class="pb-res-file"><strong>' + esc(o.name) + '</strong><span>' + esc(outcome) + '</span>' + (lines.length ? '<details class="pb-details"><summary>Details</summary><span>' + lines.map(esc).join('<br>') + '</span></details>' : '') + '</div>';

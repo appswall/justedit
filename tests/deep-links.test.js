@@ -60,11 +60,46 @@ cases['the export deep links show their tab once a design is open'] = async ({ b
     await page.waitForFunction(() => window.LEStudio && window.LEStudio.S && window.LEStudio.S.panel === 'export', null, { timeout: 15000 });
     await page.evaluate(() => window.LEStudio.useSample());
     await page.waitForFunction(() => window.LEStudio.scene.layers().length > 0);
-    await page.evaluate((t) => { window.LEStudio.openPanel('export', { tab: { 'export-sizes': 'sizes', carousel: 'slides', replay: 'replay' }[t] }); }, tool);
+    /* the waiting panel goes on by itself, nothing pressed */
     await page.waitForSelector(selector, { timeout: 8000 });
+    h.assert.equal(await page.locator('#sx-panel [data-needs-design]').count(), 0, tool + ': no start text left');
     h.assert.noErrors(page);
     await page.context().close();
   }
+};
+
+cases['every ?tool= link the site gives out starts its job: a photo if it asks for one, and no "start with a photo" left after it'] = async ({ browser, base, h }) => {
+  const fs = require('fs'), path = require('path');
+  const site = fs.readFileSync(path.join(__dirname, '../assets/data/site.json'), 'utf8');
+  const links = [...new Set((site.match(/(?<!pdf-)studio\/\?tool=[^"\\]*/g) || []))].concat('studio/?tool=animate', 'studio/?tool=video');
+  h.assert(links.length > 25, 'links found: ' + links.length);
+  const page = await h.open(browser, base, '/studio/', 'phone');
+  const bad = [];
+  for (const l of links) {
+    await page.goto(base + '/' + l, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.LEStudio && LEStudio.scene, null, { timeout: 15000 });
+    /* opened: a panel, a dialog or a design */
+    const up = await page.waitForFunction(() => (LEStudio.S.panel && !document.querySelector('#sx-panel .le-load-wait')) || LEStudio.S.project || !document.getElementById('sx-modal').hidden || document.querySelector('dialog[open], [aria-modal="true"]'), null, { timeout: 12000 }).then(() => 1, () => 0);
+    if (!up) { bad.push(l + ': nothing opened'); continue; }
+    if (!(await page.locator('#sx-panel [data-needs-design]').count())) continue;
+    if (/tool=(animate|video)$/.test(l)) {
+      const t = await page.evaluate(() => { const n = document.querySelector('#sx-panel [data-needs-design]'); return n.querySelector('strong').textContent + ':' + [...n.querySelectorAll('button')].map((b) => b.textContent + (b.offsetHeight >= 48 ? '' : ' SHORT')).join(','); });
+      if (t !== 'Make a moving post:Use my photos,Start from a template,Try a sample') bad.push(l + ': ' + t);
+    }
+    await page.evaluate(() => LEStudio.useSample());
+    const gone = await page.waitForFunction(() => LEStudio.S.project && !document.querySelector('#sx-panel [data-needs-design]'), null, { timeout: 8000 }).then(() => 1, () => 0);
+    if (!gone) bad.push(l + ': still asks for a photo');
+  }
+  h.assert.equal(bad.join('\n'), '', 'every link starts its job');
+  h.assert.noErrors(page);
+};
+
+cases['/studio/?tool=gradient-maker opens a page with a gradient on it and the gradient editor'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/?tool=gradient-maker', 'phone');
+  await page.waitForFunction(() => LEStudio.S.panel === 'background' && window.LEStudioGradients && window.LEStudioGradients.state().view === 'edit', null, { timeout: 20000 });
+  const got = await page.evaluate(() => ({ p: LEStudio.S.panel, bg: LEStudio.doc().background.spec.kind, view: window.LEStudioGradients.state().view }));
+  h.assert.equal(JSON.stringify(got), JSON.stringify({ p: 'background', bg: 'rich', view: 'edit' }));
+  h.assert.noErrors(page);
 };
 
 cases['/studio/?make= opens the form for each of the six makers, and says so for an unknown one'] = async ({ browser, base, h }) => {

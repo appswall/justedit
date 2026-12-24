@@ -274,10 +274,7 @@
     var fam = LE.fonts && LE.fonts.css ? LE.fonts.css(x.font) : '"' + x.font + '", sans-serif';
     mctx.font = (x.italic ? 'italic ' : 'normal ') + x.weight + ' ' + size + 'px ' + fam;
     var sp = (x.ls || 0) * size;
-    if (!sp) return mctx.measureText(text).width;
-    var w = 0;
-    for (var i = 0; i < text.length; i++) w += mctx.measureText(text.charAt(i)).width + sp;
-    return Math.max(0, w - sp);
+    return LE.Scene.textWidth(mctx, text, sp);
   }
   /* A copy of the layout measured with its fonts (box units): a line that would not fit its box is shrunk to fit, text boxes
      hug their words (so a left-aligned lockup centres on what you see), curves get their sweep, and `bounds` is the visible box. */

@@ -47,9 +47,8 @@
       });
     }
     function soon() { if (!raf) raf = requestAnimationFrame(run); }
-    soon();
     window.addEventListener('resize', soon);
-    if ('ResizeObserver' in window) new ResizeObserver(soon).observe(foot);
+    if ('ResizeObserver' in window) new ResizeObserver(soon).observe(foot); else soon();   /* the observer calls once by itself, when the page has its layout */
   })();
 
   /* The wordmark in outline (the big footer words): the name drawn as its silhouette only. Variable-font letters are

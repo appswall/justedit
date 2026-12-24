@@ -31,7 +31,7 @@
     var where = s.ep === 'webgpu' ? 'on the graphics card' : 'on the processor';
     var t = ' This photo takes ' + took(LE.upscale.estimate(w, h2, s.ep)) + '.';
     if (s.ai === 'ready') return 'Ready. Runs offline ' + where + '.' + t;
-    if (s.ai === 'download') return 'Downloads ' + mb(s.modelBytes || s.downloadBytes) + ' once from ' + (s.source || 'this site') + (s.engineBytes ? ' (and the ' + mb(s.engineBytes) + ' AI engine from this site)' : '') + ', checks it, then works offline. Runs ' + where + '.' + t;
+    if (s.ai === 'download') return 'Downloads ' + mb(s.modelBytes || s.downloadBytes) + ' once from ' + (s.source || 'this site') + (s.engineBytes ? ' (and the ' + mb(s.engineBytes) + ' AI engine from this site)' : '') + ', checks it, then works offline. Runs ' + where + '.' + t + (window.LE && LE.safe && LE.safe.forgetNote ? LE.safe.forgetNote(s.modelBytes || 0) : '');
     return s.reasons[0] || 'Cannot run here.';
   }
 

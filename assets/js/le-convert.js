@@ -127,7 +127,9 @@
   function fileKey(file) {
     if (typeof file === 'string') return 's:' + hashStr(file);
     if (file instanceof ArrayBuffer) return 'ab:' + file.byteLength + ':' + hashStr(new Uint8Array(file).slice(0, 32).join(','));
-    if (file && file.bytes && file.name) return 'b:' + file.name + ':' + (file.bytes.byteLength || file.bytes.length || 0);
+    /* { name, bytes } records only: every File has a bytes() method in new browsers, and taking it for data gave two files
+       with one name the same key, so the second came out as the first. */
+    if (file && file.bytes && typeof file.bytes !== 'function' && file.name) return 'b:' + file.name + ':' + (file.bytes.byteLength || file.bytes.length || 0);
     return 'f:' + (file && file.name || '') + ':' + (file && file.size || 0) + ':' + (file && file.lastModified || 0) + ':' + (file && file.type || '');
   }
   function esc(s) {
@@ -2303,16 +2305,18 @@ function mountFrame(innerHtml, css, widthPx, onscreen) {
       });
     });
   }
-function captureLayout(layout, scale, onscreen) {
+/* each(canvas, i), when given, takes every page as it is drawn; otherwise all the canvases come back as a list. */
+function captureLayout(layout, scale, onscreen, each) {
   var shell = '<div id="le-flow">' + layout.html + '</div>';
   return mountFrame(shell, layout.css, layout.contentWpx, onscreen).then(function (iframe) {
 return waitReady(iframe.contentDocument).then(function () {
       var flow = iframe.contentDocument.getElementById('le-flow');
       if (flow && layout.zoom) flow.style.zoom = layout.zoom;
       var chain = Promise.resolve([]);
-        layout.slices.forEach(function (slice) {
+        layout.slices.forEach(function (slice, i) {
           chain = chain.then(function (list) {
             return shoot(iframe, slice, layout.contentWpx, scale).then(function (canvas) {
+              if (each) return Promise.resolve(each(canvas, i)).then(function () { return list; });
               list.push(canvas);
               return list;
             });
@@ -2337,12 +2341,13 @@ function captureHtml(layout, scale) {
 }
   function pagesBlank(layout, canvases) {
     if (!canvases || !canvases.length) return true;
-    for (var i = 0; i < canvases.length; i++) {
-      var html = (layout.slices[i] && layout.slices[i].html) || layout.html || '';
-      var texty = /[A-Za-z0-9]/.test(String(html).replace(/<[^>]+>/g, ''));
-      if (texty && inkScore(canvases[i]) < 0.0008) return true;
-    }
+    for (var i = 0; i < canvases.length; i++) if (pageBlank(layout, canvases[i], i)) return true;
     return false;
+  }
+  function pageBlank(layout, canvas, i) {
+    var html = (layout.slices[i] && layout.slices[i].html) || layout.html || '';
+    var texty = /[A-Za-z0-9\u00C0-\uFFFC]/.test(String(html).replace(/<[^>]+>/g, '').replace(/&nbsp;|\u00a0/g, ' '));
+    return texty && inkScore(canvas) < 0.0008;
   }
   function canvasBytes(canvas, quality) {
     var q = normQuality(quality);
@@ -2383,15 +2388,21 @@ function captureHtml(layout, scale) {
     job.catch(function () { layoutCache.delete(key); });
     return job.then(function (layout) { return rasterPdf(layout, opts, pdfScale()); });
   }
+  /* Each page picture is written into the PDF and let go before the next one is drawn, so a long document never holds
+     more than one. A page that comes out blank off screen starts the document again on screen. */
   function rasterPdf(layout, opts, scale) {
-    return captureHtml(layout, scale).then(function (canvases) {
+    return loadH2C().then(function () {
+      return rasterPages(layout, opts, scale, false).catch(function (e) { if (e && e.blankPage) return rasterPages(layout, opts, scale, true); throw e; });
+    });
+  }
+  function rasterPages(layout, opts, scale, onscreen) {
       return newDoc(layout.name).then(function (doc) {
         return doc.embedFont(global.PDFLib.StandardFonts.Helvetica).then(function (font) {
-          var chain = Promise.resolve();
           var embedded = [];
-          canvases.forEach(function (canvas, i) {
-            chain = chain.then(function () {
+          return captureLayout(layout, scale, onscreen, function (canvas, i) {
+            if (!onscreen && pageBlank(layout, canvas, i)) { var e = new Error('blank page'); e.blankPage = true; throw e; }
               return canvasBytes(canvas, opts.imageQuality).then(function (img) {
+                canvas.width = canvas.height = 1;
                 var embed = img.mime === 'image/png' ? doc.embedPng(img.bytes) : doc.embedJpg(img.bytes);
                 return embed.then(function (pdfImg) {
                   var page = doc.addPage([layout.page.w, layout.page.h]);
@@ -2407,9 +2418,7 @@ function captureHtml(layout, scale) {
                   embedded.push(page);
                 });
               });
-            });
-          });
-          return chain.then(function () {
+          }).then(function () {
             for (var i = 0; i < embedded.length; i++) drawChromePdf(embedded[i], opts, i, embedded.length, layout.name, font);
             return doc.save().then(function (bytes) {
               return { bytes: bytes, pageCount: embedded.length, warnings: layout.warnings || [] };
@@ -2417,7 +2426,6 @@ function captureHtml(layout, scale) {
           });
         });
       });
-    });
   }
   function composePreview(layout, canvases, previewScale) {
     var s = previewScale;
@@ -2836,13 +2844,37 @@ function captureHtml(layout, scale) {
     });
   }
 
+  /* A PDF to copy pages from. pdf-lib's ignoreEncryption does not decrypt: the copied pages come out blank. A file that is
+     encrypted but opens without a password is decrypted first (le-tool-open.js, loaded only then). */
+  function openPdfSource(bytes, warnings) {
+    return global.PDFLib.PDFDocument.load(bytes).catch(function (e) {
+      if (!/encrypt/i.test(String(e && e.message))) throw e;
+      return need(asset('le-tool-open.js').replace('assets/vendor/', 'assets/js/'), function () { return global.LE && global.LE.toolOpen; }).then(function () {
+        return global.LE.toolOpen.look(bytes);
+      }).then(function (r) {
+        if (r.state === 'password') throw protectedError('This PDF needs a password. Take the password off first, then add it again.');
+        if (r.state === 'limits' && warnings) warnings.push('The author asked for no changes to this PDF. Use the new file only if you are allowed to.');
+        return global.LE.toolOpen.unlock(bytes, '');
+      }).then(function (out) { return global.PDFLib.PDFDocument.load(out); }).catch(function (err) {
+        throw err.isProtected ? err : protectedError(err && err.code === 'engine' ? err.message : 'This PDF is protected in a way we cannot open.');
+      });
+    });
+  }
+  function protectedError(text) { var e = new Error(text); e.isProtected = true; return e; }
+
   function pdfPass(parsed, opts) {
     return loadPdfLib().then(function () {
-      return global.PDFLib.PDFDocument.load(parsed.bytes, { ignoreEncryption: true }).then(function (src) {
-        var warnings = (parsed.warnings || []).slice();
-        if (!wantsChrome(opts)) {
-          return Promise.resolve({ bytes: parsed.bytes, pageCount: src.getPageCount(), warnings: warnings });
-        }
+      var warnings = (parsed.warnings || []).slice();
+      if (!wantsChrome(opts)) {
+        /* Nothing to draw: the file goes through byte for byte, and pdf.js counts its pages. */
+        return loadPdfJs().then(function () { return global.pdfjsLib.getDocument({ data: parsed.bytes.slice(0), isEvalSupported: false }).promise; }).then(function (pdf) {
+          var n = pdf.numPages; pdf.destroy();
+          return { bytes: parsed.bytes, pageCount: n, warnings: warnings };
+        }).catch(function (e) {
+          throw e && e.name === 'PasswordException' ? protectedError('This PDF needs a password. Take the password off first, then add it again.') : e;
+        });
+      }
+      return openPdfSource(parsed.bytes, warnings).then(function (src) {
         return global.PDFLib.PDFDocument.create().then(function (doc) {
           return doc.embedFont(global.PDFLib.StandardFonts.Helvetica).then(function (font) {
             var idx = src.getPageIndices();
@@ -2858,9 +2890,9 @@ function captureHtml(layout, scale) {
             });
           });
         });
-      }).catch(function () {
-        throw new Error('This PDF could not be opened. It may be encrypted or damaged.');
       });
+    }).catch(function (e) {
+      throw e && e.isProtected ? e : new Error('This PDF could not be opened. It may be damaged.');
     });
   }
 
@@ -2904,16 +2936,52 @@ function captureHtml(layout, scale) {
     res.warnings = uniq(warnings.concat(res.warnings || []));
     return res;
   }
+  /* The browser can draw every script; the text writers cannot. Pages of such text are saved as pictures and say so. */
+  function scriptPictures(parsed, opts, scripts) {
+    parsed.warnings = (parsed.warnings || []).map(function (w) { return w.replace('Spreadsheet text stays selectable. ', ''); });
+    return htmlPdf(parsed, opts).then(function (res) {
+      res.mode = 'picture'; res.textLayer = false; res.fallback = 'scripts'; res.scripts = scripts;
+      return labelText(res, ['Saved as pictures: this document uses ' + scripts.join(', ') + ' text, which the searchable-text writer cannot lay out yet.']);
+    });
+  }
+  /* Plain text, RTF and spreadsheets have writers of their own, which printed Hindi, Tamil, Urdu and other shaped scripts
+     as empty boxes. html() gives the same content for the picture path. Text with only Latin, Greek or Cyrillic letters
+     fails the first quick test and loads nothing. Resolves to null when the text writer can do the job. */
+  var MAYBE_SHAPED = /[\u0590-\u1CFF\u2D30-\u2DDF\u2E80-\uFFFC]/;
+  function picturesForScripts(parsed, opts, text, html, tag) {
+    if (!MAYBE_SHAPED.test(text)) return Promise.resolve(null);
+    return loadFlow().then(function () {
+      var bad = global.LE.pdfFlow.scriptsIn(text).unsupported;
+      if (!bad.length) return null;
+      return scriptPictures({ mode: 'html', kind: parsed.kind, name: parsed.name, key: (parsed.key || '') + '|' + (tag || ''), html: html(), warnings: (parsed.warnings || []).slice() }, opts, bad);
+    });
+  }
+  /* Four lines to a paragraph: page breaks stay close to where the lines end without a node for every line. */
+  function plainPictureHtml(parsed, opts) {
+    var lines = sourceOf(parsed, opts).replace(/\r\n?/g, '\n').split('\n').slice(0, MAX_PAGES * 80);
+    var show = parsed.lineNumbers && opts.lineNumbers !== false, out = [], size = parsed.mono ? '.8em' : '.92em';
+    var css = 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:' + size + ';' + (parsed.mono ? 'font-family:Consolas,ui-monospace,monospace;' : 'font-family:system-ui,sans-serif;');
+    for (var i = 0; i < lines.length; i += 4) {
+      out.push('<div style="' + css + '">' + lines.slice(i, i + 4).map(function (line, k) {
+        return '<span dir="auto" style="display:block;' + (show ? 'padding-left:3.4em;position:relative;' : '') + '">' + (show ? '<span style="position:absolute;left:0;color:#8a8a8a;">' + (i + k + 1) + '</span>' : '') + (esc(line) || '&nbsp;') + '</span>';
+      }).join('') + '</div>');
+    }
+    return out.join('');
+  }
+  function richText(parsed) { return (parsed.paragraphs || []).map(function (p) { return p.runs.map(function (r) { return r.text; }).join(''); }).join('\n'); }
+  function sheetText(parsed) { return (parsed.sheets || []).map(function (s) { return s.name + '\n' + (s.rows || []).map(function (r) { return r.join('\t'); }).join('\n'); }).join('\n'); }
+  function sheetsPictures(parsed, opts) {
+    var cols = 0;
+    (parsed.sheets || []).forEach(function (s) { (s.rows || []).forEach(function (r) { for (var i = r.length; i > cols; i--) if (String(r[i - 1] == null ? '' : r[i - 1]).trim()) { cols = i; break; } }); });
+    var o = String(opts.orientation || 'auto') === 'auto' && cols > 6 ? Object.assign({}, opts, { orientation: 'landscape' }) : opts;
+    return picturesForScripts(parsed, o, sheetText(parsed), function () {
+      return sheetsHtml(parsed).replace(/<table>/g, '<table style="font:.72em/1.4 system-ui,sans-serif;">').replace(/<(t[hd])( style="text-align:right")?>/g, function (m, t, right) { return '<' + t + ' dir="auto" style="overflow-wrap:anywhere;text-align:' + (right ? 'right' : 'start') + '">'; });
+    }, (parsed.sheets || []).map(function (s) { return s.name; }).join('|'));
+  }
   function flowPdf(parsed, opts) {
     return loadFlow().then(function () {
       var check = global.LE.pdfFlow.check(parsed.html || '');
-      if (check.unsupported.length) {
-        var why = 'Saved as pictures: this document uses ' + check.unsupported.join(', ') + ' text, which the searchable-text writer cannot lay out yet.';
-        return htmlPdf(parsed, opts).then(function (res) {
-          res.mode = 'picture'; res.textLayer = false; res.fallback = 'scripts'; res.scripts = check.unsupported;
-          return labelText(res, [why]);
-        });
-      }
+      if (check.unsupported.length) return scriptPictures(parsed, opts, check.unsupported);
       return global.LE.pdfFlow.render(parsed.html || '', flowOpts(opts, parsed.name)).then(function (res) {
         var w = (parsed.warnings || []).slice();
         w.push('Searchable text: a clean reflow of the document, not an exact copy of its page layout.');
@@ -2949,6 +3017,9 @@ function captureHtml(layout, scale) {
     }).join('');
   }
   function sheetsFlowPdf(parsed, opts) {
+    return sheetsPictures(parsed, opts).then(function (res) { return res || sheetsTextPdf(parsed, opts); });
+  }
+  function sheetsTextPdf(parsed, opts) {
     return loadFlow().then(function () {
       var html = sheetsHtml(parsed);
       var fo = flowOpts(opts, parsed.name, { fontSize: 8.5, outline: true });
@@ -2965,7 +3036,12 @@ function captureHtml(layout, scale) {
   function renderPdf(parsed, opts) {
     opts = opts || {};
     if (parsed.mode === 'unsupported') return Promise.reject(new Error(parsed.note || 'This file type cannot be converted.'));
-    if (parsed.mode === 'plain' || parsed.mode === 'richtext') return vectorPdf(parsed, opts);
+    if (parsed.mode === 'plain' || parsed.mode === 'richtext') {
+      var rich = parsed.mode === 'richtext';
+      return picturesForScripts(parsed, opts, rich ? richText(parsed) : sourceOf(parsed, opts), function () {
+        return rich ? rtfHtml(parsed.paragraphs || []).replace(/<p>/g, '<p dir="auto">') : plainPictureHtml(parsed, opts);
+      }).then(function (res) { return res || vectorPdf(parsed, opts); });
+    }
     if (parsed.mode === 'sheets') {
       if (opts.sheets) {
         return sheetModelsFilter(parsed, opts).then(function (next) { return sheetsFlowPdf(next, opts); });
@@ -3154,7 +3230,9 @@ function captureHtml(layout, scale) {
             return toPDF(file, opts).then(function (res) {
               parts.push({ name: label, mode: res.mode || null });
               (res.warnings || []).forEach(function (w) { warnings.push(label + ': ' + w); });
-              return global.PDFLib.PDFDocument.load(res.bytes, { ignoreEncryption: true }).then(function (src) {
+              var notes = [];
+              return openPdfSource(res.bytes, notes).then(function (src) {
+                notes.forEach(function (w) { warnings.push(label + ': ' + w); });
                 var idx = src.getPageIndices();
                 return doc.copyPages(src, idx).then(function (pages) {
                   pages.forEach(function (p) { doc.addPage(p); });

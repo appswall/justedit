@@ -10,7 +10,7 @@ const cases = {};
 
 /* [page, the hero picture, the main button] */
 const FEATURE = ['background-remover', 'compress-pdf', 'compress-pdf-to-100kb', 'pdf-editor', 'edit-pdf-text', 'pdf-to-word', 'word-to-pdf', 'photo-editor',
-  'collage-maker', 'upscale-image', 'photo-enhancer', 'object-remover', 'resume-maker', 'invoice-maker', 'qr-code-maker', 'design-templates', 'invitation-maker', 'gradient-maker'];
+  'collage-maker', 'upscale-image', 'photo-enhancer', 'object-remover', 'resume-maker', 'qr-code-maker', 'design-templates', 'invitation-maker', 'gradient-maker'];
 const PAGES = [
   ['', '.lh-stage-wrap', '.lh-hero .btn-gold'],
   ['photo/', '.hs-pet, .hs-drop', '.hs-drop-zone button, .hs-drop-zone .btn'],

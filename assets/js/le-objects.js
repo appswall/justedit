@@ -619,13 +619,13 @@
     });
     return { v: 1, type: c.type, data: { columns: cols, rows: rows }, map: obj(c.map), theme: typeof c.theme === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(c.theme) ? c.theme : 'clean', options: obj(c.options) };
   }
-  /* Template fields (docs/VARIABLES.md). layer.bind { content, color, show, fit } and text overflow / minSize on layers;
+  /* Template fields (docs/VARIABLES.md). layer.bind { content, color, show, fit } and text overflow / minSize / maxSize on layers;
      doc.values (the page's filled-in values) on pages; the document's variable list (meta.studio.variables). Plain data. */
   var VAR_KEY = /^[A-Za-z_][\w.-]{0,39}$/;
   var VAR_TYPES = { text: 1, number: 1, date: 1, image: 1, colour: 1, url: 1, boolean: 1 };
   function varText(v, n) { return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, n); }
   function bindOf(src, layer) {
-    delete layer.bind; delete layer.overflow; delete layer.minSize;
+    delete layer.bind; delete layer.overflow; delete layer.minSize; delete layer.maxSize;
     var b = src && src.bind;
     if (typeof b === 'string') b = { content: b };
     if (b && typeof b === 'object' && !Array.isArray(b)) {
@@ -639,6 +639,8 @@
       if (src.overflow === 'shrink' || src.overflow === 'wrap' || src.overflow === 'ellipsis') layer.overflow = src.overflow;
       var ms = Number(src.minSize);
       if (src.minSize != null && isFinite(ms) && ms > 0) layer.minSize = Math.round(clamp(ms, 1, 5000) * 100) / 100;
+      ms = Number(src.maxSize);   /* the size plain words were designed at, with overflow "shrink" (keepsBox) */
+      if (layer.overflow === 'shrink' && src.maxSize != null && isFinite(ms) && ms > 0) layer.maxSize = Math.round(clamp(ms, 1, 5000) * 100) / 100;
     }
     return layer;
   }
@@ -1320,24 +1322,63 @@
   }
   LE.paintTextBg = paintTextBg;
 
+  /* Whole letters (docs/FONTS.md, "Letter by letter"): plain text stays a string, other text is an array; both have [i]. */
+  var CX = /[\u0300-\u036f\u0483-\u0489\u0590-\u109f\u1100-\u11ff\u135d-\u135f\u1700-\u1cff\u1dc0-\u1dff\u200d\u20d0-\u20ff\u3099\u309a\ua800-\uabff\ud800-\udfff\ufb1d-\ufeff]/;
+  var JOINED = /[\u0600-\u077f\u07c0-\u07ff\u0840-\u08ff\u1800-\u18af\ufb50-\ufdff\ufe70-\ufefc]/, RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+  var VIRAMA = /[\u094d\u09cd\u0a4d\u0acd\u0b4d\u0c4d\u0ccd\u0d4d\u1039\u17d2]\u200d?$|\u0dca\u200d$/, seg = null;
+  function textClusters(text) {
+    if (!CX.test(text)) return text;
+    if (!seg) seg = global.Intl && Intl.Segmenter ? new Intl.Segmenter() : new RegExp('\\p{RI}\\p{RI}|[^](?:[\\p{M}\\u200c\\u{1F3FB}-\\u{1F3FF}\\u{E0020}-\\u{E007F}]|\\u200d\\p{Extended_Pictographic}?)*', 'gu');
+    var out = [], n = 0;
+    (seg.segment ? Array.from(seg.segment(text), function (g) { return g.segment; }) : text.match(seg)).forEach(function (c) {
+      var p = n ? out[n - 1] : '';   /* a conjunct is one letter */
+      if ((VIRAMA.test(p) && /^[\u0900-\u17ff]/.test(c)) || (p.length === 2 && /^(\u0b95\u0bcd\u0bb7|\u0bb8\u0bcd\u0bb0\u0bc0)/.test(p + c))) out[n - 1] += c;
+      else n = out.push(c);
+    });
+    return out;
+  }
+  function textSpacing(text, n) { return n && (JOINED.test(text) || (n < 0 && /[\u0900-\u0a7f]/.test(text))) ? 0 : n || 0; }
+  /* A line's pieces from left to right as seen: a joined word is one piece. */
+  function textPieces(text) {
+    var c = textClusters(text), out = [], run = [], hold = [], word = 0;
+    if (c === text || !RTL.test(text)) return c;
+    function flush() {
+      if (run.length) out = out.concat(run.reverse().join('\n').replace(/\d(\n?\d)*/g, function (d) { return d.split('').reverse().join(''); }).split('\n'), hold);
+      run = []; hold = [];
+    }
+    c.forEach(function (p) {
+      var j = JOINED.test(p);
+      if (j && word) run[run.length - 1] += p;
+      else if (RTL.test(p) || (run.length && /\d/.test(p))) { run = run.concat(hold, p); hold = []; }
+      else if (run.length && /^[\s!-\/:-@[-`{-~\u00ab\u00bb\u2010-\u27bf\ud83c-\ud83e]/.test(p)) hold.push(p);
+      else { flush(); out.push(p); }
+      word = j;
+    });
+    flush();
+    return out;
+  }
+
   function measureText(ctx, text, spacing) {
     if (!text) return 0;
+    if (spacing) spacing = textSpacing(text, spacing);
     if (!spacing) return ctx.measureText(text).width;
-    var w = 0;
-    for (var i = 0; i < text.length; i++) w += ctx.measureText(text.charAt(i)).width + spacing;
+    var w = 0, c = textClusters(text);
+    for (var i = 0; i < c.length; i++) w += ctx.measureText(c[i]).width + spacing;
     return Math.max(0, w - spacing);
   }
 
-  function wrapText(ctx, text, maxW, spacing) {
+  function wrapText(ctx, text, maxW, spacing, info) {   /* info.broke: a word did not fit and was cut */
     var paras = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
     var lines = [];
     function breakWord(word) {
       var buf = '';
+      if (info) info.broke = true;
+      word = textClusters(word);
       for (var i = 0; i < word.length; i++) {
-        var next = buf + word.charAt(i);
+        var next = buf + word[i];
         if (buf && measureText(ctx, next, spacing) > maxW) {
           lines.push(buf);
-          buf = word.charAt(i);
+          buf = word[i];
         } else buf = next;
       }
       return buf;
@@ -1384,13 +1425,23 @@
         ctx.fillText(ch, gx, y);
       }
     }
+    spacing = spacing && textSpacing(line, spacing);
     if (!spacing) { glyph(line, x); return; }
-    var cx = x;
+    line = textPieces(line);
     for (var i = 0; i < line.length; i++) {
-      var ch = line.charAt(i);
-      glyph(ch, cx);
-      cx += ctx.measureText(ch).width + spacing;
+      glyph(line[i], x);
+      x += ctx.measureText(line[i]).width + spacing;
     }
+  }
+
+  function textRules(ctx, layer, x, y, w) {
+    var size = layer.size || 32;
+    ctx.strokeStyle = layer.color || '#17131F';
+    ctx.lineWidth = Math.max(1, size / 16);
+    [layer.underline && 0.32, layer.strike && 0].forEach(function (k) {
+      if (typeof k !== 'number') return;
+      ctx.beginPath(); ctx.moveTo(x, y + size * k); ctx.lineTo(x + w, y + size * k); ctx.stroke();
+    });
   }
 
   function catmull(p0, p1, p2, p3, t) {
@@ -1537,6 +1588,7 @@
     this._names = { image: 0, text: 0, shape: 0, svg: 0, path: 0, group: 0 };
     this._doc = blank(opts.width, opts.height);
     if (opts.background) this._doc.background = clone(opts.background);
+    this._still = this._paused = !!opts.still;   /* for pictures only: no screen, no previews */
     this._assets = {};
     this._sel = [];
     this._hover = null;
@@ -1571,8 +1623,8 @@
     this._bind();
     this._lastSnap = this._snapshot();
     var self = this;
-    requestAnimationFrame(function () { if (!self._dead) self.fit(); });
-    if (document.fonts && document.fonts.ready) {
+    requestAnimationFrame(function () { if (!self._dead && !self._viewed) self.fit(); });   /* (not over a view the host has set) */
+    if (!this._still && document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function () {
         if (self._dead) return;
         self._textCache = {};
@@ -1690,6 +1742,7 @@
     el.appendChild(overlay);
     this._canvas = canvas;
     this._ctx = canvas.getContext('2d');
+    if (!this._still && !(seen && seen.canvas.isConnected)) seen = this._ctx;
     this._overlay = overlay;
     this._hoverEl = hover;
     this._marqueeEl = marquee;
@@ -1702,7 +1755,7 @@
     this._editor = editor;
     try {
       /* With the design system's canvas surround (--stage), paint nothing: the scene's CSS background shows it and follows theme, surround and Expert. */
-      var root = getComputedStyle(document.documentElement), bg = root.getPropertyValue('--stage') ? 'rgba(0,0,0,0)' : root.getPropertyValue('--bg');
+      var root = !this._still && getComputedStyle(document.documentElement), bg = !root ? '' : root.getPropertyValue('--stage') ? 'rgba(0,0,0,0)' : root.getPropertyValue('--bg');
       if (bg && bg.trim()) this._workspace = bg.trim();
     } catch (e2) { /* keep default */ }
   };
@@ -1828,13 +1881,13 @@
     else if (z0 == null) { z0 = this._zoom; x0 = this._panX; y0 = this._panY; }
     var z, px, py;
     if (to.zoom != null) {
-      z = clamp(num(to.zoom, z0), 0.05, 8); px = num(to.panX, x0); py = num(to.panY, y0);
+      z = clamp(num(to.zoom, z0), this.zoomMin(), 8); px = num(to.panX, x0); py = num(to.panY, y0);
     } else {
       var w1 = num(to.width, b.width), h1 = num(to.height, b.height);
       var pad = Math.min(x0, y0, vw - x0 - d.width * z0, vh - y0 - d.height * z0);
       if (pad >= 0) {
         /* the whole page is in view: fitted again, with the margin it has now */
-        z = clamp(Math.min(Math.max(8, w1 - pad * 2) / d.width, Math.max(8, h1 - pad * 2) / d.height), 0.05, 8);
+        z = clamp(Math.min(Math.max(8, w1 - pad * 2) / d.width, Math.max(8, h1 - pad * 2) / d.height), this.zoomMin(), 8);
         px = (w1 - d.width * z) / 2; py = (h1 - d.height * z) / 2;
       } else { z = z0; px = x0 + (w1 - vw) / 2; py = y0 + (h1 - vh) / 2; }
     }
@@ -1917,10 +1970,12 @@
   };
   /* A small picture of the whole page, drawn the way the screen is drawn (the previews already in memory, no full-size
      work), whatever the zoom or pan and also while paused: a host's thumbnail when the page is not all on screen.
-     null when it cannot be drawn. */
-  P.thumb = function (maxEdge) {
+     null when it cannot be drawn. file: the page as a download shows it (see-through stays see-through, no crop ghost, words
+     being typed and shadows included), after prepare(); false while a picture on it is being made again or cropped. */
+  P.thumb = function (maxEdge, file) {
     if (this._dead) return null;
     if (this._pend) this._flushInput();
+    if (file && this._crop) return false;
     var d = this._doc;
     if (!d || !(d.width > 0) || !(d.height > 0)) return null;
     var s = Math.min(1, (maxEdge || 360) / Math.max(d.width, d.height));
@@ -1931,8 +1986,9 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.setTransform(c.width / d.width, 0, 0, c.height / d.height, 0, 0);
-    try { this._drawDocument(ctx, { preview: true, includeBackground: true }); } catch (e) { return null; }
-    return c;
+    var late = file ? [] : null;
+    try { this._drawDocument(ctx, { preview: !file, includeBackground: true, late: late }); } catch (e) { return null; }
+    return late && late.length ? false : c;
   };
 
   P._mark = function () {
@@ -1995,13 +2051,26 @@
     });
   };
 
+  /* While a cut-out is touched up by hand the layer draws from a working mask that lives only in this mode. The design as
+     text (undo steps, saves, copies) holds the layer's own cut-out all the while. hold: { id, key, was } or null. */
+  P.holdCutout = function (hold) { this._hold = hold || null; };
+  P._textLayers = function () {
+    var h = this._hold;
+    if (!h) return this._doc.layers;
+    return this._doc.layers.map(function (l) {
+      if (l.id !== h.id || !l.cutout || l.cutout.asset !== h.key) return l;
+      var o = Object.assign({}, l);
+      if (h.was === undefined) delete o.cutout; else o.cutout = h.was;
+      return o;
+    });
+  };
   P._snapshot = function () {
     return JSON.stringify({
       v: 1,
       width: this._doc.width,
       height: this._doc.height,
       background: this._doc.background,
-      layers: this._doc.layers,
+      layers: this._textLayers(),
       collage: this._doc.collage || undefined,
       carousel: this._doc.carousel || undefined,
       maker: this._doc.maker || undefined,
@@ -2031,15 +2100,19 @@
     var cap = this._histCap();
     while (h.undo.length > cap) { h.undo.shift(); h.uSel.shift(); }
   };
+  /* The document is made only if a listener reads it. */
+  P._changed = function (snap) {
+    var self = this, d = null;
+    this._emit('change', { get doc() { return d || (d = snap ? JSON.parse(snap) : self.toJSON()); } });
+  };
   P._after = function () {
     var own = this._gcOwn;
     this._gcOwn = false;
     if (own && this._gesture && this._hist.pushed) {
       /* A step of a gesture that is already one undo step: nothing is left to compare, so the whole design is not written
          out as text (twice) for every move of the finger. _finish takes the snapshot once, at the end. */
-      var self = this;
       this._lastSnap = '';
-      this._emit('change', { get doc() { return self.toJSON(); } });
+      this._changed();
       this._markOwn();
       this._layout();
       return;
@@ -2052,7 +2125,7 @@
     }
     if (now !== this._lastSnap) {
       this._lastSnap = now;
-      this._emit('change', { doc: this.toJSON() });
+      this._changed(now);
     }
     if (own) this._markOwn(); else this._mark();
     this._layout();
@@ -2063,7 +2136,7 @@
     var now = this._snapshot();
     if (now !== this._lastSnap) {
       this._lastSnap = now;
-      this._emit('change', { doc: this.toJSON() });
+      this._changed(now);
     }
     this._mark();
     this._layout();
@@ -2095,7 +2168,7 @@
     var keep = [];
     (sel || this._sel).forEach(function (id) { if (self._find(id) && keep.indexOf(id) < 0) keep.push(id); });
     this._sel = keep;
-    this._doc.layers.forEach(function (layer) { self._watch(layer); });
+    this._doc.layers.forEach(function (layer) { if (!still[layer.id] || !still[layer.id].canvas) self._watch(layer); });   /* drawing asks for a changed photo */
     if (this._editing && !this._find(this._editing)) this._closeEdit();
     if (this._editing && this._editor) {
       var editing = this._find(this._editing);
@@ -2319,7 +2392,7 @@
   P._patch = function (id, patch) {
     var layer = this._find(id);
     if (!layer || !patch) return null;
-    var prevX = layer.x, prevY = layer.y, prevMask = layer.mask;
+    var prevX = layer.x, prevY = layer.y, prevMask = layer.mask, prevWish = layer.type === 'text' && layer.maxSize ? { size: layer.size, maxSize: layer.maxSize, minSize: layer.minSize, h: layer.h } : null;
     assignInto(layer, patch);
     if (layer.autoColor && (patch.color !== undefined || patch.fill !== undefined) && patch.autoColor === undefined) delete layer.autoColor;   /* a colour was picked: it stays */
     if (patch.fx !== undefined || patch.layerMask !== undefined || patch.transform !== undefined || patch.retouch !== undefined || patch.maps !== undefined || patch.raw !== undefined || patch.gen !== undefined || (patch.mask && typeof patch.mask === 'object')) {
@@ -2380,11 +2453,37 @@
       this._scheduleSvg(layer.id);
     }
     if (layer.type === 'text' && (patch.font || patch.weight != null || patch.italic != null)) this._ensureFont(layer);
+    if (layer.type === 'text') this._patchWords(layer, patch, prevWish);
     if (layer.type === 'shape' && patch.redact !== undefined) { var redact = redactOf(layer.redact); if (redact) layer.redact = redact; else delete layer.redact; }
     if (layer.type === 'shape' && patch.fill && patch.fill.type === 'pattern') layer.fill = patternFillOf(layer.fill);
     if ((layer.type === 'shape' || layer.type === 'text') && patch.fill && patch.fill.type === 'rich') layer.fill = richFillOf(layer.fill);
     if (layer.groupId) this._syncGroup(layer.groupId);
     return layer;
+  };
+  /* A change to a text layer whose words keep their box (keepsBox). Box and size together: scaled. The size alone: chosen by
+     hand, so it is the new full size, and the box grows if the words need it (measured from the box the slider started with).
+     Anything else that changes how long the words are: fitted again, and once more when a new font has arrived. */
+  P._patchWords = function (l, patch, was) {
+    if (!l.maxSize) { if ('maxSize' in l) delete l.maxSize; return; }
+    if (!keepsBox(l)) return;
+    if (was && patch.size != null && patch.maxSize == null) {
+      if (patch.w != null || patch.h != null) { scaleWish(l, was); return; }
+      var key = this._hist.key, g = this._sizeBox;
+      if (!key || !g || g.key !== key || g.id !== l.id) g = this._sizeBox = { key: key, id: l.id, h: was.h };
+      l.maxSize = l.size;
+      if (l.minSize > l.size) delete l.minSize;
+      l.h = Math.max(g.h, this.wordsHeight(l));
+      return;
+    }
+    if (!['text', 'font', 'weight', 'italic', 'uppercase', 'letterSpacing', 'lineHeight', 'w', 'h', 'overflow', 'maxSize', 'minSize', 'curve', 'tfx'].some(function (k) { return patch[k] !== undefined; })) return;
+    this._fitWords(l);
+    if ((patch.font || patch.weight != null || patch.italic != null) && LE.fonts && LE.fonts.load) {
+      var self = this, id = l.id, font = l.font;
+      Promise.resolve(LE.fonts.load(l.font, l.weight, !!l.italic)).then(function () {
+        var x = self._dead ? null : self._find(id);
+        if (x && x.font === font && keepsBox(x)) self._live(function () { self._fitWords(x); });
+      }, function () {});
+    }
   };
   P.update = function (id, patch, opts) {
     if (this._pend) this._flushInput();
@@ -2683,8 +2782,16 @@
   };
   P.pageRect = function () { return this._rectToScreen({ x: 0, y: 0, w: this._doc.width, h: this._doc.height }); };
   P.view = function () { if (this._pend) this._flushInput(); return { zoom: this._zoom, panX: this._panX, panY: this._panY }; };
+  /* The lowest zoom, the one floor for every way to zoom (the wheel, a pinch, setView, fit, the studio's slider): 5%, or
+     lower when the whole page needs it (an 8000 px banner on a phone), half of what fits the page in the view. */
+  P.zoomMin = function () {
+    var d = this._doc, w = this._vw, h = this._vh;
+    if (!d || !(d.width > 0) || !(d.height > 0) || !(w > 8) || !(h > 8)) return 0.05;
+    return Math.max(0.002, Math.min(0.05, 0.5 * Math.min(w / d.width, h / d.height)));
+  };
   P.setView = function (zoom, panX, panY) {
-    this._zoom = clamp(num(zoom, this._zoom), 0.05, 8);
+    this._viewed = true;
+    this._zoom = clamp(num(zoom, this._zoom), this.zoomMin(), 8);
     this._panX = num(panX, this._panX);
     this._panY = num(panY, this._panY);
     this._mark();
@@ -2713,7 +2820,7 @@
     if (opts && opts.scaleContent) {
       this._doc.layers.forEach(function (l) {
         l.x *= sx; l.y *= sy; l.w *= sx; l.h *= sy;
-        if (l.type === 'text') l.size = Math.max(1, l.size * ((Math.abs(sx) + Math.abs(sy)) / 2));
+        if (l.type === 'text') { var t0 = { size: l.size, maxSize: l.maxSize, minSize: l.minSize }; l.size = Math.max(1, l.size * ((Math.abs(sx) + Math.abs(sy)) / 2)); scaleWish(l, t0); }
         if (l.type === 'path') {
           l.points.forEach(function (p) { p[0] *= sx; p[1] *= sy; });
           l.width *= (Math.abs(sx) + Math.abs(sy)) / 2;
@@ -2814,6 +2921,7 @@
     this._dropBg();
   };
   P._scheduleImage = function (id) {
+    if (this._still) return;
     var job = this._jobs[id] || (this._jobs[id] = { token: 0, busy: false, again: false, frame: 0 });
     job.token++;
     job.again = true;
@@ -2902,6 +3010,10 @@
     var rec = this._assets[layer.src];
     var self = this;
     if (!rec && !layer.model3d) return Promise.resolve(null);
+    if (layer.cutout && layer.cutout.outline && !LE.renderer) {   /* the sticker outline is made there */
+      var again = function () { return self._processImage(layer, targetMax, preview); };
+      return part('le-render.js').then(again);
+    }
     /* Expert data: LE.fx makes the bitmap, calling back here with _fxRaw for the legacy part. */
     if (!layer._fxRaw && LE.fxBoot && LE.fxBoot.needs(layer)) return LE.fxBoot.layer(this, layer, targetMax, preview);
     var m3 = layer.model3d && LE.threeBoot ? LE.threeBoot.render(layer, targetMax, preview) : null;   /* 3D objects: the model, drawn to size */
@@ -2923,16 +3035,17 @@
       var src = got[2] || (rec && assetCanvas(rec));
       if (!src) return null;
       var base = src;
-      /* A cut-out draws the picture into a new canvas of its own (cutoutApply): the kept preview is lent to it, not copied first
-         (a copy of up to 2048 px a side each time the layer is drawn: every frame of a Refine brush stroke). */
-      var lend = !!(cut && mrec && !(layer._fxRaw && layer.retouch));
+      /* A cut-out (cutoutApply) and the steps draw into a canvas of their own: the kept preview is lent to them, not copied
+         first (up to 2048 px a side, each frame of a Refine stroke). */
+      var steps = LE.applySteps ? imageSteps(layer, preview && self._level() === 'low') : [];
+      var lend = !!(((cut && mrec) || steps.length) && !(layer._fxRaw && layer.retouch));
       if (LE.fit && Math.max(src.width, src.height) > targetMax) {
         /* Preview only: shrink a big original once to preview size and reuse it, so a zoom or resize does not re-scale 48 MP each time. */
         var pm = preview ? self._previewMax() : 0;
         if (preview && LE.fit && Math.max(src.width, src.height) > pm * 1.5 && targetMax <= pm) {
           if (!rec._prev || rec._prevFor !== src) { rec._prev = LE.fit(src, pm); rec._prevFor = src; }
           if (Math.max(rec._prev.width, rec._prev.height) > targetMax) {
-            /* A smaller size (a live draft) is made once and kept while the slider moves: each step below works on a copy. */
+            /* A smaller size (a live draft) is made once and kept while the slider moves. */
             if (!rec._small || rec._smallOf !== rec._prev || rec._smallMax !== targetMax) { rec._small = drawSmall(rec._prev, targetMax); rec._smallOf = rec._prev; rec._smallMax = targetMax; }
             base = lend ? rec._small : cloneCanvas(rec._small);
           } else base = lend ? rec._prev : cloneCanvas(rec._prev);
@@ -2942,15 +3055,21 @@
       if (rt) { if (base === src) base = cloneCanvas(base); base.getContext('2d').drawImage(rt, 0, 0, base.width, base.height); }   /* retouch overlay */
       /* Cut-out first, so crop, adjust, filters and the outline all see the subject on transparency. */
       if (cut && mrec) base = cutoutApply(base, mrec, cut.feather * base.width * ((layer.crop && layer.crop.w) || 1) / Math.max(1, layer.w));
-      if (lend && (base === rec._prev || base === rec._small)) base = cloneCanvas(base);   /* no mask after all: the steps work on a copy */
-      function finish(c) { return cut && cut.outline && c ? cutoutOutline(c, cut.outline.width * c.width / Math.max(1, layer.w), cut.outline.color) : c; }
-      var steps = imageSteps(layer, preview && self._level() === 'low');
-      if (!steps.length || !LE.applySteps) return finish(base === src ? cloneCanvas(base) : base);
+      if (!steps.length && lend && (base === rec._prev || base === rec._small)) base = cloneCanvas(base);
+      function finish(c) {
+        var o = cut && cut.outline && c ? LE.renderer.outline(c, cut.outline.width * c.width / Math.max(1, layer.w), cut.outline.color) : c;
+        if (!preview && c && o !== c && c !== src) self._dropCanvas(c);
+        return o;
+      }
+      if (!steps.length) return finish(base === src && !(layer._lend && !got[2]) ? cloneCanvas(base) : base);   /* _lend: only read */
       var tier = (LE.device && LE.device.tier) ? LE.device.tier() : 'desktop';
       /* On screen, a big picture's pixel work runs in a worker where the browser can (LE.applyStepsAsync, the same engine and
          the same picture), so the page keeps answering while the full-size picture after a slider move is made. */
       var run = preview && LE.applyStepsAsync ? LE.applyStepsAsync : LE.applySteps;
-      return run(base, steps, { tier: tier }).then(function (res) { return finish(res.canvas); });
+      return run(base, steps, { tier: tier }).then(function (res) {
+        if (!preview && base !== src && base !== res.canvas) self._dropCanvas(base);
+        return finish(res.canvas);
+      });
     }, function () { return null; });
   };
   /* The mask asset as a canvas whose alpha is the mask. An opaque greyscale mask (white = keep) is read by luminance. */
@@ -2996,55 +3115,6 @@
     } else ctx.drawImage(mask, 0, 0, c.width, c.height);
     return c;
   }
-  /* Sticker outline: a solid band of `width` px around everything at least half opaque (chamfer distance transform). */
-  function cutoutOutline(canvas, width, color) {
-    if (!(width >= 0.5)) return canvas;
-    var w = canvas.width, h = canvas.height, n = w * h, x, y, i;
-    var d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
-    var dist = new Float32Array(n), BIG = 1e7, D = Math.SQRT2;
-    for (i = 0; i < n; i++) dist[i] = d[i * 4 + 3] >= 128 ? 0 : BIG;
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-      i = y * w + x;
-      var v = dist[i];
-      if (!v) continue;
-      if (x > 0 && dist[i - 1] + 1 < v) v = dist[i - 1] + 1;
-      if (y > 0) {
-        if (dist[i - w] + 1 < v) v = dist[i - w] + 1;
-        if (x > 0 && dist[i - w - 1] + D < v) v = dist[i - w - 1] + D;
-        if (x < w - 1 && dist[i - w + 1] + D < v) v = dist[i - w + 1] + D;
-      }
-      dist[i] = v;
-    }
-    for (y = h - 1; y >= 0; y--) for (x = w - 1; x >= 0; x--) {
-      i = y * w + x;
-      var u = dist[i];
-      if (!u) continue;
-      if (x < w - 1 && dist[i + 1] + 1 < u) u = dist[i + 1] + 1;
-      if (y < h - 1) {
-        if (dist[i + w] + 1 < u) u = dist[i + w] + 1;
-        if (x < w - 1 && dist[i + w + 1] + D < u) u = dist[i + w + 1] + D;
-        if (x > 0 && dist[i + w - 1] + D < u) u = dist[i + w - 1] + D;
-      }
-      dist[i] = u;
-    }
-    var out = document.createElement('canvas');
-    out.width = w; out.height = h;
-    var octx = out.getContext('2d');
-    octx.fillStyle = color || '#ffffff';
-    octx.fillRect(0, 0, 1, 1);
-    var rgb = octx.getImageData(0, 0, 1, 1).data;
-    var band = octx.createImageData(w, h), b = band.data;
-    for (i = 0; i < n; i++) {
-      var a = width + 0.5 - dist[i];
-      if (a <= 0) continue;
-      var j = i * 4;
-      b[j] = rgb[0]; b[j + 1] = rgb[1]; b[j + 2] = rgb[2]; b[j + 3] = a >= 1 ? rgb[3] : Math.round(a * rgb[3]);
-    }
-    octx.putImageData(band, 0, 0);
-    octx.drawImage(canvas, 0, 0);
-    return out;
-  }
-
   P._svgMarkup = function (layer) {
     var raw = '';
     var fromAsset = false;
@@ -3060,6 +3130,7 @@
     return sanitizeSvg(raw);
   };
   P._scheduleSvg = function (id) {
+    if (this._still) return;
     var self = this;
     var job = this._jobs['svg:' + id] || (this._jobs['svg:' + id] = { token: 0 });
     job.token++;
@@ -3107,39 +3178,6 @@
     });
     return Promise.all(jobs);
   };
-  P._prepareBitmaps = function (scale) {
-    var self = this;
-    var bitmaps = {};
-    var jobs = this._doc.layers.map(function (layer) {
-      layer = self._filled(layer);   /* template fields: the filled-in copy (le-variables.js) */
-      if (!layer) return null;
-      if (layer.type === 'image') {
-        var rec = self._assets[layer.src];
-        return Promise.resolve(rec && rec.ready).then(function () {
-          var canvas = rec && assetCanvas(rec);
-          var edge = canvas ? Math.max(canvas.width, canvas.height) : 256;
-          var need = Math.ceil(Math.max(layer.w, layer.h) * scale);
-          var target = Math.min(8192, Math.max(need, Math.min(edge, 8192)));
-          return self._processImage(layer, target, false).then(function (bmp) { bitmaps[layer.id] = bmp; });
-        }, function () { bitmaps[layer.id] = null; });
-      }
-      if (layer.type === 'svg') {
-        return self._rasterSvg(layer, Math.max(2, scale)).then(function (img) { bitmaps[layer.id] = img; });
-      }
-      return null;
-    });
-    jobs.push(this._prepareBg(scale).then(function (pic) { if (pic) bitmaps[BG_KEY] = pic; }));
-    if (LE.fxBoot) jobs.push(LE.fxBoot.prepare(this));
-    jobs.push(LE.motifBoot.prepare(this));
-    var gd = this._doc, gj = JSON.stringify(gd);
-    if (/"mode":"(blur|pixelate)"/.test(gj)) jobs.push(redactLoad().catch(function () {}));
-    if (/"curve":-?[1-9]/.test(gj)) jobs.push(part('le-text-arc.js', 0, LE.paintArc).catch(function () {}));
-    if (/"tfx":\{|"curve":-?[1-9]/.test(gj)) jobs.push(part('le-text-fx.js', 0, LE.paintTextFx).catch(function () {}));
-    if (/"shape":"pathline"|"mode":"(pencil|calligraphy)"/.test(gj)) jobs.push(part('le-lines.js', 0, LE.lines).catch(function () {}));
-    if (/"kind":"rich"/.test(gj)) jobs.push(LE.gradBoot.load().then(function (G) { return G.prepareDoc(gd, scale); }, function () {}));
-    return Promise.all(jobs).then(function () { return bitmaps; });
-  };
-
   /* The layer as drawn: with the page's values filled in when it has template fields (docs/VARIABLES.md). */
   P._filled = function (layer) {
     var vals = this._varPreview || this._doc.values;
@@ -3148,72 +3186,23 @@
     LE.varBoot.ready(this);
     return null;   /* drawn as soon as the filler arrives, so a {{field}} never flashes */
   };
-  P.render = function (scale, opts) {
-    if (this._pend) this._flushInput();
-    opts = opts || {};
-    scale = num(scale, 1);
-    if (!(scale > 0)) scale = 1;
-    var w = Math.max(1, Math.round(this._doc.width * scale));
-    var h = Math.max(1, Math.round(this._doc.height * scale));
-    var maxEdge = 16384;
-    var tierNow = (LE.device && LE.device.tier) ? LE.device.tier() : 'desktop';
-    var maxArea = tierNow === 'desktop' ? 120000000 : tierNow === 'modern' ? 48000000 : 17000000;
-    if (w > maxEdge || h > maxEdge || w * h > maxArea) {
-      var fit = Math.min(maxEdge / w, maxEdge / h, Math.sqrt(maxArea / (w * h)));
-      w = Math.max(1, Math.round(w * fit));
-      h = Math.max(1, Math.round(h * fit));
-      scale *= fit;
-    }
-    var self = this;
-    var fill = LE.varBoot.needs(this._doc) ? LE.varBoot.ready(this).then(function (V) { return V && V.prepare ? V.prepare(self) : null; }, function () {}) : null;
-    return Promise.resolve(fill).then(function () { return self._prepareFonts(); }).then(function () {
-      return self._prepareBitmaps(scale);
-    }).then(function (bitmaps) {
-      var c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      var ctx = c.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      self._drawDocument(ctx, {
-        preview: false,
-        includeBackground: opts.includeBackground !== false,
-        bitmaps: bitmaps
-      });
-      return c;
-    });
-  };
-
-  P.exportLayer = function (id, scale) {
-    var layer = this._find(id);
-    scale = num(scale, 1);
-    if (!(scale > 0)) scale = 1;
-    if (!layer || layer.type === 'group') return Promise.resolve(null);
-    var self = this;
-    return this._prepareFonts().then(function () {
-      return self._prepareBitmaps(scale);
-    }).then(function (bitmaps) {
-      var lw = Math.max(1, Math.round(layer.w * scale));
-      var lh = Math.max(1, Math.round(layer.h * scale));
-      if (lw > 8192 || lh > 8192 || lw * lh > 16000000) {
-        var fitL = Math.min(8192 / lw, 8192 / lh, Math.sqrt(16000000 / (lw * lh)));
-        lw = Math.max(1, Math.round(lw * fitL));
-        lh = Math.max(1, Math.round(lh * fitL));
-        scale *= fitL;
-      }
-      var c = document.createElement('canvas');
-      c.width = lw;
-      c.height = lh;
-      var ctx = c.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      var lo = { preview: false, bitmaps: bitmaps, local: true };
-      if (!(LE.fxBoot && LE.fxBoot.local(self, ctx, layer, lo))) self._drawLayer(ctx, layer, lo);   /* draw-time effects of a non-photo layer */
-      return c;
-    });
-  };
+  /* Pictures of the page (downloads, thumbnails, one layer alone), drawn by le-render.js from a copy of the document taken
+     now, so an edit made meanwhile is not half in one.
+     render(scale, { includeBackground }), exportLayer(id, scale), prepare(scale): what a draw needs besides its pictures. */
+  ['render', 'exportLayer', 'prepare', 'letters'].forEach(function (k) {
+    P[k] = function (a, b) {
+      if (this._pend) this._flushInput();
+      var f = Object.create(this);
+      f._doc = clone(this._doc);
+      f._textCache = {};
+      f._bgc = f._bgJob = null;
+      f._mark = f._arm = function () {};   /* its own drawing never touches the screen */
+      function end() { f._dead = true; }
+      var job = part('le-render.js', 0, LE.renderer).then(function () { return LE.renderer[k](f, a, b); });
+      job.then(end, end);
+      return job;
+    };
+  });
 
   /* While holdTo is moving the held frame, the scene's view is already the one of release (reads and pointer input agree
      with it), but the frame and the handles are still those of the view that was drawn, under a transform: they are drawn
@@ -3231,7 +3220,9 @@
     }
   };
   P._draw = function () { return this._asDrawn(this._drawFrame); };
+  var warmT = null, seen;
   P._drawFrame = function () {
+    if (warmT == null && this._doc.layers.length) warmT = setTimeout(function () { part('le-render.js', 0, LE.renderer).catch(function () { warmT = null; }); }, 0);   /* so a download works offline */
     if (!this._held && (this._vw == null || !this._ro)) this._measure();
     var cssW = this._vw, cssH = this._vh;
     if (!(cssW >= 2) || !(cssH >= 2)) return;
@@ -3821,7 +3812,7 @@
     var target = Math.ceil(need / 128) * 128;
     var key = JSON.stringify([bg.src, s.crop, look.adjust, look.filter, this._level(), target]);
     var c = this._bgc || (this._bgc = {});
-    if (!c.src || c.src.key !== key) this._scheduleBg(key, look, target);
+    if (!c.src || c.src.key !== key) { this._scheduleBg(key, look, target); if (opts && opts.late) opts.late.push(BG_KEY); }
     if (c.src && c.src.canvas) return bgProcessed(c.src.canvas, raw, 'p|' + c.src.key);
     return raw;
   };
@@ -4105,7 +4096,10 @@
       /* While fingers change its size the bitmap it has is drawn larger or smaller; the one for the new size is made once,
          when they lift (_finish). Made on the way, each one cost a decode, a cut-out pass and fresh gesture caches. */
       var g = this._gesture, sizing = bitmap && g && (g.type === 'resize' || g.type === 'objpinch');
-      if ((!cached || cached.key !== key || (cached.draft && !this._isLive(layer.id))) && !sizing && (layer.src || layer.model3d)) this._scheduleImage(layer.id);
+      if ((layer.src || layer.model3d) && (!cached || cached.key !== key || cached.draft)) {
+        if (opts.late) opts.late.push(layer.id);   /* thumb(): the screen's own draw asks for it */
+        else if (!sizing && !(cached && cached.key === key && this._isLive(layer.id))) this._scheduleImage(layer.id);
+      }
     }
     var node = null;
     var cutPending = !bitmap && layer.cutout && layer.cutout.enabled !== false;
@@ -4193,11 +4187,13 @@
     var lines, gaps = null;
     if (cached && cached.key === cacheKey) { lines = cached.lines; gaps = cached.gaps; }
     else {
+      var m = this._still && seen || this._ctx || ctx;   /* a file breaks lines as the screen does */
+      m.font = ctx.font;
       if (para > 0) {
-        /* Wrapped paragraph by paragraph, so the extra space lands after each one. */
+        /* Paragraph by paragraph: the extra space lands after each. */
         lines = []; gaps = [];
-        String(text).split('\n').forEach(function (p, pi) { var ls = wrapText(ctx, p, Math.max(1, layer.w), spacing); if (!ls.length) ls = ['']; ls.forEach(function (l) { lines.push(l); gaps.push(pi * para); }); });
-      } else lines = wrapText(ctx, text, Math.max(1, layer.w), spacing);
+        String(text).split('\n').forEach(function (p, pi) { var ls = wrapText(m, p, Math.max(1, layer.w), spacing); if (!ls.length) ls = ['']; ls.forEach(function (l) { lines.push(l); gaps.push(pi * para); }); });
+      } else lines = wrapText(m, text, Math.max(1, layer.w), spacing);
       this._textCache[layer.id] = { key: cacheKey, lines: lines, gaps: gaps };
     }
     var lh = (layer.lineHeight || 1.2) * size;
@@ -4216,13 +4212,7 @@
       if ((layer.underline || layer.strike) && line) {
         ctx.save();
         ctx.shadowColor = 'transparent';
-        ctx.beginPath();
-        ctx.strokeStyle = layer.color || '#17131F';
-        ctx.lineWidth = Math.max(1, size / 16);
-        var uy = layer.strike ? y : y + size * 0.32;
-        ctx.moveTo(x, uy);
-        ctx.lineTo(x + tw, uy);
-        ctx.stroke();
+        textRules(ctx, layer, x, y, tw);
         ctx.restore();
       }
     });
@@ -4338,7 +4328,7 @@
       var cached = this._svgCache[layer.id];
       var key = this._svgKey(layer, 2);
       if (cached && cached.image) img = cached.image;
-      if (!cached || cached.key !== key) this._scheduleSvg(layer.id);
+      if (!cached || cached.key !== key) { if (opts.late) opts.late.push(layer.id); else this._scheduleSvg(layer.id); }
     }
     if (!img) {
       ctx.fillStyle = 'rgba(88,132,248,.12)';
@@ -4571,7 +4561,7 @@
 
   P.zoom = function () { if (this._pend) this._flushInput(); return this._zoom; };
   P._zoomAt = function (z, cssX, cssY, wheel) {
-    z = clamp(z, 0.05, 8);
+    z = clamp(z, this.zoomMin(), 8);
     var doc = this._cssToDoc(cssX, cssY);
     this._zoom = z;
     this._panX = cssX - doc.x * z;
@@ -4596,7 +4586,7 @@
     if (!this._held) { this._vw = cw; this._vh = ch; }
     if (cw < 8 || ch < 8 || !(b.w > 0) || !(b.h > 0)) return;
     var pad = Math.max(24, Math.min(64, cw * 0.06));
-    this._zoom = clamp(Math.min((cw - pad * 2) / b.w, (ch - pad * 2) / b.h), 0.05, 8);
+    this._zoom = clamp(Math.min((cw - pad * 2) / b.w, (ch - pad * 2) / b.h), this.zoomMin(), 8);
     this._panX = cw / 2 - (b.x + b.w / 2) * this._zoom;
     this._panY = ch / 2 - (b.y + b.h / 2) * this._zoom;
     this._mark();
@@ -4605,12 +4595,13 @@
     this._emitSelect();
   };
   P.fit = function () {
+    if (this._still) return;   /* for pictures only: no screen to fit */
     var cw = this.el.clientWidth, ch = this.el.clientHeight;
     if (!this._held) { this._vw = cw; this._vh = ch; }
     if (cw < 8 || ch < 8) return;
     var pad = Math.max(16, Math.min(48, cw * 0.04));
     var z = Math.min((cw - pad * 2) / this._doc.width, (ch - pad * 2) / this._doc.height);
-    z = clamp(z, 0.05, 8);
+    z = clamp(z, this.zoomMin(), 8);
     this._zoom = z;
     this._panX = (cw - this._doc.width * z) / 2;
     this._panY = (ch - this._doc.height * z) / 2;
@@ -4948,6 +4939,7 @@
 
        idle       no finger                      pending    one finger down on a thing, not yet moved past the slop
        longpress  held still for LONG_MS         move       dragging the selection (or the move handle)
+                  (a finger on the main photo that fills the page pans the view instead: _photoIsPage)
        resize     a corner or side handle        rotate     the turn handle
        objpinch   two fingers on the selection   pinch      two fingers on the view (zoom and pan)
        pan        the hand, Space, or one finger on empty canvas          marquee   a box of selection (mouse, pen)
@@ -5313,6 +5305,12 @@
       g.moved = true;
       if (this._longTimer) { clearTimeout(this._longTimer); this._longTimer = 0; }
       this._pressOff();
+      if (g.pointerType === 'touch' && !g.additive && !(this._sel.length > 1 && this._sel.indexOf(g.sid) >= 0) && this._photoIsPage(g.sid)) {
+        if (this._pageInView()) { this._gesture = { type: 'rest' }; this._emit('photo-stays', { id: g.sid }); return; }
+        this._gesture = { type: 'pan', x: local.x, y: local.y, panX: this._panX, panY: this._panY };
+        this.el.classList.add('is-panning');
+        return;
+      }
       if (!g.long && !g.additive && this._sel.indexOf(g.sid) < 0) this.select([g.sid]);
       else if (g.additive && this._sel.indexOf(g.sid) < 0) this.select(this._sel.concat([g.sid]));
       this._beginMove(g.doc, !!e.altKey && !g.long);
@@ -5577,7 +5575,7 @@
       roots.forEach(function (l) { all.push(l); if (l.type === 'group') self._descendants(l.id, all); });
       this._before('pointer');
       all.forEach(function (l) {
-        starts[l.id] = { x: l.x, y: l.y, w: l.w, h: l.h, rotation: l.rotation || 0, size: l.size, letterSpacing: l.letterSpacing, width: l.width, points: l.points ? clone(l.points) : null };
+        starts[l.id] = { x: l.x, y: l.y, w: l.w, h: l.h, rotation: l.rotation || 0, size: l.size, maxSize: l.maxSize, minSize: l.minSize, letterSpacing: l.letterSpacing, width: l.width, points: l.points ? clone(l.points) : null };
         if (l.type !== 'group') { small = Math.min(small, Math.abs(l.w), Math.abs(l.h)); big = Math.max(big, Math.abs(l.w), Math.abs(l.h)); }
       });
       var one = roots.length === 1 && roots[0].type !== 'group' ? roots[0] : null;
@@ -5596,6 +5594,7 @@
     var self = this, g0 = this._gesture;
     var roots = this._roots(this._sel).map(function (id) { return self._find(id); }).filter(function (l) { return l && !self._locked(l) && l.w && l.h; });
     if (!roots.length) return null;
+    if (roots.length === 1 && !(g0 && g0.type === 'move') && this._photoIsPage(roots[0].id)) return null;
     if (g0 && (g0.type === 'move' || (STILL[g0.type] && !g0.additive && this._sel.indexOf(g0.sid) >= 0))) return roots;
     var pad = 28 / (this._zoom || 1);
     var pts = [two.a, two.b, two.mid].map(function (q) { return self._cssToDoc(q.x, q.y); });
@@ -5611,7 +5610,7 @@
   P._applyPinch = function () {
     var two = this._twoFingers(), g = this._gesture;
     if (!two || !g) return;
-    var z = clamp(g.zoom * (two.dist / g.dist), 0.05, 8);
+    var z = clamp(g.zoom * (two.dist / g.dist), this.zoomMin(), 8);
     var x = two.mid.x - g.doc.x * z, y = two.mid.y - g.doc.y * z;
     if (!finite(z) || !finite(x) || !finite(y)) return;
     this._zoom = z;
@@ -5837,7 +5836,8 @@
       if (layer.type === 'text' && (g.handle.indexOf('n') >= 0 || g.handle.indexOf('s') >= 0)) {
         layer.size = Math.max(4, start.size * (next.h / start.h));
         if (start.letterSpacing) layer.letterSpacing = start.letterSpacing * (layer.size / start.size);   /* same look, bigger */
-      }
+        scaleWish(layer, start);
+      } else if (keepsBox(layer)) this._fitWords(layer);   /* a side: more or less room for the same words */
       if (layer.type === 'path' && start.points) {
         var sx = next.w / start.w, sy = next.h / start.h;
         layer.points = start.points.map(function (p) { return [p[0] * sx, p[1] * sy, p[2]]; });
@@ -5882,7 +5882,8 @@
       if (l.type === 'text' && sy !== 1) {
         l.size = Math.max(4, s.size * Math.abs(sy));
         if (s.letterSpacing) l.letterSpacing = s.letterSpacing * (l.size / s.size);
-      }
+        scaleWish(l, s);
+      } else if (keepsBox(l)) self._fitWords(l);
       if (l.type === 'path' && s.points) {
         l.points = s.points.map(function (p) { return [p[0] * sx, p[1] * sy, p[2]]; });
         l.width = s.width * ((Math.abs(sx) + Math.abs(sy)) / 2);
@@ -6078,6 +6079,14 @@
     var layer = g && this._find(g.id);
     if (!layer) return;
     if (layer.w < 8 && layer.h < 8) {
+      if (this.tapShape === false) {   /* the owner wants no ready-made shape from a tap: it goes again */
+        var pushed = this._hist.pushed;
+        this._doc.layers.splice(this._doc.layers.indexOf(layer), 1);
+        this.select([]);
+        this._after();
+        this._emit('tap-shape', { pushed: pushed });
+        return;
+      }
       layer.w = 180;
       layer.h = layer.shape === 'line' ? 24 : 120;
     }
@@ -6109,6 +6118,7 @@
   P._startEdit = function (layer) {
     if (!layer || layer.type !== 'text' || layer.locked) return;
     this._editing = layer.id;
+    this._longSaid = null;
     var ed = this._editor;
     ed.hidden = false;
     ed.textContent = layer.text || '';
@@ -6143,7 +6153,8 @@
     ed.style.fontStyle = layer.italic ? 'italic' : 'normal';
     ed.style.fontSize = (layer.size * this._zoom) + 'px';
     ed.style.lineHeight = String(layer.lineHeight || 1.2);
-    ed.style.letterSpacing = ((layer.letterSpacing || 0) * this._zoom) + 'px';
+    ed.style.overflow = keepsBox(layer) ? 'visible' : '';   /* (words too long for their place are still seen while typing) */
+    ed.style.letterSpacing = (textSpacing(String(layer.text || ''), layer.letterSpacing) * this._zoom) + 'px';
     ed.style.textAlign = layer.align || 'left';
     ed.style.color = layer.color || '#17131F';
     ed.style.textTransform = layer.uppercase ? 'uppercase' : 'none';
@@ -6156,6 +6167,94 @@
     var t = ed.innerText || '';
     ed.style.textTransform = tt;
     return t.replace(/\u00a0/g, ' ').replace(/\r/g, '');
+  };
+  /* ---------- Words that stay in their place ----------
+     A text layer with overflow "shrink" and maxSize (the size it was designed at) keeps its box: longer words make the letters
+     smaller, down to minSize (40 % of maxSize), and shorter ones bring them back up to maxSize. `size` is always the size that
+     shows. Layers without maxSize, and curved, poster type and {{field}} text, never change by themselves. */
+  var fitCtx = null;
+  function fitContext() {
+    if (fitCtx) return fitCtx;
+    try { var c = document.createElement('canvas'); c.width = c.height = 8; fitCtx = c.getContext('2d'); } catch (e) { fitCtx = null; }
+    return fitCtx;
+  }
+  function fitFont(l, size) {
+    var fam = fontFamily(l.font);
+    return (l.italic ? 'italic ' : 'normal ') + (l.weight || 400) + ' ' + size + 'px ' + fam;
+  }
+  function fitMeasure(l, text, size) {
+    var ctx = fitContext();
+    if (!ctx) return null;
+    var sp = (l.letterSpacing || 0) * size / (l.size || size);
+    ctx.font = fitFont(l, size);
+    var t = l.uppercase ? String(text).toUpperCase() : String(text);
+    var w = Math.max(1, l.w);
+    var lines = wrapText(ctx, t, w, sp);
+    var broke = t.split(/\s+/).some(function (word) { return word && measureText(ctx, word, sp) > w + 0.5; });
+    return { lines: lines, height: lines.length * size * (l.lineHeight || 1.2), broke: broke, sp: sp, ctx: ctx };
+  }
+  /* Text to its box by the layer's `overflow`: shrink (default), wrap, or cut with an ellipsis. Returns { size, text, overflow }. */
+  function fitText(l, text) {
+    var mode = l.overflow || 'shrink', size = l.size || 48, h = Math.max(1, l.h);
+    if (l.curve) return { size: size, text: text, overflow: false };
+    var m = fitMeasure(l, text, size);
+    if (!m) return { size: size, text: text, overflow: false };
+    var fits = function (mm) { return mm.height <= h * 1.04 + 1 && !mm.broke; };
+    if (fits(m)) return { size: size, text: text, overflow: false };
+    if (mode === 'wrap') return { size: size, text: text, overflow: m.height > h * 1.04 + 1, grew: true };
+    if (mode === 'ellipsis') {
+      var lh = size * (l.lineHeight || 1.2), max = Math.max(1, Math.floor((h + 1) / lh));
+      var lines = m.lines.slice(0, max), last = lines[lines.length - 1] || '';
+      if (m.lines.length > max || m.broke) {
+        var ctx = m.ctx, w = Math.max(1, l.w);
+        while (last && measureText(ctx, last + '…', m.sp) > w) last = last.slice(0, -1);
+        lines[lines.length - 1] = last.replace(/[\s,;:.\-–—]+$/, '') + '…';
+      }
+      return { size: size, text: lines.join('\n'), overflow: false, cut: true };
+    }
+    var min = l.minSize || Math.max(6, Math.round(size * 0.4 * 4) / 4);
+    if (min >= size) return { size: size, text: text, overflow: true };
+    var lo = min, hi = size, ml = fitMeasure(l, text, lo);
+    if (!fits(ml)) return { size: lo, text: text, overflow: true };
+    for (var i = 0; i < 14 && hi - lo > 0.25; i++) { var mid = (lo + hi) / 2; if (fits(fitMeasure(l, text, mid))) lo = mid; else hi = mid; }
+    return { size: Math.floor(lo * 4) / 4, text: text, overflow: false, shrunk: true };
+  }
+  function keepsBox(l) { return !!(l && l.type === 'text' && l.overflow === 'shrink' && l.maxSize > 0 && !l.curve && !l.tfx && !/\{\{/.test(l.text || '')); }
+  /* The box and its words were scaled together, from `s` (the layer before). */
+  function scaleWish(l, s) {
+    if (!l.maxSize || !(s.size > 0) || !s.maxSize) return;
+    l.maxSize = s.maxSize * l.size / s.size;
+    if (s.minSize) l.minSize = s.minSize * l.size / s.size;
+  }
+  /* The largest size at which the words fit. True when they are too long even at the smallest. */
+  P._fitWords = function (l) {
+    if (!keepsBox(l)) return false;
+    var up = l.maxSize / (l.size || l.maxSize), sp = (l.letterSpacing || 0) * up;
+    var r = fitText(Object.assign({}, l, { size: l.maxSize, letterSpacing: sp }), l.text || '');
+    if (r.size !== l.size) { l.size = r.size; if (l.letterSpacing) l.letterSpacing = sp * r.size / l.maxSize; }
+    return !!r.overflow;
+  };
+  /* Too long for their place even at the smallest size. */
+  P.wordsTooLong = function (l) { return this._fitWords(Object.assign({}, l)); };
+  /* How high the box must be for its words at the size they have. */
+  P.wordsHeight = function (l) { var m = fitMeasure(l, l.text || '', l.size || 48); return m ? Math.ceil(m.height) : l.h; };
+
+  /* The words of a chart or a table are boxes one line wide, made for the word they had: while something longer is typed the
+     box follows it, from the side it is anchored to, as far as the chart's own edge. */
+  P._widenChartWords = function (l) {
+    var g = l.groupId ? this._find(l.groupId) : null, ctx, m, want, x0, room, w0 = l.w;
+    if (!g || !g.chart || l.curve || l.tfx || l.rotation) return;
+    ctx = fitContext();
+    if (!ctx) return;
+    ctx.font = fitFont(l, l.size);
+    want = Math.ceil(Math.max.apply(null, (l.uppercase ? String(l.text).toUpperCase() : String(l.text || '')).split('\n').map(function (t) { return measureText(ctx, t, l.letterSpacing || 0); })) + l.size * 0.5);
+    if (want <= w0) return;
+    x0 = l.x;
+    room = l.align === 'right' ? l.x + w0 - g.x : l.align === 'center' ? 2 * Math.min(l.x + w0 / 2 - g.x, g.x + g.w - l.x - w0 / 2) : g.x + g.w - l.x;
+    l.w = Math.max(w0, Math.min(want, room));
+    l.x = l.align === 'right' ? x0 + w0 - l.w : l.align === 'center' ? x0 + (w0 - l.w) / 2 : x0;
+    m = fitMeasure(l, l.text || '', l.size);
+    if (m) l.h = Math.max(l.h, m.height);
   };
   P._onEditInput = function () {
     if (!this._editing) return;
@@ -6174,7 +6273,14 @@
     this._freshText = null;
     this._textAt = at;
     layer.text = text;
-    if (this._editor.scrollHeight > layer.h * this._zoom + 1) {
+    var wide = layer.w;
+    this._widenChartWords(layer);
+    if (layer.w !== wide) this._placeEditor();
+    if (keepsBox(layer)) {
+      var was = layer.size, long = this._fitWords(layer);
+      if (layer.size !== was) this._placeEditor();
+      if (long && this._longSaid !== layer.id) { this._longSaid = layer.id; this._emit('words-long', { id: layer.id }); }
+    } else if (this._editor.scrollHeight > layer.h * this._zoom + 1) {
       layer.h = Math.max(layer.h, this._editor.scrollHeight / this._zoom);
       this._placeEditor();
     }
@@ -6190,6 +6296,8 @@
       if (text !== layer.text) {
         this._before('text:' + id);
         layer.text = text;
+        this._widenChartWords(layer);
+        this._fitWords(layer);
         this._after();
       }
     }
@@ -6327,18 +6435,61 @@
       self._scheduleImage(layer.id);
     });
   };
+  /* The box a thing takes on the page when it stands straight or on its side; null when it is tilted. */
+  function quarterBox(l) {
+    var r = (((l.rotation || 0) % 360) + 360) % 360;
+    if (r % 90) return null;
+    var odd = r % 180 !== 0, w = odd ? l.h : l.w, h = odd ? l.w : l.h;
+    return { x: l.x + (l.w - w) / 2, y: l.y + (l.h - h) / 2, w: w, h: h, odd: odd };
+  }
+  P.quarterBox = quarterBox;
+  /* The design's main photo while it fills the page exactly (a photo opened as a design), or null: one that was moved, made
+     smaller, tilted or put in a shape is a thing on the page like any other. */
+  P.pagePhoto = function () {
+    var id = this.baseResolver ? this.baseResolver() : null, l = id ? this._find(id) : null, d = this._doc;
+    if (!l || l.type !== 'image' || l.visible === false || l.groupId || l.slot || (l.mask && l.mask !== 'none')) return null;
+    var q = quarterBox(l);
+    return q && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && Math.abs(q.w - d.width) < 1 && Math.abs(q.h - d.height) < 1 ? l : null;
+  };
+  /* Under a finger the main photo that fills the page is the page: two fingers and a swipe move the view, never the photo (its
+     Move handle, corners and turn handle do that). A cut-out subject is a thing one places, so it can still be dragged. */
+  P._photoIsPage = function (id) {
+    var l = this.pagePhoto();
+    return !!l && l.id === id && !(l.cutout && l.cutout.enabled !== false) && !l.removeBg && !l.model3d && !this._doc.collage;
+  };
+  /* All of the page is on the canvas: there is nowhere to pan to. */
+  P._pageInView = function () {
+    var z = this._zoom, d = this._doc;
+    return this._panX >= -1 && this._panY >= -1 && this._panX + d.width * z <= (this._vw || 0) + 1 && this._panY + d.height * z <= (this._vh || 0) + 1;
+  };
+  /* The page takes the size of its cropped main photo `bl` (upright box q). Everything else keeps its place on the picture:
+     it moves by as much as the photo's corner did. Layers are one flat list in page units, so each moves once, groups and
+     their parts alike. */
+  P._pageToPhoto = function (bl, q) {
+    var d = this._doc, w0 = d.width, h0 = d.height, W = Math.max(1, Math.round(q.w)), H = Math.max(1, Math.round(q.h)), dx = -q.x, dy = -q.y, self = this, out = [];
+    function seen(l, w, h) { var b = l.type === 'group' ? l : layerAabb(l); return b.x < w && b.y < h && b.x + b.w > 0 && b.y + b.h > 0; }
+    d.width = W;
+    d.height = H;
+    bl.w = q.odd ? H : W; bl.h = q.odd ? W : H;
+    bl.x = (W - bl.w) / 2; bl.y = (H - bl.h) / 2;
+    d.layers.forEach(function (l) {
+      if (l === bl) return;
+      var was = !l.groupId && !self._hidden(l) && seen(l, w0, h0);
+      l.x += dx; l.y += dy;
+      if (was && !seen(l, W, H)) out.push(l.id);
+    });
+    if (bl.groupId) this._syncGroup(bl.groupId);
+    return out;
+  };
   P._applyCrop = function () {
     if (!this._crop) return;
     /* The design's base photo fills the page, so a finished crop makes the page the crop's size and the photo fills it exactly
        (one history step with the crop). A photo that is only one layer of a bigger design keeps the page. */
     var bid = this.baseResolver ? this.baseResolver() : null;
-    var bl = bid && bid === this._crop.id ? this._find(bid) : null;
-    if (bl && !bl.rotation && bl.w >= 1 && bl.h >= 1 && (Math.abs(bl.w - this._doc.width) > 0.5 || Math.abs(bl.h - this._doc.height) > 0.5 || Math.abs(bl.x) > 0.5 || Math.abs(bl.y) > 0.5)) {
-      this._doc.width = Math.max(1, Math.round(bl.w));
-      this._doc.height = Math.max(1, Math.round(bl.h));
-      bl.w = this._doc.width; bl.h = this._doc.height; bl.x = 0; bl.y = 0;
-      this._fitAfterCrop = true;
-    }
+    var bl = bid && bid === this._crop.id ? this._find(bid) : null, q = bl ? quarterBox(bl) : null, out = null;
+    /* (a photo lying on its side on a page that never turned with it, from before turning did that: only a real crop changes the page) */
+    if (q && bl.w >= 1 && bl.h >= 1 && (!bl.rotation || this._snapshot() !== this._crop.snap) &&
+        (Math.abs(q.w - this._doc.width) > 0.5 || Math.abs(q.h - this._doc.height) > 0.5 || Math.abs(q.x) > 0.5 || Math.abs(q.y) > 0.5)) out = this._pageToPhoto(bl, q);
     var now = this._snapshot();
     var before = this._crop.snap;
     this._crop = null;
@@ -6349,11 +6500,13 @@
       this._emit('history', this._histInfo());
     }
     this._endHist();
+    if (now !== this._lastSnap) { this._lastSnap = now; this._changed(now); }
     this._emit('tool', { tool: this._tool });
     this._mark();
-    if (this._fitAfterCrop) { this._fitAfterCrop = false; this.fit(); }
+    if (out) { if (this.fitHost) this.fitHost(); else this.fit(); }   /* fitHost: the studio's own fit, which knows its bars */
     this._layout();
     this._emitSelect();
+    if (out && out.length) this._emit('crop-outside', { ids: out });
   };
   P._cancelCrop = function () {
     if (!this._crop) return;
@@ -6443,6 +6596,7 @@
       if (l.type === 'group') { groups.push(id); return; }
       if (l.type === 'text' && s.size) {
         l.size = Math.max(4, s.size * k);
+        scaleWish(l, s);
         if (s.letterSpacing) l.letterSpacing = s.letterSpacing * k;
       }
       if (l.type === 'path' && s.points) {
@@ -6740,7 +6894,7 @@
   LE.Scene.makerOf = makerOf;
   LE.Scene.expertOf = expertOf;
   LE.Scene.expertAssets = expertAssets;
-  LE.Scene._fx = { cutoutAlpha: cutoutAlpha, cutoutApply: cutoutApply, cutoutOutline: cutoutOutline, steps: imageSteps };
+  LE.Scene._fx = { cutoutAlpha: cutoutAlpha, cutoutApply: cutoutApply, cutoutOutline: function (c, w, k) { return LE.renderer ? LE.renderer.outline(c, w, k) : c; }, steps: imageSteps, canvas: assetCanvas, part: part, bg: BG_KEY };
   LE.Scene.printOf = printOf;
   LE.Scene.chartOf = chartOf;
   LE.Scene.tfxOf = tfxOf;   /* poster type effects (le-text-fx.js) */
@@ -6760,7 +6914,14 @@
   LE.Scene.valuesOf = valuesOf;
   LE.Scene.variablesOf = variablesOf;
   LE.Scene.wrapText = wrapText;
+  LE.Scene.fitText = fitText;
+  LE.Scene.keepsBox = keepsBox;
   LE.Scene.textWidth = measureText;
+  LE.Scene.paintLine = paintLine;
+  LE.Scene.textRules = textRules;
+  LE.textClusters = textClusters;
+  LE.textPieces = textPieces;
+  LE.textSpacing = textSpacing;
   LE.Scene.fontFamily = fontFamily;
   LE.Scene.refitCrop = refitCrop;
   LE.Scene.backgroundSpec = bgSpec;

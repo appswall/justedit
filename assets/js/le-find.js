@@ -8,6 +8,9 @@
    Results are ranked in steps: the exact name, then what the words usually mean (the "prefer" table and names that match
    a known phrase), then other name matches, then keywords and descriptions. Expert mode features are entries of kind
    'feature'; "pins" are shortcuts shown above the results ("gradient": Open Gradient maker).
+   Three things come before that order: a conversion is read with its direction ("excel to pdf" is never PDF to Excel); a
+   "direct" answer is a link that is not an app page (kind 'action': Your designs, Change language); and "notyet" is one
+   honest line for a job JustEdit does not do, with the nearest help (result.note).
    window.LEFind = { load(base), index(data), search(index, query, opts) }; in Node, module.exports is the same object. */
 (function (root, factory) {
   var api = factory();
@@ -85,7 +88,7 @@
     var e = { name: t[0], href: t[1], desc: t[2] || '', kind: kind, pic: t[4] || '', cat: cat ? cat.id : '', catName: cat ? cat.name : (t[5] || '') };
     e.nameW = words(t[0]);
     /* An address names the page ("word-to-pdf/"); an Expert link ("studio/?mode=expert&add=texture") is settings, not words. */
-    e.otherW = words([t[2], t[3], kind === 'feature' ? '' : t[1].replace(/[?=&/_-]+/g, ' '), cat ? cat.name : (t[5] || '')].join(' '));
+    e.otherW = words([t[2], t[3], kind === 'feature' || kind === 'pattern' ? '' : t[1].replace(/[?=&/_-]+/g, ' '), cat ? cat.name : (t[5] || '')].join(' '));
     return e;
   }
   function index(data) {
@@ -102,6 +105,8 @@
     (data.guides || []).forEach(function (t) { var e = entry(t, 'guide'); e.meta = t[6] || ''; list.push(e); });
     /* Expert mode: tools, panels and every photo effect. Their section ("Light", "Retouch tools") is the label. */
     (data.features || []).forEach(function (t) { list.push(entry(t, 'feature')); });
+    /* Pattern types ("Gingham pattern"): each opens in the Pattern studio with that pattern on the page. */
+    (data.patterns || []).forEach(function (t) { list.push(entry(t, 'pattern')); });
 
     /* The inverted index: for each word, the entries that carry it, as entry number * 2 (+ 1 when it is in the name).
        Categories sit after the list so one pass scores both. */
@@ -155,10 +160,25 @@
     });
     /* Leads: for a job people name in their own words ("aadhaar", "4k"), the pages that do it, put first. */
     var leads = (data.leads || []).map(function (l) {
-      return { to: l.to, not: (l.not || []).map(function (x) { return words(x)[0]; }), ph: (l.words || []).map(function (x) { return leadWords(words(x)); }).filter(function (x) { return x.length; }) };
+      return { to: l.to, only: (l.only || []).map(function (x) { return leadWords(words(x)).join(' '); }), not: (l.not || []).map(function (x) { return words(x)[0]; }), ph: (l.words || []).map(function (x) { return leadWords(words(x)); }).filter(function (x) { return x.length; }) };
     });
+    /* Direct answers: found only by their own words, so they are not in the list, the counts or a category. */
+    var phrase = function (x) { return words(x); };
+    var directs = (data.direct || []).map(function (x) {
+      var e = entry([x.name, x.href, x.desc, '', '', x.label], 'action');
+      e.act = x.act || ''; e.i = -1;
+      return { e: e, ph: (x.words || []).map(phrase), only: (x.only || []).map(phrase), not: (x.not || []).map(function (y) { return words(y)[0]; }) };
+    });
+    var notyet = (data.notyet || []).map(function (x) { return { note: x, ph: (x.words || []).map(phrase), only: (x.only || []).map(phrase), not: (x.not || []).map(function (y) { return words(y)[0]; }) }; });
+    /* The pages that turn one format into another, read from their addresses ("pdf-to-word/"). */
+    var turns = [];
+    list.forEach(function (e) {
+      var m = /^([a-z]+)(-[a-z]+)?-to-([a-z]+)\/$/.exec(e.href), a = m && FORMAT[m[1]], b = m && FORMAT[m[3]];
+      if (a && b && e.kind !== 'guide') turns.push({ e: e, a: a, b: b, side: !!m[2] || m[1] === 'scan' });   /* side: "PDF tables to Excel", after "PDF to Excel" */
+    });
+    turns.sort(function (x, y) { return x.side - y.side; });
     return {
-      leads: leads, fold: fold, byHref: byHref, list: list, cats: cats, all: all, n: all.length, groups: groups, phrases: phrases,
+      directs: directs, notyet: notyet, turns: turns, leads: leads, fold: fold, byHref: byHref, list: list, cats: cats, all: all, n: all.length, groups: groups, phrases: phrases,
       first: first, firsts: firsts, prefer: prefer, vocab: vocab, vid: vid, byFirst: byFirst, firstsBy: firstsBy, post: post, pins: pins,
       fits: Object.create(null), cons: Object.create(null), near: Object.create(null), kept: 0, total: list.length
     };
@@ -355,25 +375,79 @@
   /* The pages the query's leads name, best first. A phrase matches as a run of the query's words; the last one may be
      half typed from four letters on. */
   function leadsFor(ix, w) {
-    var t = leadWords(w), out = [];
+    var t = leadWords(w), out = [], slips = [];
     if (!t.length) return out;
+    var put = function (to, l) { l.to.forEach(function (h) { var e = ix.byHref[h]; if (e && to.indexOf(e) < 0) to.push(e); }); };
     ix.leads.forEach(function (l) {
       if (l.not.some(function (x) { return t.indexOf(x) >= 0; })) return;
-      var hit = l.ph.some(function (ph) {
-        for (var i = 0; i + ph.length <= t.length; i++) {
-          var ok = true;
-          for (var k = 0; k < ph.length && ok; k++) {
+      var best = l.only.indexOf(t.join(' ')) >= 0 ? 3 : 0;
+      l.ph.forEach(function (ph) {
+        for (var i = 0; i + ph.length <= t.length && best < 3; i++) {
+          var low = 3;
+          for (var k = 0; k < ph.length && low; k++) {
             var c = closeness(t[i + k], ph[k]);
-            if (!c || (c === 2 && i + k < t.length - 1)) ok = false;
+            if (c === 2 && i + k < t.length - 1) c = 0;
+            low = Math.min(low, c);
           }
-          if (ok) return true;
+          best = Math.max(best, low);
         }
-        return false;
       });
-      if (hit) l.to.forEach(function (h) { var e = ix.byHref[h]; if (e && out.indexOf(e) < 0) out.push(e); });
+      if (best > 1) put(out, l); else if (best) put(slips, l);
     });
-    return out;
+    /* A word that is right as typed is not a slip of another one: "print" is not "paint". */
+    return out.length ? out : slips;
   }
+  /* A direct answer or an honest line: its phrase is a run of the query's words (small words count: "my designs" is not
+     "design"), or the whole query for its "only" phrases. A slip of the finger does not count, as these go above everything;
+     the last word may be half typed from five letters on. */
+  function says(x, w) {
+    var run = function (ph, i) {
+      for (var k = 0; k < ph.length; k++) {
+        var c = closeness(w[i + k], ph[k]);
+        if (c < 2 || (c === 2 && (i + k < w.length - 1 || w[i + k].length < 5))) return false;
+      }
+      return true;
+    };
+    if (x.not.some(function (n) { return w.indexOf(n) >= 0; })) return false;
+    return x.ph.some(function (ph) { for (var i = 0; ph.length && i + ph.length <= w.length; i++) if (run(ph, i)) return true; return false; }) ||
+      x.only.some(function (ph) { return ph.length === w.length && run(ph, 0); });
+  }
+
+  /* ---------- "A to B" ----------
+     The formats people name: what kind of file each is, and the exact format when the word says one. */
+  var FORMAT = {};
+  ('image: photo picture pic image img photograph|image:scan scan|image:jpg jpg jpeg jfif|image:png png|image:webp webp|image:heic heic heif|image:avif avif|image:svg svg|image:gif gif|image:bmp bmp|image:tiff tiff tif|' +
+   'pdf: pdf|word: word doc docx|excel: excel xls xlsx spreadsheet csv|ppt: powerpoint ppt pptx slide slideshow presentation|text: text txt').split('|').forEach(function (r) {
+    var m = /^(\w+):(\S*) (.+)$/.exec(r);
+    m[3].split(' ').forEach(function (x) { FORMAT[x] = { kind: m[1], is: m[2] }; });
+  });
+  /* The query's direction: { a, b } or null. "convert my excel file into a pdf", "jpg 2 pdf", "save word as pdf". */
+  function turnOf(q) {
+    var t = norm(q).split(' '), i, j, a = null, b = null;
+    for (i = 1; i < t.length - 1 && !(a && b); i++) {
+      if (!/^(to|into|2|as)$/.test(t[i])) continue;
+      a = b = null;
+      for (j = i - 1; j >= 0 && !a; j--) { a = FORMAT[t[j]] || FORMAT[stem(t[j])]; if (!a && !/^(files?|documents?|format)$/.test(t[j])) break; }
+      for (j = i + 1; j < t.length && !b; j++) { b = FORMAT[t[j]] || FORMAT[stem(t[j])]; if (!b && !/^(a|an|the|one|single|my)$/.test(t[j])) break; }
+    }
+    return a && b && (a.kind !== b.kind || a.is !== b.is) ? { a: a, b: b } : null;
+  }
+  /* The pages for a direction, best first (go), and the ones that do the opposite (back). */
+  function turnPages(ix, dir) {
+    var a = dir.a, b = dir.b, go = [], back = [], pics = a.kind === 'image' && b.kind === 'image';
+    var add = function (l, e) { if (e && l.indexOf(e) < 0) l.push(e); };
+    var fits = function (x, y) { return x.kind === y.kind && (!pics || x.is === y.is); };
+    var same = function (e) { return ix.turns.some(function (t) { return t.e === e && a.is && t.a.is === a.is; }) ? 1 : 0; };   /* "scan to pdf": the scan page before JPG to PDF */
+    var general = pics ? (b.is === 'svg' || b.is === 'gif' ? '' : 'image-converter/') : b.kind === 'pdf' ? 'convert-to-pdf/' : a.kind === 'pdf' ? 'convert-pdf/' : '';
+    ix.turns.forEach(function (t) { if (fits(t.a, a) && fits(t.b, b)) add(go, t.e); });
+    go.sort(function (x, y) { return same(y) - same(x); });
+    if (general) add(go, ix.byHref[general]);
+    ix.turns.forEach(function (t) { if (fits(t.a, b) && fits(t.b, a)) add(back, t.e); });
+    if (!pics && b.kind === 'pdf') add(back, ix.byHref['convert-pdf/']);
+    if (!pics && a.kind === 'pdf') add(back, ix.byHref['convert-to-pdf/']);
+    return { go: go, back: back };
+  }
+
   /* "free picture of a beach", "stock photos", "beach images": the search is for a photo, so this is its subject ("" for
      any photo, null when the query is about something else). weak: the query only might be ("beach photo"). */
   function photoSubject(q, weak) {
@@ -385,6 +459,8 @@
     var verb = t.some(function (x) { return VERB.indexOf(' ' + x + ' ') >= 0 && !/^(find|search|view|get|save|download|open|use)$/.test(x); });
     var mine = t.some(function (x) { return /^(passport|id|visa|my|me|profile|pdf|jpg|png|editor|maker|frame|tool|app)$/.test(x); });
     if (verb || mine || !(free || of || weak)) return null;
+    /* "Photo with white background" is about changing a photo, not finding one. */
+    if (of && !free && /^with$/.test(t[at + 1]) && /^(backgrounds?|frames?|borders?|text|names?|captions?|logos?|watermarks?|signatures?|dates?)$/.test(t[t.length - 1])) return null;
     var rest = t.filter(function (x, k) { return k !== at && !/^(free|stock|royalty|of|with|showing|a|an|the|some|any|find|search|get|for|me|download|high|quality|hd|nice|good|beautiful|online|and|to|use|i|need|want|from|internet|photos?|pictures?|images?|pics?)$/.test(x); }).join(' ');
     return weak && !free && !of && !rest ? null : rest;
   }
@@ -393,9 +469,9 @@
   }
 
   /* How much each kind of result counts. Features (Expert mode) sit just under apps. */
-  var KIND = { studio: 1.1, app: 1, feature: 0.97, cat: 1.05, hub: 0.8, guide: 0.6 };
-  var KIND_ASK = { studio: 1.1, app: 1, feature: 0.97, cat: 1.05, hub: 0.85, guide: 0.95 };
-  var KIND_DO = { studio: 1.1, app: 1, feature: 0.97, cat: 1.05, hub: 0.7, guide: 0.5 };
+  var KIND = { studio: 1.1, app: 1, feature: 0.97, cat: 1.05, hub: 0.8, guide: 0.6, pattern: 0.9 };
+  var KIND_ASK = { studio: 1.1, app: 1, feature: 0.97, cat: 1.05, hub: 0.85, guide: 0.95, pattern: 0.9 };
+  var KIND_DO = { studio: 1.1, app: 1, feature: 0.97, cat: 1.05, hub: 0.7, guide: 0.5, pattern: 0.9 };
 
   /* Best first: for an action the tools before the guides; then the step (4 exact name, 3 what the words usually mean,
      2 the name, 1 keywords); then the score; then the shorter name. */
@@ -424,11 +500,12 @@
   function name0(items, qn) { return items.some(function (e) { return e.kind !== 'guide' && e.nameW.join(' ') === qn; }); }
 
   /* Results, best first: { items: [entry...], cats: [category entry...], close: true when nothing matched every word,
-     pins: [pin...] shortcuts the query names, intent: 'action' | 'question' | '' }. */
+     pins: [pin...] shortcuts the query names, note: an honest line for a job we do not do, or null,
+     intent: 'action' | 'question' | '' }. */
   function search(ix, q, opts) {
     opts = opts || {};
     var w = words(q), qn = w.join(' ');
-    if (!qn) return { items: [], cats: [], close: false, pins: [], intent: '' };
+    if (!qn) return { items: [], cats: [], close: false, pins: [], note: null, intent: '' };
     var intent = intentOf(q), doing = intent === 'action';
     var kind = doing ? KIND_DO : intent === 'question' ? KIND_ASK : KIND;
     var cs = concepts(ix, w), n = cs.length, N = ix.n, L = ix.list.length;
@@ -444,6 +521,9 @@
         if (v.lv[e] === 3) pf[e]++;
       }
     }
+    /* Pattern types take their place among the pages only when the query is about a pattern (the pattern pin's words);
+       else "christmas card" is about cards, and a pattern named after it comes last (a single word, "hearts", weighs half). */
+    var pins = pinsFor(ix, w), patterned = pins.some(function (p) { return p.id === 'pattern'; });
     var size = /(\d+(?:kb|mb))\b/.exec(qn), phrase = qn.length > 3 && qn.indexOf(' ') > 0, all = [], cats = [];
     for (j = 0; j < hot.length; j++) {
       var en = ix.all[hot[j]], s = sum[hot[j]], t = pf[hot[j]] ? 3 : low[hot[j]];
@@ -462,8 +542,9 @@
       if (size && (' ' + slug + ' ').indexOf(' ' + size[1] + ' ') >= 0) s += 5;   /* "100kb": the page made for that size */
       /* The app a word usually means ("logo": the brand kit, "shrink": the compressors). */
       s = (s + 3 * pf[hot[j]]) * (kind[en.kind] || 1);
+      if (en.kind === 'pattern' && !patterned) { if (t < 2 || got[hot[j]] < n) continue; if (n > 1) t = 1; s *= 0.5; }
       if (hot[j] >= L) { if (got[hot[j]] === n) cats.push({ e: en, s: s }); }
-      else all.push({ e: en, s: s, got: got[hot[j]], t: t, g: doing && (en.kind === 'guide' || en.kind === 'hub') ? 1 : 0, pf: pf[hot[j]] });
+      else all.push({ e: en, s: s, got: got[hot[j]], t: t, g: (doing && (en.kind === 'guide' || en.kind === 'hub')) || (en.kind === 'pattern' && !patterned && n > 1) ? 1 : 0, pf: pf[hot[j]] });
     }
     var full = all.filter(function (x) { return x.got === n; }), close = false;
     /* A category that matches by name brings its apps along ("pdf", "makers"), ranked with the name matches. */
@@ -499,12 +580,23 @@
     full.sort(byRank);
     if (!/\d(kb|mb)\b/.test(qn)) full = foldVariants(ix, full);   /* a size in the query asks for that size's own page */
     cats.sort(function (a, b) { return b.s - a.s; });
-    var lim = opts.limit || 60, items = full.map(function (x) { return x.e; }), pins = pinsFor(ix, w);
+    var lim = opts.limit || 60, items = full.map(function (x) { return x.e; });
     var lead = name0(items, qn) ? [] : leadsFor(ix, w);
     if (lead.length) { items = lead.concat(items.filter(function (x) { return lead.indexOf(x) < 0; })); close = false; }
-    var subject = photoSubject(q, close && !lead.length);
+    /* A conversion with a direction: its own pages, then the general converter; the opposite ones after every other tool. */
+    var dir = turnOf(q), turn = dir ? turnPages(ix, dir) : null;
+    if (turn && turn.go.length) {
+      var side = turn.go.concat(turn.back), rest = items.filter(function (x) { return side.indexOf(x) < 0; });
+      rest = rest.filter(function (x) { return !turn.go.some(function (g) { return g.name === x.name; }); });   /* "Convert to PDF" once */
+      items = turn.go.concat(rest.filter(function (x) { return x.kind !== 'guide'; }), turn.back, rest.filter(function (x) { return x.kind === 'guide'; }));
+      close = false;
+    }
+    var direct = ix.directs.filter(function (x) { return says(x, w); }).map(function (x) { return x.e; });
+    if (direct.length) { items = direct.concat(items); close = false; }
+    var note = ix.notyet.filter(function (x) { return says(x, w); })[0];
+    var subject = photoSubject(q, close && !lead.length && !note);
     if (subject != null) { pins = [photoPin(subject)].concat(pins); close = false; }
-    return { items: items.slice(0, lim), cats: cats.map(function (x) { return x.e; }), close: close, concepts: cs, pins: pins, intent: intent };
+    return { items: items.slice(0, lim), cats: cats.map(function (x) { return x.e; }), close: close, concepts: cs, pins: pins, note: note ? note.note : null, intent: intent };
   }
 
   /* While the page is idle, a few everyday searches run once so the first keystrokes find the code compiled and their

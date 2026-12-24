@@ -45,7 +45,7 @@
 .hg-row .k small { font-weight: 500; color: var(--muted); }
 .hg-row code { grid-column: 1; min-width: 0; font: 500 0.88rem/1.45 var(--mono); color: var(--ink); overflow-wrap: anywhere; word-break: break-all; }
 .hg-row code:empty::before { content: '—'; color: var(--muted); }
-.hg-row .tl-ibtn { grid-column: 2; grid-row: 1 / span 2; }
+.hg-row .tl-copy { grid-column: 2; grid-row: 1 / span 2; }
 .hg-row.is-main { background: var(--surface-2); padding: 14px 8px 14px 16px; }
 .hg-row.is-main code { font-size: 1.02rem; font-weight: 600; }
 .hg-row.match { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
@@ -284,10 +284,9 @@ var hasSubtle=!!(window.crypto&&crypto.subtle);
 function hashAll(bytes){return Promise.all(ALGOS.map(function(a){if(a==='MD5')return Promise.resolve(hex(md5(bytes)));if(!hasSubtle)return Promise.resolve('');return crypto.subtle.digest(a,bytes).then(hex)}))}
 var prefs=LETool.prefs('hash-generator',{upper:false}),results=null,src='text',seq=0;
 $('upper').checked=!!prefs.get().upper;
-var COPY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
 var out=$('out');
-out.innerHTML=ALGOS.map(function(a,i){var n=NOTE[a];return '<li class="hg-row'+(i===0?' is-main':'')+'" id="r'+i+'"><span class="k">'+a+(n?' <span class="hg-tag '+n[1]+'">'+n[0]+'</span>':'')+'</span><button class="tl-ibtn" type="button" data-i="'+i+'" aria-label="Copy the '+a+' hash">'+COPY+'</button><code id="h'+i+'"></code></li>'}).join('')+(hasSubtle?'':'<li class="tl-help">SHA hashes need a secure page (HTTPS or localhost). MD5 still works.</li>');
-out.addEventListener('click',function(e){var b=e.target.closest('button[data-i]');if(!b)return;var v=$('h'+b.dataset.i).textContent;if(!v)return IT.say('Nothing to copy yet');IT.copy(v);IT.say(ALGOS[b.dataset.i]+' copied')});
+out.innerHTML=ALGOS.map(function(a,i){var n=NOTE[a];return '<li class="hg-row'+(i===0?' is-main':'')+'" id="r'+i+'"><span class="k">'+a+(n?' <span class="hg-tag '+n[1]+'">'+n[0]+'</span>':'')+'</span><button class="btn btn-sm tl-copy" type="button" data-i="'+i+'" aria-label="Copy the '+a+' hash"><span class="tl-morph">Copy</span></button><code id="h'+i+'"></code></li>'}).join('')+(hasSubtle?'':'<li class="tl-help">SHA hashes need a secure page (HTTPS or localhost). MD5 still works.</li>');
+out.addEventListener('click',function(e){var b=e.target.closest('button[data-i]');if(!b)return;var v=$('h'+b.dataset.i).textContent;if(!v)return IT.say('Nothing to copy yet');LETool.copy(b,v)});
 function val(i){return results&&results[i]?($('upper').checked?results[i].toUpperCase():results[i]):''}
 function show(){ALGOS.forEach(function(a,i){$('h'+i).textContent=val(i)});$('copyMain').disabled=!val(0);$('tool').setAttribute('data-state',results?'ready':'empty');verify()}
 var OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';

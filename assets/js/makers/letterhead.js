@@ -144,7 +144,296 @@
     return { name: 'Letterhead — ' + v.company, pages: pages };
   }
 
-  function go(K, X) {
+  /* ---------- Modern designs (docs/MAKERS.md, "Modern designs"). Each is one drawing function that dresses a letter
+     and, smaller, the compliment slip, and says where the clear paper is; envelope() gives the matching envelope. ---------- */
+  var MODERN = [
+    { id: 'billboard', name: 'Billboard', tags: ['bold', 'minimal'], hint: 'Your name across the full width, high on the page.' },
+    { id: 'wordmark', name: 'Wordmark', tags: ['bold', 'colourful'], hint: 'Your name standing in a band of colour at the foot.' },
+    { id: 'spine', name: 'Spine', tags: ['bold', 'dark'], hint: 'Your name reads up a tall column on the left.' },
+    { id: 'initial', name: 'Giant letter', tags: ['bold', 'elegant'], hint: 'Your first letter, too big for the top corner.' },
+    { id: 'ledger', name: 'Index', tags: ['minimal', 'classic'], hint: 'Fine lines, with every detail in its own labelled cell.' },
+    { id: 'blocks', name: 'Colour blocks', tags: ['colourful', 'bold'], hint: 'Three flat colours in uneven blocks across the top.' },
+    { id: 'footnote', name: 'Footnote', tags: ['bold', 'minimal', 'playful'], hint: 'A star by your name, and your details as the footnote.' },
+    { id: 'horizon', name: 'Horizon', tags: ['colourful', 'elegant'], hint: 'A round of colour rising from the foot of the page.' },
+    { id: 'echo', name: 'Echo', tags: ['elegant', 'dark'], hint: 'Fine lines ripple out from your first letter on a dark band.' },
+    { id: 'haze', name: 'Haze', tags: ['colourful', 'elegant'], hint: 'Soft colour at the top that melts into white paper.' },
+    { id: 'contour', name: 'Contour', tags: ['elegant', 'classic'], hint: 'A strip of map lines down the right edge.' },
+    { id: 'tiles', name: 'Tiles', tags: ['playful', 'colourful'], hint: 'One row of cut shapes, dealt from your business name.' },
+    { id: 'accordion', name: 'Accordion', tags: ['colourful', 'playful'], hint: 'Folds of one colour at the foot, a detail on each.' },
+    { id: 'slant', name: 'Slant', tags: ['bold', 'colourful'], hint: 'A sloping block of colour with your name on the edge.' },
+    { id: 'corners', name: 'Four corners', tags: ['minimal', 'elegant'], hint: 'One small detail in each corner and a quiet page.' }
+  ];
+  var BYID = {}; MODERN.forEach(function (m) { BYID[m.id] = m; });
+  var META = { initial: { featured: 1 }, wordmark: { featured: 2 }, horizon: { featured: 3 }, spine: { featured: 4 }, ledger: { featured: 5 }, haze: { featured: 6 },
+    classic: { tags: ['classic', 'elegant'] }, modern: { tags: ['minimal', 'classic'] }, bold: { tags: ['bold', 'classic'] }, minimal: { tags: ['minimal'] }, side: { tags: ['colourful', 'classic'] } };
+
+  function buildModern(v, env, K, D) {
+    var def = BYID[env.style], C = env.color, us = env.size.id === 'letter', p = Object.assign({}, def.pal), head = def.f, mm1 = env.print.mm(1);
+    if (v.accent) p.a = v.accent;
+    var small = { 'League Gothic': 'Barlow', Fraunces: 'Figtree', 'Instrument Serif': 'Jost' }[head] || head, word = v.company || 'Company';
+    var first = D.firstLetter(word, 'A');
+    function on(bg, pref) { return C.readable(bg, [].concat(pref || [], p.ink, '#FFFFFF', '#111111')); }
+    function shade(i, n) { return i < n / 2 ? C.mix('#FFFFFF', p.a, 0.18 + 0.82 * i / (n / 2)) : C.mix(p.a, p.ink, (i - n / 2) / (n / 2) * 0.62); }
+
+    /* What every design draws with, for a page of W x H px; u is a millimetre, k the scale of display type. */
+    function kit(W, H, slip) {
+      var u = mm1, m = slip ? 10 * u : 18 * u, G = { W: W, H: H, u: u, slip: slip, m: m, R: W - m, B: H - (slip ? 9 : 14) * u, w: W - 2 * m, vals: {} }, P = G.P = new D.Side(env, K, G.vals, W, H);
+      G.sm = function (id, name, text, color, o) { return Object.assign({ id: id, name: name, text: text, font: small, weight: 500, size: 2.85 * u, min: 2 * u, lines: 1, lh: 1.32, color: color, input: id, gap: 1.75 * u }, o); };
+      G.det = function (color, o) { return [['address', 'Address'], ['phone', 'Phone'], ['email', 'Email'], ['site', 'Website']].filter(function (r) { return v[r[0]]; }).map(function (r) { return G.sm(r[0], r[1], v[r[0]], color, Object.assign({ lines: 2, comma: r[0] === 'address', even: 1 }, o)); }); };
+      /* The details side by side, at one size. */
+      G.cols = function (items, o) {
+        var n = items.length, gap = 5 * u, h = 0, s = 1e9, at;
+        if (!n) return { top: o.top != null ? o.top : o.base, base: o.top != null ? o.top : o.base };
+        /* The address is the long one: it gets the widest column. */
+        var parts = items.map(function (it) { return it.id === 'address' && n > 1 ? 1.35 : 1; }), sum = parts.reduce(function (a, b) { return a + b; }, 0), x = o.x;
+        items.forEach(function (it, i) { it.x = x; it.w = (o.w - gap * (n - 1)) * parts[i] / sum; x += it.w + gap; s = Math.min(s, P.size(it).size); });
+        items.forEach(function (it) { it.size = s; it.min = s * 0.98; h = Math.max(h, P.size(it).h); });
+        at = o.top != null ? o.top : o.base - h;
+        items.forEach(function (it) { P.t(Object.assign({}, it, { top: at })); });
+        return { top: at, base: at + h };
+      };
+      G.logo = function (x, y, w, h, al, va) { P.push(K.logo(env, v.logo, { x: x, y: y, w: w, h: h }, { align: al || 'left', valign: va || 'top' })); };
+      /* The business name at reading size, or the logo in its place, with the line under it. */
+      G.brand = function (o) {
+        var lh = o.logoH || (slip ? 10 : 15) * u, items = [v.logo ? { space: 0.01 } : Object.assign({ id: 'company', name: 'Company', text: word, font: head, weight: 700, size: (slip ? 5 : 7.4) * u, min: 3 * u, lines: 2, lh: 1.06, tr: -0.015, color: o.color, gap: 2.4 * u, input: 'company' }, o.spec), v.tagline ? G.sm('tagline', 'Line under the name', v.tagline, o.soft || o.color, Object.assign({ lines: 2, size: 3 * u }, o.tag)) : null];
+        if (v.logo) G.logo(o.x, o.top, o.w, lh, o.al);
+        return P.stack(items, { x: o.x, w: o.w, al: o.al, top: o.top + (v.logo ? lh + 3 * u : 0), h: o.h && o.h - (v.logo ? lh + 3 * u : 0) });
+      };
+      /* Small print along the foot. Returns the y the letter must stay above. */
+      G.reg = function (o) {
+        if (!v.reg || slip) return o.base;
+        var r = P.t({ id: 'reg', name: 'Small print', text: v.reg, font: small, weight: 400, size: 2.15 * u, min: 1.7 * u, lines: 2, lh: 1.35, x: o.x, w: o.w, al: o.al, base: o.base, color: o.color, input: 'reg' });
+        return r.top - 3 * u;
+      };
+      /* The largest size of a display line in a box, then the line itself. */
+      G.big = function (o) { var s = P.big(o), z = P.size(Object.assign({}, o, { size: s, min: s })), c = z.m.cap * s; return { s: s, h: z.h, cap: c, over: P.over(z, o.upper), put: function (at) { return P.t(Object.assign({}, o, { size: s, min: s, max: null }, at)); } }; };
+      return G;
+    }
+
+    var DRAW = {
+      billboard: function (G) {
+        var P = G.P, u = G.u, ac = C.ensure(p.a, '#FFFFFF', 4.6), x0 = G.m * 0.62;
+        var b = G.big({ id: 'company', name: 'Company', text: word, font: head, weight: 800, lh: 0.84, tr: -0.042, color: ac, x: x0, w: G.W - x0 * 2, h: (G.slip ? 28 : 84) * u, lines: 2, input: 'company' }), r = b.put({ top: Math.max((G.slip ? 5 : 9) * u, b.over.up + (G.slip ? 4 : 6) * u) });
+        var y = r.base + Math.max(b.cap * 0.24, b.over.dn + 3 * u) + (G.slip ? 5 : 9) * u, lw = G.w * (G.slip ? 0.34 : 0.24), x1 = G.m + G.w * (G.slip ? 0.42 : 0.31);
+        if (v.logo) G.logo(x0, y, lw, 12 * u);
+        var a = P.stack([v.tagline ? G.sm('tagline', 'Line under the name', v.tagline, p.ink, { weight: 700, lines: 3, gap: 4 * u }) : null].concat(G.det(p.ink, { lines: 3 })), { x: x0, w: lw, top: y + (v.logo ? 16 * u : 0), h: G.slip ? G.B - y - (v.logo ? 16 * u : 0) : 0 });
+        return { x: x1, w: G.R - x1, y0: y, y1: G.reg({ x: x1, w: G.R - x1, base: G.B, color: '#5C5C5C' }), a: a };
+      },
+      wordmark: function (G) {
+        var P = G.P, u = G.u, bh = (G.slip ? 34 : 66) * u, ink = on(p.a, [p.ink]), low = v.company ? word.toLowerCase() : word, x0 = G.m * 0.7;
+        var b = G.big({ id: 'company', name: 'Company', text: low, font: head, weight: 800, lh: 0.82, tr: -0.055, color: ink, x: x0, w: G.W - 2 * x0, h: bh * (/[gjpqy]/.test(low) ? 0.56 : 0.66), lines: 2, input: 'company' });
+        P.rect(0, G.H - bh, G.W, bh, p.a, { name: 'Colour band' });
+        b.put({ base: G.H - Math.max(b.over.dn + (G.slip ? 4 : 7) * u, bh * 0.16) });
+        var y = G.slip ? 9 * u : 15 * u, lh = v.logo ? (G.slip ? 13 : 17) * u : 0;
+        if (v.logo) G.logo(x0, y, 40 * u, lh - 4 * u);
+        var a = G.cols([v.tagline ? G.sm('tagline', 'Line under the name', v.tagline, p.ink, { weight: 700, lines: 3 }) : null].filter(Boolean).concat(G.det(p.ink, { lines: 3 })), { x: x0, w: G.W - 2 * x0, top: y + lh });
+        return { x: x0, w: G.W - 2 * x0, y0: a.base + 4 * u, y1: G.reg({ x: x0, w: G.W - 2 * x0, base: G.H - bh - 5 * u, color: '#55564E' }) };
+      },
+      spine: function (G) {
+        var P = G.P, u = G.u, bw = (G.slip ? 34 : 46) * u, ac = C.ensure(p.a, p.bg, 4.6);
+        P.rect(0, 0, bw, G.H, p.bg, { id: 'band', name: 'Column' });
+        var pad = (G.slip ? 6 : 9) * u, b = G.big({ id: 'company', name: 'Company', text: word, font: head, weight: 400, upper: true, lh: 0.88, color: ac, w: G.H - 2 * pad - (G.slip ? 0 : 20 * u), h: bw - 2 * pad, lines: 2, input: 'company', max: bw * 1.4 });
+        P.turn({ id: 'company', name: 'Company', text: word, font: head, weight: 400, upper: true, lh: 0.88, color: ac, size: b.s, min: b.s, lines: 2, input: 'company' }, { x: (bw - b.h) / 2, y: pad, w: b.h, h: G.H - 2 * pad });
+        var x = bw + (G.slip ? 9 : 14) * u, w = G.R - x, y = (G.slip ? 9 : 16) * u, lh = v.logo ? 16 * u : 0;
+        if (v.logo) G.logo(x, y, 40 * u, 12 * u);
+        var it = G.det(p.bg, { lines: 3 }), half = it.slice(0, 2), rest = it.slice(2), cw = w * 0.47;
+        var a = P.stack([v.tagline ? G.sm('tagline', 'Line under the name', v.tagline, p.bg, { weight: 700, lines: 2, gap: 3 * u, w: w }) : null].concat(half), { x: x, w: cw, top: y + lh }), c = rest.length ? P.stack(rest, { x: x + w - cw, w: cw, base: a.base }) : a;
+        return { x: x, w: w, y0: Math.max(a.base, c.base) + 4 * u, y1: G.reg({ x: x, w: w, base: G.B, color: '#55605A' }) };
+      },
+      initial: function (G) {
+        var P = G.P, u = G.u, ac = C.ensure(p.a, '#FFFFFF', 3), cap = (G.slip ? 74 : 104) * u, g = D.glyphBox(first, head, 700, cap), x0 = Math.max(G.W - g.w * 0.86, G.W * 0.52);
+        if (D.marked(first)) { x0 = G.W * 0.58; P.wholeGlyph(first, { x: x0, y: 8 * u, w: G.W - x0 - 10 * u, h: cap * 0.8 - 12 * u }, { font: head, weight: 700, color: ac }); }
+        else P.glyph(first, { font: head, weight: 700, capH: cap, x: x0, y: -cap * 0.2, color: ac });
+        var a = G.brand({ x: G.m, w: x0 - G.m - 8 * u, top: (G.slip ? 10 : 18) * u, color: p.ink, spec: { weight: 600 } });
+        var y1 = (G.slip ? 74 * 0.8 : 104 * 0.8) * u, c;
+        if (G.slip) { P.stack(G.det(p.ink), { x: G.m, w: x0 - G.m - 8 * u, base: G.B, h: G.B - a.base - 14 * u }); return { x: G.m, w: x0 - G.m - 8 * u, y0: a.base + 2 * u, y1: a.base + 14 * u, tight: 1 }; }
+        c = P.stack(G.det(p.ink), { x: G.m, w: x0 - G.m - 8 * u, base: y1, h: y1 - a.base - 6 * u });
+        return { x: G.m, w: G.w, y0: c.base + 2 * u, y1: G.reg({ x: G.m, w: G.w, base: G.B, color: '#6B5650' }) };
+      },
+      ledger: function (G) {
+        var P = G.P, u = G.u, t = Math.max(2, 0.18 * u), ink = p.ink, lab = '#5E6862', y1 = (G.slip ? 30 : 44) * u, rh = (G.slip ? 17 : 19) * u, it = G.det(ink, { lines: 3 }), n = it.length;
+        G.brand({ x: G.m, w: G.w, top: (G.slip ? 9 : 14) * u, h: y1 - (G.slip ? 13 : 19) * u, color: C.ensure(p.a, '#FFFFFF', 4.6), soft: lab, spec: { weight: 500, size: (G.slip ? 7 : 11) * u, tr: -0.035, lines: 1 }, logoH: (G.slip ? 8 : 12) * u });
+        P.rule(0, y1, G.W, ink, t);
+        if (n) P.rule(0, y1 + rh, G.W, ink, t);
+        var parts = it.map(function (q) { return q.id === 'address' && n > 1 ? 1.5 : 1; }), sum = parts.reduce(function (a, b) { return a + b; }, 0), x = G.m;
+        it.forEach(function (q, i) {
+          var cw = (G.W - G.m) * parts[i] / sum;
+          if (i) P.vrule(x, y1, rh, ink, t);
+          var xx = x + (i ? 3 * u : 0), ww = Math.min(cw - (i ? 5 : 3) * u, G.R + 6 * u - xx);
+          P.t({ id: 'label', name: 'Label', text: { address: 'At', phone: 'Tel', email: 'Mail', site: 'Web' }[q.id], font: 'Geist Mono', weight: 400, size: 2.2 * u, min: 1.8 * u, x: xx, w: ww, top: y1 + 3 * u, color: lab });
+          P.t(Object.assign({}, q, { size: 2.6 * u, min: 1.75 * u, x: xx, w: ww, top: y1 + 7.6 * u, lh: 1.25 }));
+          x += cw;
+        });
+        var yb = G.H - (G.slip ? 0 : 20 * u);
+        if (!G.slip && v.reg) { P.rule(0, yb, G.W, ink, t); G.reg({ x: G.m, w: G.w, base: yb + 9 * u, color: lab }); }
+        return { x: G.m, w: G.w, y0: y1 + (n ? rh : 0), y1: G.slip ? G.B : yb - 4 * u };
+      },
+      blocks: function (G) {
+        var P = G.P, u = G.u, h = (G.slip ? 46 : 64) * u, x1 = G.W * 0.62, y1 = h * 0.62, ia = on(p.a, ['#FFFFFF']), ic = on(p.c, [p.ink]);
+        P.rect(0, 0, x1, h, p.a, { name: 'Main block' });
+        P.rect(x1, 0, G.W - x1, y1, p.bg, { name: 'Pale block' });
+        P.rect(x1, y1, G.W - x1, h - y1, p.c, { name: 'Side block' });
+        var b = { id: 'company', name: 'Company', text: word, font: head, weight: 700, size: (G.slip ? 11 : 16) * u, min: 4 * u, lines: 2, lh: 0.98, tr: -0.03, color: ia, input: 'company' };
+        if (v.logo) G.logo(G.m, 9 * u, x1 - G.m - 8 * u, (G.slip ? 10 : 16) * u);
+        P.stack([b], { x: G.m, w: x1 - G.m - 6 * u, base: h - 8 * u, h: h - (v.logo ? (G.slip ? 30 : 38) : 16) * u });
+        P.stack(G.det(on(p.bg), { size: 2.7 * u }), { x: x1 + 6 * u, w: G.W - x1 - 12 * u, top: (G.slip ? 6 : 9) * u, h: y1 - (G.slip ? 10 : 15) * u });
+        if (v.tagline) P.t(G.sm('tagline', 'Line under the name', v.tagline, ic, { weight: 700, x: x1 + 6 * u, w: G.W - x1 - 12 * u, mid: y1 + (h - y1) / 2, lines: 2, size: 3 * u }));
+        return { x: G.m, w: G.w, y0: h, y1: G.reg({ x: G.m, w: G.w, base: G.B, color: '#5B5870' }) };
+      },
+      footnote: function (G) {
+        var P = G.P, u = G.u, ac = C.ensure(p.a, '#FFFFFF', 3), r = (G.slip ? 34 : 58) * u, cx = G.W - r * 0.5, cy = G.H - r * 0.52, bar = r * 0.36, arms = '';
+        for (var i = 0; i < 3; i++) arms += '<rect x="' + (cx - bar / 2) + '" y="' + (cy - r) + '" width="' + bar + '" height="' + 2 * r + '" fill="' + ac + '" transform="rotate(' + i * 60 + ' ' + cx + ' ' + cy + ')"/>';
+        P.draw('star', 'Star', cx - r, cy - r, 2 * r, 2 * r, arms);
+        var a = G.brand({ x: G.m, w: G.w * 0.8, top: (G.slip ? 10 : 18) * u, color: p.ink, spec: { size: (G.slip ? 6.4 : 10) * u, weight: 800, lh: 1, tr: -0.03 }, tag: { weight: 500 } });
+        var fx = G.m, sx = fx + 5 * u, w = G.W - r * 1.6 - sx, s = 1.6 * u, by = G.reg({ x: sx, w: w, base: G.B, color: '#5C5C5C' });
+        var c = P.stack(G.det(p.ink, { size: 2.7 * u }), { x: sx, w: w, base: by, h: (G.slip ? 34 : 40) * u });
+        if (G.det(p.ink).length) { P.rule(fx, c.top - 5 * u, 30 * u, p.ink, 0.25 * u); var q = ''; for (i = 0; i < 3; i++) q += '<rect x="' + (fx + s - s * 0.18) + '" y="' + (c.top + s * 0.62 - s) + '" width="' + s * 0.36 + '" height="' + 2 * s + '" fill="' + ac + '" transform="rotate(' + i * 60 + ' ' + (fx + s) + ' ' + (c.top + s * 0.62) + ')"/>'; P.draw('star-small', 'Small star', fx - 0.2 * u, c.top - s, 2.6 * s, 3.4 * s, q); }
+        return { x: G.m, w: G.w, y0: a.base + 2 * u, y1: Math.min(c.top - 9 * u, G.slip ? 1e9 : cy - r - 2 * u), slipW: G.W - r * 1.7 - G.m };
+      },
+      horizon: function (G) {
+        var P = G.P, u = G.u, paper = C.mix(p.bg, '#FFFFFF', 0.62), rise = (G.slip ? 36 : 58) * u, half = G.W * (G.slip ? 0.36 : 0.56), r = (half * half + rise * rise) / (2 * rise), ink = on(p.a, [p.ink]), cx = G.W / 2;
+        P.circle(cx, G.H - rise + r, r, p.a, { name: 'Sun' });
+        var a = G.brand({ x: G.m, w: G.w, al: 'center', top: (G.slip ? 9 : 19) * u, color: p.ink, spec: { weight: 400, size: (G.slip ? 7.6 : 13) * u, lines: 1, lh: 1 } });
+        P.stack(G.det(ink, { size: 2.8 * u }), { x: cx - half * 0.52, w: half * 1.04, al: 'center', base: G.H - (G.slip ? 6 : 17) * u, h: rise - (G.slip ? 13 : 32) * u });
+        if (!G.slip && v.reg) P.t({ id: 'reg', name: 'Small print', text: v.reg, font: small, weight: 400, size: 2 * u, min: 1.6 * u, lines: 2, lh: 1.35, x: cx - half * 0.7, w: half * 1.4, al: 'center', base: G.H - 8 * u, color: ink, input: 'reg' });
+        return { paper: paper, x: G.m, w: G.w, y0: a.base + 2 * u, y1: G.H - rise - (G.slip ? 1 : 2) * u, al: 'center' };
+      },
+      echo: function (G) {
+        var P = G.P, u = G.u, h = (G.slip ? 44 : 66) * u, ac = C.ensure(p.a, p.bg, 3.2), cx = G.W - (G.slip ? 38 : 48) * u, cap = (G.slip ? 17 : 26) * u;
+        P.rect(0, 0, G.W, h, p.bg, { id: 'band', name: 'Dark band' });
+        P.echo(first, { font: head, weight: 600, capH: cap, cx: cx, cy: h / 2, color: ac, line: ac, ground: p.bg, rings: G.slip ? 9 : 13, step: 2.5 * u, lw: 0.28 * u });
+        /* The rings run off the band: paper covers what falls below it. */
+        P.rect(0, h, G.W, 30 * u, '#FFFFFF', { id: 'paper', name: 'Paper' });
+        var w = cx - (G.slip ? 30 : 48) * u - G.m, a = G.brand({ x: G.m, w: w, top: (G.slip ? 8 : 14) * u, color: p.ink, soft: ac, h: h * 0.42, spec: { weight: 500, size: (G.slip ? 6 : 8.6) * u }, logoH: (G.slip ? 8 : 12) * u });
+        P.stack(G.det(p.ink, { size: 2.7 * u, weight: 400 }), { x: G.m, w: w, base: h - (G.slip ? 7 : 11) * u, h: h - (G.slip ? 7 : 11) * u - a.base - 3 * u });
+        return { x: G.m, w: G.w, y0: h, y1: G.reg({ x: G.m, w: G.w, base: G.B, color: '#5A6274' }), ink: p.bg };
+      },
+      haze: function (G) {
+        var P = G.P, u = G.u, h = (G.slip ? 62 : 132) * u, d = '<linearGradient id="melt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.12"/><stop offset="0.72" stop-color="#FFFFFF" stop-opacity="0.72"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>';
+        P.mesh(0, 0, G.W, h, p.bg, [[p.d, 0.1, 0.02, 0.42], [p.a, 0.9, 0.05, 0.46], [p.c, 0.45, 0.42, 0.4], [C.mix(p.a, '#FFFFFF', 0.35), 0.08, 0.72, 0.34]]);
+        P.draw('melt', 'Melt to paper', 0, 0, G.W, h + 1, '<rect width="' + G.W + '" height="' + (h + 1) + '" fill="url(#melt)"/>', d);
+        var a = G.brand({ x: G.m, w: G.w * 0.86, top: (G.slip ? 10 : 20) * u, color: p.ink, spec: { size: (G.slip ? 9 : 17) * u, weight: 600, tr: -0.035, lh: 1 }, tag: { size: 3.4 * u } });
+        var y = G.reg({ x: G.m, w: G.w, base: G.B, color: '#5D5B66' }), c = G.cols(G.det(p.ink), { x: G.m, w: G.w, base: y });
+        return { x: G.m, w: G.w, y0: a.base + (G.slip ? 2 : 8) * u, y1: c.top - 5 * u };
+      },
+      contour: function (G) {
+        var P = G.P, u = G.u, sw = (G.slip ? 44 : 50) * u, x = G.W - sw, paper = C.mix(p.bg, '#FFFFFF', 0.6), g = C.ensure(p.a, '#FFFFFF', 4.8), ink = on(g, ['#FFFFFF']), line = C.mix(g, ink, 0.5);
+        P.rect(x, 0, sw, G.H, g, { id: 'band', name: 'Strip' });
+        P.contours(x, 0, sw, G.H, word, line, 0.2 * u, { nx: 34, levels: 20, hills: 14 });
+        var c = G.det(ink, { lines: 3, size: 2.7 * u, weight: 600 }), pad = 6 * u;
+        if (c.length) {
+          var probe = new D.Side(env, K, {}, G.W, G.H), z = probe.stack(c, { x: x, w: sw - 2 * pad, top: 0, h: G.H * 0.5 }), top = G.H - z.h - (G.slip ? 9 : 15) * u;
+          P.rect(x, top - 6 * u, sw, G.H - top + 6 * u, g, { id: 'panel', name: 'Clear strip' });
+          P.stack(c, { x: x + pad, w: sw - 2 * pad, top: top, h: G.H * 0.5 });
+        }
+        var w = x - G.m - 12 * u, a = G.brand({ x: G.m, w: w, top: (G.slip ? 10 : 18) * u, color: p.ink, soft: C.ensure(p.a, paper, 4.6), spec: { weight: 500, size: (G.slip ? 6.6 : 9.6) * u } });
+        return { paper: paper, x: G.m, w: w, y0: a.base + 2 * u, y1: G.reg({ x: G.m, w: w, base: G.B, color: C.ensure('#6A6A58', paper, 4.8) }) };
+      },
+      tiles: function (G) {
+        var P = G.P, u = G.u, n = G.slip ? 9 : 7, s = G.W / n;
+        P.tiles(0, 0, n, 1, s, word, [p.a, p.ink, p.c, p.d, p.e]);
+        var y = s + (G.slip ? 8 : 11) * u, a = G.brand({ x: G.m, w: G.w * 0.5, top: y, color: p.ink, spec: { size: (G.slip ? 5.6 : 8.4) * u }, tag: {} });
+        var c = P.stack(G.det(p.ink, { size: 2.7 * u }), { x: G.m + G.w * 0.6, w: G.w * 0.4, top: y, h: G.slip ? 26 * u : 0 });
+        return { x: G.m, w: G.w, y0: Math.max(a.base, c.base) + 1 * u, y1: G.reg({ x: G.m, w: G.w, base: G.B, color: '#5A6072' }) };
+      },
+      accordion: function (G) {
+        var P = G.P, u = G.u, it = G.det(p.ink, { lines: 1, min: 1.8 * u }), n = Math.max(3, it.length), bh = (G.slip ? 8.4 : 12.5) * u, top = G.H - n * bh;
+        for (var i = 0; i < n; i++) P.rect(0, top + i * bh, G.W, bh + (i < n - 1 ? 1 : 0), shade(i, n), { id: 'fold', name: 'Fold' });
+        it.forEach(function (q, i) { P.t(Object.assign({}, q, { x: G.m, w: G.w, mid: top + (i + 0.5) * bh, size: (G.slip ? 2.9 : 3.5) * u, weight: 600, color: on(shade(i, n), [p.ink, '#FFFFFF']) })); });
+        var a = G.brand({ x: G.m, w: G.w, top: (G.slip ? 10 : 18) * u, color: p.ink, soft: C.ensure(p.a, '#FFFFFF', 4.6), spec: { size: (G.slip ? 6.6 : 10.5) * u, weight: 700 } });
+        return { x: G.m, w: G.w, y0: a.base + 2 * u, y1: G.reg({ x: G.m, w: G.w, base: top - 5 * u, color: '#56607A' }) };
+      },
+      slant: function (G) {
+        var P = G.P, u = G.u, yl = (G.slip ? 47 : 84) * u, yr = (G.slip ? 14 : 26) * u, ang = Math.atan2(yr - yl, G.W), ink = on(p.a, [p.ink]), deg = ang * 180 / Math.PI;
+        P.draw('wedge', 'Sloping block', 0, 0, G.W, yl + 1, '<path d="M0 0H' + G.W + 'V' + yr + 'L0 ' + yl + 'z" fill="' + p.a + '"/>');
+        var b = G.big({ id: 'company', name: 'Company', text: word, font: head, weight: 900, upper: true, lh: 0.88, tr: -0.03, color: ink, w: G.w * 0.86, h: yl * 0.4, lines: 2, input: 'company' });
+        /* The baseline of the last line runs just above the cut: placed flat round the turning point, then turned. */
+        var r = b.put({ x: 0, w: G.w * 0.86, base: 0 }), l = r.l, rad = ang, gap = -(G.slip ? 2.4 : 4) * u, ox = G.m, oy = yl + Math.tan(ang) * G.m;
+        var cx = l.x + l.w / 2, cy = l.y + l.h / 2 + gap; l.rotation = Math.round(deg * 100) / 100;
+        l.x = ox + cx * Math.cos(rad) - cy * Math.sin(rad) - l.w / 2; l.y = oy + cx * Math.sin(rad) + cy * Math.cos(rad) - l.h / 2;
+        if (v.logo) G.logo(G.m, 7 * u, 34 * u, (G.slip ? 8 : 14) * u);
+        var cw = G.w * (G.slip ? 0.36 : 0.38), y = (G.slip ? 34 : 62) * u, items = [v.tagline ? G.sm('tagline', 'Line under the name', v.tagline, p.ink, { weight: 800, lines: 2, gap: 2.6 * u }) : null].concat(G.det(p.ink, { size: 2.6 * u }));
+        var c = P.stack(items, { x: G.R - cw, w: cw, al: 'right', top: y, h: G.slip ? G.B - y : 40 * u });
+        return { x: G.m, w: G.w, y0: Math.max(G.slip ? 0 : c.base, yl) - (G.slip ? 2 : 6) * u, y1: G.reg({ x: G.m, w: G.w, base: G.B, color: '#545D70' }), slipW: G.w * 0.6 };
+      },
+      corners: function (G) {
+        var P = G.P, u = G.u, paper = C.mix(p.bg, '#FFFFFF', 0.45), y = (G.slip ? 10 : 15) * u, hw = G.w * 0.46, s = (G.slip ? 4.4 : 5.4) * u, o = { font: 'Instrument Serif', weight: 400, size: s, min: 2.6 * u, lines: 2, lh: 1.12 }, col = C.ensure(p.a, paper, 4.6), it = G.det(col, Object.assign({}, o, { even: 0 })), pick = function (ids) { return it.filter(function (q) { return ids.indexOf(q.id) >= 0; }); };
+        var a = { base: y + s };
+        if (v.logo) G.logo(G.m, y, hw, (G.slip ? 9 : 14) * u); else a = P.t(Object.assign({ id: 'company', name: 'Company', text: word, color: col, x: G.m, w: hw, top: y, input: 'company' }, o));
+        if (v.tagline) P.t(Object.assign({ id: 'tagline', name: 'Line under the name', text: v.tagline, color: col, x: G.R - hw, w: hw, al: 'right', top: y, input: 'tagline' }, o));
+        var rb = G.reg({ x: G.m, w: G.w, base: G.B, al: 'center', color: C.ensure('#6B6A66', paper, 4.8) }) - (v.reg && !G.slip ? 2 * u : 0);
+        var l1 = P.stack(pick(['address']), { x: G.m, w: hw, base: rb }), l2 = P.stack(pick(['phone', 'email', 'site']).map(function (q) { q.lines = 1; q.gap = 2.2 * u; return q; }), { x: G.R - hw, w: hw, al: 'right', base: rb });
+        return { paper: paper, x: G.m + (G.slip ? 0 : G.w * 0.12), w: G.w * (G.slip ? 1 : 0.76), y0: (v.logo ? y + 14 * u : a.base) + 4 * u, y1: Math.min(l1.top || rb, l2.top || rb) - 6 * u, al: 'center' };
+      }
+    };
+
+    /* The envelope: the design's picture small on the left edge, the return address, the recipient in the postal window. */
+    var EDGE = {
+      billboard: function (G) { return 0; },
+      wordmark: function (G) { G.P.rect(0, G.H - 14 * G.u, G.W, 14 * G.u, p.a, { id: 'band', name: 'Colour band' }); return 0; },
+      spine: function (G) { var u = G.u, w = 24 * u, ac = C.ensure(p.a, p.bg, 4.6), b; G.P.rect(0, 0, w, G.H, p.bg, { id: 'band', name: 'Column' });
+        b = G.big({ text: word, font: head, weight: 400, upper: true, lh: 0.88, w: G.H - 12 * u, h: w - 11 * u, lines: 2, color: ac });
+        G.P.turn({ id: 'edge-name', name: 'Name on the column', text: word, font: head, weight: 400, upper: true, lh: 0.88, size: b.s, min: b.s, lines: 2, color: ac }, { x: (w - b.h) / 2, y: 6 * u, w: b.h, h: G.H - 12 * u }); return w; },
+      initial: function (G) { var u = G.u; G.P.glyph(first, { font: head, weight: 700, capH: 66 * u, x: -7 * u, base: G.H + 13 * u, color: C.ensure(p.a, '#FFFFFF', 3) }); return 0; },
+      ledger: function (G) { var t = Math.max(2, 0.18 * G.u); G.P.rule(0, G.H * 0.4, G.W, p.ink, t); G.P.vrule(G.W * 0.38, G.H * 0.4, G.H, p.ink, t); return 0; },
+      blocks: function (G) { var w = 22 * G.u; G.P.rect(0, 0, w, G.H * 0.5, p.a); G.P.rect(0, G.H * 0.5, w, G.H * 0.3, p.bg); G.P.rect(0, G.H * 0.8, w, G.H * 0.2, p.c); return w; },
+      footnote: function (G) { var r = 26 * G.u, cx = 15 * G.u, cy = G.H - 12 * G.u, q = '', b = r * 0.36; for (var i = 0; i < 3; i++) q += '<rect x="' + (cx - b / 2) + '" y="' + (cy - r) + '" width="' + b + '" height="' + 2 * r + '" fill="' + C.ensure(p.a, '#FFFFFF', 3) + '" transform="rotate(' + i * 60 + ' ' + cx + ' ' + cy + ')"/>'; G.P.draw('star', 'Star', cx - r, cy - r, 2 * r, 2 * r, q); return 0; },
+      horizon: function (G) { G.P.circle(30 * G.u, G.H + 22 * G.u, 56 * G.u, p.a, { name: 'Sun' }); return 0; },
+      echo: function (G) { var u = G.u, w = 34 * u; G.P.rect(0, 0, w, G.H, p.bg, { id: 'band', name: 'Dark band' }); G.P.echo(first, { font: head, weight: 600, capH: 13 * u, cx: w / 2, cy: G.H / 2, color: C.ensure(p.a, p.bg, 3.2), line: C.ensure(p.a, p.bg, 3.2), ground: p.bg, rings: 4, step: 2.1 * u, lw: 0.25 * u }); return w; },
+      haze: function (G) { G.P.mesh(0, 0, G.W, G.H, '#FFFFFF', [[p.d, 0, 0.75, 0.2], [p.a, 0.02, 1.05, 0.24], [p.c, 0.2, 1.1, 0.18]]); return 0; },
+      contour: function (G) { var w = 26 * G.u, g = C.ensure(p.a, '#FFFFFF', 4.8); G.P.rect(0, 0, w, G.H, g, { id: 'band', name: 'Strip' }); G.P.contours(0, 0, w, G.H, word, C.mix(g, '#FFFFFF', 0.34), 0.2 * G.u, { nx: 24, levels: 10 }); return w; },
+      tiles: function (G) { var s = G.H / 5; G.P.tiles(0, 0, 1, 5, s, word, [p.a, p.ink, p.c, p.d, p.e]); return s; },
+      accordion: function (G) { for (var i = 0; i < 4; i++) G.P.rect(i * 5.5 * G.u, 0, 5.5 * G.u + 1, G.H, shade(3 - i, 4), { id: 'fold', name: 'Fold' }); return 22 * G.u; },
+      slant: function (G) { var a = 74 * G.u, b = 44 * G.u; G.P.draw('wedge', 'Sloping block', 0, G.H - b, a, b, '<path d="M0 ' + (G.H - b) + 'L' + a + ' ' + G.H + 'H0z" fill="' + p.a + '"/>'); return 0; },
+      corners: function () { return 0; }
+    };
+
+    function pageOf(W, H, spec, slip) {
+      var G = kit(W, H, slip), F = DRAW[env.style](G), pg = env.page(F.paper || '#FFFFFF', spec || undefined);
+      return { G: G, F: F, pg: pg };
+    }
+    var one = pageOf(env.W, env.H, null, false), F = one.F, u = mm1, G = one.G, vals = G.vals, L = [], paper = F.paper || '#FFFFFF', ink = C.ensure(F.ink || p.ink, paper, 9);
+    if (v.watermark) {
+      if (v.logo) { var ws = 70 * u, wl = K.logo(env, v.logo, { x: F.x + (F.w - ws) / 2, y: (F.y0 + F.y1 - ws) / 2, w: ws, h: ws }, { align: 'center', id: 'watermark', name: 'Watermark' }); wl.opacity = 0.07; L.push(wl); }
+      else { var wp = new D.Side(env, K, {}); wp.glyph(first, { id: 'watermark', name: 'Watermark', font: head, weight: 700, capH: 74 * u, cx: F.x + F.w / 2, cy: (F.y0 + F.y1) / 2 + 12 * u, color: C.mix(paper, p.a, 0.09) }); L = L.concat(wp.L); }
+    }
+    var bs = 3.7 * u, T = function (id, name, text, o) { return Object.assign({ id: id, name: name, text: text, font: small, weight: 400, size: bs, min: 2.8 * u, maxLines: 1, color: ink }, o); };
+    var body = [
+      v.date ? T('date', 'Date', env.date.format(v.date, 'D MMMM YYYY'), { gap: 7 * u }) : null,
+      v.toName ? T('to-name', 'Recipient', v.toName, { weight: 700, gap: 0.8 * u, field: 'name', w: F.w * 0.7 }) : null,
+      v.toAddress ? T('to-address', 'Recipient’s address', v.toAddress, { maxLines: 4, lineHeight: 1.4, field: 'address', fallback: true, w: Math.min(F.w * 0.7, 80 * u) }) : null,
+      v.toName || v.toAddress ? { h: 8 * u, make: function () { return null; } } : null,
+      T('greeting', 'Greeting', 'Dear ' + (v.toName || 'reader') + ',', { gap: 5 * u, w: F.w * 0.9 }),
+      T('body', 'Your letter', SAMPLE_BODY, { min: 3 * u, maxLines: 18, lineHeight: 1.55, color: C.ensure(C.mix(ink, paper, 0.3), paper, 4.8), gap: 7 * u, w: Math.min(F.w, 144 * u) }),
+      T('closing', 'Closing', 'Yours sincerely,')
+    ];
+    var y0 = F.y0 + 11 * u, st = K.stack(env, { x: F.x, y: y0, w: F.w, h: F.y1 - y0 }, body, { align: 'left', valign: 'top', values: vals });
+    st.layers.forEach(function (l) { if (l.id === 'greeting' && v.toName) { l.text = 'Dear {{name}},'; l.overflow = 'shrink'; l.minSize = Math.round(l.size * 0.7); } });
+    one.pg.layers = L.concat(G.P.L, st.layers); one.pg.values = vals;
+    var pages = [one.pg];
+    if (v.slip) {
+      var sw = us ? 215.9 : 210, sh = us ? 93.1 : 99, sl = pageOf(K.px(sw), K.px(sh), { w: K.px(sw), h: K.px(sh), print: { paper: 'slip', w: sw, h: sh, dpi: 300 } }, true), sf = sl.F, wcw = sf.slipW || sf.w;
+      sl.G.P.t({ id: 'compliments', name: 'With compliments', text: 'With compliments', font: head === 'League Gothic' ? small : head, weight: head === 'Instrument Serif' ? 400 : 600, size: 6.4 * u, min: 2.6 * u, lines: 1, x: sf.x, w: wcw, al: sf.al, mid: (sf.y0 + sf.y1) / 2, color: C.ensure(p.a, sf.paper || '#FFFFFF', 4.6) });
+      sl.pg.layers = sl.G.P.L; pages.push(sl.pg);
+    }
+    if (v.envelope) {
+      var ew = us ? 241.3 : 220, eh = us ? 104.8 : 110, ep = env.page('#FFFFFF', { w: K.px(ew), h: K.px(eh), print: { paper: us ? 'envelope-10' : 'envelope-dl', w: ew, h: eh, dpi: 300 } });
+      var E = kit(ep.width, ep.height, true), inset = EDGE[env.style](E), rx = inset + 10 * u, rw = E.W * 0.5 - inset - 10 * u, ry = 10 * u;
+      if (v.logo) { E.logo(rx, ry, Math.min(rw, 40 * u), 9 * u); ry += 12 * u; }
+      E.P.stack([v.logo ? null : { id: 'company', name: 'Company', text: word, font: head, weight: head === 'Instrument Serif' || head === 'League Gothic' ? 400 : 700, size: (env.style === 'billboard' ? 9 : 4.4) * u, min: 2.6 * u, lines: 2, lh: 1.05, tr: env.style === 'billboard' ? -0.035 : 0, color: C.ensure(env.style === 'spine' ? p.bg : env.style === 'wordmark' ? p.ink : p.a, '#FFFFFF', 4.6), gap: 2.2 * u, input: 'company' },
+        v.address ? E.sm('return', 'Return address', v.address, C.ensure(p.bg === '#FFFFFF' || C.luminance(p.ink) > 0.3 ? '#3A3A3A' : p.ink, '#FFFFFF', 7), { lines: 3, size: 2.5 * u, comma: true, input: 'address' }) : null], { x: rx, w: rw, top: ry, h: 22 * u });
+      var to = K.stack(env, { x: E.W * 0.42, y: E.H * 0.46, w: E.W * 0.48, h: E.H * 0.4 }, [
+        { id: 'to-name', name: 'Recipient', text: v.toName || 'Recipient’s name', font: small, weight: 700, size: 4.3 * u, min: 3 * u, maxLines: 2, color: '#161616', gap: 1 * u, field: 'name' },
+        { id: 'to-address', name: 'Recipient’s address', text: v.toAddress || 'Street, town and postcode', font: small, weight: 400, size: 4 * u, min: 2.8 * u, maxLines: 4, lineHeight: 1.4, color: '#161616', field: 'address', fallback: true }
+      ], { align: 'left', valign: 'top', values: E.vals });
+      ep.layers = E.P.L.concat(to.layers, env.print.cutMarks({ name: 'Stamp guide', id: 'stamp-guide', outlines: [{ x: E.W - 34 * u, y: 10 * u, w: 22 * u, h: 26 * u }] }));
+      ep.values = E.vals; pages.push(ep);
+    }
+    return { name: 'Letterhead — ' + v.company, pages: pages };
+  }
+
+  function go(K, X, MD) {
+    MD.family(MODERN);
     M.register({
       id: 'letterhead',
       name: 'Letterhead',
@@ -170,12 +459,14 @@
         { key: 'envelope', label: 'Envelope front', type: 'toggle', default: false },
         { key: 'accent', label: 'Colour', type: 'color' }
       ],
-      styles: X.styles([{ id: 'classic', name: 'Classic', hint: 'A centred serif name between fine double rules.' }, { id: 'modern', name: 'Modern', hint: 'Name on the left, contacts on the right, a short colour rule.' },
-        { id: 'bold', name: 'Bold band', hint: 'A full-width colour band across the head and foot.' }, { id: 'minimal', name: 'Minimal', hint: 'A small accent mark and plenty of white.' }, { id: 'side', name: 'Side bar', hint: 'A colour bar down the left edge.' }]),
+      styles: MD.styles(X.styles([{ id: 'classic', name: 'Classic', hint: 'A centred serif name between fine double rules.' }, { id: 'modern', name: 'Modern', hint: 'Name on the left, contacts on the right, a short colour rule.' },
+        { id: 'bold', name: 'Bold band', hint: 'A full-width colour band across the head and foot.' }, { id: 'minimal', name: 'Minimal', hint: 'A small accent mark and plenty of white.' }, { id: 'side', name: 'Side bar', hint: 'A colour bar down the left edge.' }]), MODERN.map(function (m) { return { id: m.id, name: m.name, hint: m.hint, tags: m.tags }; }), META),
       sample: { values: { company: 'Northwind Studio', tagline: 'Brand and web design', address: '14 Canal Street, Manchester M1 3HE', phone: '+44 20 7946 0101', email: 'hello@northwind.example', site: 'northwind.example',
-        reg: 'Registered in England and Wales, company number 01234567', toName: 'Ms Amara Okafor', toAddress: '12 Mill Lane, Leeds LS1 4AB', date: '2026-11-12', watermark: false, slip: false, envelope: false } },
+        reg: 'Registered in England and Wales, company number 01234567', toName: 'Ms Amara Okafor', toAddress: '12 Mill Lane, Leeds LS1 4AB', date: '2026-11-12', watermark: false, slip: false, envelope: false },
+        styles: MODERN.reduce(function (o, m) { o[m.id] = MD.words(m.id, ['company', 'tagline', 'address', 'phone', 'email', 'site']); return o; }, {}) },
       ui: K.many('letterhead', LIST, { toName: 0, toAddress: 1 }),
       build: function (v, env) {
+        if (BYID[env.style]) return buildModern(v, env, K, MD);
         if (!S[env.style] && X.look(env.style)) return buildLook(v, env, K, X, X.look(env.style));
         var C = env.color, mm = env.print.mm, style = env.style, us = env.size.id === 'letter';
         var T = Object.assign({}, S[style] || S.classic);
@@ -299,6 +590,6 @@
   }
   /* Needs the print kit and the look library; both load in any order. */
   var started = false;
-  function boot() { if (started || !M.kit || !M.luxe) return; started = true; go(M.kit, M.luxe); }
-  (M.kitWait = M.kitWait || []).push(boot); (M.luxeWait = M.luxeWait || []).push(boot); boot();
+  function boot() { if (started || !M.kit || !M.luxe || !M.modern) return; started = true; go(M.kit, M.luxe, M.modern); }
+  (M.kitWait = M.kitWait || []).push(boot); (M.luxeWait = M.luxeWait || []).push(boot); (M.modernWait = M.modernWait || []).push(boot); boot();
 })();

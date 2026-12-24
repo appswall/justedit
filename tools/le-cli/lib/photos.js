@@ -63,10 +63,11 @@ function search(query, o) {
       let s = 0;
       for (const a of alts) {
         const word = a.replace(/[^\w]/g, '');
-        if (hay.tags.indexOf(a) >= 0) s = Math.max(s, 4);
-        else if (hay.cat.split('-').indexOf(a) >= 0 || hay.cat === a) s = Math.max(s, 3);
-        else if (word && new RegExp('\\b' + word + '\\w{0,2}\\b').test(hay.alt)) s = Math.max(s, 2);
-        else if (hay.id.indexOf(a) >= 0 || hay.alt.indexOf(a) >= 0) s = Math.max(s, 1);
+        const k = a === w ? 1 : 0.4;   /* the word itself before one that means nearly the same */
+        if (hay.tags.indexOf(a) >= 0) s = Math.max(s, 4 * k);
+        else if (hay.cat.split('-').indexOf(a) >= 0 || hay.cat === a) s = Math.max(s, 3 * k);
+        else if (word && new RegExp('\\b' + word + '\\w{0,2}\\b').test(hay.alt)) s = Math.max(s, 2 * k);
+        else if (hay.id.indexOf(a) >= 0 || hay.alt.indexOf(a) >= 0) s = Math.max(s, k);
       }
       if (s) hits++;
       score += s;
@@ -127,13 +128,18 @@ function refsIn(ops) {
   return out;
 }
 
+/* Up to three ids near one that is not there: a slip of the keys first, then what the words find. */
+function near3(id) {
+  const M = manifest(), one = require('./link-core').closest(String(id), M.images.map((x) => x.id));
+  return one ? [one] : search(String(id).replace(/[-_\d]+/g, ' '), { limit: 3 }).items.map((x) => x.id);
+}
 /* use(id, designAbs, sandbox) → { ok, id, src, file, copied }: copies the photo next to the design (once). */
 function use(id, designAbs, sandbox) {
   const M = manifest();
   const key = String(id || '').trim();
   const i = M.images.find((x) => x.id === key) || M.originals.find((x) => x.id === key);
   if (!i) {
-    const near = search(id, { limit: 3 }).items.map((x) => x.id);
+    const near = near3(id);
     throw new LEError('not-found', 'There is no stock photo with the id "' + id + '".' + (near.length ? ' Did you mean ' + near.map((x) => '"' + x + '"').join(', ') + '?' : ' Search with: justedit catalog photos <words>'));
   }
   const it = item(i, M.site);
@@ -170,7 +176,7 @@ function rewriteOps(ops, designAbs, sandbox, opt) {
     for (const k of Object.keys(v)) {
       if (k === 'src' && typeof v[k] === 'string' && /^stock:/i.test(v[k])) {
         const hit = byRef(v[k]);
-        if (!hit) { errors.push({ path: p + '/' + k, code: 'not-found', message: 'There is no stock photo "' + v[k] + '". Find one with: justedit catalog photos <words> (MCP: catalog_search kind "photos").' }); o[k] = v[k]; continue; }
+        if (!hit) { errors.push({ path: p + '/' + k, code: 'not-found', message: 'There is no stock photo "' + v[k] + '".' + (near3(v[k].slice(6)).length ? ' Did you mean "stock:' + near3(v[k].slice(6))[0] + '"?' : '') + ' Find one with: justedit catalog photos <words> (MCP: catalog_search kind "photos").' }); o[k] = v[k]; continue; }
         if (opt && opt.dryRun) { const it = item(hit, manifest().site); o[k] = it.src; files[it.src] = fileOf(hit); } else o[k] = use(hit.id, designAbs, sandbox).src;
       } else o[k] = walk(v[k], p + '/' + k);
     }

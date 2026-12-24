@@ -1,7 +1,7 @@
 /* JustEdit documents, part 3 of 3: the "Documents" area of the PDF Studio.
    A panel (PS.panels.documents) with a country picker (suggested from the browser's language), the document types
    and saved drafts; each opens a full-height workbench: form on the left, live preview on the right (a tab on phones),
-   a gallery of 31 designs drawn with the person's own data, the requirements check, save and PDF export.
+   a gallery of every design drawn with the person's own data, the requirements check, save and PDF export.
    Needs le-docs-core.js and le-docs-render.js (loaded first by the PDF Studio's loader map). */
 (function (global) {
   'use strict';
@@ -97,24 +97,125 @@
       pane.appendChild(mb);
       pane.appendChild(more);
     }
-    var drafts = D.store.drafts();
-    if (drafts.length) {
-      pane.appendChild(h('h4', 'pdm-panel-h', 'Saved on this device'));
-      var ul = h('ul', 'pdm-drafts');
-      drafts.slice(0, 15).forEach(function (doc) {
-        var li = h('li', 'pdm-draft');
-        var sub = (D.COUNTRIES[doc.country] || {}).name + ' · ' + ((doc.buyer && doc.buyer.name) || (doc.employee && doc.employee.name) || 'No name yet');
-        li.appendChild(btn('pdm-draft-open', '<strong>' + esc(D.kindTitle(doc.kind, doc.country) + ' ' + (doc.number || '')) + '</strong><small>' + esc(sub) + '</small>', function () { openEditor(doc); }, { 'data-draft': doc.id }));
-        li.appendChild(btn('ps-ib pdm-draft-x', ic('trash'), function () {
-          if (!global.confirm('Delete this saved document from this device?')) return;
-          D.store.removeDraft(doc.id); renderPanel(pane);
-        }, { 'aria-label': 'Delete ' + (doc.number || 'draft'), title: 'Delete' }));
-        ul.appendChild(li);
-      });
-      pane.appendChild(ul);
-    }
+    var list = h('section', 'pdm-list', null, { 'aria-labelledby': 'pdm-list-h' });
+    pane.appendChild(list);
+    /* a long list is drawn in a task of its own, so opening the panel stays quick on a slow phone */
+    if (D.store.rows().length > ROWS) setTimeout(function () { if (list.isConnected) renderList(list, pane); }, 0); else renderList(list, pane);
     pane.appendChild(h('p', 'pdm-private', ic('shield') + '<span>A document maker, not accounting or tax software. Check local requirements with your accountant. Everything stays on this device.</span>'));
   }
+  /* "My documents": all of them, twenty at a time, with a search once there are more than a handful. Only the rows on
+     the page are drawn and added up, so 200 documents open as fast as 20. */
+  var ROWS = 20;
+  function renderList(box, pane) {
+    var all = D.store.rows(), n = all.length;
+    box.innerHTML = '';
+    box.hidden = !n;
+    if (!n) return;
+    box.appendChild(h('h4', 'pdm-panel-h', 'My documents', { id: 'pdm-list-h' }));
+    box.appendChild(h('p', 'pdm-list-note', 'Saved on this device.' + (n >= D.store.maxDrafts - 20 ? ' ' + n + ' of ' + D.store.maxDrafts + '. When it is full, the oldest one makes room for a new one, so download the ones you must keep.' : '')));
+    var ul = h('ul', 'pdm-drafts'), more = btn('btn pdm-list-more', '', function () { var k = ul.children.length; pane._pdmN = k + ROWS; draw(); var next = ul.children[k]; if (next) $('button', next).focus({ preventScroll: true }); }, { 'data-act': 'docs-list-more' });
+    var none = h('p', 'pdm-list-note', '', { role: 'status' });
+    if (n > 5) {
+      var q = h('input', 'input pdm-list-q', null, { type: 'search', placeholder: 'Search by name or number', 'aria-label': 'Search my documents by name or number', autocomplete: 'off', 'data-le-help': 'docs-list-search' });
+      q.value = pane._pdmQ || '';
+      q.addEventListener('input', function () { pane._pdmQ = q.value; pane._pdmN = ROWS; draw(); });
+      box.appendChild(q);
+    } else pane._pdmQ = '';
+    function draw() {
+      var rows = D.store.rows(pane._pdmQ), show = Math.max(ROWS, pane._pdmN || 0);
+      ul.innerHTML = '';
+      rows.slice(0, show).forEach(function (r) { ul.appendChild(draftRow(r, box, pane)); });
+      var left = rows.length - Math.min(show, rows.length);
+      more.hidden = !left;
+      more.textContent = 'Show ' + Math.min(ROWS, left) + ' more (' + left + ' left)';
+      none.textContent = rows.length ? '' : 'Nothing here with that name or number.';
+    }
+    box.appendChild(ul); box.appendChild(none); box.appendChild(more);
+    draw();
+  }
+  function draftRow(r, box, pane) {
+    var li = h('li', 'pdm-draft'), title = D.kindTitle(r.kind, r.country), sum = D.store.amount(r.id);
+    var sub = [title + (r.number ? ' ' + r.number : '')];
+    if (D.isoOk(r.date)) sub.push(D.formatDate(r.date, r.country));
+    if (r.country !== country()) sub.push((D.COUNTRIES[r.country] || {}).name || r.country);
+    if (r.sample) sub.push('Sample');
+    li.appendChild(btn('pdm-draft-open', '<strong>' + esc(r.name || 'No name yet') + '</strong>' + (sum ? '<b class="pdm-draft-sum">' + esc(sum) + '</b>' : '') + '<small>' + esc(sub.join(' · ')) + '</small>',
+      function () { var doc = D.store.draft(r.id); if (doc) openEditor(doc); }, { 'data-draft': r.id }));
+    var acts = h('div', 'pdm-draft-acts');
+    if (D.turns(r).length) acts.appendChild(btn('pdm-draft-act', 'Turn into...', function () { var doc = D.store.draft(r.id); if (doc) turnSheet(doc); }, { 'data-act': 'docs-turn', 'data-le-help': 'docs-turn', 'aria-label': 'Turn ' + (title + ' ' + r.number).trim() + ' into another document' }));
+    acts.appendChild(btn('pdm-draft-act', 'Delete', function () {
+      if (!global.confirm('Delete ' + (title + ' ' + r.number).trim() + (r.name ? ' for ' + r.name : '') + ' from this device? This cannot be undone.')) return;
+      D.store.removeDraft(r.id); renderList(box, pane);
+    }, { 'data-act': 'docs-delete', 'aria-label': 'Delete ' + (title + ' ' + r.number).trim() }));
+    li.appendChild(acts);
+    return li;
+  }
+  /* ---------- "Turn into...": a quotation into an invoice, an invoice into a receipt ---------- */
+
+  /* The sheet with the types that make sense: from the bottom on a phone, in the middle on a wider screen. */
+  function turnSheet(doc) {
+    var kinds = D.turns(doc), prev = d.activeElement, was = D.kindTitle(doc.kind, doc.country);
+    if (!kinds.length) return;
+    var back = h('div', 'pdm-turn', null, { role: 'presentation' });
+    var box = h('div', 'pdm-turn-box', null, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pdm-turn-h' });
+    box.appendChild(h('h3', null, esc('Turn this ' + was.toLowerCase() + ' into'), { id: 'pdm-turn-h' }));
+    box.appendChild(h('p', 'pdm-turn-p', esc('A new document with the same lines. Your ' + was.toLowerCase() + (doc.number ? ' ' + doc.number : '') + ' stays as it is.')));
+    kinds.forEach(function (k) {
+      box.appendChild(btn('pdm-turn-row', '<strong>' + esc(D.kindTitle(k, doc.country)) + '</strong><small>' + esc(D.KINDS[k].blurb) + '</small>', function () { done(); turnInto(doc, k); }, { 'data-turn': k }));
+    });
+    box.appendChild(btn('btn pdm-turn-x', 'Close', done, { 'data-act': 'turn-close' }));
+    back.appendChild(box);
+    function key(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); return; }
+      if (e.key !== 'Tab') return;
+      var all = $$('button', box), i = all.indexOf(d.activeElement);
+      if (i < 0 || (e.shiftKey ? i === 0 : i === all.length - 1)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+    }
+    function done() {
+      global.removeEventListener('keydown', key, true);
+      back.remove();
+      if (prev && prev.isConnected) try { prev.focus({ preventScroll: true }); } catch (e) {}
+    }
+    /* on the window, before the workbench's own Escape, which would close the document */
+    global.addEventListener('keydown', key, true);
+    back.addEventListener('click', function (e) { if (e.target === back) done(); });
+    d.body.appendChild(back);
+    $('button', box).focus({ preventScroll: true });
+  }
+  /* The source is saved as it is; the new document is saved too and opens, on the finished screen in the guided mode. */
+  function turnInto(doc, kind) {
+    if (st && st.doc.id === doc.id) { if (st.dirty || !D.store.draft(doc.id)) saveDraft(true); doc = D.clone(st.doc); }
+    var own1 = st ? st.ownSeller : null, mode = (st ? st.mode : D.store.prefs().mode) === 'full' ? 'full' : 'wizard', nd = D.convert(doc, kind);
+    var a = D.KINDS[doc.kind], m = D.sameMoney(doc, nd), what;
+    if (D.KINDS[kind].items !== a.items) what = 'Same goods, no prices.';
+    else if (m.same) what = 'Same lines, same total.' + (kind === 'receipt' ? ' It says paid in full.' : kind === 'credit-note' ? ' Lower the lines if you credit only a part.' : '');
+    else what = 'The total is ' + m.now + ', it was ' + m.was + (m.field ? ', because ' + m.field + ' could not be carried over' : '') + '. Check it before you send it.';
+    D.store.touch(doc.id); /* with a full store the source is never the one that makes room */
+    openEditor(nd, true, { mode: mode, source: 'turned', ownSeller: own1 != null ? own1 : !nd.sampleMark });
+    st.made = { from: D.kindTitle(doc.kind, doc.country).toLowerCase(), no: doc.number || '', what: what, ok: m.same, terms: !!((a.valid || kind === 'receipt' || kind === 'credit-note') && nd.terms_text) };
+    st.keys = { '*': 1 };
+    if (mode === 'wizard') st.wiz = { step: 99 }; /* past the last question: the finished screen */
+    st.dirty = true;
+    saveDraft(true);
+    renderForm();
+    /* after openEditor's own focus on Back: the note that says what was made */
+    setTimeout(function () { var p = W && $('.pdm-made > p', W); if (p) p.focus({ preventScroll: true }); }, 60);
+    return st;
+  }
+  /* On the new document: what it was made from, and the terms that were written for the quotation, to read once. */
+  function madeNote(main) {
+    var m = st.made;
+    if (!m) return;
+    var box = h('section', 'pdm-made' + (m.ok ? '' : ' is-warn'), null, { 'aria-label': 'Where this document comes from' });
+    box.appendChild(h('p', null, esc(D.kindTitle(st.doc.kind, st.doc.country) + ' ' + (st.doc.number || '') + ' made from ' + (m.no || 'your ' + m.from) + '. ' + m.what), { role: 'status', tabindex: '-1' }));
+    if (m.terms) {
+      var f = field('Terms, written for your ' + m.from + '. Do they still fit?', 'terms_text', { kind: 'textarea', rows: 3 });
+      box.appendChild(f);
+    }
+    box.appendChild(btn('btn', 'Looks right', function () { st.made = null; box.remove(); }, { 'data-act': 'made-ok' }));
+    main.appendChild(box);
+  }
+
   function refreshPanel() { var p = $('.ps-pane[data-pane="documents"]'); if (p) renderPanel(p); }
 
   /* ---------- workbench ---------- */
@@ -130,7 +231,7 @@
       '<footer class="pdm-foot"><p class="pdm-foot-msg" aria-live="polite"></p><div class="pdm-foot-acts"></div></footer>';
     d.body.appendChild(W);
     $('.pdm-close', W).addEventListener('click', close);
-    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W && !W.hidden && !$('.pdm-gallery:not([hidden])', W)) { e.stopPropagation(); close(); } }, true);
+    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W && !W.hidden && !$('.pdm-gallery:not([hidden]), .pdm-ask', W)) { e.stopPropagation(); close(); } }, true);
     $$('.pdm-tabs button', W).forEach(function (b) {
       b.addEventListener('click', function () {
         var v = b.getAttribute('data-view');
@@ -155,8 +256,9 @@
   function openEditor(doc, fresh, opts) {
     opts = opts || {};
     var w = workbench();
-    doc = D.sanitize(doc);
-    st = { doc: doc, dirty: false, timer: null, seq: 0, last: null, fresh: !!fresh, mode: opts.mode === 'wizard' ? 'wizard' : 'full', source: opts.source || '', ownSeller: opts.ownSeller != null ? !!opts.ownSeller : !doc.sampleMark, wiz: { step: opts.mode === 'wizard' ? -1 : 0 } };
+    doc = D.adoptSample(D.sanitize(doc));
+    st = { doc: doc, dirty: false, timer: null, seq: 0, last: null, fresh: !!fresh, mode: opts.mode === 'wizard' ? 'wizard' : 'full', source: opts.source || '', ownSeller: !D.sampleParts(doc).some(function (p) { return p.id === 'seller'; }), wiz: { step: opts.mode === 'wizard' ? -1 : 0 } };
+    trackKinds(!fresh, !fresh && opts.source !== 'resume');
     w.hidden = false;
     d.body.classList.add('pdm-open');
     $('.pdm-body', w).setAttribute('data-view', 'form');
@@ -212,7 +314,9 @@
   function changed(structural) {
     if (!st) return;
     st.dirty = true;
-    if (structural) renderForm();
+    D.markSample(st.doc);
+    st.ownSeller = !isSample('seller');
+    if (structural) renderForm(); else drawSamples();
     schedule(260);
     clearTimeout(st.autosave);
     st.autosave = setTimeout(function () { if (st && st.dirty) saveDraft(true); }, 2500);
@@ -252,7 +356,7 @@
     el.setAttribute('data-path', path);
     el.addEventListener(opts.kind === 'select' ? 'change' : 'input', function () {
       setPath(st.doc, path, el.value);
-      if (/^(buyer|employee|rent|letter)\./.test(path)) unsample();
+      D.typed(st.doc, path, el.value);
       if (opts.onChange) opts.onChange(el.value);
       validate(wrap, el.value);
       changed(!!opts.structural);
@@ -261,6 +365,7 @@
     var hint = h('p', 'pdm-hint', esc(opts.hint || ''));
     if (!opts.hint) hint.hidden = true;
     wrap.appendChild(hint);
+    if (path === 'number') { wrap.appendChild(h('div', 'pdm-clash', null, { role: 'status' })); drawClash(wrap); }
     if (opts.idKey && PLAIN_IDS[opts.idKey]) wrap.appendChild(h('p', 'pdm-plain', esc(PLAIN_IDS[opts.idKey])));
     function validate(wr, val) {
       if (!opts.idKey) return;
@@ -273,6 +378,22 @@
     validate(wrap, el.value);
     return wrap;
   }
+  /* "Tax Invoice INV-2026-0001"; on a narrow phone the number alone is shown, the type stays for a screen reader */
+  function drawTitle() {
+    var no = String(st.doc.number || '').trim();
+    $('#pdm-title', W).innerHTML = '<span class="pdm-t-kind">' + esc(D.kindTitle(st.doc.kind, st.doc.country)) + '</span>' + (no ? ' <span class="pdm-t-no">' + esc(no) + '</span>' : '');
+  }
+  /* under the Number field: another saved document already has this number. Said, never refused. */
+  function drawClash(wrap) {
+    var box = $('.pdm-clash', wrap), c = D.store.numberTaken(st.doc), key = c ? c.number + '|' + c.id + '|' + c.next : '';
+    if (!box || (box.getAttribute('data-clash') || '') === key) return;
+    box.setAttribute('data-clash', key);
+    box.innerHTML = '';
+    if (!c) return;
+    box.appendChild(h('p', 'pdm-clash-t', esc(clashText(c) + ' Use ' + c.next + '?')));
+    box.appendChild(btn('btn', esc('Use ' + c.next), function () { st.doc.number = c.next; changed(true); }, { 'data-act': 'use-number' }));
+  }
+  function clashText(c) { return c.number + ' is already used for ' + (c.name || 'another document') + '.'; }
   function check(label, path, opts) {
     opts = opts || {};
     var id = 'pdm-f' + (++fid);
@@ -399,22 +520,34 @@
     main.appendChild(bar);
     return bar;
   }
-  function sampleBanner(main) {
-    if (!st.doc.sampleMark) return;
-    var b = h('div', 'pdm-sample');
-    b.appendChild(h('span', 'pdm-sample-tag', 'Sample'));
-    b.appendChild(h('p', null, esc(st.ownSeller ? 'Your business with example client and lines, so you can see the finished look. Replace them, or clear them in one tap.' : 'Example data, so you can see the finished look. Replace it with your own, or clear it in one tap.')));
-    b.appendChild(btn('btn btn-sm', 'Clear sample', function () { st.doc = D.clearSample(st.doc, st.ownSeller); changed(true); }, { 'data-act': 'clear-sample', 'data-le-help': 'docs-clear-sample' }));
-    main.appendChild(b);
+  /* The sample details that are left, named, with one tap to clear them. The same box in both modes; it follows every
+     keystroke and goes when the last part is replaced (D.sampleParts). */
+  function isSample(id) { return D.sampleParts(st.doc).some(function (p) { return p.id === id; }); }
+  function sampleBox(cls) {
+    if (!st.doc.sampleMark) return null;
+    var b = h('div', 'pdm-sample' + (cls ? ' ' + cls : ''));
+    fillSample(b);
+    return b;
   }
-  /* the example data is the person's own once they type in it */
-  function unsample() { if (st && st.doc.sampleMark) { st.doc.sampleMark = false; var b = $('.pdm-sample', W); if (b) b.remove(); } }
+  function fillSample(b) {
+    var parts = D.sampleParts(st.doc), key = parts.map(function (p) { return p.id; }).join();
+    if (b.getAttribute('data-left') === key) return;
+    b.setAttribute('data-left', key);
+    b.innerHTML = '';
+    b.appendChild(h('span', 'pdm-sample-tag', 'Sample'));
+    b.appendChild(h('p', null, 'Still example details: <strong>' + esc(listOf(parts.map(function (p, i) { return i ? lower(p.name) : p.name; }))) + '</strong>. Type over them, or clear them in one tap. What you typed stays.'));
+    b.appendChild(btn('btn btn-sm', 'Clear sample', function () { clearLeft(); }, { 'data-act': 'clear-sample', 'data-le-help': 'docs-clear-sample' }));
+  }
+  function lower(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
+  function listOf(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function drawSamples() { $$('.pdm-sample', W).forEach(function (b) { if (st.doc.sampleMark) fillSample(b); else b.remove(); }); }
+  function clearLeft(ids) { st.doc = D.clearParts(st.doc, ids); if (st.wiz) st.wiz.line = 0; changed(true); }
 
   function renderForm() {
     if (!st) return;
     W.setAttribute('data-mode', st.mode);
     renderActions();
-    $('#pdm-title', W).textContent = D.kindTitle(st.doc.kind, st.doc.country) + (st.doc.number ? ' ' + st.doc.number : '');
+    drawTitle();
     if (st.mode === 'wizard') { renderWizard(); return; }
     renderFull();
   }
@@ -439,7 +572,8 @@
     var scroll = $('.pdm-body', W).scrollTop;
     main.innerHTML = '';
     modeBar(main);
-    sampleBanner(main);
+    madeNote(main);
+    var smp = sampleBox(); if (smp) main.appendChild(smp);
 
     /* type and country */
     var top = h('div', 'pdm-top');
@@ -456,6 +590,12 @@
     cf.appendChild(h('label', null, 'Country', { for: cid }));
     cf.appendChild(countrySelect(doc.country, switchCountry, cid));
     top.appendChild(kf); top.appendChild(cf);
+    if (D.turns(doc).length) {
+      var tr = h('div', 'pdm-turn-line');
+      tr.appendChild(btn('btn', 'Turn into...', function () { turnSheet(st.doc); }, { 'data-act': 'docs-turn', 'data-le-help': 'docs-turn' }));
+      tr.appendChild(h('p', 'pdm-hint', 'Makes a second document with the same lines and keeps this one.'));
+      top.appendChild(tr);
+    }
     main.appendChild(top);
 
     /* design */
@@ -511,7 +651,7 @@
       out.push(fold('More details', 'from', b1.more.concat([grid(more), imageRow('Logo', 'logo', 'logoRatio', 'docs-logo'), btn('btn btn-sm btn-ghost pdm-remember', 'Remember these details on this device', rememberMe, { 'data-le-help': 'docs-remember' })]), 'Contact, more registration numbers and logo'));
       return out;
     };
-    if (doc.seller && doc.seller.name && !st.editSeller && !doc.sampleMark) {
+    if (doc.seller && doc.seller.name && !st.editSeller && !isSample('seller')) {
       var card = h('div', 'pdm-who', null, { 'data-le-help': 'docs-from-card' });
       card.appendChild(h('div', 'pdm-who-logo', doc.logo ? '<img alt="" src="' + esc(doc.logo) + '">' : '<span>' + esc(initialsOf(doc.seller.name)) + '</span>'));
       var idl = C.ids.slice(0, 1).map(function (id) { return doc.seller[id[0]] ? id[1] + ' ' + doc.seller[id[0]] : ''; }).filter(Boolean).join(' · ');
@@ -521,6 +661,7 @@
       if (C.ids.length && !doc.seller[C.ids[0][0]] && need('seller.ids') === 'required') s1.appendChild(field(C.ids[0][1], 'seller.' + C.ids[0][0], { idKey: C.ids[0][0], help: 'docs-id-' + C.ids[0][0] }));
       if (profileSwitcher(s1)) { /* mounted */ }
     } else add(s1, sellerFields());
+    var ab = otherCountry(); if (ab) s1.appendChild(ab);
     main.appendChild(s1);
 
     /* to */
@@ -567,7 +708,7 @@
 
     /* details */
     var s3 = section('Details', null, 'docs-details');
-    var det = [[null, field('Number', 'number', { help: 'docs-number', onChange: function () { $('#pdm-title', W).textContent = D.kindTitle(st.doc.kind, st.doc.country) + ' ' + st.doc.number; } })], [null, field('Date', 'date', { kind: 'date' })]];
+    var det = [[null, field('Number', 'number', { help: 'docs-number', onChange: drawTitle })], [null, field('Date', 'date', { kind: 'date' })]];
     det.push(['due', field('Due date', 'due', { kind: 'date', help: 'docs-due' })]);
     det.push(['valid', field('Valid until', 'valid', { kind: 'date' })]);
     det.push(['deliveryDate', field('Delivery date', 'deliveryDate', { kind: 'date' })]);
@@ -649,14 +790,56 @@
     try { LE.profile.mountSwitcher(box, { onChange: function () { refill(); } }); } catch (e) { box.remove(); return false; }
     return true;
   }
-  /* the active business changed: take its details into this document */
+  /* The active business changed: take its details into this document. A business in another country than the document's
+     is not mixed in: the person is asked first, in plain words (otherCountry). */
+  function business() { var p = null; try { p = LE.profile && LE.profile.get ? LE.profile.get() : null; } catch (e) { p = null; } return p && (p.legal || p.name) ? p : null; }
   function refill() {
     if (!st) return;
+    var p = business();
+    st.abroad = p && p.country && p.country !== st.doc.country && D.COUNTRIES[p.country] ? p.country : '';
+    if (st.abroad) { renderForm(); return; }
     var fresh = D.blank(st.doc.kind, st.doc.country);
-    ['seller', 'logo', 'logoRatio', 'signature', 'signRatio', 'accent'].forEach(function (k) { st.doc[k] = fresh[k]; });
-    if (fresh.payQr) st.doc.payQr = fresh.payQr;
-    st.ownSeller = !!(fresh.seller && fresh.seller.name);
+    if (fresh.seller && fresh.seller.name) takeSeller(st.doc, fresh); else if (p) hereAnyway(p);
     changed(true);
+  }
+  /* the name, address and contact of a business from elsewhere, on this country's document; its tax numbers belong to
+     its own country and stay out */
+  function hereAnyway(p) {
+    var t = LE.profile.toSeller(p), s = {};
+    ['name', 'address', 'email', 'phone', 'website'].forEach(function (k) { if (t.seller[k]) s[k] = t.seller[k]; });
+    takeSeller(st.doc, { seller: s, logo: t.logo || '', signature: t.signature || '', accent: t.accent || '', payQr: null });
+  }
+  function inCountry(c) { var n = (D.COUNTRIES[c] || {}).name || c; return /^(United|Netherlands)/.test(n) ? 'the ' + n : n; }
+  function otherCountry() {
+    var p = business(), c = st.abroad;
+    if (!c || !p || p.country !== c) return null;
+    var t = D.kindTitle(st.doc.kind, st.doc.country).toLowerCase(), here = st.doc.country;
+    var box = h('div', 'pdm-abroad', null, { role: 'status', 'data-le-help': 'docs-from' });
+    box.appendChild(h('p', null, '<strong>' + esc(p.name || p.legal) + '</strong> is in ' + esc(inCountry(c)) + ', and this ' + esc(t) + ' is made for ' + esc(inCountry(here)) + '. Switch it, so the tax, the currency and the paper are right?'));
+    var row = h('div', 'pdm-abroad-acts');
+    row.appendChild(btn('btn btn-primary', 'Switch to ' + esc(D.COUNTRIES[c].name), function () { st.abroad = ''; toCountry(c); }, { 'data-act': 'abroad-switch' }));
+    row.appendChild(btn('btn', 'Keep ' + esc(D.COUNTRIES[here].name), function () { st.abroad = ''; hereAnyway(p); changed(true); }, { 'data-act': 'abroad-keep' }));
+    box.appendChild(row);
+    return box;
+  }
+  /* The open document made for another country. While it is still the sample, that country's own sample takes its place,
+     with the person's business on it; else what was typed is carried over (switchCountry). */
+  function toCountry(c) {
+    var old = st.doc, left = D.sampleParts(old).map(function (p) { return p.id; }), fresh = st.fresh && !old.issuedAt && old.smp && ['buyer', 'lines', 'employee', 'rent', 'letter'].every(function (x) { return left.indexOf(x) >= 0 || !D.sampleParts(D.sample(old.kind, old.country)).some(function (p) { return p.id === x; }); });
+    if (fresh && D.kindsFor(c).indexOf(old.kind) >= 0) {
+      D.store.prefs({ country: c });
+      var nd = D.prefill(old.kind, c).doc;
+      nd.id = old.id; nd.design = old.design;
+      st.doc = nd; trackKinds(false, false); changed(true);
+    } else switchCountry(c);
+    var C = D.COUNTRIES[c];
+    say('Now made for ' + inCountry(c) + ': ' + (C.tax && C.tax.scheme !== 'none' && C.tax.label ? C.tax.label + ', ' : '') + D.CURRENCIES[st.doc.currency].name + ' and ' + (st.doc.paper === 'Letter' ? 'US Letter' : 'A4') + ' paper.', 4500);
+  }
+  /* the business of `fresh` in this document, with its own payment code; its details are the person's, not sample ones */
+  function takeSeller(doc, fresh) {
+    ['seller', 'logo', 'logoRatio', 'signature', 'signRatio', 'accent'].forEach(function (k) { doc[k] = fresh[k]; });
+    if (fresh.payQr) doc.payQr = fresh.payQr;
+    if (fresh.seller && fresh.seller.name) (doc.mine = doc.mine || {}).seller = true;
   }
 
   /* ---------- payment code (le-docs-pay.js): UPI in India, EPC QR for SEPA transfers, Pix in Brazil ---------- */
@@ -702,7 +885,7 @@
     if (fm.indexOf('xrechnung') >= 0 || fm.indexOf('facturx') >= 0) s.appendChild(grid([field('Buyer reference (Leitweg-ID)', 'buyerRef', { help: 'docs-buyerref', placeholder: fm.indexOf('xrechnung') >= 0 ? '04011000-12345-67' : 'Optional' }), field('Buyer e-mail (electronic address)', 'buyer.email', { kind: 'email' })]));
     var list = h('div', 'pdm-einv-acts');
     fm.forEach(function (f) {
-      var b = btn('pdm-einv-btn', ic('download') + '<span><strong>' + esc(EINV[f][0]) + '</strong><small>' + esc(EINV[f][2]) + '</small></span>', function () { exportEinvoice(f, b, false); }, { 'data-einv': f, 'data-le-help': EINV[f][1] });
+      var b = btn('pdm-einv-btn', ic('download') + '<span><strong>' + esc(EINV[f][0]) + '</strong><small>' + esc(EINV[f][2]) + '</small></span>', function () { sampleAsk('download').then(function (ok) { if (ok) exportEinvoice(f, b, false); }); }, { 'data-einv': f, 'data-le-help': EINV[f][1] });
       list.appendChild(b);
     });
     s.appendChild(list);
@@ -843,7 +1026,7 @@
     else { el = h('input', 'input', null, { id: id, type: kind === 'date' ? 'date' : 'text', autocomplete: 'off' }); el.value = arr[i][key] == null ? '' : arr[i][key]; if (kind === 'num') el.setAttribute('inputmode', 'decimal'); if (list) el.setAttribute('list', list); }
     if (ph) el.placeholder = ph;
     el.setAttribute('data-line', i); el.setAttribute('data-key', key);
-    el.addEventListener(kind === 'sel' ? 'change' : 'input', function () { arr[i][key] = el.value; unsample(); changed(); });
+    el.addEventListener(kind === 'sel' ? 'change' : 'input', function () { arr[i][key] = el.value; D.typedLine(arr[i], key, el.value); changed(); });
     wrap.appendChild(el);
     return wrap;
   }
@@ -897,14 +1080,18 @@
     var t = TODO[c.id];
     if (t) return { text: t[0], at: t[1] };
     var x = String(c.text || '');
-    return { text: /^(Your|The|A|An)\s/.test(x) ? 'Add ' + x.charAt(0).toLowerCase() + x.slice(1) : x, at: '' };
+    return { text: /^(Your|The|A|An)\s/.test(x) ? 'Add ' + x.charAt(0).toLowerCase() + x.slice(1) : x, at: c.at || '' };
   }
-  function allChecks(doc) { return D.check(doc).concat(LE.docsPay ? LE.docsPay.check(doc) : []); }
+  function allChecks(doc) {
+    var c = D.store.numberTaken(doc);
+    return D.check(doc).concat(c ? [{ id: 'numberTaken', ok: false, level: 'need', at: 'number', text: clashText(c) + ' Use ' + c.next + '?' }] : [], LE.docsPay ? LE.docsPay.check(doc) : []);
+  }
   /* Take the person to the field: the full form opens first when the guided one is showing. */
   function goToField(at) {
     if (!st || !at) return;
     function find() {
-      var m = /^items:(\w+)$/.exec(at), els;
+      var m = /^items:(\w+)$/.exec(at), els, n = /^(items|earnings|deductions)\.(\d+)(?:\.(\w+))?$/.exec(at);
+      if (n) { els = $$((n[1] === 'items' ? '.pdm-line' : '.pdm-pay') + ' [data-line="' + n[2] + '"]' + (n[3] ? '[data-key="' + n[3] + '"]' : ''), W); return els[n[1] === 'deductions' ? els.length - 1 : 0]; }
       if (m) { els = $$('.pdm-line [data-key="' + m[1] + '"]', W); return els.filter(function (e) { return !String(e.value || '').trim(); })[0] || els[0]; }
       return $('[data-path="' + at.replace(/"/g, '') + '"]', W);
     }
@@ -955,6 +1142,7 @@
   function refreshLive() {
     var req = $('.pdm-req', W);
     if (req) req.parentNode.replaceChild(requirements(), req);
+    $$('[data-path="number"]', W).forEach(function (el) { drawClash(el.parentNode); });
     var sum = $('.pdm-sec[data-le-help="docs-totals"] .pdm-sum', W);
     if (sum) sum.innerHTML = totalsSummary(st.doc);
     var ps = $('.pdm-sec[data-le-help="docs-payslip"] .pdm-sum', W);
@@ -998,6 +1186,7 @@
   }
 
   function rememberMe() {
+    if (isSample('seller')) { say('These are still the example business’s details. Type yours first.', 4000); return; }
     var pq = st.doc.payQr || {};
     var s = Object.assign({}, st.doc.seller, { country: st.doc.country, logo: st.doc.logo, signature: st.doc.signature, logoRatio: st.doc.logoRatio, signRatio: st.doc.signRatio, upi: pq.upi || '', iban: pq.iban || '', bic: pq.bic || '', pixKey: pq.pixKey || '', payCity: pq.city || '' });
     var prof = D.store.profiles().filter(function (p) { return p.country === st.doc.country; })[0];
@@ -1005,16 +1194,65 @@
     say(D.store.saveProfile(s) ? 'Your details are saved on this device for new ' + D.COUNTRIES[st.doc.country].name + ' documents.' : 'This browser’s storage is full. Remove old drafts and try again.', 4000);
   }
 
+  /* The Document menu. A document that has not gone out stays one document while its type is tried: the same id, one
+     row in My documents, no reference to itself, and going back gives the first type its own number, dates and lines
+     again, with what was typed in between. It is left alone, and the other type becomes a second document, when
+     - it went out (issuedAt), was saved with Save draft (doc.kept) or was opened from My documents, or
+     - its lines were typed and the other type has no place for them.
+     st.was: the types seen so far, each { doc, fixed, listed, keys, own, at }. st.base: the document as it was when its
+     type was opened; st.keys: the fields typed in it since it was begun ('*': all of them). st.own: its lines are its
+     own, not a copy of the lines of another type. */
+  function trackKinds(typed, listed) {
+    st.was = {}; st.base = copyDoc(st.doc); st.keys = typed ? { '*': 1 } : {}; st.own = true;
+    st.listed = !!listed; st.fixed = !!(listed || st.doc.kept);
+  }
+  /* the pictures are shared, not copied: a logo can be a megabyte of text */
+  function copyDoc(doc) { var c = D.clone(doc); c.logo = doc.logo; c.signature = doc.signature; return c; }
+  function linesOf(kind) { return D.KINDS[kind].items; }
+  /* would typed lines be left out in the other type? */
+  function leavesOut(e, k) {
+    if (linesOf(e.doc.kind) === linesOf(k)) return false;
+    var typed = Object.keys(e.keys);
+    return typed.some(function (f) { return f !== 'number' && !D.carries(e.doc.kind, k, f); }) ||
+      !!(e.own && typed.length && (e.doc.items || []).some(function (x) { return x.description; }));
+  }
   function switchKind(k) {
-    var old = st.doc, nd = D.blank(k, old.country);
-    ['seller', 'buyer', 'shipTo', 'logo', 'logoRatio', 'signature', 'signRatio', 'design', 'paper', 'labels', 'accent', 'currency', 'sign', 'payment', 'printSafe'].forEach(function (f) { if (old[f] != null && old[f] !== '') nd[f] = old[f]; });
-    var a = D.KINDS[old.kind].items, b = D.KINDS[k].items;
-    if (a === b || (a === 'sale' && b === 'delivery')) nd.items = old.items;
-    if (old.kind === 'invoice' || old.kind === 'tax-invoice') { if (k === 'credit-note' || k === 'receipt') { nd.original = old.number; nd.originalDate = old.date; nd.reference = old.number; } }
-    nd.tax = Object.assign({}, nd.tax, { pos: old.tax && old.tax.pos, province: old.tax && old.tax.province });
-    nd.id = old.id === st.doc.id && st.dirty ? D.uid('doc') : nd.id;
-    st.doc = D.sanitize(nd);
+    var old = st.doc, was = st.was, now = D.changes(st.base, old);
+    if (k === old.kind) return;
+    now.forEach(function (f) { st.keys[f] = 1; });
+    var fixed = st.fixed || !!old.issuedAt;
+    Object.keys(was).forEach(function (x) {
+      var e = was[x];
+      if (fixed && e.doc.id === old.id) { delete was[x]; return; } /* this id is the kept document's now */
+      if (e.doc.issuedAt) return;                                  /* what went out is not changed from another type */
+      e.doc = D.carry(st.base, old, e.doc);
+      now.forEach(function (f) { if (D.carries(old.kind, x, f)) e.keys[f] = 1; });
+    });
+    var me = was[old.kind] = { doc: copyDoc(old), fixed: fixed, listed: st.listed, keys: st.keys, own: st.own, at: st.hops = (st.hops || 0) + 1 };
+    var back = was[k], to = back, left = leavesOut(me, k);
+    if (!to) {
+      /* from the type in front of the person; from an earlier one when only that has the lines this type needs */
+      var from = me, lk = linesOf(k), fits = function (x) { return linesOf(x) === lk || (lk === 'delivery' && linesOf(x) === 'sale'); };
+      if (!fits(old.kind)) Object.keys(was).forEach(function (x) { if (fits(x) && (from === me || was[x].at > from.at)) from = was[x]; });
+      var src = from.doc, nd = D.convert(src, k), same = !from.fixed && !leavesOut(from, k);
+      if (!src.issuedAt && !from.listed) { /* never sent: nothing to refer to, but what it referred to itself stays */
+        ['reference', 'madeFrom'].forEach(function (f) { nd[f] = lk === 'sale' || lk === 'delivery' ? src[f] || '' : ''; });
+        delete nd.original; delete nd.originalDate;
+      }
+      if (same) nd.id = src.id;
+      to = { doc: nd, fixed: false, listed: false, keys: same ? Object.assign({}, from.keys) : {}, own: same && from.own };
+    }
+    var edited = !!(back && back.doc.issuedAt && back.doc.id !== old.id && Object.keys(st.keys).length), kept = null;
+    if (fixed || left || edited) {
+      kept = st.dirty || !D.store.draft(old.id) ? saveDraft(true) : old;
+      D.store.touch(old.id);
+    } else if (to.doc.id !== old.id) D.store.removeDraft(old.id); /* only tried on the way */
+    st.doc = to.doc; st.base = copyDoc(to.doc); st.made = null;
+    st.fixed = to.fixed; st.listed = to.listed; st.keys = to.keys; st.own = to.own;
     changed(true);
+    var name = D.kindTitle(old.kind, old.country).toLowerCase();
+    if (kept && left && !(linesOf(old.kind) === 'sale' && linesOf(k) === 'delivery')) say('This type has lines of its own, so yours were left out. Your ' + name + ' is saved in My documents.', 6000);
+    else if (kept && edited) say('Your ' + name + (old.number ? ' ' + old.number : '') + ', with your changes, is saved in My documents.', 6000);
   }
   function switchCountry(c) {
     D.store.prefs({ country: c });
@@ -1022,8 +1260,12 @@
     var nd = D.blank(D.kindsFor(c).indexOf(keep.kind) >= 0 ? keep.kind : 'invoice', c);
     nd.design = keep.design; nd.paper = D.COUNTRIES[c].paper; nd.items = D.KINDS[nd.kind].items === D.KINDS[keep.kind].items ? keep.items.map(function (x) { var y = Object.assign({}, x); y.rate = ''; return y; }) : nd.items;
     if (!nd.seller.name) { nd.seller = keep.seller; nd.logo = keep.logo; nd.logoRatio = keep.logoRatio; }
-    nd.buyer = keep.buyer; nd.sign = keep.sign; nd.signature = keep.signature; nd.signRatio = keep.signRatio; nd.accent = keep.accent;
+    else nd.mine = { seller: true };
+    if (keep.smp) nd.smp = true;
+    if (keep.mine) nd.mine = Object.assign({}, keep.mine, nd.mine);
+    nd.buyer = keep.buyer; nd.sign = keep.sign; if (!nd.signature) { nd.signature = keep.signature; nd.signRatio = keep.signRatio; } nd.accent = keep.accent || nd.accent;
     st.doc = D.sanitize(nd);
+    trackKinds(true, false);
     changed(true);
   }
 
@@ -1052,6 +1294,7 @@
         fig.innerHTML = R.toSVG(p, { width: p.w, label: 'Page ' + (i + 1) + ' of ' + res.pages.length });
         box.appendChild(fig);
       });
+      if (st.mode === 'wizard' && PS.docs3.wizard && PS.docs3.wizard.mark) PS.docs3.wizard.mark(res);
       info.textContent = res.pages.length + ' page' + (res.pages.length > 1 ? 's' : '') + ' · ' + (doc.paper === 'Letter' ? 'US Letter' : 'A4') + ' · ' + R.design(doc.design).name;
       var warn = res.warnings.map(function (w) { return w.text; });
       var miss = D.check(doc).filter(function (c) { return !c.ok && c.level === 'need'; });
@@ -1070,82 +1313,11 @@
     R.layout(doc, { single: true }).then(function (res) { return R.webFonts(res).then(function () { el.innerHTML = R.toSVG(res.pages[0], { width: 66 }); }); }).catch(function () {});
   }
 
-  /* ---------- design gallery ---------- */
+  /* ---------- design gallery (le-docs-gallery.js) ---------- */
 
   function openGallery() {
-    if (!LE.docsDesigns && R.designsReady && !openGallery.waited) { openGallery.waited = true; return R.designsReady().then(openGallery, openGallery); }
-    var g = $('.pdm-gallery', W);
-    if (!g) {
-      g = h('div', 'pdm-gallery', '', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pdm-gal-title', hidden: '' });
-      g.innerHTML = '<div class="pdm-gal-head"><h3 id="pdm-gal-title">Choose a design</h3><div class="pdm-gal-chips" role="group" aria-label="Style"></div><button type="button" class="ps-ib pdm-gal-x" aria-label="Close designs">' + ic('x') + '</button></div><div class="pdm-gal-grid" role="list"></div>';
-      W.appendChild(g);
-      $('.pdm-gal-x', g).addEventListener('click', function () { closeGallery(); });
-      g.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); closeGallery(); } });
-      var chips = $('.pdm-gal-chips', g);
-      ['All'].concat(R.GROUPS).forEach(function (grp) {
-        chips.appendChild(btn('pdm-chip', esc(grp) + (grp === 'All' ? '' : ' <small>' + R.DESIGNS.filter(function (x) { return x.group === grp; }).length + '</small>'), function () {
-          $$('.pdm-chip', chips).forEach(function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-g') === grp)); });
-          $$('.pdm-card', g).forEach(function (c) { c.hidden = grp !== 'All' && c.getAttribute('data-group') !== grp; });
-          $$('.pdm-shelf-h', g).forEach(function (x) { x.hidden = grp !== 'All'; });
-        }, { 'data-g': grp, 'aria-pressed': String(grp === 'All'), 'data-le-help': 'docs-gallery-' + grp.toLowerCase() }));
-      });
-    }
-    var gridEl = $('.pdm-gal-grid', g);
-    gridEl.innerHTML = '';
-    var base = D.clone(st.doc);
-    base.sampleMark = false;
-    if (!base.seller.name) { var smp = D.sample(base.kind, base.country); base.seller = smp.seller; base.buyer = base.buyer.name ? base.buyer : smp.buyer; if (!base.items.some(function (x) { return x.description; })) base.items = smp.items; }
-    var queue = [];
-    /* in season (mid-November to early January by this device's date) the seasonal designs come first, on a shelf */
-    var shelf = R.seasonOn(global.LE_DOCS_TODAY);
-    /* grouped: Luxury, Corporate, Minimal, Creative, Bold (then Classic and Modern), the premium designs first in each;
-       Seasonal leads in season and closes the list the rest of the year */
-    var groups = R.GROUPS.filter(function (x) { return x !== 'Seasonal'; });
-    groups = shelf ? ['Seasonal'].concat(groups) : groups.concat(['Seasonal']);
-    var order = [];
-    groups.forEach(function (grp) {
-      var list = R.DESIGNS.filter(function (x) { return x.group === grp; });
-      order = order.concat(list.filter(function (x) { return x.premium; }), list.filter(function (x) { return !x.premium; }));
-    });
-    var BLURB = { Seasonal: 'Festive, still clear for tax and print', Luxury: 'Marble, velvet, gold and fine serifs', Corporate: 'Clear and confident, for firms and finance', Minimal: 'Quiet type and plenty of white space',
-      Creative: 'Studios, architects and makers', Bold: 'Big type and strong colour', Classic: 'Traditional and trusted', Modern: 'Clean, friendly, rounded' };
-    g.setAttribute('data-shelf', shelf ? 'on' : 'off');
-    order.forEach(function (des, oi) {
-      if (!oi || order[oi - 1].group !== des.group) {
-        var seasonal = des.group === 'Seasonal' && shelf;
-        gridEl.appendChild(h('h4', 'pdm-shelf-h', esc(seasonal ? 'Season\u2019s designs' : des.group) + ' <small>' + esc(BLURB[des.group] || '') + '</small>', { 'data-shelf': seasonal ? 'seasonal' : 'group-' + des.group.toLowerCase(), 'data-le-help': seasonal ? 'docs-shelf' : null }));
-      }
-      var card = btn('pdm-card' + (des.id === st.doc.design ? ' is-on' : ''), '<span class="pdm-card-pv"><span class="skel"></span></span><span class="pdm-card-name"><strong>' + esc(des.name) + (des.premium ? ' <em class="pdm-new">New</em>' : '') + '</strong><small>' + esc(des.group) + '</small></span>', function () {
-        st.doc.design = des.id; if (des.group === 'Seasonal' && st.doc.greeting == null) st.doc.greeting = true; closeGallery(); changed(true);
-      }, { 'data-design': des.id, 'data-group': des.group, role: 'listitem', 'aria-pressed': String(des.id === st.doc.design), 'data-le-help': 'docs-design-' + des.id });
-      gridEl.appendChild(card);
-      queue.push({ des: des, el: $('.pdm-card-pv', card) });
-    });
-    g.hidden = false;
-    setTimeout(function () { var on = $('.pdm-card.is-on', g) || $('.pdm-card', g); if (on) on.focus(); }, 30);
-    /* draw the previews in turn, the visible ones first */
-    var drawn = 0;
-    function draw(job) {
-      if (job.done) return Promise.resolve();
-      job.done = true;
-      var doc = D.clone(base); doc.design = job.des.id;
-      return R.layout(doc, { single: true }).then(function (res) { return R.webFonts(res).then(function () { job.el.innerHTML = R.toSVG(res.pages[0], { width: 220, label: job.des.name + ' design' }); drawn++; g.setAttribute('data-drawn', String(drawn)); }); }).catch(function () { job.el.innerHTML = ''; });
-    }
-    var chain = Promise.resolve();
-    if (global.IntersectionObserver) {
-      var io = new IntersectionObserver(function (es) {
-        es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); var j = queue.filter(function (q) { return q.el === e.target; })[0]; if (j) chain = chain.then(function () { return draw(j); }); } });
-      }, { root: gridEl, rootMargin: '300px' });
-      queue.forEach(function (q) { io.observe(q.el); });
-      g.__io = io;
-    } else queue.forEach(function (q) { chain = chain.then(function () { return draw(q); }); });
-  }
-  function closeGallery() {
-    var g = $('.pdm-gallery', W);
-    if (!g) return;
-    if (g.__io) g.__io.disconnect();
-    g.hidden = true;
-    var b = $('[data-act="gallery"]', W); if (b) b.focus();
+    return Promise.all([PS.docs3.designs || lazyLoad('assets/js/le-docs-gallery.js'), R.designsReady ? R.designsReady() : null]).then(function () { if (st) PS.docs3.designs.open(wizApi); },
+      function () { say('The designs did not load. Check your connection and try again.', 5000); });
   }
 
   /* ---------- actions ---------- */
@@ -1156,7 +1328,7 @@
     if (st && st.mode === 'wizard') return; /* the wizard draws Back, Skip and Next here */
     acts.appendChild(btn('btn btn-ghost', ic('save') + '<span>Save draft</span>', function () { saveDraft(false); }, { 'data-act': 'docs-save', 'data-le-help': 'docs-save' }));
     if (PS.shareFiles) acts.appendChild(btn('btn btn-ghost', ic('share') + '<span>Share</span>', function () { shareAsked(); }, { 'data-act': 'docs-share', 'data-le-help': 'share.documents' }));
-    acts.appendChild(btn('btn btn-ghost', ic('doc') + '<span>Edit in the PDF Studio</span>', function (e) { openInStudio(e.currentTarget); }, { 'data-act': 'docs-studio' }));
+    acts.appendChild(btn('btn btn-ghost', ic('doc') + '<span>Edit in the PDF Studio</span>', function (e) { studioAsked(e.currentTarget); }, { 'data-act': 'docs-studio' }));
     acts.appendChild(btn('btn btn-primary pdm-go', ic('download') + '<span>Download PDF</span>', function () { downloadAsked(); }, { 'data-act': 'docs-pdf', 'data-le-help': 'docs-pdf' }));
   }
   /* a finished document is remembered (LE.profile.remember when the profile module offers it, and Documents' own
@@ -1167,6 +1339,34 @@
     try { D.store.remember(doc.kind, doc.country, m); } catch (e) {}
     try { if (LE.profile && typeof LE.profile.remember === 'function') LE.profile.remember(doc.kind, m); } catch (e) {}
   }
+  /* The document left this page (downloaded, shared, opened in the PDF Studio): its number is used, once, and the
+     document and the customer are saved. `doc` is the copy the file was made from; by now another one may be open.
+     A file that still says SAMPLE uses no number, and its invented customer is not remembered. */
+  function issued(doc) {
+    var other = st && st.doc.kind !== doc.kind, seen = other && st.was[doc.kind], live = null, d1;
+    /* its type was changed while the file was being made: what went out becomes a document of its own */
+    if (seen && seen.doc.id !== doc.id) seen = null;
+    d1 = D.store.draft(doc.id);
+    if ((other && st.doc.id === doc.id) || (d1 && d1.kind !== doc.kind)) {
+      if (other && st.doc.id === doc.id) { st.keys = {}; st.own = false; }
+      doc.id = D.uid('doc'); if (seen) seen.doc.id = doc.id;
+      d1 = null;
+    }
+    if (st && st.doc.id === doc.id) live = st.doc;
+    d1 = live || d1 || doc;
+    if (!doc.sampleMark) {
+      if (!d1.issuedAt || d1.issuedNo !== doc.number) D.store.useNumber(doc.kind, doc.number, doc.date);
+      d1.issuedAt = d1.issuedAt || Date.now();
+      d1.issuedNo = doc.number;
+      if (seen) { seen.doc.issuedAt = d1.issuedAt; seen.doc.issuedNo = d1.issuedNo; seen.fixed = true; }
+      if (doc.buyer && doc.buyer.name && D.KINDS[doc.kind].items !== 'payslip') D.store.saveClient(Object.assign({}, doc.buyer, { country: doc.country }));
+    }
+    var ok = live ? saveDraft(true) : D.store.saveDraft(d1);
+    if (live || D.store.prefs().openDraft === doc.id) forgetOpen();
+    rememberDoc(doc);
+    if (st) refreshLive(); /* another new document may be open with the number that was just used */
+    return !!ok;
+  }
   /* Share (WhatsApp, Mail…) through LE.share: a name people recognise ("Tax invoice INV-0042 Sharma Traders.pdf") and a
      caption with the number and the total. Falls back to a download where files cannot be shared. */
   function shareDoc(b) {
@@ -1174,8 +1374,8 @@
     b = b || $('[data-act="docs-share"]', W);
     if (b) b.disabled = true;
     var doc = D.clone(st.doc);
-    rememberDoc(doc);
-    return R.pdf(doc).then(function (out) {
+    return R.pdf(doc).then(lettersOk).then(function (out) {
+      if (!out) return null;
       var t = '', cap = '';
       try { t = D.title(doc.kind, doc.country, 'en').a; } catch (e) {}
       var nm = [t, doc.number, doc.buyer && doc.buyer.name].filter(function (x) { return x && String(x).trim(); }).join(' ');
@@ -1185,16 +1385,20 @@
         cap = [t + (doc.number ? ' ' + doc.number : ''), doc.seller && doc.seller.name ? 'from ' + doc.seller.name : '', money ? '· ' + money : ''].filter(Boolean).join(' ');
       } catch (e) { cap = nm; }
       return PS.shareFiles([{ blob: new Blob([out.bytes], { type: 'application/pdf' }), name: nm ? nm + '.pdf' : out.name }], { title: nm || out.name.replace(/\.pdf$/i, ''), text: cap });
-    }).catch(function (e) { say('The PDF could not be made: ' + (e && e.message ? e.message : e), 6000); })
+    }).then(function (r) { if (r === 'shared' || r === 'downloaded') issued(doc); return r; }) /* closing the share sheet uses nothing */
+      .catch(function (e) { say('The PDF could not be made: ' + (e && e.message ? e.message : e), 6000); })
       .then(function () { if (b) b.disabled = false; });
   }
   function saveDraft(quiet) {
     if (!st) return null;
+    if (!quiet) st.doc.kept = st.fixed = true; /* saved on purpose: a change of type leaves it as it is */
     var saved = D.store.saveDraft(st.doc);
     if (!saved) { say('This browser’s storage is full. Remove old drafts or the logo, then save again.', 5000); return null; }
     st.dirty = false;
     try { D.store.prefs({ openDraft: saved.id }); } catch (e) {}
-    if (!quiet) say('Saved on this device.', 2500);
+    var gone = D.store.dropped;
+    if (gone) { D.store.dropped = null; say('This device keeps ' + D.store.maxDrafts + ' documents. The oldest one, ' + (D.kindTitle(gone.kind, gone.country) + ' ' + gone.number).trim() + (gone.name ? ' for ' + gone.name : '') + ', made room for this one.', 7000); }
+    else if (!quiet) say('Saved on this device.', 2500);
     return saved;
   }
   /* the finished PDF opens in the PDF Studio itself, to sign, stamp, merge or annotate it */
@@ -1202,9 +1406,9 @@
     if (!st) return Promise.resolve();
     if (b) b.disabled = true;
     var doc = D.clone(st.doc);
-    return R.pdf(doc).then(function (out) {
-      saveDraft(true);
-      rememberDoc(doc);
+    return R.pdf(doc).then(lettersOk).then(function (out) {
+      if (!out) return null;
+      issued(doc);
       var file = new File([out.bytes], out.name, { type: 'application/pdf' });
       close();
       if (PS.openPanel) PS.openPanel('');
@@ -1212,35 +1416,80 @@
     }).catch(function (e) { say('The PDF could not be made: ' + (e && e.message ? e.message : e), 6000); })
       .then(function () { if (b) b.disabled = false; });
   }
-  /* Sample details still in the document: asked about before the file leaves, never refused. */
-  function sampleAsk() {
-    var doc = st && st.doc;
-    if (!doc || !doc.sampleMark) return Promise.resolve(true);
+  /* Sample details still in the document: named and asked about before the file leaves, never refused. One tap clears
+     them. When that leaves nothing out that the page needs, the file is made at once; else the person is taken back to
+     fill the gaps. verb: what was asked for ("download", "share", "open"). */
+  var NEEDED = { seller: 1, buyer: 1, lines: 1, employee: 1, rent: 1, letter: 1, original: 1 };
+  function sampleAsk(verb) {
+    if (!st) return Promise.resolve(false);
+    D.markSample(st.doc);
+    if (!st.doc.sampleMark) return Promise.resolve(true);
+    verb = verb || 'download';
     return new Promise(function (resolve) {
-      var left = [];
-      if (doc.seller && doc.seller.name && !st.ownSeller) left.push('Business: ' + doc.seller.name);
-      if (doc.buyer && doc.buyer.name) left.push((D.KINDS[doc.kind] && D.KINDS[doc.kind].items === 'payslip' ? 'Employee: ' : 'Customer: ') + doc.buyer.name);
-      if ((doc.items || []).some(function (x) { return x.description; })) left.push('The lines and amounts');
+      var me = st, prev = d.activeElement;
       var back = h('div', 'pdm-ask', null, { role: 'presentation' });
       var dlg = h('div', 'pdm-ask-box', null, { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'pdm-ask-h', 'aria-describedby': 'pdm-ask-p' });
-      dlg.appendChild(h('h3', null, 'This still has sample details', { id: 'pdm-ask-h' }));
-      dlg.appendChild(h('p', null, esc(left.length ? left.join('. ') + '.' : 'Example details are still in it.') + ' They are marked SAMPLE on the page.', { id: 'pdm-ask-p' }));
-      var row = h('div', 'pdm-ask-acts');
-      var prev = d.activeElement;
-      function done(ok) { back.parentNode && back.parentNode.removeChild(back); if (prev && prev.focus) try { prev.focus(); } catch (e) {} resolve(ok); }
-      var edit = btn('btn btn-primary', 'Edit details', function () { done(false); if (st.mode === 'wizard') setMode('full'); setTimeout(function () { var el = $('.pdm-sample button, [data-path="buyer.name"]', W); if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } }, 60); }, { 'data-act': 'sample-edit' });
-      var any = btn('btn', 'Download anyway', function () { done(true); }, { 'data-act': 'sample-anyway' });
-      row.appendChild(any); row.appendChild(edit);
-      dlg.appendChild(row);
+      function done(ok) { back.remove(); if (prev && prev.isConnected) try { prev.focus({ preventScroll: true }); } catch (e) {} resolve(ok && st === me); }
+      function draw(first) {
+        var parts = D.sampleParts(st.doc);
+        if (!parts.length) { changed(true); done(true); return; }
+        var gaps = parts.some(function (p) { return NEEDED[p.id]; }), Verb = verb.charAt(0).toUpperCase() + verb.slice(1);
+        dlg.innerHTML = '';
+        dlg.appendChild(h('h3', null, 'This still has sample details', { id: 'pdm-ask-h' }));
+        dlg.appendChild(h('p', null, 'The page says SAMPLE until they are gone.', { id: 'pdm-ask-p' }));
+        var ul = h('ul', 'pdm-ask-list');
+        parts.forEach(function (p) {
+          var li = h('li', null, '<span><strong>' + esc(p.name) + ':</strong> ' + esc(p.text) + '</span>', { 'data-part': p.id });
+          if (!p.hard) li.appendChild(btn('btn btn-sm btn-ghost', 'It is mine', function () { D.keepPart(st.doc, p.id); st.dirty = true; draw(); }, { 'data-act': 'sample-mine', 'aria-label': 'It is mine: ' + p.name }));
+          ul.appendChild(li);
+        });
+        dlg.appendChild(ul);
+        var row = h('div', 'pdm-ask-acts');
+        var clear = btn('btn btn-primary', gaps ? 'Clear them' : 'Clear them and ' + verb, function () {
+          clearLeft();
+          done(!gaps);
+          if (!gaps) return;
+          say('Cleared. Now add your own details.', 4000);
+          var miss = allChecks(st.doc).filter(function (c) { return !c.ok && c.level === 'need'; })[0], to = miss && todoOf(miss).at;
+          if (st.mode !== 'wizard' && to) goToField(to);
+        }, { 'data-act': 'sample-clear' });
+        row.appendChild(btn('btn', Verb + ' anyway', function () { done(true); }, { 'data-act': 'sample-anyway' }));
+        row.appendChild(btn('btn', 'Edit details', function () { var to = parts[0].at[0]; done(false); setTimeout(function () { goToField(to); }, 20); }, { 'data-act': 'sample-edit' }));
+        row.appendChild(clear);
+        dlg.appendChild(row);
+        if (first !== true) { D.markSample(st.doc); drawSamples(); }
+        clear.focus({ preventScroll: true });
+      }
       back.appendChild(dlg);
-      back.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); done(false); } });
+      back.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.stopPropagation(); done(false); return; }
+        if (e.key !== 'Tab') return;
+        var all = $$('button', dlg), i = all.indexOf(d.activeElement);
+        if (i < 0 || (e.shiftKey ? i === 0 : i === all.length - 1)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+      });
       back.addEventListener('click', function (e) { if (e.target === back) done(false); });
       (W || d.body).appendChild(back);
-      edit.focus();
+      draw(true);
     });
   }
-  function downloadAsked(b) { return sampleAsk().then(function (ok) { return ok ? download(b) : null; }); }
-  function shareAsked(b) { return sampleAsk().then(function (ok) { return ok ? shareDoc(b) : null; }); }
+  /* Letters or fonts that are missing on this device are told before the file is saved. */
+  function lettersOk(out) {
+    var w = (out.warnings || []).filter(function (x) { return x.id === 'letters' || x.id === 'fonts' || x.id === 'cjk'; })[0];
+    if (!w) return Promise.resolve(out);
+    return new Promise(function (resolve) {
+      var back = h('div', 'pdm-ask', null, { role: 'presentation' }), box = h('div', 'pdm-ask-box', '<h3 id="pdm-let-h">' + (w.id === 'fonts' ? 'The design’s fonts are missing' : 'Some letters cannot be shown') + '</h3><p id="pdm-let-p">' + esc(w.text) + '</p>', { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'pdm-let-h', 'aria-describedby': 'pdm-let-p' });
+      var done = function (ok) { back.remove(); resolve(ok ? out : null); }, row = h('div', 'pdm-ask-acts');
+      row.appendChild(btn('btn', 'Do not save', function () { done(false); }, { 'data-act': 'letters-no' }));
+      row.appendChild(btn('btn btn-primary', 'Save anyway', function () { done(true); }, { 'data-act': 'letters-yes' }));
+      box.appendChild(row); back.appendChild(box);
+      back.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); done(false); } if (e.key === 'Tab') { e.preventDefault(); var all = $$('button', row); all[d.activeElement === all[0] ? 1 : 0].focus(); } });
+      (W || d.body).appendChild(back);
+      row.lastChild.focus({ preventScroll: true });
+    });
+  }
+  function downloadAsked(b) { return sampleAsk('download').then(function (ok) { return ok ? download(b) : null; }); }
+  function shareAsked(b) { return sampleAsk('share').then(function (ok) { return ok ? shareDoc(b) : null; }); }
+  function studioAsked(b) { return sampleAsk('open').then(function (ok) { return ok ? openInStudio(b) : null; }); }
   function download(b) {
     if (!st) return Promise.resolve();
     b = b || $('[data-act="docs-pdf"]', W);
@@ -1253,16 +1502,12 @@
       if (PS.docs3) PS.docs3.lastScan = ok;
       if (ok === false) say('The payment code did not read back in a test scan. Check the ID and try again.', 6000);
       return R.pdf(doc);
-    }).then(function (out) {
+    }).then(lettersOk).then(function (out) {
+      if (!out) return;
       var blob = new Blob([out.bytes], { type: 'application/pdf' });
       if (global.IT && IT.download) IT.download(blob, out.name);
       PS.docs3 && (PS.docs3.lastPdf = { name: out.name, size: out.bytes.length, pages: out.pages });
-      D.store.useNumber(doc.kind, doc.number, doc.date);
-      if (doc.buyer && doc.buyer.name && D.KINDS[doc.kind].items !== 'payslip') D.store.saveClient(Object.assign({}, doc.buyer, { country: doc.country }));
-      saveDraft(true);
-      forgetOpen();
-      rememberDoc(doc);
-      say('Downloaded ' + out.name + (out.warnings.length ? '. ' + out.warnings[0].text : ''), 4000);
+      if (issued(doc)) say('Downloaded ' + out.name + (out.warnings.length ? '. ' + out.warnings[0].text : ''), 4000);
     }).catch(function (e) {
       say('The PDF could not be made: ' + (e && e.message ? e.message : e), 6000);
     }).then(function () { if (b) b.disabled = false; });
@@ -1277,14 +1522,43 @@
     var k = q.get('kind') || q.get('type'), c = q.get('country');
     if (c && D.COUNTRIES[c.toUpperCase()]) D.store.prefs({ country: c.toUpperCase() });
     var mode = q.get('mode') === 'full' || q.get('mode') === 'wizard' ? q.get('mode') : null;
-    if (k && D.KINDS[k]) setTimeout(function () { openNew(k, country(), mode); }, 60);
+    if (k && D.KINDS[k]) setTimeout(function () { openLinked(k, country(), mode, q.get('design')); }, 60);
+  }
+  /* A page's link names a design (?design=) and may bring a typed name (sessionStorage, never the address): that is a new
+     document; an unfinished one stays in the list. The design then leaves the address and this history entry keeps what
+     was asked for, with the time. So a reload brings back the document worked on since, or the same fresh one. */
+  function openLinked(k, cc, mode, design) {
+    var h = global.history, ask = null, n = '', s, dr;
+    try {
+      /* a tab opened from the page has no sessionStorage: le-maker-page.js left the name for it for two minutes */
+      var left = JSON.parse(localStorage.getItem('le-docs-name') || 'null');
+      localStorage.removeItem('le-docs-name');
+      n = String(sessionStorage.getItem('le-docs-name') || (left && Date.now() - left.at < 120000 && left.v) || '').slice(0, 120); sessionStorage.removeItem('le-docs-name');
+    } catch (e) {}
+    if (design || n) {
+      ask = { kind: k, design: design || '', name: n, at: Date.now() };
+      try {
+        var u = new URL(global.location.href); u.searchParams.delete('design');
+        h.replaceState(Object.assign({}, h.state, { leDoc: ask }), '', u.pathname + u.search + u.hash);
+      } catch (e) {}
+    } else {
+      try { ask = h.state && h.state.leDoc; } catch (e) {}
+      dr = ask && ask.kind === k ? unfinished(k, cc) : null;
+      if (!ask || ask.kind !== k || dr && (dr.updated || 0) >= ask.at) return openNew(k, cc, mode);
+    }
+    s = openNew(k, cc, mode, false);
+    if (!s) return s;
+    if (ask.name) { s.doc.seller = Object.assign({}, s.doc.seller, { name: ask.name }); if (k === 'rent-receipt' && s.doc.rent) s.doc.rent.landlord = ask.name; }
+    R.designsReady().catch(function () {}).then(function () { if (st !== s) return; if (ask.design && R.design(ask.design).id === ask.design) s.doc.design = ask.design; renderForm(); schedule(0); });
+    return s;
   }
 
   /* what the wizard (le-docs-wizard.js) uses: the state, the builders and the actions of this workbench */
   var wizApi = {
     lineTerms: lineTerms,     st: function () { return st; }, W: function () { return W; }, changed: changed, schedule: schedule, setMode: setMode, renderForm: renderForm,
-    h: h, btn: btn, ic: ic, esc: esc, field: field, check: check, need: need, say: say, unsample: unsample, stateOptions: stateOptions,
-    download: downloadAsked, openInStudio: openInStudio, share: function (b) { return shareAsked(b); }, todo: todoBlock, checks: allChecks, goToField: goToField, canShare: function () { return !!PS.shareFiles; }, saveDraft: saveDraft, remember: rememberDoc,
+    h: h, btn: btn, ic: ic, esc: esc, field: field, check: check, need: need, say: say, isSample: isSample, sampleBox: sampleBox, refill: refill, otherCountry: otherCountry, stateOptions: stateOptions,
+    download: downloadAsked, openInStudio: studioAsked, share: function (b) { return shareAsked(b); }, todo: todoBlock, checks: allChecks, goToField: goToField, canShare: function () { return !!PS.shareFiles; }, saveDraft: saveDraft, remember: rememberDoc,
+    turns: function () { return D.turns(st.doc); }, turn: function () { turnSheet(st.doc); }, madeNote: madeNote,
     gallery: openGallery, close: close, openNew: openNew, startOver: startOver, PAY_METHOD: PAY_METHOD, PAY_KINDS: PAY_KINDS, imageRow: imageRow, payForm: payForm, lazy: lazyLoad
   };
   PS.docs3 = { open: openEditor, openNew: openNew, startOver: startOver, close: close, state: function () { return st; }, gallery: openGallery, download: download, preview: function () { schedule(0); }, einvoice: exportEinvoice,

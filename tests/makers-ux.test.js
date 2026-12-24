@@ -40,8 +40,8 @@ cases['documents: an unfinished invoice comes back after a reload, Start a new o
 async function certificateList(h, browser, base, vp) {
   const page = await h.open(browser, base, '/studio/?make=certificate&for=school', vp);
   page.setDefaultTimeout(60000);
-  await page.waitForFunction(() => document.querySelector('.mk-foot .mk-many'));
-  await page.click('.mk-foot .mk-many');
+  await page.waitForFunction(() => document.querySelector('.mk-many'));
+  await page.click('.mk-many');
   await page.waitForFunction(() => { const b = window.LEStudioVariables && LEStudioVariables.bulk(); return b && b.step === 'list' && document.querySelector('#vx-paste'); }, null, { timeout: 30000 });
   await page.waitForTimeout(200);
   return page;
@@ -119,17 +119,17 @@ cases['collage builder: with photos picked, the empty-cells count goes, so one b
   h.assert.noErrors(page);
 };
 
-cases['quick maker footer on phones: Make it runs the full width at the bottom, the list button above, no third button'] = async ({ browser, base, h }) => {
+cases['quick maker footer on phones: Make it runs the full width at the bottom, no Cancel, and the list button is at the end of the form'] = async ({ browser, base, h }) => {
   for (const vp of ['phone', 'small']) {
     const page = await h.open(browser, base, '/studio/?make=certificate&for=school', vp);
-    await page.waitForFunction(() => document.querySelector('.mk-foot .mk-many'));
+    await page.waitForFunction(() => document.querySelector('.mk-body > .mk-many'));
     await page.waitForTimeout(350);
     const r = await page.evaluate(() => {
       const W = innerWidth, f = (s) => { const n = document.querySelector(s); const b = n.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, w: b.width, shown: !!n.offsetParent }; };
-      return { W, make: f('.mk-foot .mk-make'), many: f('.mk-foot .mk-many'), cancel: f('.mk-foot .mk-cancel') };
+      return { W, make: f('.mk-foot .mk-make'), many: f('.mk-body > .mk-many'), form: document.querySelector('.mk-form').getBoundingClientRect().bottom, cancel: f('.mk-foot .mk-cancel') };
     });
     h.assert(r.make.w >= r.W - 48 && r.make.r <= r.W, vp + ': Make it is full width ' + JSON.stringify(r));
-    h.assert(r.many.shown && r.many.t < r.make.t, vp + ': the list button sits above Make it');
+    h.assert(r.many.shown && r.many.t >= r.form - 1, vp + ': the list button comes after the last field');
     h.assert(!r.cancel.shown, vp + ': Cancel is left to Close in the header');
     h.assert.noErrors(page);
   }
@@ -137,6 +137,88 @@ cases['quick maker footer on phones: Make it runs the full width at the bottom, 
   const d = await h.open(browser, base, '/studio/?make=certificate&for=school', 'desktop');
   await d.waitForFunction(() => document.querySelector('.mk-foot .mk-cancel'));
   h.assert(await d.evaluate(() => !!document.querySelector('.mk-foot .mk-cancel').offsetParent), 'desktop: Cancel stays');
+};
+
+/* Every maker in All fields on a 360 x 740 phone (makers-12): the first thing to fill in is on screen. */
+cases['small phone: in All fields the first field of every maker is above the buttons, and the profile is offered once'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/?make=quote', 'small');
+  await page.waitForFunction(() => window.LEStudioMakers && LEStudioMakers.form(), null, { timeout: 60000 });
+  const ids = await page.evaluate(() => LE.makers.ready().then((l) => l.map((m) => m.id))), bad = [];
+  for (const id of ids) {
+    await page.evaluate(() => document.querySelector('.mk-close').click());
+    await page.waitForFunction(() => !document.querySelector('.mk-sheet'));
+    await page.evaluate((i) => { LEStudioMakers.open(i, { mode: 'full' }); }, id);
+    await page.waitForSelector('.mk-sheet .mk-form .mk-field[data-key]');
+    await page.waitForFunction(() => { const s = document.querySelector('.mk-sheet'), t = getComputedStyle(document.querySelector('.mk-card-sheet')).transform; return s.classList.contains('is-on') && (t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)'); });
+    const r = await page.evaluate(() => {
+      const vis = (n) => n.getBoundingClientRect().height > 0, f = document.querySelector('.mk-form .mk-field[data-key]'), foot = document.querySelector('.mk-foot').getBoundingClientRect().top;
+      const c = [...f.querySelectorAll('input:not([type=file]), textarea, select, button')].find(vis), b = c.getBoundingClientRect(), whole = f.getBoundingClientRect();
+      const chip = document.querySelector('.mk-switch .bp-chip'), modes = document.querySelector('.mk-modes');
+      return { field: Math.round(whole.bottom), tall: whole.height > 130, control: Math.round(b.bottom), foot: Math.round(foot), asks: [...document.querySelectorAll('.mk-form .bp-prompt, .mk-form .mk-prof')].filter(vis).length,
+        askTop: [...document.querySelectorAll('.mk-form .bp-prompt, .mk-form .mk-prof')].filter(vis).some((n) => n.getBoundingClientRect().top < whole.top),
+        row: !chip || !modes || Math.abs(chip.getBoundingClientRect().top - modes.getBoundingClientRect().top) < 6, cancel: vis(document.querySelector('.mk-cancel')),
+        low: [...document.querySelectorAll('.mk-switch .bp-chip, .mk-modes, .mk-fillbar button, .mk-close')].filter((n) => vis(n) && n.getBoundingClientRect().height < 43.5).map((n) => n.className) };
+    });
+    /* a list, or a row of pictures with its note, is taller than the space: its first control counts */
+    if (r.control > r.foot || (!r.tall && r.field > r.foot)) bad.push(id + ' ' + JSON.stringify(r));
+    if (r.asks > 1 || r.askTop || !r.row || r.cancel || r.low.length) bad.push(id + ' ' + JSON.stringify(r));
+  }
+  h.assert.equal(bad.join('\n'), '', 'every maker');
+  h.assert(ids.length > 30, 'all makers were opened: ' + ids.length);
+  h.assert.noErrors(page);
+};
+
+cases['small phone: scrolling makes the preview small without moving the form, See it larger shows it over the form'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/studio/?make=flyer', 'small');
+  await page.waitForFunction(() => window.LEStudioMakers && LEStudioMakers.form() && LEStudioMakers.form().canvas.querySelector('canvas'), null, { timeout: 60000 });
+  await page.waitForTimeout(700);
+  const at = () => page.evaluate(() => { const b = document.querySelector('.mk-body'), p = document.querySelector('.mk-preview').getBoundingClientRect(), f = document.querySelector('.mk-form').getBoundingClientRect(), l = document.querySelector('.mk-larger'), lr = l.getBoundingClientRect(); return { pv: Math.round(p.height), form: Math.round(f.top + b.scrollTop), y: Math.round(b.scrollTop), words: lr.height ? l.textContent : '', lh: lr.height }; });
+  const scroll = async (y) => { await page.evaluate((v) => { document.querySelector('.mk-body').scrollTop = v; }, y); await page.waitForTimeout(120); };
+  const a = await at();
+  h.assert(a.pv > 200 && !a.words, 'full size at the top: ' + JSON.stringify(a));
+  await scroll(140);
+  const b = await at();
+  h.assert(b.pv === 150 && b.y === 140 && b.form === a.form && b.words === 'See it larger' && b.lh >= 44, 'small, and the form did not move: ' + JSON.stringify([a, b]));
+  await page.click('.mk-larger');
+  await page.waitForTimeout(120);
+  const c = await at();
+  h.assert(c.pv > 400 && c.y === 140 && c.form === a.form && c.words === 'Make it smaller', 'large, over the form: ' + JSON.stringify(c));
+  await scroll(220);
+  h.assert.equal((await at()).pv, 150, 'the next scroll makes it small');
+  await scroll(0);
+  h.assert.equal((await at()).pv, a.pv, 'and the top brings it back');
+  h.assert.noErrors(page);
+};
+
+/* people-02, 03 and 04 in the sample photos are gas masks: the ID badge's nurse was one (makers-6). */
+cases['samples: no maker, fallback or picker offers the gas mask photos, the new ones are small, and a design that names one still opens'] = async ({ browser, base, h }) => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), MASK = /(^|[^-\w])people-0[234]\b/;
+  ['le-studio-makers.js', 'le-mini-picker.js', 'le-studio-templates.js'].concat(fs.readdirSync(path.join(ROOT, 'assets/js/makers')).map((f) => 'makers/' + f)).forEach((f) =>
+    h.assert(!MASK.test(fs.readFileSync(path.join(ROOT, 'assets/js', f), 'utf8').replace(/sample:/g, ' ')), f + ' names a gas mask photo'));
+  h.assert(!MASK.test((/EXAMPLES = \[.*\]/.exec(fs.readFileSync(path.join(ROOT, 'assets/js/le-studio-collage.js'), 'utf8')) || [''])[0]), 'the collage catalogue shows none');
+  ['portrait-01', 'portrait-02', 'portrait-03', 'pet-01'].forEach((n) => { const b = fs.statSync(path.join(ROOT, 'assets/photos/collage', n + '.jpg')).size; h.assert(b > 8000 && b < 40 * 1024, n + ' is ' + b + ' bytes'); });
+  const page = await h.open(browser, base, '/studio/?make=idbadge', 'small');
+  await page.waitForFunction(() => window.LEStudioMakers && LEStudioMakers.form() && LEStudioMakers.form().canvas.querySelector('canvas'), null, { timeout: 60000 });
+  const r = await page.evaluate(async () => {
+    await LE.lazy('../assets/js/le-stock-local.js');
+    const S = LE.stockLocal, names = [];
+    /* every category without the library, as on a copy that lacks it */
+    for (const c of ['portrait-business', 'portrait-lifestyle', 'kids-family', 'pets', 'fashion', 'no-such-cat']) for (let i = 0; i < 60; i++) names.push(S.resolve('stock:' + c + '#' + i));
+    return { sample: LEStudioMakers.form().values.photo, masks: names.filter((u) => /collage\/people-0[234]/.test(u)) };
+  });
+  h.assert.equal(r.sample, 'sample:portrait-01', 'the badge shows a person');
+  h.assert.equal(r.masks.length, 0, 'fallbacks: ' + r.masks.slice(0, 3));
+  /* a design saved before still names people-03: it draws that photo */
+  const old = await page.evaluate(async () => {
+    const M = LE.makers, img = async (id) => { const c = document.createElement('canvas'), b = await createImageBitmap(await (await fetch('/assets/photos/collage/' + id.slice(7) + '.jpg')).blob()); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); return c; };
+    LEStudioMakers.close(); await new Promise((r) => setTimeout(r, 400));
+    LEStudioMakers.open('idbadge', { values: { name: 'Old Badge', photo: 'sample:people-03' } });
+    for (let i = 0; i < 80 && !(LEStudioMakers.form() && LEStudioMakers.form().canvas.querySelector('canvas')); i++) await new Promise((r) => setTimeout(r, 100));
+    const F = LEStudioMakers.form(), c = await img(F.values.photo);
+    return { photo: F.values.photo, drawn: !!F.canvas.querySelector('canvas'), w: c.width, h: c.height };
+  });
+  h.assert(old.photo === 'sample:people-03' && old.drawn && old.w === 423, 'the old photo is still there: ' + JSON.stringify(old));
+  h.assert.noErrors(page);
 };
 
 module.exports = cases;

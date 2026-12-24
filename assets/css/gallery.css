@@ -39,7 +39,7 @@
 .ga-ib:focus-visible, .ga-nav:focus-visible, .ga-chip:focus-visible, .ga-sb:focus-visible, .ga-src:focus-visible, .ga-vnav:focus-visible, .ga-tagchip:focus-visible, .ga-nav-more:focus-visible, .ga-token:focus-visible, .ga-menu button:focus-visible {
   outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus-ring);
 }
-.ga-app .btn svg, .ga-dlg .btn svg { width: 18px; height: 18px; }
+.ga-app .btn svg, .ga-dlg .btn svg { width: 16px; height: 16px; }
 .ga-show-phone, .ga-show-narrow { display: none !important; }
 
 .ga-chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -455,4 +455,14 @@ body.ga-drop .ga-main::after {
 @media (prefers-reduced-motion: reduce) {
   .ga-menu, .ga-dlg[open], .ga-viewer { animation: none; }
   .ga-side, .ga-selbar, .ga-toast { transition: none !important; }
+}
+
+/* A phone on its side (or a laptop at 200% zoom): the main button is on the first screen. The same condition in home.css,
+   pages.css, tools.css, recipes-landing.css and gallery.css. */
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 1023px) {
+  .ga-empty.is-start { padding: 4px 24px 24px; }
+  .ga-start { gap: 8px; }
+  .ga-start-art { display: none; }
+  .ga-start h2 { font-size: 22px; }
+  .ga-start > p { max-width: 64ch; font-size: 15px; line-height: 1.4; }
 }

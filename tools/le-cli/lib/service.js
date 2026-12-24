@@ -10,7 +10,7 @@ const { LEError } = F;
 const linkCore = require('./link-core');
 const K = require('./kinds');
 
-const PROBLEM_KINDS = ['overflow', 'clipped', 'off-page', 'missing-image', 'unknown-font', 'low-contrast', 'unknown-icon', 'unknown-shape', 'shrink-needs-height', 'remote-image', 'refused-path', 'text-overlap', 'covered-text', 'text-outside-shape', 'partly-off-page'];
+const PROBLEM_KINDS = ['overflow', 'clipped', 'off-page', 'missing-image', 'unknown-font', 'low-contrast', 'unknown-icon', 'unknown-shape', 'shrink-needs-height', 'remote-image', 'refused-path', 'text-overlap', 'covered-text', 'text-outside-shape', 'partly-off-page', 'placeholder-text'];
 
 /* Session ids are for attribution only ("by"), never authorisation: [\w-]{1,40} or nothing. */
 /* An output path that names a photo file (out.png, cut.webp) rather than a folder: → the path, or null. */
@@ -38,10 +38,21 @@ function renderParams(o) {
   return { scale, maxEdge: Math.floor(maxEdge), notes };
 }
 
+/* The file type a render is written as: the format asked for, else the output's ending, else png. An ending nobody can draw is
+   refused before anything is written (a .docx used to be a PNG with a Word name). */
+const FORMATS = ['png', 'jpg', 'webp', 'pdf', 'gif', 'mp4'];
+function drawFormat(out, format) {
+  const bad = (x) => Object.assign(new LEError('unsupported', 'JustEdit can draw ' + FORMATS.slice(0, -1).join(', ') + ' or ' + FORMATS[FORMATS.length - 1] + ', not ' + F.plain(x).slice(0, 12) + '.', { errors: [{ path: '/format', message: 'Formats: ' + FORMATS.join(', ') + '.' }] }), { exit: 2 });
+  const canon = (x) => { x = String(x).toLowerCase().replace(/^\./, '').replace('jpeg', 'jpg'); if (!FORMATS.includes(x)) throw bad(x); return x; };
+  if (format) return canon(format);
+  const ext = path.extname(String(out || '')).slice(1);
+  return ext ? canon(ext) : 'png';
+}
+
 function fail(r, fallbackCode) {
   const errors = (r && r.errors) || [];
   const first = errors[0] || {};
-  throw new LEError((r && r.code) || fallbackCode || 'invalid', (first.path ? first.path + ': ' : '') + (first.message || 'The design could not be read.'), { errors, warnings: (r && r.warnings) || [] });
+  throw new LEError((r && r.code) || fallbackCode || 'invalid', (first.path ? first.path + ': ' : '') + (first.message || 'The design could not be read.'), Object.assign({ errors, warnings: (r && r.warnings) || [] }, r && r.pages && r.code === 'page-failed' ? { pages: r.pages } : null));
 }
 
 class Service {
@@ -178,31 +189,49 @@ class Service {
     o = o || {};
     const abs = this.sandbox.file(K.newName(file), 'the new design');
     if (fs.existsSync(abs) && !o.force) throw new LEError('exists', abs + ' already exists (use --force to replace it).');
-    let text;
-    if (o.from) {
+    let text, tpl = null;
+    if (!o.template && (o.texts || o.photos)) throw new LEError('invalid', 'texts and photos fill a template: name one with "template" (justedit new <file> --template <id> --set …).');
+    if (o.template) {
+      if (o.from || o.size || o.preset || o.background) throw new LEError('invalid', 'A template brings its own page size and background: leave out ' + ['from', 'size', 'preset', 'background'].filter((k) => o[k]).join(', ') + '. To find one in a size: justedit catalog templates "sale" --size story.');
+      const T = require('./templates'), P = require('./photos');
+      tpl = await T.filled(o.template, o, abs, this.sandbox, '');
+      await P.prefetch(P.refsIn(tpl.doc));
+      T.copy(tpl.copies);
+      const doc = P.rewriteOps(tpl.doc, abs, this.sandbox, {}).ops;
+      doc.name = o.name || K.stem(path.basename(abs));
+      text = JSON.stringify(doc);
+    } else if (o.from) {
       const ex = K.example(o.from);
       /* A copy is a new file: it gets the new ids even when the original is an older file. */
       text = K.keepIds(ex ? fs.readFileSync(ex, 'utf8') : F.readDesign(this.sandbox.file(o.from, '--from')), null);
     } else {
-      let w = 1080, h = 1080;
+      let w = 1080, h = 1080, named = null, print = undefined;
       if (o.size) {
         const m = /^(\d{2,5})\s*[x×]\s*(\d{2,5})$/i.exec(String(o.size));
-        if (!m) throw new LEError('invalid', '--size is WIDTHxHEIGHT in pixels, e.g. 1080x1350.');
-        w = Number(m[1]); h = Number(m[2]);
-      } else if (o.preset) {
+        if (m) { w = Number(m[1]); h = Number(m[2]); }
+        else if (/^\s*[\d.]/.test(String(o.size))) throw new LEError('invalid', '--size is WIDTHxHEIGHT in pixels, e.g. 1080x1350, a size from "justedit catalog sizes", or a paper: a3, a4, a5, letter, legal.', { errors: [{ path: '/size', message: 'size is WIDTHxHEIGHT in pixels.' }] });
+        else named = String(o.size);
+      } else if (o.preset) named = String(o.preset);
+      const paper = named && linkCore.names().paper(named);
+      if (paper) { w = paper.width; h = paper.height; print = paper.print; } else if (named) {
         const sizes = await this.catalog('sizes', '');
-        const want = String(o.preset).toLowerCase();
+        const want = named.toLowerCase();
         const hit = sizes.items.find((s) => s.id === want || s.preset === want) || sizes.items.find((s) => s.preset.indexOf(want) >= 0);
-        if (!hit) throw new LEError('invalid', 'Unknown preset "' + o.preset + '". See: justedit catalog sizes');
+        if (!hit) {
+          const near = linkCore.names().nearSize(named, sizes.items.map((s) => ({ id: s.preset || s.id, name: s.name })));
+          const message = 'Unknown preset "' + F.plain(named).slice(0, 40) + '".' + (near ? ' Did you mean "' + near + '"?' : '') + ' See: justedit catalog sizes';
+          throw new LEError('invalid', message, { errors: [{ path: '/size', message }] });
+        }
         w = hit.width; h = hit.height;
       }
-      text = JSON.stringify({ format: K.files.KINDS.design.id, version: 1, name: o.name || K.stem(path.basename(abs)), pages: [{ id: 'page-1', width: w, height: h, background: o.background || '#ffffff', layers: [] }] });
+      text = JSON.stringify({ format: K.files.KINDS.design.id, version: 1, name: o.name || K.stem(path.basename(abs)), pages: [{ id: 'page-1', width: w, height: h, print, background: o.background || '#ffffff', layers: [] }] });
     }
     if (o.name && o.from) { const d = JSON.parse(text); d.name = o.name; text = JSON.stringify(d); }
     const r = await this.loadText(abs, text, o.from ? null : abs);
+    if (tpl) r.text = K.keepIds(r.text, null);
     F.writeAtomic(abs, r.text);
     this.loaded.set(abs, { gen: this.engine.gen(abs), rev: F.rev(r.text), srcOf: r.srcOf, problems: r.problems, warnings: r.warnings, remote: r.remote, normalized: r.text });
-    return { ok: true, file: abs, rev: F.rev(r.text), pages: r.pages, problems: r.problems };
+    return Object.assign({ ok: true, file: abs, rev: F.rev(r.text), pages: r.pages, problems: tpl ? r.problems.filter((p) => p.kind !== 'placeholder-text') : r.problems }, tpl ? Object.assign({ template: tpl.meta.id }, tpl.report) : null);
   }
 
   async validate(files) {
@@ -318,9 +347,12 @@ class Service {
      compress, fill, watermark, sign, protect, unlock, ocr, info). Every path goes through the sandbox. */
   async pdf(action, inputs, o) {
     o = Object.assign({}, o || {});
-    const ACTIONS = ['info', 'merge', 'split', 'extract', 'delete', 'rotate', 'compress', 'fill', 'watermark', 'sign', 'protect', 'unlock', 'ocr'];
+    const ACTIONS = ['info', 'merge', 'split', 'extract', 'delete', 'rotate', 'compress', 'fill', 'watermark', 'sign', 'protect', 'unlock', 'ocr', 'text', 'number', 'flatten', 'from-images', 'to-images', 'run'];
+    action = { images: 'to-images', numbers: 'number', 'page-numbers': 'number', workflow: 'run' }[action] || action;
     if (!ACTIONS.includes(action)) {
       const w = String(action || '').toLowerCase(), near = ACTIONS.find((a) => a.slice(0, 3) === w.slice(0, 3)) || ACTIONS.find((a) => a.length > 2 && [...a].sort().join('') === [...w].sort().join(''));
+      const ask = linkCore.names().person(action);
+      if (ask) throw new F.LEError('unsupported', 'There is no action "' + F.plain(action).slice(0, 40) + '" here. ' + ask);
       throw new F.LEError('invalid', 'Unknown PDF action "' + action + '". Actions: ' + ACTIONS.join(', ') + '.' + (near ? ' Did you mean "' + near + '"?' : ''));
     }
     if (!Array.isArray(inputs) || !inputs.length) throw new F.LEError('invalid', 'Give the PDF file(s) to work on.');
@@ -328,6 +360,7 @@ class Service {
     let total = 0;
     const files = inputs.map((p, i) => {
       const abs = this.sandbox.input(p, 'input ' + (i + 1));
+      p = path.isAbsolute(p) ? path.basename(abs) : p;   /* a message never shows a whole disk path */
       let st;
       try { st = fs.statSync(abs); } catch (e) { throw new F.LEError('not-found', 'There is no file ' + p + '.'); }
       if (st.size > 80 * 1024 * 1024) throw new F.LEError('too-large', p + ' is over 80 MB.');
@@ -335,26 +368,40 @@ class Service {
       if (total > 200 * 1024 * 1024) throw new F.LEError('too-large', 'The inputs are over 200 MB together.');
       const buf = fs.readFileSync(abs);
       const isPdf = buf.slice(0, 5).toString('latin1') === '%PDF-';
-      const isPic = (buf[0] === 0x89 && buf[1] === 0x50) || (buf[0] === 0xFF && buf[1] === 0xD8);
-      if (!isPdf && !(action === 'sign' && i === 1 && isPic)) throw new F.LEError('invalid', p + ' is not a PDF' + (action === 'sign' && i === 1 ? ', PNG or JPEG' : '') + '.');
+      const isPic = (buf[0] === 0x89 && buf[1] === 0x50) || (buf[0] === 0xFF && buf[1] === 0xD8), isWebp = buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP';
+      if (action === 'from-images' ? isPic || isWebp : action === 'merge' && (isPic || isWebp)) return { name: path.basename(abs), data: buf.toString('base64') };
+      if (action === 'from-images') throw new F.LEError('invalid', p + ' is not a JPEG, PNG or WebP picture.');
+      if (!isPdf && !(action === 'sign' && i === 1 && isPic)) throw new F.LEError('invalid', p + ' is not a PDF' + (action === 'sign' && i === 1 ? ', PNG or JPEG' : action === 'merge' ? ', JPEG, PNG or WebP' : '') + '.');
       return { name: path.basename(abs), data: buf.toString('base64') };
     });
     const out = o.out; delete o.out;
     const t0 = Date.now();
+    if (action === 'run') {
+      if (!o.workflow) throw new F.LEError('invalid', 'run needs a workflow: a .jeflow file saved from the PDF Studio (--workflow steps.jeflow).');
+      const wf = this.sandbox.input(o.workflow, 'the workflow');
+      try { o.workflow = fs.readFileSync(wf, 'utf8'); } catch (e) { throw new F.LEError('not-found', 'There is no workflow file ' + path.basename(wf) + '.'); }
+    }
     if (action === 'ocr') await this.ocrModels(o);
     const r = await this.engine.call('pdf-tools', 'pdf',{ action, files, opts: o }, 600000);
     if (!r.ok) fail(r);
     const written = [];
     if (r.outputs.length) {
-      if (!out) throw new F.LEError('invalid', 'Give "out": where to write the result' + (r.outputs.length > 1 ? 's (a folder, or a name like parts.pdf that becomes parts-1.pdf, parts-2.pdf …)' : ' (a .pdf path)') + '.');
-      r.outputs.forEach((x, i) => {
+      if (!out) throw new F.LEError('invalid', 'Give "out": where to write the result' + (action === 'to-images' ? ' (a folder: one picture a page)' : r.outputs.length > 1 ? 's (a folder, or a name like parts.pdf that becomes parts-1.pdf, parts-2.pdf …)' : ' (a .pdf path)') + '.');
+      const pics = action === 'to-images', named = pics ? /\.(jpe?g|png)$/i : /\.pdf$/i;
+      /* Every name first, so nothing is written when one of them is in the way. */
+      const targets = r.outputs.map((x, i) => {
         let target = out;
-        if (r.outputs.length > 1) target = /\.pdf$/i.test(out) ? out.replace(/\.pdf$/i, '-' + (i + 1) + '.pdf') : path.join(out, x.name);
+        if (r.outputs.length > 1) target = named.test(out) ? out.replace(named, (e) => '-' + (pics ? x.page : i + 1) + e) : path.join(out, x.name);
+        else if (pics && !named.test(out)) target = path.join(out, x.name);
         const abs = this.sandbox.file(target, 'the output');
         if (inputs.some((p) => this.sandbox.input(p) === abs) && !o.overwrite) throw new F.LEError('exists', 'The output would overwrite the input ' + target + '. Choose another name (or overwrite: true).');
+        return abs;
+      });
+      r.outputs.forEach((x, i) => {
+        const abs = targets[i];
         fs.mkdirSync(path.dirname(abs), { recursive: true });
         fs.writeFileSync(abs, Buffer.from(x.data, 'base64'));
-        written.push({ file: abs, bytes: x.bytes, pages: x.pages });
+        written.push(pics ? { file: abs, bytes: x.bytes, page: x.page, width: x.width, height: x.height } : { file: abs, bytes: x.bytes, pages: x.pages });
       });
     }
     return { ok: true, action, files: written, report: r.report, ms: Date.now() - t0 };
@@ -379,7 +426,7 @@ class Service {
     if (!r.ok) { const bad = r.results.find((x) => !x.ok) || {}; throw new F.LEError(r.code || 'download-failed', bad.message || 'Could not download ' + ids.join(', ') + '.'); }
   }
 
-  /* bulk(file, { rows | csv, output: png|jpg|pdf|designs, name, out }): Create many. One design per row, written as a zip
+  /* bulk(file, { rows | csv, map?: { field: column }, allowBlank?, output: png|jpg|pdf|designs, name, out }): Create many. One design per row, written as a zip
      (png, jpg, designs) or one PDF. The design's fields are its {{key}} texts and bound layers (docs/VARIABLES.md). */
   async bulk(file, o) {
     o = Object.assign({}, o || {});
@@ -400,7 +447,7 @@ class Service {
       const t0 = Date.now();
       const r = await this.engine.call(abs, 'bulk', o, 600000);
       if (!r.ok) fail(r);
-      const res = { ok: true, rows: r.rows, count: r.count, mapping: r.mapping, problems: r.problems, skipped: r.skipped, warnings: r.warnings, ms: Date.now() - t0 };
+      const res = { ok: true, rows: r.rows, count: r.count, mapping: r.mapping, first: r.first, blank: r.blank, unused: r.unused, problems: r.problems, skipped: r.skipped, warnings: r.warnings, ms: Date.now() - t0 };
       if (r.file && out) {
         const target = this.sandbox.file(out, 'the output');
         fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -419,7 +466,7 @@ class Service {
     if (!Array.isArray(inputs) || !inputs.length) throw new F.LEError('invalid', 'Give the photos to edit.');
     inputs = this.photoList(inputs);
     if (inputs.length > 500) throw new F.LEError('too-large', 'At most 500 photos at a time.');
-    if (!o.recipe && !(o.fx && o.fx.length) && !(o.ops && o.ops.length) && !o.maxEdge && !o.format) throw new F.LEError('invalid', 'Nothing to do: give a "recipe" (catalog recipes), "fx" entries (catalog fx), "ops", or a new "format" / "maxEdge".');
+    if (!o.recipe && !(o.fx && o.fx.length) && !(o.ops && o.ops.length) && !o.maxEdge && !o.format && !o.auto) throw new F.LEError('invalid', 'Nothing to do: give a "recipe" (catalog recipes), "auto" (light and colour, each photo by its own), "fx" entries (catalog fx), "ops", or a new "format" / "maxEdge".');
     if (o.format && !['jpg', 'jpeg', 'png', 'webp'].includes(o.format)) throw new F.LEError('invalid', '"format" is jpg, png or webp (or leave it out to keep each photo\'s own).');
     if (o.background != null && !/^#[0-9a-f]{3,8}$/i.test(String(o.background))) throw new F.LEError('invalid', '"background" is a colour like #FFFFFF (leave it out for a see-through background behind a cut-out).');
     if (!o.out) throw new F.LEError('invalid', 'Give "out": the folder to write the edited photos to.');
@@ -439,7 +486,7 @@ class Service {
     fs.mkdirSync(outDir, { recursive: true });
     const t0 = Date.now(), files = [], failed = [], used = new Set();
     for (const a of abs) {
-      const r = await this.engine.call('batch-photos', 'batchPhoto', { name: path.basename(a), data: fs.readFileSync(a).toString('base64'), recipe: o.recipe, strength: o.strength, fx: o.fx, ops: o.ops, format: o.format, maxEdge: o.maxEdge, quality: o.quality, background: o.background }, 600000);
+      const r = await this.engine.call('batch-photos', 'batchPhoto', { name: path.basename(a), data: fs.readFileSync(a).toString('base64'), recipe: o.recipe, strength: o.strength, fx: o.fx, ops: o.ops, format: o.format, maxEdge: o.maxEdge, quality: o.quality, background: o.background, auto: !!o.auto }, 600000);
       if (!r.ok) {
         failed.push({ file: path.basename(a), code: r.code, message: (r.errors && r.errors[0] && r.errors[0].message) || 'failed' });
         /* A missing model fails every photo the same way: say it once. */
@@ -452,7 +499,7 @@ class Service {
       const target = this.sandbox.file(path.join(outDir, name), 'the output');
       if (abs.includes(target) && !o.overwrite) { failed.push({ file: path.basename(a), code: 'exists', message: 'The output would overwrite the photo itself; write to another folder.' }); continue; }
       fs.writeFileSync(target, Buffer.from(r.data, 'base64'));
-      files.push({ file: target, width: r.width, height: r.height, bytes: r.bytes, cutout: r.cutout, warning: r.warning });
+      files.push({ file: target, width: r.width, height: r.height, bytes: r.bytes, cutout: r.cutout, frame: r.frame, auto: r.auto, issues: r.issues, warning: r.warning });
     }
     return { ok: !failed.length, partial: failed.length > 0 && files.length > 0, count: files.length, into: outFile || outDir, files, failed, ms: Date.now() - t0 };
   }
@@ -482,19 +529,36 @@ class Service {
     return out;
   }
 
-  /* cutout(photos, { out, model, matte, box, format, background, maxEdge, quality, ops }): removes the background of each
+  /* "frame" (a preset name, "1200x1500", or { preset, width, height, fill, shadow, background }) → the operation cutout.frame. */
+  frameOp(o) {
+    if (o.frame == null) {
+      if (o.fill != null || o.shadow != null) throw new F.LEError('invalid', '"fill" and "shadow" belong to "frame": give frame too, for example white-square.');
+      return null;
+    }
+    const FR = require('./cutframe');
+    return FR.op(o, F.LEError);
+  }
+
+  /* cutout(photos, { out, model, matte, box, format, background, maxEdge, quality, ops, frame, auto }): removes the background of each
      photo on this computer (the studio's own remover; the model comes from the local store) and writes a PNG with a
      see-through background (or on "background"). Each file carries the cut-out's report: model, coverage, verdict,
      issues, next. "ops": more operations on the layer "photo" after the cut-out (cutout.clean, cutout.refine …). */
   async cutout(inputs, o) {
     o = Object.assign({}, o || {});
+    const frame = this.frameOp(o);
     const op = { op: 'image.cutout', id: 'photo' };
     if (o.model != null) op.model = o.model;
     if (o.matte != null) op.matte = !!o.matte;
     if (o.box != null) { op.box = o.box; op.units = o.units || 'page'; /* the page is the photo, so page units are its pixels */ }
-    const more = Array.isArray(o.ops) ? o.ops : [];
+    const more = Array.isArray(o.ops) ? o.ops.slice() : [];
+    if (frame) {
+      /* touch-ups of the mask first, then the frame, then what belongs on the finished page (a text, a watermark) */
+      const mask = more.filter((x) => x && /^(cutout\.|image\.(cutout|crop))/.test(String(x.op)));
+      const rest = more.filter((x) => !mask.includes(x));
+      more.splice(0, more.length, ...mask, frame, ...rest);
+    }
     const named = o.out && !o.format && outFileOf(this.sandbox.file(o.out, 'the output'));
-    return this.batch(inputs, { out: o.out, ops: [op].concat(more), format: o.format || (named ? formatOf(named) : 'png'), background: o.background, maxEdge: o.maxEdge, quality: o.quality, overwrite: o.overwrite, stopOnError: o.stopOnError });
+    return this.batch(inputs, { out: o.out, ops: [op].concat(more), format: o.format || (named ? formatOf(named) : frame ? undefined : 'png'), auto: o.auto, background: frame ? undefined : o.background, maxEdge: o.maxEdge, quality: o.quality, overwrite: o.overwrite, stopOnError: o.stopOnError });
   }
 
   async find(file, query) {
@@ -510,6 +574,7 @@ class Service {
   async render(file, o) {
     o = o || {};
     renderParams(o);
+    drawFormat('', o.format);
     const abs = this.sandbox.file(file, 'the design');
     return this.exclusive(abs, async () => {
       await this.open(abs);
@@ -519,14 +584,15 @@ class Service {
       const miss0 = AS ? AS.missedCount() : 0;
       const page = o.page == null ? (o.format === 'pdf' ? 'all' : 0) : (o.page === 'all' ? 'all' : (/^\d+$/.test(String(o.page)) ? Number(o.page) : String(o.page)));
       const rp = renderParams(o);
-      const r = await this.engine.call(abs, 'render', { page, scale: rp.scale, format: o.format || 'png', maxEdge: rp.maxEdge, transparent: !!o.transparent, quality: o.quality }, 180000);
+      const r = await this.engine.call(abs, 'render', { page, scale: rp.scale, format: o.format || 'png', maxEdge: rp.maxEdge, tellSmaller: o.scale != null || o.maxEdge == null, transparent: !!o.transparent, quality: o.quality, pdf: o.pdf || undefined,
+        sizes: o.sizes || undefined, maxBytes: o.maxBytes == null ? undefined : o.maxBytes, size: o.size || undefined, loop: o.loop == null ? undefined : o.loop, animate: o.animate || undefined }, o.sizes || o.format === 'gif' || o.format === 'mp4' ? 600000 : 180000);
       if (!r.ok) fail(r);
       if (rp.notes.length) r.warnings = (r.warnings || []).concat(rp.notes);
       /* Heavy files (fonts, photos) the server could not supply during this render: the picture used a fallback. */
       const missed = AS ? AS.missedSince(miss0) : [];
       const seen = new Set();
       for (const m of missed) {
-        if (seen.has(m.key)) continue;
+        if (seen.has(m.key) || /^assets\/data\/templates\//.test(m.key)) continue;   /* only read to compare sample words */
         seen.add(m.key);
         const font = /^assets\/fonts\//.test(m.key);
         r.warnings = (r.warnings || []).concat({ code: 'asset-missing', path: m.key,
@@ -540,14 +606,14 @@ class Service {
   /* Writes render output: -o out.png → out.png (one page) or out-<n>.png (several). */
   writeRender(r, out, format) {
     const files = [];
-    const ext = { png: '.png', jpg: '.jpg', jpeg: '.jpg', webp: '.webp', pdf: '.pdf' }[format || 'png'];
+    const ext = { png: '.png', jpg: '.jpg', jpeg: '.jpg', webp: '.webp', pdf: '.pdf', gif: '.gif', mp4: '.mp4' }[format || 'png'];
     r.pages.forEach((p) => {
       let target = out;
-      if (r.pages.length > 1) target = out.replace(/(\.[a-z0-9]+)?$/i, (m) => '-' + p.index + (m || ext));
+      if (p.name || r.pages.length > 1) target = out.replace(/(\.[a-z0-9]+)?$/i, (m) => '-' + (p.name ? p.name + (r.pages.slice(0, r.pages.indexOf(p)).some((q) => q.name === p.name) ? '-' + (p.index + 1) : '') : p.index) + (m || ext));
       const abs = this.sandbox.file(target, 'the output');
       fs.mkdirSync(path.dirname(abs), { recursive: true });
       fs.writeFileSync(abs, Buffer.from(p.data, 'base64'));
-      files.push({ file: abs, page: p.index, width: p.width, height: p.height, bytes: p.bytes, mime: p.mime, pages: p.pages });
+      files.push({ file: abs, page: p.index, width: p.width, height: p.height, bytes: p.bytes, mime: p.mime, pages: p.pages, paper: p.paper, papers: p.papers, text: p.text, size: p.size, quality: p.quality, length: p.length, frames: p.frames });
     });
     return files;
   }
@@ -563,6 +629,9 @@ class Service {
         const ch = this.changesSince(abs, String(o.ifRev), op.rev);
         throw new LEError('conflict', 'The design changed since revision ' + o.ifRev + ' (it is now ' + op.rev + '). ' + (ch.known ? '"changes" lists what changed; read it again and retry.' : 'Read it again and retry.'), { rev: op.rev, changes: ch.known ? ch.changes : undefined, steps: ch.known ? ch.steps.map((x) => ({ rev: x.rev, by: x.by, changes: x.changes })) : undefined });
       }
+      const T = await require('./templates').expandOps(ops, abs, this.sandbox, op.text);
+      ops = T.ops;
+      if (!o.dryRun) require('./templates').copy(T.copies);
       /* "src": "stock:<id>" → the photo copied next to the design, written as its relative path. */
       let stockFiles = null;
       if (JSON.stringify(ops).indexOf('"stock:') >= 0) {
@@ -573,10 +642,11 @@ class Service {
         stockFiles = st.files;
       }
       const img = F.collectImages(this.sandbox, abs, F.opsImageRefs(ops).filter((x) => !stockFiles || !stockFiles[x.src]));
+      if (o.dryRun) for (const c of T.copies) img.files[path.relative(path.dirname(abs), c.at).split(path.sep).join('/')] = c.data.toString('base64');
       for (const rel of Object.keys(stockFiles || {})) img.files[rel] = fs.readFileSync(stockFiles[rel]).toString('base64');
       /* A cut-out without a mask runs the remover model in the engine: give it time (first load of a model included). */
       const cutting = (Array.isArray(ops) ? ops : [ops]).some((x) => x && typeof x === 'object' && /^(image\.cutout|text\.behind)$/.test(String(x.op)) && x.mask == null);
-      const r = await this.engine.call(abs, 'apply', { ops, files: img.files, partial: !!o.partial, dryRun: !!o.dryRun, label: o.label }, cutting ? 600000 : undefined);
+      const r = await this.engine.call(abs, 'apply', { ops, files: img.files, partial: !!o.partial, dryRun: !!o.dryRun, allowHosts: this.engine.opts.allowHosts }, cutting ? 600000 : undefined);
       if (!r || !r.ok) {
         const errs = (r && r.errors) || [];
         const head = errs[0] ? (errs[0].path ? errs[0].path + ': ' : '') + errs[0].message : 'The operations were refused.';
@@ -584,6 +654,7 @@ class Service {
         const results = (r && r.results || []).map((x) => (x && x.ok ? Object.assign({}, x, { ok: false, code: 'not-applied' }) : x));
         throw new LEError((r && r.code) || 'invalid', head + (errs.length > 1 ? ' (and ' + (errs.length - 1) + ' more: see "errors")' : ''), { errors: errs, warnings: (r && r.warnings) || undefined, results });
       }
+      Object.keys(T.reports).forEach((i) => { const x = r.results && r.results[i]; if (x && x.ok !== false) Object.assign(x, { op: 'template.use' }, T.reports[i]); });
       /* A file edited in place keeps the "format" it had, whatever the operations brought with them. */
       r.text = K.keepIds(r.text, op.text);
       const rev = F.rev(r.text);
@@ -621,6 +692,7 @@ class Service {
       if (o && o.use) return Object.assign({ kind: 'photos', query: query || '' }, P.use(query, this.sandbox.file(o.use, 'the design'), this.sandbox));
       return Object.assign({ kind: 'photos', query: query || '' }, P.search(query, { limit: (o && o.limit) || 40 }));
     }
+    if (kind === 'templates' || kind === 'template') return Object.assign({ kind: 'templates', query: query || '' }, await require('./templates').search(query, o));
     const r = await this.engine.call('catalog', 'catalog', { kind, query: query || '', limit: (o && o.limit) || 60 });
     if (!r.ok) fail(r);
     if (query && Array.isArray(r.items) && !r.items.length && !r.effect && !r.schema && !r.actions && kind !== 'icons') r.near = await this.nearest(kind, query).catch(() => []);
@@ -643,12 +715,16 @@ class Service {
     o = o || {};
     const abs = this.sandbox.file(K.newName(out), 'the new design');
     if (fs.existsSync(abs) && !o.force) throw new LEError('exists', abs + ' already exists (use --force to replace it).');
-    const r = await this.engine.call('make', 'make', { id, values: values || {}, style: o.style, size: o.size });
+    const r = await this.engine.call('make', 'make', { id, values: values || {}, style: o.style, size: o.size, placeholders: !!o.placeholders });
     if (!r.ok) fail(r);
     const loaded = await this.loadText(abs, K.keepIds(r.text, null), abs);
     F.writeAtomic(abs, loaded.text);
     this.loaded.set(abs, { gen: this.engine.gen(abs), rev: F.rev(loaded.text), srcOf: loaded.srcOf, problems: loaded.problems, warnings: loaded.warnings, remote: loaded.remote, normalized: loaded.text });
-    return { ok: true, file: abs, maker: id, rev: F.rev(loaded.text), problems: loaded.problems, warnings: r.warnings };
+    const out2 = { ok: true, file: abs, maker: id, rev: F.rev(loaded.text), problems: loaded.problems, warnings: r.warnings, outline: r.outline };
+    /* Example words on the page, and optional fields nobody gave: the caller can fill them in or ask the person. */
+    if (r.placeholders && r.placeholders.length) out2.placeholders = r.placeholders;
+    if (r.unfilled && r.unfilled.length) out2.unfilled = r.unfilled;
+    return out2;
   }
 
   /* convert: design file (.jedesign.json) ↔ design pack (.jepack), old names included; images embedded (data URIs) or as an
@@ -729,4 +805,4 @@ class Service {
   }
 }
 
-module.exports = { Service, PROBLEM_KINDS, linkCore, sessionId, renderParams, MAX_SCALE, MAX_EDGE };
+module.exports = { Service, PROBLEM_KINDS, linkCore, sessionId, renderParams, drawFormat, FORMATS, MAX_SCALE, MAX_EDGE };

@@ -41,8 +41,10 @@ cases['a finger lift that never arrives does not kill the canvas: the next touch
   const page = await W.openPhone(browser, base, 'chromium');
   const fingers = await T.real(page), G = T.gestures(page, fingers);
   const get = () => page.evaluate(W.pageState);
+  const id = (await W.populate(page)).rect;   /* (the opened photo itself stays put under a finger: photo-hands.test.js) */
+  await W.settle(page);
   let st = await get();
-  const id = st.layers[0].id, c0 = W.model.toScreen(st, W.model.centre(st.layers[0]));
+  const c0 = W.model.toScreen(st, W.model.centre(W.model.byId(st, id)));
   await G.drag(c0, { x: c0.x, y: c0.y + 30 }, { steps: 6, end: 'lose' });   /* moved down a bit; the lift is lost */
   await page.waitForTimeout(700);
   await W.settle(page);
@@ -53,10 +55,10 @@ cases['a finger lift that never arrives does not kill the canvas: the next touch
     await W.settle(page);
     const a = await get(), n = W.model.byId(a, id);
     h.assert(Math.abs(n.w - l.w) < 0.01 && Math.abs(n.h - l.h) < 0.01, 'drag ' + i + ' after the lost lift moves, it does not resize: ' + [l.w, l.h, n.w, n.h].map(Math.round));
-    h.assert(Math.abs((n.x - l.x) * st.zoom - d.x) < 7.5 && Math.abs((n.y - l.y) * st.zoom - d.y) < 7.5, 'drag ' + i + ' moves the photo with the finger: ' + [(n.x - l.x) * st.zoom, (n.y - l.y) * st.zoom].map(Math.round) + ' for ' + [d.x, d.y]);
+    h.assert(Math.abs((n.x - l.x) * st.zoom - d.x) < 7.5 && Math.abs((n.y - l.y) * st.zoom - d.y) < 7.5, 'drag ' + i + ' moves it with the finger: ' + [(n.x - l.x) * st.zoom, (n.y - l.y) * st.zoom].map(Math.round) + ' for ' + [d.x, d.y]);
     h.assert.equal(a.input.state + '/' + a.input.counted, 'idle/0', 'idle after drag ' + i);
     h.assert(Math.abs(a.zoom - st.zoom) < 1e-9 || a.box.height !== st.box.height, 'the view was not zoomed');
-    h.assert.equal(a.sel.join(), id, 'the photo is selected');
+    h.assert.equal(a.sel.join(), id, 'it is selected');
   }
   await fingers.close();
   h.assert.noErrors(page);
@@ -90,6 +92,7 @@ cases['every exit is an exit: cancel, a lost capture, the tab hidden, the window
   await idle('the dragged thing was deleted under the finger');
   h.assert((await get()).layers.every((l) => [l.x, l.y, l.w, l.h].every(Number.isFinite)), 'every number is finite');
   /* two fingers, one lift lost, then silence: the next single touch is a single touch */
+  await W.settle(page);   /* nothing is selected any more: the tabs come back and the page is fitted again */
   const s = await get(), c = W.model.toScreen(s, W.model.centre(W.model.byId(s, ids.tilt)));
   await fingers.down(1, c.x - 20, c.y); await fingers.down(2, c.x + 20, c.y);
   await fingers.move(2, c.x + 40, c.y);
@@ -144,7 +147,7 @@ cases['a page-sized photo dragged part of the way off: every handle stays on the
 cases['two fingers out and back, eight times: the thing is where and as big as it was'] = async ({ browser, base, h }) => {
   const page = await W.openPhone(browser, base, 'chromium');
   const fingers = T.synth(page);
-  const d = await W.drift(page, fingers, await page.evaluate(() => window.LEStudio.scene.layers()[0].id), 8);
+  const d = await W.drift(page, fingers, (await W.populate(page)).tilt, 8);   /* (two fingers on the opened photo itself zoom the view) */
   h.assert(Math.abs(d.dw) < d.w * 0.004 && Math.abs(d.dh) < d.w * 0.004, 'no drift in size: ' + JSON.stringify(d));
   h.assert(Math.abs(d.dx) * d.zoom < 1.5 && Math.abs(d.dy) * d.zoom < 1.5, 'no drift in place: ' + JSON.stringify(d));
   h.assert(Math.abs(d.dr) < 0.05, 'no drift in angle: ' + JSON.stringify(d));
@@ -155,6 +158,7 @@ cases['two fingers out and back, eight times: the thing is where and as big as i
 cases['a long press lifts the thing: released without moving it opens the menu, moved it drags, and neither edits nor crops'] = async ({ browser, base, h }) => {
   const page = await W.openPhone(browser, base, 'chromium');
   const ids = await W.populate(page);
+  await W.settle(page);   /* populate lets go of the photo: the tabs come back and the page is fitted again a moment later */
   const fingers = await T.real(page), G = T.gestures(page, fingers);
   const get = () => page.evaluate(W.pageState);
   let st = await get();

@@ -9,13 +9,14 @@ cases['gradients on a phone: the hint says press and hold, and holding a tile op
   const page = await h.studioWithSample(browser, base, 'phone');
   await h.settle(page);
   await page.evaluate(() => window.LEStudio.openPanel('background', { tab: 'gradients', sheet: 'full' }));
-  await page.waitForSelector('.sxg-tile', { timeout: 20000 });
+  await page.locator('[data-gtab="grainy-looks"]').tap({ timeout: 20000 });   /* the styles are in tabs; the hint is in Grainy */
+  await page.waitForSelector('.sxs-grid .sxg-tile', { timeout: 20000 });
   const hint = await page.evaluate(() => [...document.querySelectorAll('.sxg-hint')].map((p) => p.textContent).join(' | '));
   h.assert(/Press and hold a gradient/.test(hint) && !/right-click/i.test(hint), 'the hint fits a phone: ' + hint);
   const before = await page.evaluate(() => JSON.stringify(window.LEStudio.scene.page ? window.LEStudio.scene.page().bg || null : null));
   /* a held finger, the way iPhone Safari reports it: touch events only, no contextmenu */
   const opened = await page.evaluate(async () => {
-    const t = [...document.querySelectorAll('.sxg-tile')].filter((x) => { const r = x.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 40; })[0];
+    const t = [...document.querySelectorAll('.sxs-grid .sxg-tile')].filter((x) => { const r = x.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 40; })[0];
     const r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     const touch = (type) => { const p = new Touch({ identifier: 1, target: t, clientX: x, clientY: y }); t.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [p], changedTouches: [p] })); };
     touch('touchstart');
@@ -31,7 +32,7 @@ cases['gradients on a phone: the hint says press and hold, and holding a tile op
   /* a short tap still picks; a finger that moves (a scroll) opens nothing */
   const moved = await page.evaluate(async () => {
     document.querySelectorAll('.pk-popover, [role="menu"]').forEach((m) => m.remove());
-    const t = document.querySelectorAll('.sxg-tile')[1], r = t.getBoundingClientRect();
+    const t = document.querySelectorAll('.sxs-grid .sxg-tile')[1], r = t.getBoundingClientRect();
     const touch = (type, dy) => { const p = new Touch({ identifier: 2, target: t, clientX: r.left + 20, clientY: r.top + 20 + dy }); t.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [p], changedTouches: [p] })); };
     touch('touchstart', 0); touch('touchmove', 30);
     await new Promise((res) => setTimeout(res, 750));
@@ -47,6 +48,7 @@ cases['gradients on a desktop keep the right-click hint'] = async ({ browser, ba
   const page = await h.studioWithSample(browser, base, 'desktop');
   await h.settle(page);
   await page.evaluate(() => window.LEStudio.openPanel('background', { tab: 'gradients' }));
+  await page.locator('[data-gtab="grainy-looks"]').click({ timeout: 20000 });
   await page.waitForSelector('.sxg-hint', { timeout: 20000 });
   h.assert(/Right-click a gradient/.test(await page.textContent('.sxg-hint')), 'right-click on a desktop');
   await page.context().close();

@@ -1186,3 +1186,10 @@ html { overflow-x: clip; }
 :root body .lh-mega.lh-mega .lh-fb-eg b { font-weight: 600; }
 }
 @media (max-width: 640px) and (hover: hover) { .lh-mega.lh-mega .lh-fb-ap:hover { background: color-mix(in srgb, currentColor 14%, transparent); } }
+
+/* A folded phone (under 320 px): columns shrink to the screen and button words wrap, so nothing is cut at the right. */
+@media (max-width: 319px) {
+  .lh-foot-title, .lh-foot-cta { min-width: 0; max-width: 100%; }
+  .lh-foot-cta { flex-wrap: wrap; }
+  .lh-foot-cta .btn { width: 100%; padding-inline: 14px; white-space: normal; }
+}

@@ -13,6 +13,14 @@ const ACTION = path.join(ROOT, 'agent-kit', 'github-action');
 const BROWSER = () => require('./lib/cli-browser').browserPath();
 const cases = {};
 
+cases['the agent kit and guide start the site with scripts/serve.js, not a server that lets browsers keep old files'] = async ({ h }) => {
+  const files = ['agent-kit/AGENTS.md', 'agent-kit/README.md', 'agent-kit/claude/SKILL.md', 'agent-kit/cursor/justedit.mdc', 'agent-kit/gemini/GEMINI.md', 'docs/AGENT-GUIDE.md', 'docs/agent-guide/index.html'];
+  for (const f of files) {
+    const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    h.assert(!/http\.server/.test(t) && /node scripts\/serve\.js/.test(t), f);
+  }
+};
+
 function workdir(tag) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'le-code-' + tag + '-'));
   fs.mkdirSync(path.join(d, 'tmp'));

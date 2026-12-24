@@ -203,33 +203,50 @@
     else if (id === 'glitch') { p.stroke = { width: Math.max(1, 0.012 * s * k), color: '#ff2bd6' }; p.shadow = { color: accent, blur: 0, x: -0.045 * s * k, y: 0.02 * s * k }; }
     return p;
   }
-  function textPresets(c, body, l) {
+  /* `ids`: every text the preset goes to, the shown one first (a group's texts; left out, only `l`). Each text gets the
+     look in its own size and its own colour, so a big title and a small line under it both come out right. */
+  function textPresets(c, body, l, ids) {
+    ids = ids && ids.length ? ids : [l.id];
     var st = c.studio().tfx = c.studio().tfx || {};
     var mem = st[l.id] || { id: 'none', k: 1, color: null };
     var s = c.ui.section('Text effects');
     var sb = s.querySelector('.sx-sec-body');
     var g = U.grid('sx-grid-5 sx-tfx-grid');
-    var base = baseTextColor(c, l);
+    var bases = {};
+    ids.forEach(function (id) { var t = c.L(id); if (t) bases[id] = baseTextColor(c, t); });
+    var base = bases[l.id];
+    var apply = function (key) {
+      var run = function () {
+        ids.forEach(function (id) {
+          var t = c.L(id);
+          if (!t) return;
+          var m = id === l.id ? mem : { id: mem.id, k: mem.k, color: mem.color, base: bases[id] };
+          st[id] = m;
+          c.patch(id, textFx(c, t, m.id, m), key);
+        });
+      };
+      if (!key && ids.length > 1 && c.batch) c.batch(run); else run();
+    };
     TFX.forEach(function (fx) {
       var b = c.h('<button type="button" class="sx-tfx" aria-pressed="' + (mem.id === fx[0]) + '"><span class="sx-tfx-art sx-tfx-' + fx[0] + '">Ag</span><small>' + fx[1] + '</small></button>');
       b.onclick = function () {
         mem = { id: fx[0], k: mem.k || 1, color: fx[0] === mem.id ? mem.color : null, base: base };
-        st[l.id] = mem;
-        c.patch(l.id, textFx(c, c.L(l.id), fx[0], mem));
+        apply();
         c.renderPanel(true);
       };
       g.appendChild(b);
     });
     sb.appendChild(g);
     if (mem.id && mem.id !== 'none') {
-      sb.appendChild(c.ui.slider({ label: mem.id === 'background' ? 'Spread' : mem.id === 'hollow' || mem.id === 'outline' ? 'Thickness' : 'Intensity', min: 10, max: 300, value: Math.round((mem.k || 1) * 100), reset: 100, fmt: function (v) { return v + '%'; }, onInput: function (v, key) { mem.k = v / 100; c.patch(l.id, textFx(c, c.L(l.id), mem.id, mem), key); } }));
+      sb.appendChild(c.ui.slider({ label: mem.id === 'background' ? 'Spread' : mem.id === 'hollow' || mem.id === 'outline' ? 'Thickness' : 'Intensity', min: 10, max: 300, value: Math.round((mem.k || 1) * 100), reset: 100, fmt: function (v) { return v + '%'; }, onInput: function (v, key) { mem.k = v / 100; apply(key); } }));
       if (['shadow', 'splice', 'echo', 'outline', 'background', 'neon', 'glitch'].indexOf(mem.id) >= 0) {
         sb.appendChild(c.ui.swatchBtn(mem.color || textFx(c, l, mem.id, mem).shadow && textFx(c, l, mem.id, mem).shadow.color || '#17131f', 'Effect colour', function (btn) {
-          c.colorPop(btn, { value: mem.color || '#17131f', title: 'Effect colour', onChange: function (v, key) { mem.color = v; btn.querySelector('i').style.background = v; c.patch(l.id, textFx(c, c.L(l.id), mem.id, mem), key); } });
+          c.colorPop(btn, { value: mem.color || '#17131f', title: 'Effect colour', onChange: function (v, key) { mem.color = v; btn.querySelector('i').style.background = v; apply(key); } });
         }));
       }
     }
-    body.insertBefore(s, body.firstChild);
+    var lead = body.querySelector('.sx-fx-group-note');   /* a group's note (le-studio-panels.js) stays first */
+    body.insertBefore(s, lead ? lead.nextSibling : body.firstChild);
   }
 
   /* ---------- Photo effects (baked, original kept) ---------- */
@@ -444,6 +461,11 @@
       var l = c.one();
       if (!l) return;
       if (l.type === 'text') textPresets(c, body, l);
+      /* A text layout or a two-line text style is a group: the presets go to every text in it. */
+      if (l.type === 'group' && P._fxTargets) {
+        var texts = P._fxTargets(c, [l.id]).texts;
+        if (texts.length) textPresets(c, body, texts[0], texts.map(function (t) { return t.id; }));
+      }
       if (l.type === 'image') { var s = photoEffects(c, body, l); var first = body.querySelector('.sx-sec'); body.insertBefore(s, first ? first.nextSibling : null); }
     };
     P.effects.eyebrow = 'Presets, shadow, outline, photo effects';
@@ -610,33 +632,6 @@
   /* For tests and agents: put a sticker in without the dialog (one undo step). */
   P._qrSticker = function (c, spec, sk) { return loadQr().then(function () { return placeSticker(c, LE.qr.clean(spec), LE.qr.stickers.clean(sk)); }); };
   CMDS.editQr = function (c) { var l = c.one(); if (l) qrModal(c, l.id); };
-  var elementsRender = P.elements && P.elements.render;
-  if (elementsRender) {
-    P.elements.render = function (c, body, o) {
-      elementsRender(c, body, o);
-      var host = body.querySelector('.sx-el-host');
-      if (!host) return;
-      var mo = new MutationObserver(function () { decorate(); });
-      function decorate() {
-        var t = c.S.panelOpts.tab || 'all';
-        /* (The Elements home of le-studio-elements.js has QR codes and Grids as categories: no .sx-el-host, no Quick add.) */
-        if (c.S.panelOpts.q || t !== 'all' || host.querySelector('.sx-extra')) return;
-        var s = c.h('<div class="sx-extra"></div>');
-        var b = U.sec(c, s, 'Quick add');
-        var g = U.grid('sx-grid-4');
-        g.appendChild(U.tile(c, c.ic('qr'), 'QR code', function () { qrModal(c, null); }));
-        g.lastChild.setAttribute('data-le-help', 'el.qr');
-        g.appendChild(U.tile(c, c.ic('qr'), 'QR sticker', function () { qrModal(c, null, { sticker: { design: 'bubble' } }); }));
-        g.lastChild.setAttribute('data-le-help', 'qr-sticker-tile');
-        g.lastChild.setAttribute('data-qr-sticker', '');
-        GRIDS.slice(0, 3).forEach(function (gr) { g.appendChild(U.tile(c, gridArt(gr[2]), gr[1] + ' photo grid', function () { addGrid(c, gr); })); g.lastChild.setAttribute('data-le-help', 'el.grid'); });
-        b.appendChild(g);
-        host.insertBefore(s, host.children[1] || null);
-      }
-      decorate();
-      mo.observe(host, { childList: true });
-    };
-  }
 
   /* ---------- Rulers, guides, grid & snapping ---------- */
   var OV = null;

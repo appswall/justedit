@@ -78,18 +78,33 @@
     { id: 'Courier', label: 'Courier (built-in, not embedded)' },
     { id: 'Times', label: 'Times (built-in, not embedded)' }
   ];
-  async function font(doc, family, bold, report) {
+  /* says: every text that will be drawn (strings, lists or objects with them), so letters the font lacks have a stand-in. */
+  async function font(doc, family, bold, report, says) {
     var weight = bold ? 700 : 400;
-    if (LE.pdf && LE.pdf.embedFont) return LE.pdf.embedFont(doc, family || 'Inter', weight, false, report || { warnings: [] });
+    if (LE.pdf && LE.pdf.embedFont) {
+      var f = await LE.pdf.embedFont(doc, family || 'Inter', weight, false, report || { warnings: [] });
+      return says && LE.pdfText && LE.pdfText.stand ? LE.pdfText.stand(doc, f, { family: family || 'Inter', weight: weight }, wordsIn(says), report) : f;
+    }
     return doc.embedFont(PL().StandardFonts[bold ? 'HelveticaBold' : 'Helvetica']);
   }
+  function wordsIn(o) {
+    var out = [], left = 20000;
+    (function walk(v, deep) {
+      if (typeof v === 'string') { if (v.length < 5000) out.push(v); }
+      else if (v && typeof v === 'object' && deep < 6 && !ArrayBuffer.isView(v) && !(v instanceof ArrayBuffer) && !(global.Blob && v instanceof Blob)) Object.keys(v).forEach(function (k) { if (left-- > 0) walk(v[k], deep + 1); });
+    })(o, 0);
+    return out;
+  }
+  function pick(f, text) { return LE.pdfText && LE.pdfText.pick ? LE.pdfText.pick(f, text) : f; }
   /* Text that the font cannot encode (a built-in font and a non-Latin letter) is replaced, never dropped silently. */
   function safeText(f, text) {
     text = str(text);
+    if (pick(f, text).le) return text;
     try { f.encodeText(text); return text; } catch (e) { return text.replace(/[^\x20-\x7e -ÿ]/g, '?'); }
   }
   function widthOf(f, text, size, spacing) {
     var w = 0;
+    f = pick(f, text);
     try { w = f.widthOfTextAtSize(text, size); } catch (e) { w = text.length * size * 0.55; }
     return w + (spacing && text.length > 1 ? spacing * (text.length - 1) : 0);
   }
@@ -104,7 +119,7 @@
         if (widthOf(f, t, size) <= max || !line) {
           if (!line && widthOf(f, w, size) > max) {   /* one long word: break it */
             var part = '';
-            for (var i = 0; i < w.length; i++) { if (widthOf(f, part + w[i], size) > max && part) { out.push(part); part = ''; } part += w[i]; }
+            (LE.pdfText ? LE.pdfText.clusters(w) : w.split('')).forEach(function (ch) { if (widthOf(f, part + ch, size) > max && part) { out.push(part); part = ''; } part += ch; });
             line = part;
           } else line = t;
         } else { out.push(line); line = w; }
@@ -130,7 +145,8 @@
     };
   }
   function text(page, g, f, t, vx, baseline, size, color, spacing) {
-    var p = g.pt(vx, baseline);
+    var p = g.pt(vx, baseline), alt = pick(f, str(t));
+    if (alt.le) { LE.pdfText.draw(page, alt, str(t), { x: p.x, y: p.y, size: size, color: color, angle: g.rot, spacing: spacing }); return; }
     var o = { x: p.x, y: p.y, size: size, font: f, color: color, rotate: PL().degrees(g.rot) };
     if (spacing) page.pushOperators(PL().setCharacterSpacing(spacing));
     try { page.drawText(safeText(f, t), o); }
@@ -216,7 +232,7 @@
     }
     for (i = 0; i < list.length; i++) {
       if (!o.continuous) n = o.start;
-      var d = docs[i], pages = d.getPages(), f = await font(d, o.font, o.bold, report);
+      var d = docs[i], pages = d.getPages(), f = await font(d, o.font, o.bold, report, o);
       var firstN = n, labels = [];
       for (var p = 0; p < pages.length; p++) {
         var label = batesLabel(n, o);
@@ -346,8 +362,8 @@
     if (annots instanceof PL().PDFArray) annots.push(ref); else page.node.set(N('Annots'), ctx.obj([ref]));
   }
   var PAPER = { letter: [612, 792], a4: [595.28, 841.89], legal: [612, 1008] };
-  async function exhibitFonts(doc, report) {
-    return { sans: await font(doc, 'Inter', false, report), bold: await font(doc, 'Inter', true, report), serif: await font(doc, 'Source Serif 4', true, report) };
+  async function exhibitFonts(doc, report, says) {
+    return { sans: await font(doc, 'Inter', false, report, says), bold: await font(doc, 'Inter', true, report, says), serif: await font(doc, 'Source Serif 4', true, report, says) };
   }
   function exhibitSpec(plan, i, it) {
     return {
@@ -417,7 +433,7 @@
       var files = [];
       for (i = 0; i < items.length; i++) {
         var one = await PL().PDFDocument.create();
-        var F1 = await exhibitFonts(one, report);
+        var F1 = await exhibitFonts(one, report, [plan, items]);
         var r1 = await addExhibit(one, i, F1);
         setOutline(one, [{ title: 'Exhibit ' + r1.spec.label + (r1.spec.title ? ': ' + r1.spec.title : ''), page: r1.first }]);
         one.setTitle('Exhibit ' + r1.spec.label + (r1.spec.title ? ': ' + r1.spec.title : ''));
@@ -428,7 +444,7 @@
       return { mode: 'separate', files: files, report: report };
     }
     var out = await PL().PDFDocument.create();
-    var F = await exhibitFonts(out, report);
+    var F = await exhibitFonts(out, report, [plan, items]);
     var tocOn = plan.toc !== false;
     var paper = PAPER[plan.paper] || PAPER.letter;
     var tocPages = [];
@@ -447,7 +463,7 @@
     }
     if (tocOn) drawToc(out, tocPages, report.toc.map(function (x) { return { label: x.exhibit, title: x.title, name: x.name, page: x.page }; }), plan, F, targets);
     if (plan.bates) {
-      var bo = batesOpts(plan.bates), bf = await font(out, bo.font, bo.bold, report), all = out.getPages(), n = bo.start;
+      var bo = batesOpts(plan.bates), bf = await font(out, bo.font, bo.bold, report, bo), all = out.getPages(), n = bo.start;
       report.bates = [];
       for (i = tocPages.length; i < all.length; i++) { var lab = batesLabel(n++, bo); await stampBates(out, all[i], lab, bo, bf); report.bates.push(lab); }
       report.toc.forEach(function (x) { x.batesFirst = report.bates[x.page - 1 - tocPages.length]; x.batesLast = report.bates[x.page - 1 - tocPages.length + x.pages - 1]; });
@@ -464,7 +480,7 @@
   async function exhibitPreview(item, plan, which) {
     var src = await loadPL(await toBytes(item.bytes), item.name);
     var out = await PL().PDFDocument.create();
-    var F = await exhibitFonts(out, { warnings: [] });
+    var F = await exhibitFonts(out, { warnings: [] }, [plan, item]);
     var spec = exhibitSpec(plan, num(item.index, 0), item);
     if (which === 'slip') { var pg = out.addPage(visualSize(src.getPage(0))); drawSlip(pg, spec, F); }
     else { var cp = (await out.copyPages(src, [0]))[0]; out.addPage(cp); if (plan.stamp !== 'none') await stampExhibit(out, cp, spec, F); }
@@ -476,7 +492,7 @@
     var o = batesOpts(opts);
     var cp = (await out.copyPages(src, [clamp(pageIndex | 0, 0, src.getPageCount() - 1)]))[0];
     out.addPage(cp);
-    await stampBates(out, cp, batesLabel(num(opts && opts.number, o.start), o), o, await font(out, o.font, o.bold, { warnings: [] }));
+    await stampBates(out, cp, batesLabel(num(opts && opts.number, o.start), o), o, await font(out, o.font, o.bold, { warnings: [] }, o));
     return out.save();
   }
 
@@ -526,7 +542,7 @@
     var h = log.header || {}, entries = log.entries || [];
     var doc = await PL().PDFDocument.create();
     var report = { warnings: [] };
-    var F = { sans: await font(doc, 'Inter', false, report), bold: await font(doc, 'Inter', true, report), serif: await font(doc, 'Source Serif 4', true, report) };
+    var F = await exhibitFonts(doc, report, [log, logRows(log)]);
     var paper = log.paper === 'a4' ? [841.89, 595.28] : [792, 612];
     var ink = hexRgb('#16141C'), muted = hexRgb('#5E5A66'), rule = hexRgb('#D8D4DD'), band = hexRgb('#F3F1F6');
     var M = 40, W = paper[0] - 2 * M;
@@ -690,7 +706,7 @@
   function encryptedBytes(bytes) {
     var tail = '', b = u8(bytes), from = Math.max(0, b.length - 4096);
     for (var i = from; i < b.length; i++) tail += String.fromCharCode(b[i]);
-    return /\/Encrypt\s/.test(tail);
+    return /\/Encrypt[\s<]/.test(tail);
   }
   function item(id, severity, title, detail, fixable, extra) { return Object.assign({ id: id, severity: severity, title: title, detail: detail || '', fixable: !!fixable }, extra || {}); }
 

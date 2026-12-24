@@ -1,17 +1,18 @@
 /* Runs inside the headless studio page (evaluated by tools/le-cli/lib/engine.js). Defines window.__lecli: one adapter
    in front of the real engine, so the command line, the MCP server and the local API all go through the same calls.
 
-   - "agent" mode: window.LEAgent (agent mode, docs/ROADMAP.md G1) exists with the documented contract
-     (begin/end, state, apply, find, catalog, check, export, load, save). Operations go straight to it.
-   - "fallback" mode: until LEAgent lands, the same operation vocabulary is applied by LE.link.applyOps on the
-     open-format document, then normalised, validated and linted by LE.design.parse, and drawn with LE.Scene.
+   One design, held once: "cur", the file as the engine read it. Operations are applied by LE.link.applyOps on that
+   document (the vocabulary of LEAgent.apply), then normalised, validated and linted by LE.design.parse, and drawn with
+   LE.Scene. window.LEAgent on the same page answers catalogues and Create many; it is handed "cur" when Create many needs
+   it (agentCopy) and never holds a design of its own: a second copy kept beside the file missed the photos, page moves and
+   page changes of later batches, and refused or misread them.
 
    Every function returns plain JSON. Image bytes cross the boundary as base64. */
 (function () {
   'use strict';
   if (window.__lecli) return;
   var LE = window.LE;
-  var LINT = ['overflow', 'clipped', 'off-page', 'missing-image', 'unknown-font', 'low-contrast', 'unknown-icon', 'unknown-shape', 'shrink-needs-height', 'remote-image', 'text-overlap', 'covered-text', 'text-outside-shape', 'partly-off-page', 'unknown-key', 'text-over-edge', 'text-touches-image'];
+  var LINT = ['overflow', 'clipped', 'off-page', 'missing-image', 'unknown-font', 'low-contrast', 'unknown-icon', 'unknown-shape', 'shrink-needs-height', 'remote-image', 'text-overlap', 'covered-text', 'text-outside-shape', 'partly-off-page', 'unknown-key', 'text-over-edge', 'text-touches-image', 'placeholder-text'];
   var HEX = /^[0-9a-f]{64}$/;
 
   function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
@@ -41,15 +42,22 @@
     return A;
   }
   var session = null;
+  /* Agent mode's own copy of the design, made from "cur" each time it changed (Create many is the only caller). */
+  function agentCopy(A) {
+    if (cur.copied) return Promise.resolve();
+    var c = cur, at = {};
+    Object.keys(c.srcOf).forEach(function (id) { at[c.srcOf[id]] = id; });
+    return agentSession(A).then(function () {
+      return A.load(JSON.parse(c.text), { resolve: function (p) { return c.blobs[at[p]] || null; } });
+    }).then(function (r) {
+      if (r && r.ok === false) throw Object.assign(new Error(r.message || 'The design could not be opened.'), { code: r.code });
+      c.copied = true;
+    });
+  }
   function agentSession(A) {
     if (session || typeof A.begin !== 'function') return Promise.resolve(session);
     return Promise.resolve(A.begin({ name: 'justedit CLI', headless: true })).then(function (s) { session = s || true; return session; });
   }
-  function agentError(e) {
-    var errs = (e && e.errors && e.errors.length) ? e.errors.map(function (x) { return { path: x.path || '', message: x.message || String(x), code: x.code, index: x.op }; }) : [{ path: (e && e.path) || '', message: String((e && e.message) || e) }];
-    return { ok: false, code: (e && e.code) || 'invalid', errors: errs, agent: true };
-  }
-
   /* ---------------------------------------------------------------- state */
   var cur = null; /* { project, doc, notes, blobs, srcOf, warnings, remote, canvases } */
 
@@ -396,6 +404,29 @@
   }
 
   /* The height the reader gives a file text layer without "h" (the format's default font and weight filled in, as in parseDoc). */
+  /* Words that keep their box get the largest size that fits ('words'), or the box grows to them ('box'): Scene._patchWords. */
+  function fitFileWords(l, how) {
+    var S = LE.Scene, sc = S && S.prototype;
+    if (!S || !S.keepsBox || !S.keepsBox(l)) return false;
+    var x = Object.assign({}, l, { font: l.font == null ? 'Plus Jakarta Sans' : l.font, weight: l.weight == null ? 700 : l.weight });
+    if (how === 'box') { l.h = Math.max(l.h, sc.wordsHeight.call(sc, x)); return true; }
+    sc._fitWords.call(sc, x);
+    l.size = x.size; if (l.letterSpacing) l.letterSpacing = x.letterSpacing;
+    return true;
+  }
+  /* Before a batch: the module that turns pages, and the fonts of words that will be fitted (measured in the wrong font they would not fit). */
+  function prepareText(ops) {
+    var list = (Array.isArray(ops) ? ops : [ops]).filter(isObj), fonts = {}, jobs = [];
+    if (list.some(function (o) { return LE.link.canonical(o.op) === 'page.turn'; })) jobs.push(LE.modules.need('pageturn'));
+    var words = list.some(function (o) { return /^(update|text\.replace)$/.test(LE.link.canonical(o.op)); });
+    if (words) ((cur.doc && cur.doc.pages) || []).forEach(function (p) { (p.layers || []).forEach(function (l) {
+      if (l.type !== 'text' || !(l.maxSize > 0)) return;
+      fonts[[l.font || 'Plus Jakarta Sans', l.weight || 700, l.italic ? 1 : 0].join('|')] = 1;
+      list.forEach(function (o) { var s = o.set || o.patch; if (isObj(s) && (s.font || s.weight != null || s.italic != null)) fonts[[s.font || l.font || 'Plus Jakarta Sans', s.weight || l.weight || 700, (s.italic != null ? s.italic : l.italic) ? 1 : 0].join('|')] = 1; });
+    }); });
+    Object.keys(fonts).slice(0, 40).forEach(function (k) { var f = k.split('|'); jobs.push(Promise.race([Promise.resolve(LE.fonts.load(f[0], Number(f[1]), f[2] === '1')).catch(function () {}), new Promise(function (r) { setTimeout(r, 6000); })])); });
+    return Promise.all(jobs);
+  }
   function measureFileText(l) {
     if (!LE.design || typeof LE.design.measureText !== 'function') return null;
     var m = LE.design.measureText(Object.assign({}, l, { font: l.font == null ? 'Plus Jakarta Sans' : l.font, weight: l.weight == null ? 700 : l.weight }));
@@ -446,6 +477,14 @@
       });
       var edges = null;
       if (res.ok && res.project && res.warnings) { try { var lw = lintLayout(res.project); edges = lw.edges; res.warnings = res.warnings.concat(lw); } catch (e) { /* a lint failure never blocks a file */ } }
+      /* Example words of a quick maker (or a template) that are still on the page. */
+      var pages = res.ok && res.project && res.project.pages, K = LE.agentKit;
+      return (pages && K ? K.placeholdersReady(pages) : Promise.resolve()).then(function () {
+        if (pages && K && res.warnings) res.warnings = res.warnings.concat(K.placeholdersIn(pages).map(function (x) { return { path: '/pages/' + x.page + '/layers/' + x.index + '/text', layer: x.layer, kind: x.kind || 'placeholder-text', severity: 'error', message: K.placeholderMessage(x) }; }));
+        return edges;
+      }).then(function () { return { res: res, edges: edges }; });
+    }).then(function (g) {
+      var res = g.res, edges = g.edges;
       if (!edges || !edges.length) return res;
       return lintEdges(res.project, edges, Object.assign({}, blobs || {}, res.assets || {})).then(function (ws) { res.warnings = res.warnings.concat(ws); return res; }, function () { return res; });
     }).then(function (res) {
@@ -467,39 +506,48 @@
     return out;
   }
 
+  /* Pictures on the web, only from the hosts the caller allowed (--allow-host); the engine's network seal lets exactly these through. */
+  function fetchAllowed(r, allowHosts) {
+    var hosts = (allowHosts || []).filter(function (h) { return (r.res.remote || []).some(function (x) { return x.host === h; }); });
+    if (!hosts.length) return Promise.resolve(r);
+    return LE.design.fetchRemote(r.res, hosts).then(function (res2) {
+      (res2.remote || r.res.remote).forEach(function (x) {
+        if (!x.done) return;
+        (x.refs || []).forEach(function (ref) {
+          var page = res2.project.pages[ref.page];
+          if (!page) return;
+          if (ref.background && page.background && page.background.src) r.srcOf[page.background.src] = x.url;
+          page.layers.forEach(function (l) { if (l.id === ref.layer && l.src) r.srcOf[l.src] = x.url; });
+        });
+      });
+      r.res = res2;
+      return r;
+    });
+  }
+  /* A picture on the web that this batch brings in and nobody allowed: refused with what to write instead. */
+  function remoteErrors(r, allowHosts, doc, ops) {
+    var had = {}; (cur.remote || []).forEach(function (x) { had[x.url] = 1; });
+    var list = [];
+    (r.res.remote || []).forEach(function (x) {
+      if (had[x.url] || (allowHosts || []).indexOf(x.host) >= 0) return;
+      (x.refs || []).forEach(function (ref) { list.push({ path: ref.path, message: 'Pictures from the web are not downloaded here. Save it next to the design and write its path ("assets/photo.jpg"), or use a stock photo ("stock:<id>") or a data: URI. (The person can allow a site: --allow-host ' + x.host + '.)' }); });
+    });
+    return opErrors(list, doc, ops).map(function (e) { e.code = 'unsupported'; return e; });
+  }
   function load(input) {
     var raw;
+    /* "photo.jpg" in the next design (or the next photo of a batch) is another picture; data: URIs name their own pixels */
+    photoCache.forEach(function (cv, src) { if (!/^data:/i.test(src)) photoCache.delete(src); });
     try { raw = typeof input.text === 'string' ? JSON.parse(input.text) : input.doc; } catch (e) { return Promise.resolve({ ok: false, code: 'invalid', errors: [{ path: '', message: 'This is not valid JSON: ' + String(e.message).slice(0, 160) }], warnings: [] }); }
     return parseDoc(raw, input.files, null, {}).then(function (r) {
-      if (!r.ok) return r;
-      var hosts = (input.allowHosts || []).filter(function (h) { return (r.res.remote || []).some(function (x) { return x.host === h; }); });
-      if (!hosts.length) return r;
-      /* Only hosts the caller allowed with --allow-host; the engine's network seal lets exactly these through. */
-      return LE.design.fetchRemote(r.res, hosts).then(function (res2) {
-        (res2.remote || r.res.remote).forEach(function (x) {
-          if (!x.done) return;
-          (x.refs || []).forEach(function (ref) {
-            var page = res2.project.pages[ref.page];
-            if (!page) return;
-            if (ref.background && page.background && page.background.src) r.srcOf[page.background.src] = x.url;
-            page.layers.forEach(function (l) { if (l.id === ref.layer && l.src) r.srcOf[l.src] = x.url; });
-          });
-        });
-        r.res = res2;
-        return r;
-      });
+      return r.ok ? fetchAllowed(r, input.allowHosts) : r;
     }).then(function (r) {
       if (!r.ok) return { ok: false, code: 'invalid', errors: r.errors, warnings: r.warnings || [] };
       var res = r.res;
       cur = { project: res.project, notes: r.notes, blobs: Object.assign({}, res.assets), srcOf: r.srcOf, warnings: res.warnings, remote: res.remote, missing: r.missing, canvases: {}, regen: res.regenerate || [] };
       cur.text = textOf(cur.project, cur.srcOf, cur.notes, keepRefs(cur));
       cur.doc = JSON.parse(cur.text);
-      var A = agent();
-      if (!A) return summary(cur);
-      /* Agent mode: hand the same text to LEAgent.load, so its state matches ours. */
-      return agentSession(A).then(function () {
-        return A.load(JSON.parse(cur.text), { resolve: function (p) { return input.files && input.files[p] ? b64ToBlob(input.files[p], typeOf(p)) : null; }, headless: true });
-      }).then(function (res) { return res && res.ok === false ? agentError(res) : summary(cur); }, function (e) { return agentError(e); });
+      return summary(cur);
     });
   }
 
@@ -508,10 +556,16 @@
     if (isObj(ops) && Array.isArray(ops.ops)) ops = ops.ops;
     if (isObj(ops)) ops = [ops];
     if (!Array.isArray(ops) || !ops.some(function (o) { return isObj(o) && (o.op === 'make' || o.op === 'maker'); })) return Promise.resolve(ops);
-    return Promise.all(ops.map(function (o) {
+    return Promise.all(ops.map(function (o, i) {
       if (!isObj(o) || (o.op !== 'make' && o.op !== 'maker')) return o;
-      return make({ id: o.maker || o.id, values: o.values, style: o.style, size: o.size }).then(function (r) {
-        if (!r.ok) { var e = new Error((r.errors[0] || {}).message || 'The maker failed.'); e.code = 'invalid'; throw e; }
+      return make({ id: o.maker || o.id, values: o.values, style: o.style, size: o.size, placeholders: o.placeholders }).then(function (r) {
+        if (!r.ok) {
+          var e = new Error((r.errors[0] || {}).message || 'The maker failed.');
+          e.code = 'invalid';
+          e.errors = r.errors.map(function (x) { return Object.assign({}, x, { path: '/ops/' + i + (x.path || ''), op: i }); });
+          e.path = e.errors.length ? e.errors[0].path : '/ops/' + i;
+          throw e;
+        }
         var pg = JSON.parse(r.text).pages[0];
         return o.newPage ? { op: 'page.add', page: pg } : { op: 'replace', page: o.page == null ? 0 : o.page, design: { pages: [pg] } };
       });
@@ -632,7 +686,7 @@
           if (!wantsCut(o)) return;
           var path = '/ops/' + i;
           var trial = list.slice(0, i).concat([Object.assign({}, o, { mask: PIXEL })]);
-          var r = LE.link.applyOps(cur.doc, trial, { partial: false, measure: measureFileText });
+          var r = LE.link.applyOps(cur.doc, trial, { partial: false, strict: true, measure: measureFileText, fitWords: fitFileWords });
           if (!r.ok) return;   /* the real apply reports what is wrong */
           var res = (r.results || [])[i] || {};
           var id = LE.link.canonical(o.op) === 'text.behind' ? res.photo : (res.updated || [])[0];
@@ -654,7 +708,7 @@
      refine, image.crop). le-link runs them through the cut-out kit, which reads and writes masks as PNG data: URIs. Node
      has zlib for that; here a canvas codec does it. Encoding is synchronous (canvas); decoding is not, so every mask a batch
      can touch (the design's and the operations') is decoded before the batch runs, and the codec answers from that. */
-  var KIT_OPS = /^(cutout\.(shape|brush|clean|refine|color|points)|image\.crop)$/;
+  var KIT_OPS = /^(cutout\.(shape|brush|clean|refine|color|points|frame)|image\.crop)$/;
   function wantsKit(o) { return isObj(o) && KIT_OPS.test(String(LE.link.canonical(o.op) || o.op)); }
   var maskCache = new Map();
   function remember(uri, v) { maskCache.set(uri, v); if (maskCache.size > 24) maskCache.delete(maskCache.keys().next().value); return v; }
@@ -703,7 +757,8 @@
       }
     };
   };
-  var PIXEL_OPS = /^cutout\.(color|points|refine|clean)$/;
+  var PIXEL_OPS = /^cutout\.(color|points|refine|clean|frame)$/;   /* frame: the photo's size, and its colours for "auto" */
+  function isOp(o, name) { return isObj(o) && (LE.link.canonical(o.op) || o.op) === name; }
   function preparePhotos(ops) {
     if (!(ops || []).some(function (o) { return isObj(o) && PIXEL_OPS.test(String(LE.link.canonical(o.op) || o.op)); })) return Promise.resolve();
     var srcs = [];
@@ -741,7 +796,8 @@
   }
   function kitReady(ops) {
     var root = pdfRoot();
-    return Promise.resolve(LE.cutoutKit && LE.cutoutKit.fileOp ? null : LE.lazy(root + 'assets/js/le-cutout-kit.js')).then(function () {
+    return Promise.all([LE.cutoutKit && LE.cutoutKit.fileOp ? null : LE.lazy(root + 'assets/js/le-cutout-kit.js'),
+      LE.subjectFrame || ![].concat(ops || []).some(function (o) { return isOp(o, 'cutout.frame'); }) ? null : LE.lazy(root + 'assets/js/le-subject-frame.js')]).then(function () {
       if (!LE.cutoutKit) return;
       LE.cutoutKit.codec = CODEC;
       LE.cutoutKit.pixels = PIXELS;
@@ -755,7 +811,7 @@
   function apply(input) {
     if (!cur) return Promise.resolve({ ok: false, code: 'no-session', errors: [{ path: '', message: 'No design is open.' }] });
     return applyCuts(input).catch(function (e) {
-      return { ok: false, code: e.code || 'invalid', errors: [{ path: e.path || '', message: String(e.message || e) }] };
+      return { ok: false, code: e.code || 'invalid', errors: e.errors && e.errors.length ? e.errors : [{ path: e.path || '', message: String(e.message || e) }] };
     });
   }
   function applyCuts(input) {
@@ -768,7 +824,6 @@
       }).then(function (x) {
         return (kit ? kitReady(x.ops) : Promise.resolve()).then(function () { return x; });
       }).then(function (x) {
-        /* Agent mode gets the operations with their masks, so it never tries a model run of its own. */
         return applyMain(Object.assign({}, input, { ops: x.ops })).then(function (out) {
           if (out && Array.isArray(out.results)) Object.keys(x.info).forEach(function (k) {
             var r = out.results.filter(function (y) { return y && y.index === Number(k); })[0];
@@ -786,7 +841,7 @@
       var shapes = [].concat(isObj(ops) && Array.isArray(ops.ops) ? ops.ops : ops).some(function (o) { return isObj(o) && o.op === 'shape.generate'; });
       var root = pdfRoot();
       var shapeLoad = shapes && !(LE.shapes && LE.shapes.mixes) ? Promise.resolve(LE.shapesCool ? null : LE.lazy(root + 'assets/js/le-shapes-cool.js')).then(function () { return LE.lazy(root + 'assets/js/le-shapes.js'); }).catch(function () {}) : Promise.resolve();
-      return shapeLoad.then(function () { return expert && LE.fxBoot ? LE.fxBoot.load().catch(function () {}) : null; }).then(function () { return expandCalls(ops); }).then(function (list) { return applyExpanded(Object.assign({}, input, { ops: list, original: input.ops })); });
+      return shapeLoad.then(function () { return expert && LE.fxBoot ? LE.fxBoot.load().catch(function () {}) : null; }).then(function () { return expandCalls(ops); }).then(function (list) { return prepareText(list).then(function () { return applyExpanded(Object.assign({}, input, { ops: list, original: input.ops })); }); });
     });
   }
   /* A problem the reader found at /pages/P/layers/L/… belongs to the operation that wrote that layer: name it
@@ -815,8 +870,7 @@
   /* A negative size written in an operation is a mistake to fix (a file from a person still opens: the reader only warns). */
   function plainNeg(w) { return w.kind === 'negative-size' ? Object.assign({}, w, { suggest: 'size', message: w.message.replace(/, so it was read as [\d.]+/, '') }) : w; }
   function applyExpanded(input) {
-    var A = agent();
-    var r = LE.link.applyOps(cur.doc, input.ops, { partial: !!input.partial, measure: measureFileText });
+    var r = LE.link.applyOps(cur.doc, input.ops, { partial: !!input.partial, strict: true, measure: measureFileText, fitWords: fitFileWords });
     var sameShape0 = !input.original || (Array.isArray(input.original) && input.original.length === input.ops.length);
     if (!r.ok && !input.partial) {
       /* Refused: still read what the other operations wrote, so wrong values there are reported in the same answer. */
@@ -841,26 +895,22 @@
       var typos = mapped.filter(function (e) { return e.suggest; });
       if (!p.ok) { var pe = opErrors(p.errors, r.doc, sameShape ? input.ops : null).concat(typos); markFailed(pe); return { ok: false, code: 'invalid', errors: pe, warnings: (p.warnings || []).filter(function (w) { return w.kind !== 'unknown-key'; }), results: r.results }; }
       if (typos.length && !input.partial) { markFailed(typos); return { ok: false, code: 'invalid', errors: typos, results: r.results }; }
-      var opWarnings = mapped.filter(function (e) { return !e.suggest || input.partial; }).map(function (e) { return { path: e.path, layer: e.layer, kind: 'unknown-key', message: e.message, suggest: e.suggest }; });
-      var res = p.res;
-      /* Ignored keys are told once, as warnings of this batch: the file written is the normalised one, without them. */
-      var next = { project: res.project, notes: p.notes, blobs: Object.assign({}, cur.blobs, res.assets), srcOf: p.srcOf, warnings: (res.warnings || []).filter(function (w) { return w.kind !== 'unknown-key'; }), remote: res.remote, missing: p.missing, canvases: cur.canvases, regen: res.regenerate || [] };
-      next.text = textOf(next.project, next.srcOf, next.notes, keepRefs(next));
-      next.doc = JSON.parse(next.text);
-      var probs = problemsOf(next.warnings, next.remote);
-      var had = {}; before.forEach(function (x) { had[key(x)] = 1; });
-      var extra = { results: r.results, applied: r.applied, errors: r.errors, partial: !!input.partial && r.errors.length > 0, newProblems: probs.filter(function (x) { return !had[key(x)]; }), dryRun: !!input.dryRun, opWarnings: opWarnings };
-      if (input.dryRun) return summary(next, extra);
-      var commit = function () { cur = next; return summary(cur, extra); };
-      if (!A) return commit();
-      /* Agent mode gets the canonical names; file-level extensions (notes, page.update, page.move, doc.update) stay here. */
-      var orig = input.original || input.ops;
-      if (isObj(orig) && Array.isArray(orig.ops)) orig = orig.ops;
-      var forAgent = [].concat(orig).filter(isObj).map(function (o) { return Object.assign({}, o, { op: LE.link.canonical(o.op) }); })
-        .filter(function (o) { return LE.link.FILE_OPS.indexOf(o.op) < 0; });
-      if (!forAgent.length) return commit();
-      return agentSession(A).then(function () { return A.apply(forAgent, { label: input.label || 'justedit CLI', partial: !!input.partial, ifRev: input.ifRev }); })
-        .then(function (res) { return res && res.ok === false ? agentError(res) : commit(); }, function (e) { return agentError(e); });
+      var web = input.partial ? [] : remoteErrors(p, input.allowHosts, r.doc, sameShape ? input.ops : null);
+      if (web.length) { markFailed(web); return { ok: false, code: 'unsupported', errors: web, results: r.results }; }
+      return (input.dryRun ? Promise.resolve(p) : fetchAllowed(p, input.allowHosts)).then(function (p) {
+        var opWarnings = mapped.filter(function (e) { return !e.suggest || input.partial; }).map(function (e) { return { path: e.path, layer: e.layer, kind: 'unknown-key', message: e.message, suggest: e.suggest }; });
+        var res = p.res;
+        /* Ignored keys are told once, as warnings of this batch: the file written is the normalised one, without them. */
+        var next = { project: res.project, notes: p.notes, blobs: Object.assign({}, cur.blobs, res.assets), srcOf: p.srcOf, warnings: (res.warnings || []).filter(function (w) { return w.kind !== 'unknown-key'; }), remote: res.remote, missing: p.missing, canvases: cur.canvases, regen: res.regenerate || [] };
+        next.text = textOf(next.project, next.srcOf, next.notes, keepRefs(next));
+        next.doc = JSON.parse(next.text);
+        var probs = problemsOf(next.warnings, next.remote);
+        var had = {}; before.forEach(function (x) { had[key(x)] = 1; });
+        var extra = { results: r.results, applied: r.applied, errors: r.errors, partial: !!input.partial && r.errors.length > 0, newProblems: probs.filter(function (x) { return !had[key(x)]; }), dryRun: !!input.dryRun, opWarnings: opWarnings };
+        if (input.dryRun) return summary(next, extra);
+        cur = next;
+        return summary(cur, extra);
+      });
     });
   }
 
@@ -883,8 +933,10 @@
   function pageForRender(i) {
     var pg = clone(cur.project.pages[i]);
     var bg = pg.background;
-    var C = window.LEStudioColor;
-    if (bg && bg.spec && cur.regen.indexOf(i) >= 0 && C && typeof C.specToBg === 'function' && window.LEStudio) {
+    var C = window.LEStudioColor, own = bg && bg.spec && cur.regen.indexOf(i) >= 0;
+    /* The background module loads on first use: without this wait a pattern was missing from the first pictures. */
+    if (own && !C && LE.modules && !pageForRender.asked) { pageForRender.asked = true; return LE.modules.need('color').then(null, function () {}).then(function () { return pageForRender(i); }); }
+    if (own && C && typeof C.specToBg === 'function' && window.LEStudio) {
       var k = JSON.stringify([bg.spec, pg.width, pg.height]);
       cur.bgCache = cur.bgCache || {};
       var p = cur.bgCache[k] || (cur.bgCache[k] = C.specToBg(window.LEStudio, bg.spec, { width: pg.width, height: pg.height }).catch(function () { return null; }));
@@ -892,20 +944,29 @@
     }
     return Promise.resolve(pg);
   }
+  /* The pictures a page uses, by asset id. */
+  function pageAssets(pg) {
+    var ids = LE.project.assetIds({ pages: [pg], assets: cur.project.assets, meta: cur.project.meta });
+    if (pg.background && pg.background.src && ids.indexOf(pg.background.src) < 0) ids.push(pg.background.src);
+    return Promise.all(ids.map(function (id) { return canvasFor(id).then(function (c) { return [id, c]; }); })).then(function (pairs) {
+      var mem = {};
+      pairs.forEach(function (p) { if (p[1]) mem[p[0]] = { canvas: p[1] }; });
+      return mem;
+    });
+  }
+  function drawDoc(d, mem, scale, background) {
+    var host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:64px;height:64px;pointer-events:none;';
+    document.body.appendChild(host);
+    var sc = new LE.Scene({ el: host, width: d.width, height: d.height });
+    Object.keys(mem).forEach(function (id) { sc.addAsset(id, mem[id].canvas); });
+    sc.load(d);
+    var done = function () { try { sc.destroy(); } catch (e) {} host.remove(); };
+    return sc.render(scale, { includeBackground: background }).then(function (c) { done(); return c; }, function (e) { done(); throw e; });
+  }
   function renderCanvas(i, scale, transparent) {
     return pageForRender(i).then(function (pg) {
-      var ids = LE.project.assetIds({ pages: [pg], assets: cur.project.assets, meta: cur.project.meta });
-      if (pg.background && pg.background.src && ids.indexOf(pg.background.src) < 0) ids.push(pg.background.src);
-      return Promise.all(ids.map(function (id) { return canvasFor(id).then(function (c) { return [id, c]; }); })).then(function (pairs) {
-        var host = document.createElement('div');
-        host.style.cssText = 'position:fixed;left:-10000px;top:0;width:64px;height:64px;pointer-events:none;';
-        document.body.appendChild(host);
-        var sc = new LE.Scene({ el: host, width: pg.width, height: pg.height });
-        pairs.forEach(function (p) { if (p[1]) sc.addAsset(p[0], p[1]); });
-        sc.load(pg);
-        var done = function () { try { sc.destroy(); } catch (e) {} host.remove(); };
-        return sc.render(scale, { includeBackground: !transparent }).then(function (c) { done(); return c; }, function (e) { done(); throw e; });
-      });
+      return pageAssets(pg).then(function (mem) { return drawDoc(pg, mem, scale, !transparent); });
     });
   }
   function pageList(sel) {
@@ -941,36 +1002,106 @@
     if (!list) return Promise.resolve({ ok: false, code: 'invalid', errors: [{ path: '/page', message: 'There is no page ' + input.page + ' (pages are counted from 0, or use a page id).' }] });
     var fmt = input.format || 'png';
     var mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', pdf: 'application/pdf' }[fmt];
-    if (!mime) return Promise.resolve({ ok: false, code: 'unsupported', errors: [{ path: '/format', message: 'Formats: png, jpg, webp, pdf.' }] });
-    var out = [];
+    if (input.sizes != null) return renderSizes(input, list);
+    if (fmt === 'gif' || fmt === 'mp4') return renderMotion(input, list);
+    if (!mime) return Promise.resolve({ ok: false, code: 'unsupported', errors: [{ path: '/format', message: 'Formats: png, jpg, webp, pdf, gif, mp4.' }] });
+    if (input.maxBytes != null) return renderFit(input, list, fmt);
+    if (fmt === 'pdf') return renderPdf(input, list);
+    var out = [], small = [];
     var chain = Promise.resolve();
-    var canvases = [];
     list.forEach(function (i) {
       chain = chain.then(function () {
         var pg = cur.project.pages[i];
         var scale = input.scale || 1;
         if (input.maxEdge) scale = Math.min(scale, input.maxEdge / Math.max(pg.width, pg.height));
+        if (input.tellSmaller && scale < (input.scale || 1) * 0.999) small.push({ kind: 'clamped', path: '/pages/' + i, message: 'Page ' + i + ' is drawn at ' + Math.round(pg.width * scale) + 'x' + Math.round(pg.height * scale) + ', not ' + Math.round(pg.width * input.scale) + 'x' + Math.round(pg.height * input.scale) + ': no side is drawn longer than ' + input.maxEdge + ' pixels.' });
         if (pg.width * scale * pg.height * scale > 16384 * 16384 / 4) return Promise.reject(Object.assign(new Error('That render would be larger than the browser can draw; use a smaller --scale.'), { code: 'too-large' }));
-        return renderCanvas(i, scale, !!input.transparent && fmt !== 'jpg' && fmt !== 'jpeg' && fmt !== 'pdf').then(function (c) {
-          if (fmt === 'pdf') { canvases.push(c); return null; }
+        return renderCanvas(i, scale, !!input.transparent && fmt !== 'jpg' && fmt !== 'jpeg').then(function (c) {
           return new Promise(function (res) { c.toBlob(res, mime, input.quality || (mime === 'image/png' ? undefined : 0.92)); }).then(function (blob) {
             return blobToB64(blob).then(function (b64) { out.push({ index: i, width: c.width, height: c.height, mime: mime, bytes: blob.size, data: b64 }); });
           });
         });
       });
     });
-    return chain.then(function () {
-      if (fmt !== 'pdf') return { ok: true, pages: out };
-      var root = document.documentElement.getAttribute('data-root') || '../';
-      if (root.charAt(root.length - 1) !== '/') root += '/';
-      var ready = LE.pdf && LE.pdf.fromImages ? Promise.resolve() : LE.lazy(root + 'assets/js/le-pdf.js');
-      return ready.then(function () { return LE.pdf.fromImages(canvases, { pageSize: 'fit', margin: 0, metadata: { title: cur.project.name } }); }).then(function (bytes) {
-        return pdfLinks(bytes, list, root);
-      }).then(function (bytes) {
+    return chain.then(function () { return { ok: true, pages: out, warnings: small.length ? small : undefined }; }).catch(renderFailed);
+  }
+  function renderFailed(e) { return { ok: false, code: e.code || 'invalid', errors: [{ path: e.path || '', message: String(e.message || e) }] }; }
+  /* Pictures under a file size (le-agent-export.js, the same as LEAgent.export with maxBytes). */
+  function renderFit(input, list, fmt) {
+    var out = [];
+    return LE.modules.need('agentexport').then(function () {
+      var X = LE.agentExport, f = X.fitFormat(fmt), max = X.bytes(input.maxBytes);
+      return list.reduce(function (q, i) {
+        return q.then(function () {
+          var pg = cur.project.pages[i], scale = input.scale || 1;
+          if (input.maxEdge) scale = Math.min(scale, input.maxEdge / Math.max(pg.width, pg.height));
+          return X.fit(function () { return renderCanvas(i, scale, !!input.transparent && f === 'webp'); }, { format: f, maxBytes: max, quality: input.quality });
+        }).then(function (r) { return blobToB64(r.blob).then(function (b64) { out.push({ index: i, width: r.width, height: r.height, mime: r.blob.type, bytes: r.blob.size, quality: r.quality, data: b64 }); }); });
+      }, Promise.resolve());
+    }).then(function () { return { ok: true, pages: out }; }).catch(renderFailed);
+  }
+  /* GIF and MP4: the pages one after another in one file. */
+  function renderMotion(input, list) {
+    var mem = {};
+    if (input.maxBytes != null) return Promise.resolve(renderFailed({ code: 'invalid', path: '/maxBytes', message: 'maxBytes works with jpg or webp. For a smaller film use size "small".' }));
+    return LE.modules.need('agentexport').then(function () {
+      return Promise.all(list.map(function (i) { return pageForRender(i).then(function (pg) { return pageAssets(pg).then(function (m) { Object.assign(mem, m); return pg; }); }); }));
+    }).then(function (docs) {
+      var env = { mem: mem, S: { mem: mem, project: cur.project }, syncProject: function () {}, safeName: function (s) { return String(s); } };
+      return LE.agentExport.motion(env, docs, { format: input.format, size: input.size, loop: input.loop, animate: input.animate, exact: input.exact });
+    }).then(function (r) {
+      return blobToB64(r.blob).then(function (b64) { return { ok: true, pages: [{ index: list[0], pages: list.length, width: r.width, height: r.height, mime: r.mime, bytes: r.blob.size, length: r.length, frames: r.frames, data: b64 }], warnings: r.note ? [{ kind: 'film-size', message: r.note }] : undefined }; });
+    }).catch(renderFailed);
+  }
+  /* One file per size, drawn from adapted copies of the page (page.sizes). The design is put back as it was. */
+  function renderSizes(input, list) {
+    var sizes = Array.isArray(input.sizes) ? input.sizes : [input.sizes], keep = cur, out = [], warnings = [];
+    if (list.length > 1) return Promise.resolve(renderFailed({ code: 'invalid', path: '/page', message: 'sizes draws one page in several sizes: name the page.' }));
+    var r = LE.link.applyOps(cur.doc, [{ op: 'page.sizes', sizes: sizes, page: list[0] }], { measure: measureFileText });
+    if (!r.ok) return Promise.resolve({ ok: false, code: r.errors[0].code || 'invalid', errors: r.errors.map(function (e) { return { path: String(e.path || '').replace(/^\/ops\/0/, ''), message: e.message }; }) });
+    return parseDoc(r.doc, {}, cur.project.assets, Object.assign({}, cur.srcOf), cur.blobs).then(function (p) {
+      if (!p.ok) return p;
+      cur = Object.assign({}, cur, { project: p.res.project, regen: p.res.regenerate || [], blobs: Object.assign({}, cur.blobs, p.res.assets) });
+      return r.results[0].pages.reduce(function (q, z, k) {
+        return q.then(function (bad) {
+          if (bad) return bad;
+          return render(Object.assign({}, input, { sizes: null, page: z.page, exact: true })).then(function (one) {
+            if (!one.ok) return one;
+            one.pages[0].index = k; one.pages[0].name = (one.warnings || []).some(function (w) { return w.kind === 'film-size'; }) ? one.pages[0].width + 'x' + one.pages[0].height : z.width + 'x' + z.height; one.pages[0].size = typeof sizes[k] === 'string' ? sizes[k] : z.name || undefined;
+            out.push(one.pages[0]); warnings = warnings.concat(one.warnings || []);
+            return null;
+          });
+        });
+      }, Promise.resolve(null)).then(function (bad) { return bad || { ok: true, pages: out, warnings: warnings }; });
+    }).catch(renderFailed).then(function (x) { cur = keep; return x; });
+  }
+  /* A PDF at each page's paper size with real text (LEStudioExportMore.agentPdf). input.pdf 'picture': every page is one picture.
+     scale: how sharp the pictures are. width and height: the first page in pixels at that scale. */
+  function renderPdf(input, list) {
+    if (input.pdf != null && input.pdf !== 'text' && input.pdf !== 'picture') return Promise.resolve({ ok: false, code: 'invalid', errors: [{ path: '/pdf', message: 'pdf is "text" (words can be selected, the default) or "picture" (every page is one picture).' }] });
+    var root = document.documentElement.getAttribute('data-root') || '../';
+    if (root.charAt(root.length - 1) !== '/') root += '/';
+    var scale = input.scale || 1, first = cur.project.pages[list[0]], mem = {};
+    var env = {
+      S: { mem: mem, project: cur.project }, clone: clone,
+      maxScale: function (d) { d = d || first; return Math.min(input.maxEdge ? input.maxEdge / Math.max(d.width, d.height) : 4, Math.sqrt(16384 * 16384 / 4 / (d.width * d.height))); },
+      hiddenRender: function (d, k, o) { return drawDoc(d, mem, k, !o || o.includeBackground !== false); }
+    };
+    return LE.modules.need('exportmore').then(function () {
+      return Promise.all(list.map(function (i) { return pageForRender(i).then(function (pg) { return pageAssets(pg).then(function (m) { Object.assign(mem, m); return { d: pg, index: i }; }); }); }));
+    }).then(function (docs) {
+      return window.LEStudioExportMore.agentPdf(env, docs, { mode: input.pdf, scale: scale, title: cur.project.name });
+    }).then(function (r) {
+      return pdfLinks(r.bytes, list, root).then(function (bytes) {
         var blob = bytes instanceof Blob ? bytes : new Blob([bytes], { type: 'application/pdf' });
-        return blobToB64(blob).then(function (b64) { return { ok: true, pages: [{ index: list[0], pages: list.length, width: canvases[0].width, height: canvases[0].height, mime: 'application/pdf', bytes: blob.size, data: b64 }] }; });
+        return blobToB64(blob).then(function (b64) {
+          var same = r.paper.every(function (x) { return x === r.paper[0]; });
+          var pg = { index: list[0], pages: list.length, width: Math.round(first.width * scale), height: Math.round(first.height * scale), mime: 'application/pdf', bytes: blob.size, paper: r.paper[0], text: r.text, data: b64 };
+          if (!same) pg.papers = r.paper;
+          return { ok: true, pages: [pg], warnings: r.warnings };
+        });
       });
-    }).catch(function (e) { return { ok: false, code: e.code || 'invalid', errors: [{ path: '', message: String(e.message || e) }] }; });
+    }).catch(renderFailed);
   }
 
   /* ---------------------------------------------------------------- read helpers */
@@ -1042,15 +1173,20 @@
     /* Charts: types, options and themes (LEAgent.catalog("charts")). */
     if (kind === 'charts' || kind === 'chart') return Promise.resolve(window.LEAgent.catalog('charts'));
     /* Poster recipes, generated art kinds and text presets (LEAgent.catalog("posters" | "art")). */
-    if (kind === 'shapegen') return Promise.resolve(window.LEAgent.catalog('shapegen', q));
+    if (kind === 'shapegen') return Promise.resolve(window.LEAgent.catalog('shapegen', q, { detail: true }));
     if (kind === 'posters' || kind === 'poster' || kind === 'art') return Promise.resolve(window.LEAgent.catalog(kind === 'art' ? 'art' : 'posters', q));
-    if (kind === 'fonts') return Promise.resolve({ ok: true, items: LE.fonts.list().filter(function (f) { return match(q, [f.family, f.category]); }).map(function (f) { return { family: f.family, category: f.category, weights: f.weights, italic: !!f.italic }; }) });
+    if (kind === 'fonts') return Promise.resolve(LE.fonts.ready ? LE.fonts.ready() : null).catch(function () {}).then(function () {
+      var tongue = LE.names.scriptOf(q);   /* "hindi" finds the Devanagari fonts */
+      return { ok: true, items: LE.fonts.list().filter(function (f) { return (tongue && (f.scripts || []).indexOf(tongue) >= 0) || match(q, [f.family, f.category].concat(f.scripts || [])); }).map(function (f) { return { family: f.family, category: f.category, weights: f.weights, italic: !!f.italic, scripts: (f.scripts || []).filter(function (s) { return s !== 'latin'; }) }; }) };
+    });
     if (kind === 'shapes') return Promise.resolve({ ok: true, items: LE.assets.shapes().filter(function (s) { return match(q, [s.id, s.name, s.group]); }).map(function (s) { return { id: s.id, name: s.name, params: s.params ? Object.keys(s.params) : undefined }; }) });
     if (kind === 'recipes') return Promise.resolve({ ok: true, items: (LE.recipes.builtins || []).map(function (r) { return { id: r.metadata.id, name: r.metadata.name, description: r.metadata.description || '', tags: r.metadata.tags || [] }; }).filter(function (r) { return match(q, [r.id, r.name, r.description, (r.tags || []).join(' ')]); }) });
     if (kind === 'sizes') {
       var S = (window.LEStudio && window.LEStudio.SIZES) || [];
-      return Promise.resolve({ ok: true, items: S.filter(function (s) { return match(q, [s.id, s.name, slug(s.name), s.group, s.w + 'x' + s.h]); }).map(function (s) { return { id: s.id, preset: slug(s.name), name: s.name, group: s.group, width: s.w, height: s.h }; }) });
+      S = S.concat(LE.names.paperSizes().filter(function (p) { return !S.some(function (s) { return s.id === p.id; }); }).map(function (p) { return { id: p.id, name: p.name, group: p.group, w: p.width, h: p.height, print: p.print }; }));
+      return Promise.resolve({ ok: true, items: S.filter(function (s) { return match(q, [s.id, s.name, slug(s.name), s.group, s.w + 'x' + s.h]); }).map(function (s) { return { id: s.id, preset: slug(s.name), name: s.name, group: s.group, width: s.w, height: s.h, print: s.print }; }) });
     }
+    if (kind === 'animations') return LE.modules.need('agentexport').then(function () { return LE.agentExport.choices(); }).then(function (l) { return { ok: true, items: l.filter(function (x) { return match(q, x.id + ' ' + x.name + ' ' + x.kind); }) }; });
     if (kind === 'layouts') {
       var n = Number(q) || 0;
       var out = [];
@@ -1060,7 +1196,8 @@
         return { ok: true, items: out, templates: styles };
       }, function () { return { ok: true, items: out }; });
     }
-    if (kind === 'makers') return LE.makers.ready().then(function (list) { return { ok: true, items: list.filter(function (m) { return match(q, [m.id, m.name, m.category, m.summary, (m.keywords || []).join(' ')]); }).map(function (m) { return { id: m.id, name: m.name, category: m.category, summary: m.summary, sizes: m.sizes.map(function (s) { return s.id; }), styles: m.styles.map(function (s) { return s.id; }), inputs: m.inputs.map(function (i) { var o = { key: i.key, type: i.type, label: i.label }; if (i.required) o.required = true; if (i.max) o.max = i.max; if (i.options) o.options = i.options.map(function (x) { return x.id || x; }); return o; }), sample: m.sample && m.sample.values }; }) }; });
+    if (kind === 'makers') return LE.makers.ready().then(function (list) { var said = LE.names.makerWords(q), exact = String(q).trim().toLowerCase(), at = function (m) { if (m.id === exact) return -1; var i = said.indexOf(m.id); return i < 0 ? 99 : i; };   /* the maker named, then "visiting card" */
+      return { ok: true, ask: LE.names.person(q) || undefined, items: list.filter(function (m) { return at(m) < 99 || match(q, [m.id, m.name, m.category, m.summary, (m.keywords || []).join(' ')]); }).map(function (m, i) { return { m: m, i: i }; }).sort(function (a, b) { return at(a.m) - at(b.m) || a.i - b.i; }).map(function (x) { return x.m; }).map(function (m) { return { id: m.id, name: m.name, category: m.category, summary: m.summary, sizes: m.sizes.map(function (s) { return s.id; }), styles: m.styles.map(function (s) { return s.id; }), inputs: m.inputs.map(function (i) { return LE.agentKit.makerInput(i, m.sample && m.sample.values); }), sample: m.sample && m.sample.values }; }) }; });
     if (kind === 'icons') {
       if (!q) return Promise.resolve({ ok: true, items: LE.assets.sets().filter(function (s) { return s.kind !== 'shape'; }), hint: 'Give a query, e.g. "sun" or "arrow"; icon ids look like lucide:sun.' });
       return Promise.all(['lucide', 'phosphor', 'emoji', 'stickers'].map(function (s) { return LE.assets.load(s).catch(function () {}); })).then(function () {
@@ -1068,9 +1205,27 @@
         return { ok: true, items: hits.slice(0, lim).map(function (h) { return { id: h.id || ((h.set || '') + ':' + (h.name || '')), name: h.name || h.label || '', set: h.set }; }) };
       });
     }
-    return Promise.resolve({ ok: false, code: 'invalid', errors: [{ path: '/kind', message: 'Catalogues: fonts, icons, shapes, recipes, makers, layouts, sizes, fx, photos, posters, art, shapegen.' }] });
+    return Promise.resolve({ ok: false, code: 'invalid', errors: [{ path: '/kind', message: 'Catalogues: templates, fonts, icons, shapes, recipes, makers, layouts, sizes, animations, fx, photos, posters, art, shapegen, charts.' }] });
   }
   function make(input) {
+    return Promise.resolve(LE.makers.ready([input.id])).then(function () {
+      var K = LE.agentKit, id = input.id;
+      if (!LE.makers.get(id)) return LE.makers.ready().then(function (list) { return { ok: false, code: 'invalid', errors: [{ path: '/maker', message: LE.names.noMaker(id, list) + ' List them with catalog_search kind "makers" (command line: justedit catalog makers).' }] }; });
+      var bad = K ? K.makerErrors(id, input.values, '/values', input.placeholders === true) : [];
+      if (bad.length) return { ok: false, code: 'invalid', message: bad.map(function (x) { return x.path + ': ' + x.message; }).join(' '), errors: bad };
+      return makeNow(input).then(function (r) {
+        if (!r.ok || !K) return r;
+        r.warnings = (r.warnings || []).concat(K.makerChoices(id, input.style, input.size, ''));
+        var pages = JSON.parse(r.text).pages;
+        r.placeholders = K.placeholdersIn(pages).map(function (x) { var o = { layer: x.layer, key: x.key, text: x.text }; if (pages.length > 1) o.page = x.page; return o; });
+        r.unfilled = K.makerUnfilled(id, input.values);
+        r.outline = pages.length + (pages.length === 1 ? ' page, ' : ' pages, ') + pages[0].width + '×' + pages[0].height + ': ' +
+          pages[0].layers.filter(function (l) { return l.type === 'text' && l.text; }).slice(0, 8).map(function (l) { return '"' + String(l.text).replace(/\s+/g, ' ').slice(0, 32) + '"'; }).join(', ');
+        return r;
+      });
+    });
+  }
+  function makeNow(input) {
     return LE.makers.build(input.id, input.values || {}, { style: input.style, size: input.size }).then(function (r) {
       var studio = { originalSize: { w: r.pages[0].width, h: r.pages[0].height }, fit: 'cover', focal: { x: 0.5, y: 0.5 }, scaleContent: true };
       var raw = { schema: LE.project.SCHEMA, v: LE.project.VERSION, name: r.name, kind: 'design', pages: r.pages, activePage: 0, assets: {}, meta: { app: '2.0', studio: studio } };
@@ -1165,7 +1320,7 @@
       var files = (input.files || []).map(function (f) { return { name: f.name, bytes: b64ToU8(f.data) }; });
       return LE.pdfAgent.run(input.action, files, input.opts || {});
     }).then(function (r) {
-      return { ok: true, action: r.action, report: r.report, outputs: r.outputs.map(function (x) { return { name: x.name, data: u8ToB64(x.bytes), bytes: x.bytes.length, pages: x.pages }; }) };
+      return { ok: true, action: r.action, report: r.report, outputs: r.outputs.map(function (x) { return { name: x.name, data: u8ToB64(x.bytes), bytes: x.bytes.length, pages: x.pages, page: x.page, width: x.width, height: x.height }; }) };
     });
   }
   /* Create many on the open design (LEAgent.bulk): one design per row → a zip or a PDF, base64. */
@@ -1174,9 +1329,9 @@
     var A = agent();
     if (!A || typeof A.bulk !== 'function') return Promise.resolve({ ok: false, code: 'unsupported', errors: [{ path: '', message: 'Create many needs the studio engine (it is not available in the fallback adapter).' }] });
     var o = {};
-    ['rows', 'csv', 'output', 'name', 'page', 'scale', 'quality', 'dryRun', 'skipProblems', 'mapping', 'photos'].forEach(function (k) { if (input[k] !== undefined) o[k] = input[k]; });
-    return agentSession(A).then(function () { return A.bulk(o); }).then(function (r) {
-      if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'invalid', errors: (r && r.errors && r.errors.length) ? r.errors : [{ path: (r && r.path) || '', message: (r && r.message) || 'Create many did not finish.' }] };
+    ['rows', 'csv', 'output', 'name', 'page', 'scale', 'quality', 'dryRun', 'skipProblems', 'map', 'mapping', 'allowBlank', 'photos'].forEach(function (k) { if (input[k] !== undefined) o[k] = input[k]; });
+    return agentCopy(A).then(function () { return A.bulk(o); }).then(function (r) {
+      if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'invalid', errors: (r && r.errors && r.errors.length) ? r.errors : [{ path: (r && r.path) || '', message: (r && r.message) || 'Create many did not finish.', fix: r && r.fix, blank: r && r.blank, unused: r && r.unused }] };
       return r;
     });
   }
@@ -1202,6 +1357,23 @@
     var tips = [['u2net_human_seg-int8', 'u2net-human for people'], ['u2net-int8', 'u2net for fine edges']].filter(function (t) { return t[0] !== used; }).map(function (t) { return t[1]; });
     return (tips.length ? 'another model (' + tips.join(', ') + '), or ' : '') + 'a box around the subject';
   }
+  /* "auto": the studio's Auto (le-auto.js) for this photo by its own light; the subject only, once it is cut out. */
+  function autoPhoto(blob) {
+    var layer = layerById(cur.doc, 'photo'), uri = layer && isObj(layer.cutout) ? layer.cutout.src : null;
+    return Promise.all([LE.photoAuto ? null : LE.lazy(pdfRoot() + 'assets/js/le-auto.js'), createImageBitmap(blob), uri ? fetch(uri).then(function (r) { return r.blob(); }).then(function (b) { return createImageBitmap(b); }) : null]).then(function (g) {
+      var k = Math.min(1, 160 / Math.max(g[1].width, g[1].height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(g[1].width * k)); c.height = Math.max(1, Math.round(g[1].height * k));
+      var x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(g[1], 0, 0, c.width, c.height);
+      if (g[2]) { x.globalCompositeOperation = 'destination-in'; x.drawImage(g[2], 0, 0, c.width, c.height); }
+      g.forEach(function (b) { if (b && b.close) b.close(); });
+      var m = LE.photoAuto.measure(x.getImageData(0, 0, c.width, c.height)), had = (layer && layer.adjust) || {}, set = {};
+      Object.keys(m.adjust).forEach(function (q) { set[q] = (typeof had[q] === 'number' ? had[q] : 0) + m.adjust[q]; });
+      var info = { adjust: m.adjust, words: m.words };
+      if (!Object.keys(set).length) return info;
+      return apply({ ops: [{ op: 'update', id: 'photo', set: { adjust: Object.assign({}, had, set) } }] }).then(function (r) { if (r && r.ok === false) { var e = new Error((r.errors && r.errors[0] && r.errors[0].message) || 'Auto could not be applied.'); throw e; } return info; });
+    });
+  }
   function batchPhoto(input) {
     var type = typeOf(input.name) || 'image/jpeg', blob = b64ToBlob(input.data, type);
     return createImageBitmap(blob).then(function (bmp) {
@@ -1220,15 +1392,17 @@
         (input.ops || []).forEach(function (o) { ops.push(o); });
         return (ops.length ? apply({ ops: ops }) : Promise.resolve({ ok: true })).then(function (a) {
           if (a && a.ok === false) return a;
-          var fmt = input.format === 'jpeg' ? 'jpg' : input.format || (cuts ? 'png' : type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg');
-          var scale = input.maxEdge ? Math.min(1, input.maxEdge / Math.max(w, h)) : 1;
+          var framed = ((a && a.results) || []).filter(function (x) { return x && x.frame && x.ok !== false; }).map(function (x) { return x.frame; }).pop() || null;
+          var clear = cuts && !bgc && !(framed && framed.background !== 'transparent');
+          var fmt = input.format === 'jpeg' ? 'jpg' : input.format || (framed && !clear ? 'jpg' : cuts ? 'png' : type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg');
+          var scale = input.maxEdge ? Math.min(1, input.maxEdge / (framed ? Math.max(framed.width, framed.height) : Math.max(w, h))) : 1;
           var cutInfo = ((a && a.results) || []).filter(function (x) { return x && x.cutout === 'model'; }).map(function (x) {
             var fb = x.feedback || {};
             return { model: x.model, coverage: x.coverage, verdict: fb.verdict, issues: (fb.issues || []).map(function (q) { var o = { issue: q.issue, severity: q.severity, why: q.why }; if (q.op) o.op = q.op; return o; }),
               /* The studio's advice says "send issues[0].op"; here that means a second run with it in ops. */
               next: x.next || (fb.verdict && fb.verdict !== 'good' ? 'Run again with ops [issues[0].op] after the cut-out (CLI: --ops), or ' + otherModels(x.model) + '.' : fb.verdict === 'good' ? 'The cut-out looks clean.' : fb.next) };
           });
-          var edited = cutInfo.length && (input.ops || []).some(wantsKit);
+          var edited = cutInfo.length && (input.ops || []).some(function (o) { return wantsKit(o) && !isOp(o, 'cutout.frame'); }), auto = null;
           return (edited ? finalFeedback(blob, 'photo') : Promise.resolve(null)).then(function (fb) {
             if (!fb) return;
             var c = cutInfo[0];
@@ -1236,12 +1410,20 @@
             c.issues = (fb.issues || []).map(function (q) { var o = { issue: q.issue, severity: q.severity, why: q.why }; if (q.op) o.op = q.op; return o; });
             if (fb.metrics && fb.metrics.kept != null) c.coverage = fb.metrics.kept;
             c.next = fb.verdict === 'good' ? 'The cut-out looks clean.' : 'Run again with ops [issues[0].op] added (CLI: --ops), or ' + otherModels(c.model) + '.';
-          }).then(function () { return render({ page: 0, scale: scale, format: fmt, quality: input.quality, transparent: cuts && !bgc }); }).then(function (out) {
+          }).then(function () { return input.auto ? autoPhoto(blob).then(function (x) { auto = x; }) : null; }).then(function () { return render({ page: 0, scale: scale, format: fmt, quality: input.quality, transparent: clear }); }).then(function (out) {
             if (!out.ok) return out;
             var p = out.pages[0];
             var res = { ok: true, width: p.width, height: p.height, mime: p.mime, bytes: p.bytes, data: p.data, format: fmt, source: { width: w, height: h } };
             if (cutInfo.length) res.cutout = cutInfo[0];
-            if (cuts && !bgc && fmt === 'jpg') res.warning = 'JPG has no transparency: the cut-out is on white. Use --format png or webp for a see-through background, or --background <colour>.';
+            if (auto) res.auto = auto;
+            if (framed) {
+              res.frame = { preset: framed.preset, width: framed.width, height: framed.height, subject: framed.subject, fill: framed.fill, shadow: framed.shadow, background: framed.background, upscaled: framed.upscaled };
+              if (res.cutout && framed.issues.length) {
+                res.cutout.issues = (res.cutout.issues || []).concat(framed.issues);
+                res.cutout.next = (res.cutout.verdict === 'good' ? '' : (res.cutout.next || '') + ' ') + framed.issues.map(function (q) { return q.next; }).join(' ');
+              } else if (framed.issues.length) res.issues = framed.issues;
+            }
+            if (clear && fmt === 'jpg') res.warning = 'JPG has no transparency: the cut-out is on white. Use --format png or webp for a see-through background, or --background <colour>.';
             return res;
           });
         });
@@ -1264,7 +1446,7 @@
   function guard(fn) {
     return function (input) {
       try {
-        return Promise.resolve(fn(input || {})).catch(function (e) { return { ok: false, code: (e && e.code) || 'invalid', errors: [{ path: '', message: String((e && e.message) || e) }] }; });
+        return Promise.resolve(fn(input || {})).catch(function (e) { return { ok: false, code: (e && e.code) || 'invalid', pages: (e && e.pages) || undefined, errors: e && Array.isArray(e.errors) && e.errors.length ? e.errors : [{ path: (e && typeof e.path === 'string' && e.path) || '', message: String((e && e.message) || e) }] }; });
       } catch (e) { return Promise.resolve({ ok: false, code: 'invalid', errors: [{ path: '', message: String((e && e.message) || e) }] }); }
     };
   }

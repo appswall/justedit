@@ -100,8 +100,8 @@
       <a class="tl-chip" href="../webp-to-jpg/">WebP to JPG</a>
     </nav>
 
-    <div class="tl-work tl-split" id="app" hidden>
-      <div style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="app" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum" role="status"></p>
           <button type="button" class="btn btn-quiet" id="clear">Clear</button>
@@ -109,7 +109,6 @@
         </div>
         <div class="tl-progress" id="prog" hidden><i></i></div>
         <div id="note" hidden></div>
-        <ul class="tl-results cv-list" id="list" aria-label="Converted images"></ul>
       </div>
       <div class="tl-side">
         <fieldset class="tl-set">
@@ -128,6 +127,8 @@
             <input type="range" id="q" min="10" max="100" step="1" value="92" aria-describedby="q-h">
             <p class="tl-help" id="q-h">92% looks the same as the original. Lower it for smaller files.</p>
           </div>
+          <button type="button" class="tl-opts-btn" aria-expanded="false" aria-controls="opts">More options</button>
+          <div class="tl-opts" id="opts">
           <div class="tl-row" id="bg-f">
             <div class="tl-row-head"><label for="bg">Background</label><span class="tl-val" id="bgv">#ffffff</span></div>
             <div class="cv-color">
@@ -139,8 +140,12 @@
             </div>
             <p class="tl-help">Fills see-through areas, which JPG and BMP cannot keep.</p>
           </div>
+          </div>
         </fieldset>
         <p class="tl-private">Converted on this device. Your format choice is remembered here too.</p>
+      </div>
+      <div class="tl-list">
+        <ul class="tl-results tl-photos cv-list" id="list" aria-label="Converted images"></ul>
       </div>
     </div>
   </section>
@@ -276,8 +281,6 @@ var HELP = {
   'image/bmp': 'Uncompressed and large. Only for old software that needs it.'
 };
 var WEBP_OK = (function () { try { var c = document.createElement('canvas'); c.width = c.height = 1; return c.toDataURL('image/webp').indexOf('data:image/webp') === 0; } catch (e) { return false; } })();
-var ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
-var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 var ICON_TO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 var ui = LETool.app($('#tool'));
@@ -335,7 +338,7 @@ function makeItem(file) {
   var it = { file: file, blob: null, img: null, url: '', ver: -1 };
   var li = document.createElement('li'); li.className = 'tl-card is-busy'; li.style.setProperty('--i', String(items.length % 12));
   li.innerHTML = '<div class="tl-card-media"><img alt=""><span class="tl-save is-flat cv-badge"></span></div>' +
-    '<div class="tl-card-body"><div class="tl-card-top"><p class="tl-card-name"></p><div class="tl-card-actions"><button type="button" class="tl-ibtn" data-a="dl" disabled>' + ICON_DL + '</button><button type="button" class="tl-ibtn tl-danger" data-a="rm">' + ICON_X + '</button></div></div><p class="tl-card-meta">' + IT.formatBytes(file.size) + ' · waiting…</p></div>';
+    LETool.cardBody(IT.formatBytes(file.size) + ' · waiting…');
   it.li = li;
   $('.tl-card-name', li).textContent = file.name; $('.tl-card-name', li).title = file.name;
   it.meta = $('.tl-card-meta', li); it.pic = $('img', li); it.badge = $('.cv-badge', li);
@@ -343,7 +346,7 @@ function makeItem(file) {
   it.badge.firstChild.textContent = fromLabel(file);
   it.badge.lastChild.textContent = EXT[fmt].toUpperCase();
   it.dl = $('[data-a="dl"]', li); it.rm = $('[data-a="rm"]', li);
-  it.dl.setAttribute('aria-label', 'Download ' + file.name); it.rm.setAttribute('aria-label', 'Remove ' + file.name);
+  LETool.cardActions(li, file.name);
   it.dl.addEventListener('click', function () { if (it.blob && !pending) { IT.download(it.blob, outName(it), { quiet: true }); IT.say('Saved ' + outName(it)); } });
   it.rm.addEventListener('click', function () { remove(it); });
   return it;

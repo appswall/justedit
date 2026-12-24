@@ -53,6 +53,19 @@ cases['requests send no referrer and no cookies, and a second get is a verified 
   h.assert(!seen[0].cookie, 'cookie sent: ' + seen[0].cookie);
 };
 
+cases['a gzip copy is unpacked while it downloads, checked like any other, and a bad one falls back to the next source'] = async ({ browser, base, h }) => {
+  const p = await page(browser, base, h), zlib = require('zlib'), packed = zlib.gzipSync(good, { level: 9 }), wrong = zlib.gzipSync(Buffer.alloc(BYTES, 3));
+  await p.route(/huggingface\.co\/le-test\/.*good\.gz/, (r) => r.fulfill({ status: 200, headers: cors, body: packed }));
+  await p.route(/huggingface\.co\/le-test\/.*wrong\.gz/, (r) => r.fulfill({ status: 200, headers: cors, body: wrong }));
+  await p.route(/\/assets\/models\/test\/gz\d\.onnx$/, (r) => r.fulfill({ status: 200, headers: cors, body: good }));
+  const at = (f) => HF.replace('model.onnx', f);
+  const run = (key, src) => p.evaluate(async (e) => { const seen = []; const r = await LE.modelFetch.get(e, { onProgress: (x) => seen.push(x.fraction) }); return { source: r.source, n: r.buf.byteLength, first: new Uint8Array(r.buf)[1], last: seen[seen.length - 1] }; },
+    entry('assets/models/test/' + key, [src, { host: 'site', url: 'assets/models/test/' + key }]));
+  h.assert.equal(JSON.stringify(await run('gz1.onnx', { host: 'huggingface', url: at('good.gz'), gz: packed.length })), JSON.stringify({ source: 'huggingface', n: BYTES, first: 38, last: 1 }));
+  h.assert.equal((await run('gz2.onnx', { host: 'huggingface', url: at('wrong.gz'), gz: wrong.length })).source, 'site', 'wrong contents are refused');
+  h.assert.equal((await run('gz3.onnx', { host: 'huggingface', url: at('good.gz'), gz: 100 })).source, 'site', 'more bytes than recorded are refused');
+};
+
 cases['a corrupt cache entry is deleted and fetched again'] = async ({ browser, base, h }) => {
   const p = await page(browser, base, h);
   let hits = 0;

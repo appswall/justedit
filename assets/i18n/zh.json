@@ -107,7 +107,7 @@
   "err.notFoundLead": "此地址不存在。请返回首页、打开工作室,或试试这些工具。",
   "offline.eyebrow": "离线",
   "offline.title": "此页面还没有保存到这台设备",
-  "offline.lead": "您当前离线,且此页面从未在这里打开过。下面的内容都已保存在这台设备上,无需联网即可使用。",
+  "offline.lead": "您当前离线,且此页面未保存在这台设备上。下面的内容都已保存在这台设备上,无需联网即可使用。",
   "lang.label": "语言",
   "lang.suggest": "要用{lang}使用 JustEdit 吗?",
   "lang.yes": "是,切换",

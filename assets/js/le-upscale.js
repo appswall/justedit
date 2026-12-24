@@ -162,7 +162,15 @@
     };
     worker.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); kill(coded((e && e.message) || 'The upscaler stopped.', 'engine')); };
   }
+  /* After the last run the model leaves memory (LE.modelFetch.keepMs(): at once on a phone, after a minute elsewhere). */
+  var idleT = null, busy = 0;
+  function idle() {
+    if (idleT) clearTimeout(idleT);
+    var ms = LE.modelFetch && LE.modelFetch.keepMs ? LE.modelFetch.keepMs() : 60000;
+    idleT = setTimeout(function () { idleT = null; if (worker && !busy && !Object.keys(pending).length) kill(); }, ms);
+  }
   function kill(err) {
+    if (idleT) { clearTimeout(idleT); idleT = null; }
     if (worker) { worker.terminate(); worker = null; }
     loaded = null;
     Object.keys(pending).forEach(function (k) { pending[k].reject(err || cancelled()); delete pending[k]; });
@@ -206,8 +214,23 @@
      reads nor writes the pixels of a photo that can be 64 MP after enlarging (window.LE_UPSCALE_ON_PAGE: the old way). */
   function pictures() { return typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function' && !global.LE_UPSCALE_ON_PAGE; }
 
-  async function run(src, o) {
+  /* The usual tiles first; when the AI run fails for memory or the engine, once more with small tiles (slower). */
+  function run(src, o) {
     o = o || {};
+    busy++;
+    if (idleT) { clearTimeout(idleT); idleT = null; }
+    var job = o.method === 'classic' ? runNow(src, o) : fetcher().then(function (F) {
+      if (!F.tryBest) return runNow(src, o);   /* an older le-model-fetch.js */
+      return F.tryBest('upscale-ai', function () { return runNow(src, o); }, function () {
+        if (o.signal && o.signal.aborted) return Promise.reject(cancelled());
+        kill();
+        return runNow(src, Object.assign({}, o, { small: true }));
+      });
+    }, function () { return runNow(src, o); });
+    var done = function () { busy--; idle(); };
+    return job.then(function (r) { done(); return r; }, function (e) { done(); throw e; });
+  }
+  async function runNow(src, o) {
     var f = o.factor === 4 ? 4 : 2, method = o.method || 'auto', signal = o.signal, t0 = performance.now(), note = '';
     if (signal && signal.aborted) throw cancelled();
     var w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
@@ -238,7 +261,7 @@
       }
       if (signal && signal.aborted) throw cancelled();
       /* Fixed tile shapes (the graphics path compiles once per shape). Bigger tiles waste less on the overlap. */
-      var tile = ep === 'webgpu' ? 244 : 156, msg = { width: w, height: h, factor: f, method: useAi ? 'ai' : 'classic', tile: tile, pad: 10 }, tr;
+      var tile = o.small ? 96 : ep === 'webgpu' ? 244 : 156, msg = { width: w, height: h, factor: f, method: useAi ? 'ai' : 'classic', tile: tile, pad: 10 }, tr;
       if (pictures()) { msg.bitmap = await createImageBitmap(src); msg.bitmapOut = true; tr = [msg.bitmap]; }
       else { var img = pixels(src); msg.data = img.data.buffer; tr = [img.data.buffer]; }
       if (signal && signal.aborted) { if (msg.bitmap && msg.bitmap.close) msg.bitmap.close(); throw cancelled(); }

@@ -22,6 +22,8 @@
   function ssSet(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function mbWhole(n) { return Math.max(1, Math.round((n || 0) / MB)) + ' MB'; }
+  /* One decimal under 10 MB (the app's own sizes: "About 9.1 MB to download"). */
+  function mbFine(n) { n = (n || 0) / MB; return (n < 10 ? Math.max(0.1, Math.round(n * 10) / 10) : Math.round(n)) + ' MB'; }
   function h(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
   var absBase = null;
   function abs(u) { if (!absBase) absBase = new URL(BASE || './', location.href); return new URL(String(u).replace(/^\.\//, ''), absBase).href; }
@@ -599,6 +601,8 @@
     var d = e.data || {};
     if (d.type === 'le-pack-progress') packProgress(d);
     if (d.type === 'le-activated') { appCacheName = null; refreshPacks(); }
+    /* A phone that keeps what it opens: the worker just added a part (docs/LOADING.md, "Phones: only what is opened"). */
+    if (d.type === 'le-light') syncKeep().then(refreshPacks);
   }
 
   /* ---------- Packs ---------- */
@@ -740,6 +744,9 @@
         if (res.state !== 'done') throw new Error(res.state === 'cancelled' ? 'Stopped' : 'Some files did not download');
         return extras(id);
       }).then(function () {
+        /* A phone that keeps what it opens: Expert mode downloaded on request stays part of every later version. */
+        if ((id === 'expert' || id === 'all') && keep().light && typeof caches !== 'undefined') return caches.open(CACHES.packs).then(function (c) { return c.put(abs('__packs/expert'), new Response(String(Date.now()))); }).then(function () { message({ type: 'le-light-reset' }, 800); return syncKeep(); }).catch(function () {});
+      }).then(function () {
         ps.state = 'done';
         logDownload({ id: 'pack:' + id, name: p.name, bytes: p.bytes, why: 'You chose Download now' });
         return refreshPacks().then(function () { return { ok: true }; });
@@ -816,7 +823,7 @@
     }
     s.log = s.log.filter(function (x) { return x.id !== 'pack:' + id; });
     save({ log: s.log });
-    return Promise.all(jobs).then(function () { if (packState[id]) packState[id].state = 'none'; return refreshPacks(); });
+    return Promise.all(jobs).then(function () { message({ type: 'le-light-reset' }, 800); return syncKeep(); }).then(function () { if (packState[id]) packState[id].state = 'none'; return refreshPacks(); });
   }
 
   /* ---------- App parts: what this device keeps offline (docs/INSTALL.md) ----------
@@ -832,36 +839,51 @@
   function keep() {
     var k = lsGet(KEEP_KEY, null);
     var list = k && Array.isArray(k.keep) ? keepOf(k.keep) : OPTIONAL.slice();
-    return { keep: list, all: list.length === OPTIONAL.length, chosen: !!(k && k.chosen), app: (k && k.app) || null, at: (k && k.at) || 0 };
+    return { keep: list, all: list.length === OPTIONAL.length, chosen: !!(k && k.chosen), app: (k && k.app) || null, at: (k && k.at) || 0, light: !!(k && k.light), expert: !!(k && k.expert) };
   }
   function markerUrl() { return abs('__packs/app'); }
   function setKeep(list, opts) {
     opts = opts || {};
     var next = keepOf(list);
     var all = next.length === OPTIONAL.length;
-    var rec = { keep: next, chosen: true, app: opts.app || keep().app || null, at: Date.now() };
+    /* A phone that keeps what it opens stays one while it keeps less than everything; "everything" is the plain state again. */
+    var was = keep();
+    var rec = { keep: next, chosen: true, app: opts.app || was.app || null, at: Date.now(), light: was.light && !all, expert: was.expert };
     lsSet(KEEP_KEY, rec);
     var write = typeof caches === 'undefined' ? Promise.resolve() : caches.open(CACHES.packs).then(function (c) {
-      return all ? c.delete(markerUrl()) : c.put(markerUrl(), new Response(JSON.stringify({ app: rec.app, keep: next, at: rec.at }), { headers: { 'content-type': 'application/json', 'x-le-at': String(rec.at) } }));
+      var body = { app: rec.app, keep: next, at: rec.at };
+      if (rec.light) body.light = true;
+      return all ? c.delete(markerUrl()) : c.put(markerUrl(), new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'x-le-at': String(rec.at) } }));
     }).catch(function () {});
-    return write.then(function () { emit('keep', keep()); return refreshPacks(); }).then(function () { return keep(); });
+    return write.then(function () { message({ type: 'le-light-reset' }, 800).catch(function () {}); emit('keep', keep()); return refreshPacks(); }).then(function () { return keep(); });
   }
   /* The cache is the truth ("Reset all settings" clears localStorage but not the marker): copy it back into the mirror. */
   function syncKeep() {
     if (typeof caches === 'undefined') return Promise.resolve(keep());
     /* caches.match with a cache name reads without creating the cache (caches.open would leave an empty one behind after "Erase everything"). */
-    return caches.match(markerUrl(), { cacheName: CACHES.packs }).then(function (r) { return r ? r.json() : null; }).then(function (j) {
+    return Promise.all([
+      caches.match(markerUrl(), { cacheName: CACHES.packs }).then(function (r) { return r ? r.json() : null; }),
+      caches.match(abs('__packs/expert'), { cacheName: CACHES.packs }).then(function (r) { return !!r; }, function () { return false; })
+    ]).then(function (both) {
+      var j = both[0], xp = both[1];
       var k = lsGet(KEEP_KEY, null);
       if (j && Array.isArray(j.keep)) {
-        if (!k || keepOf(k.keep).join() !== keepOf(j.keep).join()) lsSet(KEEP_KEY, { keep: keepOf(j.keep), chosen: true, app: j.app || null, at: j.at || Date.now() });
-      } else if (k && keepOf(k.keep).length < OPTIONAL.length) lsSet(KEEP_KEY, { keep: OPTIONAL.slice(), chosen: true, app: k.app || null, at: Date.now() });
+        if (!k || keepOf(k.keep).join() !== keepOf(j.keep).join() || !!k.light !== !!j.light || !!k.expert !== xp) lsSet(KEEP_KEY, { keep: keepOf(j.keep), chosen: true, app: j.app || null, at: j.at || Date.now(), light: !!j.light, expert: xp });
+      } else if (k && (keepOf(k.keep).length < OPTIONAL.length || k.light)) lsSet(KEEP_KEY, { keep: OPTIONAL.slice(), chosen: true, app: k.app || null, at: Date.now() });
       emit('keep', keep());
       return keep();
     }).catch(function () { return keep(); });
   }
   function partDef(id) { return manifest && manifest.parts ? manifest.parts[id] || null : null; }
   function appDef(id) { return manifest && manifest.apps ? manifest.apps[id] || null : null; }
-  function partFiles(id) { var p = partDef(id); return p ? fileRows(p.files || []) : []; }
+  function partFiles(id) {
+    var p = partDef(id);
+    if (!p) return [];
+    /* Not part of this device's copy yet: what a phone leaves for its first use (laterOf). */
+    var l = laterOf(id), urls = p.files || [];
+    if (l && l.files) urls = urls.filter(function (u) { return l.files.indexOf(u) < 0; });
+    return fileRows(urls);
+  }
   function holdsBasic(id) { var b = filesOf('basic'); return !!(b.length && filesOf(id).some(function (f) { return f.u === b[0].u; })); }
   /* What is really stored now, part by part (any cache, like the packs). */
   function refreshParts(have) {
@@ -881,14 +903,24 @@
       });
     }));
   }
+  /* A phone that keeps what it opens leaves the Expert workspace for its first use (packs.json parts.design.later): until
+     then it is not in any size shown here, so the figures are this device's real download. → { name, transfer, raw } or null */
+  function laterOf(id) {
+    var k = keep(), p = partDef(id);
+    return k.light && !k.expert && p && p.later && p.later.count ? p.later : null;
+  }
+  function sizeOfPart(id) {
+    var p = partDef(id), l = laterOf(id);
+    return p ? { bytes: p.transfer - (l ? l.transfer : 0), raw: p.raw - (l ? l.raw : 0), files: p.count - (l ? l.count : 0) } : { bytes: 0, raw: 0, files: 0 };
+  }
   /* parts() -> [{ id, name, bytes (download), raw (on the device), kept, always, state: done|partial|none|downloading, stored, add(), remove() }] */
   function parts() {
     if (!manifest || !manifest.parts) return [];
     var k = keep();
     return ['core'].concat(OPTIONAL).filter(function (id) { return manifest.parts[id]; }).map(function (id) {
-      var p = manifest.parts[id], ps = partState[id] || {};
+      var p = manifest.parts[id], ps = partState[id] || {}, z = sizeOfPart(id);
       return {
-        id: id, name: p.name, bytes: p.transfer, raw: p.raw, files: p.count, always: id === 'core', kept: id === 'core' || k.keep.indexOf(id) >= 0,
+        id: id, name: p.name, bytes: z.bytes, raw: z.raw, files: z.files, always: id === 'core', kept: id === 'core' || k.keep.indexOf(id) >= 0,
         state: ps.state || 'none', stored: ps.bytes || 0,
         add: function () { return addPart(id); },
         remove: function () { return removePart(id); }
@@ -900,8 +932,34 @@
     if (!manifest || !manifest.apps) return [];
     return ['suite', 'design', 'pdf'].filter(function (id) { return manifest.apps[id]; }).map(function (id) {
       var a = manifest.apps[id];
-      return { id: id, parts: a.parts, bytes: a.transfer, raw: a.raw, manifest: a.manifest, scope: a.scope, start: a.start };
+      /* Installing everything keeps everything (the Expert workspace too); a studio on a phone leaves that for its first use. */
+      var later = id === 'suite' ? null : a.parts.map(laterOf).filter(Boolean)[0] || null;
+      return {
+        id: id, parts: a.parts, bytes: a.transfer - (later ? later.transfer : 0), raw: a.raw - (later ? later.raw : 0), manifest: a.manifest, scope: a.scope, start: a.start,
+        holds: a.parts.map(function (p) { var d = partDef(p) || {}, z = id === 'suite' ? { raw: d.raw, bytes: d.transfer } : sizeOfPart(p); return { id: p, name: d.name || p, raw: z.raw, bytes: z.bytes }; }),
+        later: later ? { name: later.name, bytes: later.transfer, raw: later.raw } : null
+      };
     });
+  }
+  /* What this device downloads first, and what it takes here: the kept parts and the shared files. A phone: the part it
+     opened; every other device: everything. → { bytes (download), raw (on the device), holds: [{ id, name, raw, bytes }], later, light } */
+  function firstDownload() {
+    var l = parts().filter(function (p) { return p.kept; });
+    var later = keep().light ? laterOf('design') : null;
+    return {
+      bytes: l.reduce(function (a, p) { return a + p.bytes; }, 0), raw: l.reduce(function (a, p) { return a + p.raw; }, 0), light: keep().light,
+      holds: l.map(function (p) { return { id: p.id, name: p.name, raw: p.raw, bytes: p.bytes }; }),
+      later: later ? { name: later.name, bytes: later.transfer, raw: later.raw } : null
+    };
+  }
+  /* "Space on this device": the size once stored, behind a disclosure; the size to download is the figure shown first. */
+  function spaceHTML(d, cls) {
+    if (!d || !d.holds || !d.holds.length) return '';
+    return '<details class="ld-space' + (cls ? ' ' + cls : '') + '"><summary>Space on this device</summary>' +
+      '<p class="ld-space-total">About <b>' + mbFine(d.raw) + '</b> once it is saved here. Files travel packed, so the download is smaller.</p>' +
+      '<ul class="ld-space-list">' + d.holds.map(function (p) { return '<li><span>' + esc(p.name) + '</span><span class="ld-mb">' + mbFine(p.raw) + '</span></li>'; }).join('') + '</ul>' +
+      (d.later ? '<p class="ld-space-later">' + esc(d.later.name) + ' (' + mbFine(d.later.bytes) + ' to download) is saved the first time you use it.</p>' : '') +
+      '</details>';
   }
   /* "Keep offline" next to a part (the row showed its size): keep it from now on and download what is missing now. */
   function addPart(id) {
@@ -979,10 +1037,12 @@
     var k = keep();
     var inst = window.LEPwa && LEPwa.installedApps ? LEPwa.installedApps() : [];
     var label = k.all ? 'Everything is kept offline' : 'Kept offline: ' + (k.keep.length ? k.keep.map(function (p) { return PART_NAMES[p]; }).join(' and ') + ' only' : 'the shared files only');
+    /* A phone keeps what has been opened; the rest joins the first time it is used. */
+    if (k.light && !k.all) label = 'Kept offline so far: ' + (k.keep.length ? k.keep.map(function (p) { return PART_NAMES[p]; }).join(' and ') : 'the shared files') + '. The rest is saved the first time you open it';
     if (inst.length && inst.indexOf('suite') < 0) label = 'Installed: ' + inst.map(function (a) { return PART_NAMES[a]; }).join(' and ') + (inst.length === 1 ? ' only' : '') + (k.all ? ' · everything kept offline' : '');
     else if (inst.length) label = 'Installed: the whole JustEdit' + (k.all ? '' : ' · ' + label.toLowerCase());
-    var on = parts().filter(function (p) { return p.kept; }).reduce(function (a, p) { return a + p.raw; }, 0);
-    return label + (on ? ' · about ' + mbWhole(on) + ' on this device' : '');
+    var on = parts().filter(function (p) { return p.kept; }).reduce(function (a, p) { return a + p.bytes; }, 0);
+    return label + (on ? ' · about ' + mbFine(on) + ' to download' : '');
   }
   function partRowHTML(p) {
     var done = p.always || p.state === 'done';
@@ -1009,7 +1069,7 @@
   function partsHTML() {
     if (!manifest && !manifestFailed) return '<h4>Kept offline</h4><ul class="ld-packs ld-parts">' + WAIT + '</ul>';
     if (!manifest || !manifest.parts) return '';
-    return '<h4>Kept offline</h4><p class="ld-keep" data-ld-keep>' + esc(keepSummary()) + '</p><ul class="ld-packs ld-parts">' + parts().map(partRowHTML).join('') + '</ul>' +
+    return '<h4>Kept offline</h4><p class="ld-keep" data-ld-keep>' + esc(keepSummary()) + '</p>' + spaceHTML(firstDownload()) + '<ul class="ld-packs ld-parts">' + parts().map(partRowHTML).join('') + '</ul>' +
       (keep().all ? '' : '<div class="lp-row-btns"><button type="button" class="lp-btn lp-btn-sm" data-ld-part-all>Keep everything offline</button></div>');
   }
 
@@ -1189,7 +1249,7 @@
     on: on, open: open, renderSettings: renderSettings, studioRow: studioRow,
     ready: ready.then(function () { return packs(); }), refresh: refreshPacks, manifest: function () { return manifest; },
     /* App parts: what this device keeps offline (docs/INSTALL.md) */
-    parts: parts, apps: apps, keep: keep, setKeep: setKeep, chooseApp: chooseApp, addPart: addPart, removePart: removePart, keepEverything: keepEverything, keepSummary: keepSummary,
+    parts: parts, apps: apps, firstDownload: firstDownload, spaceHTML: spaceHTML, keep: keep, setKeep: setKeep, chooseApp: chooseApp, addPart: addPart, removePart: removePart, keepEverything: keepEverything, keepSummary: keepSummary,
     connection: connection, autoLimit: autoLimit,
     /* Tests and support: run the background planner now (still obeys mode, connection and battery). */
     _background: function () { lastInput = 0; return background(); },

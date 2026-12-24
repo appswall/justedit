@@ -9,7 +9,7 @@
   var LE = window.LE;
   var P = window.LEStudioPanels;
   if (!LE || !LE.Scene || !LE.Scene.motifOf || LE.patternMaker) return;
-  function U() { return (P && P._u) || {}; }
+  function U() { return (P && P._u) || {}; }   /* svgUrl: le-studio-panels.js, or the page's own (le-pattern-studio.js) */
   function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function root() { var r = document.documentElement.getAttribute('data-root') || ''; if (r && r.charAt(r.length - 1) !== '/') r += '/'; return r; }
@@ -215,6 +215,30 @@
     return loadIndex().then(function () { return ensure(spec); }).then(function () { return resolve(spec); });
   }
 
+  /* ---------- New arrangement ---------- */
+  var FREE_LAYOUTS = { scatter: 1, poisson: 1 };   /* the seed decides where the icons land */
+  function distinct(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }).length; }
+  /* The same icons in another order; from three icons on, never the same round started elsewhere (that only slides the pattern). */
+  function reorder(items) {
+    var line = function (a) { return '|' + a.join('|') + '|'; }, twice = line(items.concat(items)), out = items, i, j, t, n;
+    if (items.length < 3) return items.slice().reverse();
+    for (n = 0; n < 60; n++) {
+      out = items.slice();
+      for (i = out.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = out[i]; out[i] = out[j]; out[j] = t; }
+      if (twice.indexOf(line(out)) < 0) return out;
+    }
+    return out.join() === items.join() ? items.slice(1).concat(items[0]) : out;
+  }
+  /* Can New arrangement change this pattern, and what the line under the button says. */
+  function arrangeState(s) {
+    var m = s.maker, many = distinct(m.items) > 1, j = s.jitter || {};
+    if (!m.items.length) return { on: false, note: 'Add icons first.' };
+    if (FREE_LAYOUTS[s.layout]) return { on: true, note: 'Gives every icon a new place. Your icons and settings stay.' };
+    if (many) return { on: true, note: 'Icons change places with each other. The ' + (LAYOUT_NAMES[s.layout] || '') + ' layout stays.' };
+    if (j.rotate > 0 || j.scale > 0 || m.style === 'mix' || (s.cycle === 'random' && s.colors.length > 1)) return { on: true, note: 'Changes the random turns, sizes, colours and styles you switched on.' };
+    return { on: false, note: 'With one icon this layout always looks the same. Add an icon, or choose Scatter or Random.' };
+  }
+
   /* ---------- Specs ---------- */
   function blankSpec() {
     return {
@@ -407,6 +431,11 @@
   function help(n, id, none) { n.setAttribute('data-le-help', id); if (none) n.setAttribute('data-le-help-at', 'none'); return n; }
 
   /* Opens at once on a finished pattern: the one being edited, or the first ready-made look as soon as the sets arrive. */
+  /* o.host: the maker as part of a page (the Pattern studio, /pattern-maker/studio/, le-pattern-studio.js) instead of a dialog.
+     The page has its own stage, footer, undo and list of patterns; the maker brings the icon sets, the icons and the settings:
+       { lab, libTop, changed(spec), busy(on), mark(key), onLib(name), say(text), saved(id) }
+     lab is what LE.lab.open returns, with detached parts for what the page draws itself. The returned object then also has
+     load(spec), showLib(name | ''), shuffle(), final() and refresh(). */
   function open(c, o) {
     o = o || {};
     var layer = o.layer ? c.L(o.layer) : null;
@@ -423,9 +452,9 @@
     function spec() { return st.spec; }
     function mk() { return st.spec.maker; }
     var murls = {}, ios = [];
-    var asLayer = !!st.layer;
+    var asLayer = !!st.layer, host = o.host || null;
 
-    var lab = LE.lab.open(c, {
+    var lab = host ? host.lab : LE.lab.open(c, {
       title: 'Pattern maker', sub: asLayer ? 'The pattern inside your shape. Every change shows at once.' : 'A seamless repeat from icons in 34 styles. Every change shows at once.',
       cls: 'sxpm-card', libLabel: 'Library', inspLabel: 'Settings', startTab: start ? 'settings' : 'library',
       actions: asLayer ? [] : [{ label: 'Use as background', icon: 'image', run: function () { useBg(); } }],
@@ -460,7 +489,7 @@
     lab.stagebar.appendChild(zoomBtn);
 
     var raf = 0;
-    function preview() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; drawPreview(); }); }
+    function preview() { if (host) { host.changed(st.spec); return; } if (raf) return; raf = requestAnimationFrame(function () { raf = 0; drawPreview(); }); }
     function drawPreview() {
       if (MK !== st || !cv.isConnected) return;
       var s = clean(spec());
@@ -499,6 +528,7 @@
     /* A change to what the motifs are (set, picks, style, colours baked into colourful icons): rebuild them, then redraw. */
     var busy = 0, busyT = 0;
     function setBusy(on) {
+      if (host) { host.busy(on); return; }
       if (on) { busy++; if (!busyT) busyT = setTimeout(function () { busyT = 0; if (busy) { if (LE.fb) LE.fb.work(cv, true); else cv.classList.add('is-busy'); } }, 1); return; }
       busy = Math.max(0, busy - 1);
       if (!busy) { clearTimeout(busyT); busyT = 0; cv.classList.remove('is-busy'); if (LE.fb) LE.fb.work(cv, false); }
@@ -528,11 +558,23 @@
         return r;
       }, function () { setBusy(false); if (st.pending === me) st.pending = null; c.toast('Icons did not load. Check your connection.'); });
     }
+    /* New arrangement. The seed moves icons in Scatter and Random, and re-rolls random turns, sizes, colours and mixed styles.
+       In the regular layouts every place takes the next icon in turn, so there the icons change places with each other. */
+    function rearrange() {
+      var s = spec(), items = s.maker.items;
+      if (!arrangeState(s).on) return;
+      hist('seed');
+      s.seed = 1 + Math.floor(Math.random() * 99998);
+      var swap = !FREE_LAYOUTS[s.layout] && s.cycle !== 'random';
+      if (swap) s.maker.items = reorder(items);
+      if (swap || s.maker.style === 'mix' || s.maker.colorMode === 'random') refresh(); else changed();
+    }
     function setItems(list) { mk().items = list.slice(0, MAX_MOTIFS); return refresh(); }
 
     /* ====================== Undo and redo inside the dialog ====================== */
     /* One step per action; a slider drag (key "sl:<what>:<gesture>") is one step however long it lasts. */
     function hist(key) {
+      if (host) { host.mark(key); return; }
       var now = Date.now();
       if (key && /^sl:/.test(key) && key === st.hk && now - st.ht < 900) { st.ht = now; return; }
       st.hk = key || null; st.ht = now;
@@ -552,7 +594,7 @@
     function syncUndo() { bUndo.disabled = !st.undo.length; bRedo.disabled = !st.redo.length; }
     /* On the document, so the keys still work when the focused button (Undo at the end of the history) turns itself off. */
     function onKey(e) {
-      if (MK !== st || !card.isConnected) return;
+      if (host || MK !== st || !card.isConnected) return;
       var k = e.key, mod = e.ctrlKey || e.metaKey, t = e.target;
       if (k === 'Escape' && !menu.hidden) { e.preventDefault(); e.stopPropagation(); showMenu(false); dl.focus(); return; }
       if (!mod || e.altKey) return;
@@ -564,12 +606,12 @@
     document.addEventListener('keydown', onKey, true);
 
     /* ====================== Library ====================== */
-    var libTop = el('div', 'sx-lab-pane-top sxpm-libtop');
-    lab.lib.appendChild(libTop);
+    var libTop = host ? host.libTop : el('div', 'sx-lab-pane-top sxpm-libtop');
+    if (!host) lab.lib.appendChild(libTop);
     var libClose = LE.lab.btn('Close library', { size: 'sm', run: function () { lab.openLib(false); } });
     libClose.classList.add('sxpm-libclose');
-    libTop.appendChild(libClose);
-    var libSeg = LE.lab.seg(libTop, [['looks', 'Patterns'], ['sets', 'Icon sets'], ['icons', 'Icons']], st.libTab, function (v) { showLib(v); });
+    if (!host) libTop.appendChild(libClose);
+    var libSeg = LE.lab.seg(host ? null : libTop, [['looks', 'Patterns'], ['sets', 'Icon sets'], ['icons', 'Icons']], st.libTab, function (v) { showLib(v); });
     help(libSeg.el, 'pattern.modes'); libSeg.el.classList.add('sxp-modes');
     var tops = { looks: el('div', 'sxpm-subtop'), sets: el('div', 'sxpm-subtop'), icons: el('div', 'sxpm-subtop') };
     var bodies = { looks: el('div', 'sxpm-lp'), sets: el('div', 'sxpm-lp'), icons: el('div', 'sxpm-lp') };
@@ -578,8 +620,9 @@
     function showLib(v) {
       st.libTab = v; libSeg.set(v);
       Object.keys(tops).forEach(function (k) { tops[k].hidden = k !== v; bodies[k].hidden = k !== v; });
-      if (!built[v]) { built[v] = true; ({ looks: buildLooks, sets: buildSets, icons: buildIcons })[v](); }
+      if (v && !built[v]) { built[v] = true; ({ looks: buildLooks, sets: buildSets, icons: buildIcons })[v](); }
       lab.lib.scrollTop = 0;
+      if (host) host.onLib(v);
     }
     /* Pictures draw as they scroll into view (the library pane is the scroller). */
     function lazy(nodes, fn) {
@@ -892,7 +935,7 @@
     }
 
     /* ====================== Settings ====================== */
-    var trayEl, countEl, setBox, styleBox, colourBox;
+    var trayEl, countEl, setBox, styleBox, colourBox, arrUI = null;
     function remember() { lab.insp.querySelectorAll('details.sx-lab-sec').forEach(function (d) { st.open[d.dataset.sec] = d.open; }); }
     function sec(title, id, o) {
       var b = LE.lab.section(lab.insp, title, o);
@@ -917,7 +960,7 @@
     }
     function resetSec(fn) { return function () { hist('reset'); fn(spec()); buildInsp(); refresh(); syncLib(); }; }
     function buildInsp() {
-      var keep = lab.insp.scrollTop;
+      var pane = (host && host.scroller) || lab.insp, keep = pane.scrollTop;
       remember();
       lab.insp.innerHTML = '';
       var s = spec();
@@ -966,11 +1009,14 @@
       }
       function setLayout(v) { hist('layout'); spec().layout = v; st.touched = true; markLayout(); changed(); }
       markLayout();
-      var arr = LE.lab.btn('New arrangement', { icon: 'shuffle', size: 'sm', run: function () { hist('seed'); spec().seed = 1 + Math.floor(Math.random() * 99998); if (mk().style === 'mix' || mk().colorMode === 'random') refresh(); else changed(); } });
+      var arr = LE.lab.btn('New arrangement', { icon: 'shuffle', size: 'sm', run: rearrange });
       arr.classList.add('sxpm-arrange');
       help(arr, 'pattern.arrange');
       lay.appendChild(arr);
-      lay.appendChild(el('p', 'sx-lab-hint', 'Moves only the random parts: where icons land, their turns and sizes.'));
+      var arrNote = el('p', 'sx-lab-hint'); arrNote.id = 'sxpm-arrange-note'; arr.setAttribute('aria-describedby', arrNote.id);
+      lay.appendChild(arrNote);
+      arrUI = function () { var a = arrangeState(spec()); arr.disabled = !a.on; if (arrNote.textContent !== a.note) arrNote.textContent = a.note; };
+      arrUI();
 
       /* Spacing */
       var sp = sec('Spacing', 'spacing', { reset: resetSec(function (x) { x.spacing = 0.7; x.pad = 0; }) });
@@ -1010,11 +1056,11 @@
         var sp2 = clean(spec());
         if (!sp2) { c.toast('Pick a set or a few icons first.'); return; }
         var saved = LEStudioPatterns.addMine(c, sp2, nameIn.value || sp2.name);
-        if (saved) { st.spec.id = saved.id; st.spec.name = saved.name; status('Saved to My patterns on this device'); }
+        if (saved) { st.spec.id = saved.id; st.spec.name = saved.name; status('Saved to My patterns on this device'); if (host) host.saved(saved.id); }
       } });
       save.classList.add('sxp-save'); help(save, 'background.maker.save');
       ms.appendChild(save);
-      if (!asLayer) {
+      if (!asLayer && !host) {
         var shp = LE.lab.btn('Add as a heart shape', { icon: 'plus', run: function () {
           var s3 = clean(spec());
           if (!s3) { c.toast('Pick a set or a few icons first.'); return; }
@@ -1024,7 +1070,7 @@
         shp.classList.add('sxp-asshape'); help(shp, 'background.patterns.shapes', true);
         ms.appendChild(shp);
       }
-      lab.insp.scrollTop = keep;
+      pane.scrollTop = keep;
       syncActions();
     }
     function drawTray() {
@@ -1058,7 +1104,9 @@
       var cap = Math.min(s.icons.length, MAX_MOTIFS);
       if (cap <= 4) return;
       var sl = c.ui.slider({ label: 'Icons from the ' + s.name + ' set', min: 3, max: cap, value: clamp(mk().n, 3, cap), reset: Math.min(8, cap), fmt: function (v) { return v + ' of ' + s.icons.length; }, onInput: function (v, g) {
-        hist('sl:n:' + g); mk().n = v; mk().mode = 'set'; setItems(s.icons.slice(0, v).map(function (x) { return 'wi:' + x; }));
+        hist('sl:n:' + g); mk().n = v; mk().mode = 'set';
+        var want = s.icons.slice(0, v).map(function (x) { return 'wi:' + x; }), have = mk().items.filter(function (x) { return want.indexOf(x) >= 0; });
+        setItems(have.concat(want.filter(function (x) { return have.indexOf(x) < 0; })));   /* a new arrangement of the icons stays */
       } });
       help(sl, 'pattern.count');
       setBox.appendChild(sl);
@@ -1267,7 +1315,7 @@
     lab.footLeft.classList.add('sxpm-footl');
     lab.footLeft.appendChild(dl); lab.footLeft.appendChild(menu); lab.footLeft.appendChild(stat);
     var stT = 0;
-    function status(t) { stat.textContent = t; clearTimeout(stT); stT = setTimeout(function () { stat.textContent = ''; }, 4000); }
+    function status(t) { if (host) { host.say(t); return; } stat.textContent = t; clearTimeout(stT); stT = setTimeout(function () { stat.textContent = ''; }, 4000); }
     var acts = [];
     if (!asLayer) {
       var bgBtn = LE.lab.btn('Use as background', { icon: 'image', run: function () { useBg(); } });
@@ -1283,7 +1331,7 @@
     }
     if (lab.primary) acts.push(lab.primary);
     lab.actions.querySelectorAll('.sx-lab-btn').forEach(function (b) { if (acts.indexOf(b) < 0) acts.push(b); });
-    function syncActions() { var none = !mk().items.length; acts.forEach(function (b) { b.disabled = none; }); dl.disabled = none; }
+    function syncActions() { if (arrUI) arrUI(); var none = !mk().items.length; acts.forEach(function (b) { b.disabled = none; }); dl.disabled = none; }
 
     function download(name, blob) {
       var a = document.createElement('a'), url = URL.createObjectURL(blob);
@@ -1347,7 +1395,7 @@
 
     /* ====================== Go ====================== */
     buildInsp();
-    showLib(st.libTab);
+    showLib(host ? '' : st.libTab);
     syncUndo();
     if (start) refresh();
     else {
@@ -1364,7 +1412,7 @@
         refresh(); buildInsp(); syncLib();
       }, function () { setBusy(false); refresh(); });
     }
-    var ro = window.ResizeObserver ? new ResizeObserver(function () { preview(); }) : null;
+    var ro = window.ResizeObserver && !host ? new ResizeObserver(function () { preview(); }) : null;
     if (ro) ro.observe(lab.canvas);
     c.S.onModalClose = function () {
       if (ro) ro.disconnect();
@@ -1376,12 +1424,17 @@
       setTimeout(function () { Object.keys(murls).forEach(function (k) { try { URL.revokeObjectURL(murls[k]); } catch (e) { /* gone */ } }); }, 3000);
     };
     st.undoDialog = undo; st.redoDialog = redo; st.lab = lab;
+    if (host) {
+      st.load = function (sp) { st.spec = adopt(sp); st.first = clone(st.spec.maker); st.touched = true; buildInsp(); syncLib(); return refresh(); };
+      st.showLib = showLib; st.shuffle = shuffleLook; st.refresh = refresh; st.surprise = surprise;
+      st.final = function () { return new Promise(function (ok) { ready(function () { ok(finalSpec()); }); }); };
+    }
     return st;
   }
 
   var LEStudioPatterns = window.LEStudioPatterns || {};
   LE.patternMaker = {
-    open: open, gallery: gallery, sets: loadSets, build: build, resolve: resolve, adopt: adopt, blank: blankSpec, specOfLook: specOfLook, paintLook: paintLook, current: function () { return MK; },
+    open: open, gallery: gallery, sets: loadSets, build: build, resolve: resolve, adopt: adopt, blank: blankSpec, specOfLook: specOfLook, paintLook: paintLook, readyLook: readyLook, paintThumb: paintThumb, current: function () { return MK; },
     shapes: SHAPE_MOTIFS.map(function (s) { return s[0]; }), layouts: Object.keys(LAYOUT_DOTS), colourModes: COLOUR_MODES.map(function (m) { return m[0]; }), itemOfRef: itemOfRef
   };
   /* The patterns module (le-studio-patterns.js) is waiting for this file. */

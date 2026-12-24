@@ -1,0 +1,68 @@
+{
+ "family": "Ravenpsalm",
+ "slug": "ravenpsalm",
+ "source": "justedit",
+ "version": "1.000",
+ "intent": "calligraphy",
+ "collection": "calligraphy",
+ "genre": "Blackletter",
+ "feel": [
+  "nostalgic",
+  "bold"
+ ],
+ "tags": [
+  "calligraphy",
+  "blackletter",
+  "gothic",
+  "textura",
+  "fraktur",
+  "medieval",
+  "broad nib",
+  "diploma"
+ ],
+ "categories": [
+  "Script",
+  "Calligraphy"
+ ],
+ "description": "Hand-pulled blackletter: broken textura letters under round, hairline-lit capitals.",
+ "sample": "Once Upon a Winter",
+ "uses": [
+  "Diplomas",
+  "Labels and beer",
+  "Album covers"
+ ],
+ "category": "script",
+ "weights": [
+  400
+ ],
+ "italic": false,
+ "styles": {
+  "400": "Regular"
+ },
+ "license": "JustEdit-Proprietary (pending owner decision)",
+ "files": {
+  "400": {
+   "woff2": "assets/fonts/originals/ravenpsalm/ravenpsalm-400.woff2",
+   "woff": "assets/fonts/originals/ravenpsalm/ravenpsalm-400.woff"
+  }
+ },
+ "bytes": {
+  "400": {
+   "woff2": 30072,
+   "woff": 37416
+  }
+ },
+ "metrics": {
+  "unitsPerEm": 2000,
+  "ascender": 1900,
+  "descender": -600,
+  "lineGap": 0,
+  "capHeight": 1448,
+  "xHeight": 1040
+ },
+ "glyphs": 364,
+ "kerningPairs": {
+  "400": 6773
+ },
+ "built": "tools/calligraphy/build.py"
+}

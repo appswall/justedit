@@ -24,7 +24,13 @@ function measuredFit() {
     const gone = [];
     [3, 2].forEach((p) => { for (let i = items.length - 1; i >= 0 && over(); i--) { const n = items[i]; if (pri(n) !== p || n === more || n.hidden) continue; n.hidden = true; gone.push(n); } });
     gone.slice().sort((a, b) => pri(a) - pri(b) || items.indexOf(a) - items.indexOf(b)).forEach((n) => { n.hidden = false; if (over()) n.hidden = true; });
-    if (over()) t.classList.add('is-tight');
+    if (over()) {   /* then whole buttons, from the right: a button that stays keeps its word */
+      t.classList.add('is-tight');
+      if (more) {
+        t.querySelectorAll(':scope > .sx-tb-sep').forEach((n) => { n.hidden = true; });
+        for (let i = items.length - 1; i > 0 && over(); i--) { const n = items[i]; if (!n.hidden && n !== more && !n.classList.contains('is-primary') && (innerWidth < 768 || (n.tagName === 'BUTTON' && n.dataset.cmd))) n.hidden = true; }
+      }
+    }
   }
   const out = { hidden: items.filter((n) => n.hidden).map((n) => n.getAttribute('data-cmd') || n.className), tight: t.classList.contains('is-tight'), more: more ? !more.hidden : null };
   window.LEStudio.S.tbFit = null;

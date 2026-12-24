@@ -1,5 +1,9 @@
 'use strict';
 /* LE.detect: people, faces and objects in real stock photos; image.detect through the agent; lazy and licence-clean. */
+const fs = require('fs');
+const path = require('path');
+/* the site's own copy is git-ignored (assets/models/pro/, scripts/fetch-models.js): a fresh checkout has only Hugging Face */
+const HAVE_SITE_COPY = fs.existsSync(path.join(__dirname, '..', 'assets/models/pro/detect/yolos_tiny_q8.onnx'));
 const cases = {};
 
 async function studio(browser, base, h) {
@@ -20,6 +24,8 @@ const inUnit = (b) => b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <=
 cases['nothing is fetched until asked; the model comes from this site when Hugging Face is unreachable'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base, h);
   const before = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name));
+  h.assert(!before.some((u) => /le-detect|yolos/.test(u)), 'Detector loaded before asked');
+  if (!HAVE_SITE_COPY) { console.log('    skip: the site copy of the object finder is not on disk (assets/models/pro/detect/yolos_tiny_q8.onnx)'); return; }
   h.assert(!before.some((u) => /le-detect|yolos/.test(u)), 'Detector loaded before asked');
   await page.route(/huggingface\.co/, (r) => r.abort());
   const r = await analyze(page, '/assets/photos/stock/people-photo/people-photo-05.webp');

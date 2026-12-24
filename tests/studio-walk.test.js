@@ -36,7 +36,7 @@ cases['WebKit: the same walk, another seed'] = async ({ base, h }) => {
 
 /* "Nothing could be selected, moved or resized": two quick taps on a photo start cropping, and cropping had no way out but
    its Done button. Nothing else on the canvas answered, whatever panel was opened. */
-cases['two quick taps on a photo crop it; a tap on another thing, beside the photo, or on a tab ends that, and the canvas answers'] = async ({ browser, base, h }) => {
+cases['two quick taps on a photo crop it; a tap on another thing, beside the photo, or another panel ends that, and the canvas answers'] = async ({ browser, base, h }) => {
   const page = await W.openPhone(browser, base, 'chromium');
   const ids = await W.populate(page), f = T.synth(page), G = T.gestures(page, f);
   const crop = async () => {
@@ -60,10 +60,11 @@ cases['two quick taps on a photo crop it; a tap on another thing, beside the pho
   await W.settle(page);
   h.assert(!(await get(page)).crop, 'a tap beside the photo ends cropping');
   await crop();
-  await page.tap('#sx-tabs [data-panel-btn="text"]');
+  /* (the photo is selected, so the tab bar has stepped aside, docs/PANELS.md: the panel is asked for as the header does) */
+  await page.evaluate(() => window.LEStudio.openPanel('text'));
   await W.settle(page);
   st = await get(page);
-  h.assert(!st.crop && st.panel === 'text', 'a tab ends cropping: ' + JSON.stringify([st.crop, st.panel]));
+  h.assert(!st.crop && st.panel === 'text', 'another panel ends cropping: ' + JSON.stringify([st.crop, st.panel]));
   /* and a drag inside the window still moves the photo under it, without ending the crop */
   await crop();
   st = await get(page);
@@ -91,7 +92,8 @@ cases['touching up a cut-out, then another panel: the touch-up is kept and finis
   await G.drag({ x: c.x - 60, y: c.y + 30 }, { x: c.x + 40, y: c.y + 40 }, { steps: 8 });
   h.assert(!(await page.evaluate(() => document.querySelector('.sx-cutbar:not([hidden])') && document.querySelector('.sx-cutbar').getClientRects().length)), 'no strip while the brush has the canvas');
   const before = await page.evaluate((id) => window.LEStudio.L(id).cutout.asset, ids.base);
-  await page.tap('#sx-tabs [data-panel-btn="text"]');
+  /* (the photo is selected, so there is no tab to tap: docs/PANELS.md) */
+  await page.evaluate(() => window.LEStudio.openPanel('text'));
   await page.waitForTimeout(2500);
   st = await get(page);
   h.assert.equal(st.panel, 'text', 'the panel asked for stays open');

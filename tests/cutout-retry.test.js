@@ -238,13 +238,13 @@ cases['Remove objects and Enhance: a Best that failed to start stays on, and is 
     const was = navigator.gpu; Object.defineProperty(navigator, 'gpu', { configurable: true, value: { requestAdapter: async () => null } });
     const s2 = (await LE.inpaint.status()).best;   /* the graphics card crashed: no adapter for a while */
     LE.inpaint._reset(); Object.defineProperty(navigator, 'gpu', { configurable: true, value: undefined });
-    const s3 = (await LE.inpaint.status()).best;   /* a browser without WebGPU: proven, with the reason */
+    const s3 = (await LE.inpaint.status()).best;   /* a browser without WebGPU: Best runs on the processor, marked slower (docs/AI-MEMORY.md) */
     return { err, s1, s2, s3, pick: LE.inpaint.pick({ best: s1 }, 'best').tier };
   });
   h.assert.equal(r.err, 'engine');
   h.assert(r.s1.state !== 'unsupported' && r.s1.failed && r.pick === 'best', JSON.stringify(r));
   h.assert(r.s2.state !== 'unsupported', 'a card that answered before is not missing: ' + JSON.stringify(r.s2));
-  h.assert(r.s3.state === 'unsupported' && r.s3.why, JSON.stringify(r.s3));
+  h.assert(r.s3.state !== 'unsupported' && r.s3.processor && r.s3.experimental, JSON.stringify(r.s3));
 };
 
 module.exports = cases;

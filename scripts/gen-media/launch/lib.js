@@ -1,5 +1,5 @@
 /* Shared pieces for the launch media (docs/launch/): recording the real app with Playwright and encoding with ffmpeg.
-   Needs a static server on :8790 serving the repo root (python3 -m http.server 8790) and ffmpeg on the PATH. */
+   Needs a static server on :8790 serving the repo root (node scripts/serve.js 8790) and ffmpeg on the PATH. */
 'use strict';
 const fs = require('fs');
 const os = require('os');

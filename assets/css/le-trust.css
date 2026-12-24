@@ -68,7 +68,7 @@
 .lt-log li.is-other .lt-log-h { color: var(--warn); font-weight: 650; }
 .lt-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .lt-acts .btn { min-height: 44px; }
-.lt-acts .btn svg { width: 18px; height: 18px; }
+.lt-acts .btn svg { width: 16px; height: 16px; }
 .lt-fine { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 
 @media (max-width: 560px) {

@@ -64,6 +64,11 @@
 .cp-hist button:active { transform: scale(0.94); }
 .cp-eye { margin-top: 2px; }
 .tl-drop.is-compact .cp-eye { display: none; }
+/* Under 16px a phone zooms in when the field is tapped. */
+@media (max-width: 699px) { .cp-val .input { font-size: 16px; } }
+/* Phones: at 16px a whole "rgb(155, 149, 149)" needs the page's own font, and on the smallest ones its own line. */
+@media (max-width: 559px) { .cp-val .input { font-family: var(--font); padding-inline: 8px; } }
+@media (max-width: 379px) { .cp-val { grid-template-columns: minmax(0, 1fr) auto; } .cp-val .input { grid-column: 1 / -1; grid-row: 2; } }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="image">
@@ -140,9 +145,9 @@
         <fieldset class="tl-set">
           <legend>Color</legend>
           <div class="cp-swatch" id="sw" aria-hidden="true"></div>
-          <div class="cp-val"><label for="hex">HEX</label><input class="input" id="hex" readonly><button type="button" class="tl-ibtn" data-copy="hex" aria-label="Copy HEX value"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div>
-          <div class="cp-val"><label for="rgb">RGB</label><input class="input" id="rgb" readonly><button type="button" class="tl-ibtn" data-copy="rgb" aria-label="Copy RGB value"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div>
-          <div class="cp-val"><label for="hsl">HSL</label><input class="input" id="hsl" readonly><button type="button" class="tl-ibtn" data-copy="hsl" aria-label="Copy HSL value"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div>
+          <div class="cp-val"><label for="hex">HEX</label><input class="input" id="hex" readonly><button type="button" class="btn btn-sm tl-copy" data-copy="hex" aria-label="Copy HEX value"><span class="tl-morph">Copy</span></button></div>
+          <div class="cp-val"><label for="rgb">RGB</label><input class="input" id="rgb" readonly><button type="button" class="btn btn-sm tl-copy" data-copy="rgb" aria-label="Copy RGB value"><span class="tl-morph">Copy</span></button></div>
+          <div class="cp-val"><label for="hsl">HSL</label><input class="input" id="hsl" readonly><button type="button" class="btn btn-sm tl-copy" data-copy="hsl" aria-label="Copy HSL value"><span class="tl-morph">Copy</span></button></div>
           <p class="cp-coord" id="coord"></p>
           <button type="button" class="btn btn-quiet" id="eye" hidden>Pick from screen</button>
         </fieldset>
@@ -338,12 +343,12 @@ var input = LETool.drop($('drop'), { accept: 'image/*', paste: true, onFiles: fu
     px = cv.width >> 1; py = cv.height >> 1; var c = at(px, py); show(c[0], c[1], c[2], 'x ' + px + ', y ' + py); mark();
     ui.state('ready').step(2);
     LETool.announce('Photo ready. Click or use arrow keys to pick a color.');
-  }).catch(function () {
+  }).catch(function (e) {
     var heic = /\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type);
     $('work').hidden = false; $('drop').classList.add('is-compact');
     $('stageWrap').hidden = true; $('noPhoto').hidden = true;
     ui.state('error');
-    LETool.notice($('note'), { kind: 'error', title: 'Could not open ' + f.name, text: heic ? 'HEIC photos do not open in this browser. Try Safari, or export the photo as JPEG first.' : 'It may be damaged or in a format this browser cannot read. Try a PNG or JPG.', actions: [{ label: 'Choose another photo', onClick: function () { input.click(); } }] });
+    LETool.notice($('note'), { kind: 'error', title: 'Could not open ' + f.name, text: LETool.why(f, e) + (heic ? '' : ' Try a PNG or JPG.'), actions: [{ label: 'Choose another photo', onClick: function () { input.click(); } }] });
   });
 } });
 $('another').addEventListener('click', function () { input.click(); });
@@ -418,7 +423,7 @@ function buildPalette() {
   $('palSet').hidden = false;
 }
 Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) {
-  b.addEventListener('click', function () { var v = $(b.getAttribute('data-copy')).value; if (v) { IT.copy(v); IT.say('Copied ' + v); ui.state('done').step(3); } });
+  b.addEventListener('click', function () { var v = $(b.getAttribute('data-copy')).value; if (v) { LETool.copy(b, v); ui.state('done').step(3); } });
 });
 $('copyHex').addEventListener('click', function () { LETool.copy($('copyHex'), $('hex').value); ui.state('done').step(3); });
 $('copyPal').addEventListener('click', function () { LETool.copy($('copyPal'), palette.map(function (c) { return c.hex; }).join(', ')); });

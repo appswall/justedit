@@ -80,7 +80,7 @@ cases['Adjust: Brightness, Contrast, Saturation and Warmth in view, the rest in 
   await h.openPanel(page, 'adjust');
   await page.waitForSelector('#sx-panel-body .pk-slider');
   const quick = await page.locator('#sx-panel-body .ph-quick .sx-quick-btn').allInnerTexts();
-  h.assert.equal(quick.join(',').replace(/\s+/g, ''), 'Auto,Crop,Rotate,Flip', 'a quick row: Auto, Crop, Rotate, Flip');
+  h.assert.equal(quick.join(',').replace(/\s+/g, ''), 'Auto,Crop,Turnright,Flip', 'a quick row: Auto, Crop, Turn right, Flip');
   const top = await page.evaluate(() => [...document.querySelectorAll('#sx-panel-body .ph-host > .pk-sec .pk-slider label')].map((n) => n.textContent.trim()).join(','));
   h.assert.equal(top, 'Brightness,Contrast,Saturation,Warmth', 'the four most used sliders in view');
   const folds = await page.evaluate(() => [...document.querySelectorAll('#sx-panel-body .ph-host > details.le-fold')].map((d) => d.dataset.leFold));
@@ -331,6 +331,24 @@ cases['Apps: neutral tiles, Fill from a list, Privacy and Charts among them, and
   await page.waitForTimeout(300);
   await page.locator('#sx-panel-body .sxm-app[data-app=fields]').click();
   await page.waitForFunction(() => window.LEStudio.S.panel === 'fields', null, { timeout: 15000 });
+  h.assert.noErrors(page);
+};
+
+cases['Apps: words typed while more of the panel\'s code arrives stay in the search box, with the cursor, and are searched'] = async ({ browser, base, h }) => {
+  const page = await photo(browser, base, h);
+  await h.openPanel(page, 'apps');
+  const box = page.locator('#sx-panel-body .pk-search input');
+  await box.fill('zzzz');
+  /* the redraw le-load.js asks for when a module lands, before the search has run */
+  const r = await page.evaluate(() => {
+    const old = document.querySelector('#sx-panel-body .pk-search input');
+    old.setSelectionRange(2, 2);
+    window.LEStudio.renderPanel(true, 'code');
+    const n = document.querySelector('#sx-panel-body .pk-search input');
+    return { fresh: n !== old, v: n.value, on: document.activeElement === n, at: n.selectionStart };
+  });
+  h.assert.equal(JSON.stringify(r), JSON.stringify({ fresh: true, v: 'zzzz', on: true, at: 2 }), 'the words and the cursor are back');
+  await page.waitForSelector('#sx-panel-body .pk-empty');
   h.assert.noErrors(page);
 };
 

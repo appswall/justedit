@@ -6,6 +6,8 @@
         edges) and crop marks outside it, TrimBox and BleedBox set;
      3. optional N-up sheets: 2-up or 4-up on A4, US Letter or A3, with cut marks in the margins (fronts and mirrored
         backs for double-sided cards).
+   The artwork keeps its words and shapes sharp (LEStudioExportMore.pagePdf): each page is one drawing, placed on the artwork page
+   and on every place of a sheet. A page that cannot be drawn that way is the 300 dpi picture.
    Pure parts (analyse, layout, gamut, build) work without the studio; open(c) is the studio sheet (le-studio-export.js
    "Send to print shop"). Works for makers' print sizes (doc.print) and any other page (choose a finished size).
    LE.printShop = { SHEETS, PAPERS, analyse(doc, assets), nup(o), gamut(imageData), dpiVerdict(dpi), build(o), open(c) } */
@@ -13,7 +15,7 @@
   'use strict';
   var LE = global.LE = global.LE || {};
   if (LE.printShop && LE.printShop.version) return;
-  var d = document;
+  var d = typeof document === 'undefined' ? null : document;   /* none in the PDF worker, which only calls write() */
   var PT = 72 / 25.4;               /* points per mm */
   var DPI = 300;
   var SHEETS = {
@@ -285,10 +287,20 @@
      o: { name, pages: [page from pageFromCanvas], quantity, sides (1|2), paper, kind, nup: { up, sheet } | null,
           specSheet: 'a4'|'letter', date } */
   function build(o) {
+    var M = LE.modules;
+    return (M && M.need && M.has && M.has('pdfmake') ? M.need('pdfmake').catch(function () {}) : Promise.resolve()).then(function () {
+      return LE.pdfMake ? LE.pdfMake.run('shop', o) : write(o);   /* put together in the worker; without one, here */
+    });
+  }
+  function write(o) {
     return pdfReady().then(function (PL) {
       return PL.PDFDocument.create().then(function (pdf) {
         return Promise.all([pdf.embedFont(PL.StandardFonts.Helvetica), pdf.embedFont(PL.StandardFonts.HelveticaBold)]).then(function (fonts) {
-          return Promise.all(o.pages.map(function (pg) { return pdf.embedJpg(pg.bytes); })).then(function (imgs) {
+          return Promise.all(o.pages.map(function (pg) {
+            return pg.sharp ? pdf.embedPdf(pg.sharp, [0]).then(function (l) { return l[0]; }, function () { return null; }) : null;
+          })).then(function (sharp) {
+            return Promise.all(o.pages.map(function (pg, i) { return sharp[i] && !pg.added ? null : pdf.embedJpg(pg.bytes); })).then(function (list) { list.sharp = sharp; return list; });
+          }).then(function (imgs) {
             return compose(PL, pdf, fonts[0], fonts[1], imgs, o);
           });
         });
@@ -305,6 +317,17 @@
     var qty = Math.max(1, Math.round(o.quantity || 1));
     var sheetsNeeded = lay && lay.ok ? Math.ceil(qty / lay.up) : 0;
 
+    /* The artwork of page i, bleed box at o (x, y, width, height, rotate as pdf-lib draws a picture). Bleed that was added is a
+       stretched picture round the finished piece; the sharp page lies over it. */
+    function art(page, i, at) {
+      var s = imgs.sharp && imgs.sharp[i], pg = pages[i];
+      if (!s || pg.added) page.drawImage(imgs[i], at);
+      if (!s) return;
+      var k = pg.added ? pg.bleed / (pg.trim.w + 2 * pg.bleed) : 0, m = pg.added ? pg.bleed / (pg.trim.h + 2 * pg.bleed) : 0, dx = at.width * k, dy = at.height * m;
+      var to = { width: at.width - 2 * dx, height: at.height - 2 * dy, x: at.x + (at.rotate ? -dy : dx), y: at.y + (at.rotate ? dx : dy) };
+      if (at.rotate) to.rotate = at.rotate;
+      page.drawPage(s, to);
+    }
     /* 1. Spec page */
     var SS = SHEETS[o.specSheet] || SHEETS.a4;
     var sp = pdf.addPage([SS.w * PT, SS.h * PT]);
@@ -320,7 +343,7 @@
     var pvW = 120, pvH = pvW * (first.trim.h + 2 * first.bleed) / (first.trim.w + 2 * first.bleed);
     if (pvH > 150) { pvH = 150; pvW = pvH * (first.trim.w + 2 * first.bleed) / (first.trim.h + 2 * first.bleed); }
     var pvX = W - M - pvW, pvY = H - M - 26 - pvH;
-    sp.drawImage(imgs[0], { x: pvX, y: pvY, width: pvW, height: pvH });
+    art(sp, 0, { x: pvX, y: pvY, width: pvW, height: pvH });
     if (first.bleed > 0) {
       var k = pvW / (first.trim.w + 2 * first.bleed), bb = first.bleed * k;
       sp.drawRectangle({ x: pvX + bb, y: pvY + bb, width: pvW - 2 * bb, height: pvH - 2 * bb, borderColor: PL.rgb(0.88, 0.2, 0.54), borderWidth: 0.6, borderDashArray: [2, 1.5] });
@@ -393,7 +416,7 @@
       var b = pg.bleed, off = Math.max(3, b + 1), slug = off + tickLen + 6;
       var pw = pg.trim.w + 2 * slug, ph = pg.trim.h + 2 * slug;
       var page = pdf.addPage([pw * PT, ph * PT]);
-      page.drawImage(imgs[i], { x: (slug - b) * PT, y: (slug - b) * PT, width: (pg.trim.w + 2 * b) * PT, height: (pg.trim.h + 2 * b) * PT });
+      art(page, i, { x: (slug - b) * PT, y: (slug - b) * PT, width: (pg.trim.w + 2 * b) * PT, height: (pg.trim.h + 2 * b) * PT });
       page.setBleedBox((slug - b) * PT, (slug - b) * PT, (pg.trim.w + 2 * b) * PT, (pg.trim.h + 2 * b) * PT);
       page.setTrimBox(slug * PT, slug * PT, pg.trim.w * PT, pg.trim.h * PT);
       var L = slug, R = slug + pg.trim.w, B = slug, T = slug + pg.trim.h;
@@ -419,7 +442,7 @@
           var cx = back ? S.w - c0.x - c0.w : c0.x;
           var opts = { x: cx * PT, y: Y(c0.y, c0.h), width: c0.w * PT, height: c0.h * PT };
           if (lay.rotate) opts = { x: (cx + c0.w) * PT, y: Y(c0.y, c0.h), width: c0.h * PT, height: c0.w * PT, rotate: PL.degrees(90) };
-          sh.drawImage(imgs[i], opts);
+          art(sh, i, opts);
         });
         /* Cut marks in the margins, lined up with every trim edge, clear of all bleed. */
         var minX = lay.cells[0].x, minY = lay.cells[0].y, maxX = 0, maxY = 0;
@@ -482,6 +505,18 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   /* Render one design page for print: guides hidden, at 300 dpi of the finished size (within what this device can draw). */
+  /* A page is rarely a whole number of pixels, so its last row and column are half see-through: filled from the pixels beside them. */
+  function wholeEdge(cv) {
+    var x = cv.getContext('2d'), w = cv.width, h = cv.height;
+    x.save();
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalAlpha = 1;
+    x.globalCompositeOperation = 'destination-over';
+    x.drawImage(cv, w - 2, 0, 1, h, w - 1, 0, 1, h);
+    x.drawImage(cv, 0, h - 2, w, 1, 0, h - 1, w, 1);
+    x.restore();
+    return cv;
+  }
   function renderPage(c, pg, info, fin) {
     var dd = clone(pg);
     (dd.layers || []).forEach(function (l) { if (isGuide(l, info.guides)) l.visible = false; });
@@ -490,12 +525,26 @@
     var cur = c.doc(), ms = c.maxScale ? c.maxScale() : 2;
     var cap = Math.min(ms * Math.max(cur.width, cur.height) / Math.max(pg.width, pg.height), ms * Math.sqrt(cur.width * cur.height / (pg.width * pg.height)), 4);
     var scale = clamp(want, 0.25, Math.max(0.25, cap));
-    return c.hiddenRender(dd, scale, { includeBackground: true });
+    return c.hiddenRender(dd, scale, { includeBackground: true }).then(wholeEdge);
   }
 
+  /* The same page as a PDF with sharp words and shapes, guides hidden, or null (the picture is used). */
+  function sharpPage(c, pg, info, mm) {
+    if (!LE.modules || !LE.modules.need) return Promise.resolve(null);
+    var dd = clone(pg);
+    dd.layers = (dd.layers || []).filter(function (l) { return !isGuide(l, info.guides); });
+    return LE.modules.need('exportmore').then(function () { return global.LEStudioExportMore.pagePdf(c, dd, mm); }).catch(function () { return null; });
+  }
+
+  /* The worker that writes the file starts while the sheet is being read. */
+  function ahead() {
+    var M = LE.modules;
+    if (M && M.need && M.has && M.has('pdfmake')) M.need('pdfmake').then(function () { LE.pdfMake.warm(); }).catch(function () {});
+  }
   function open(c) {
     c = c || global.LEStudio;
     if (!c || !c.S || !c.S.project) return;
+    ahead();
     c.syncProject && c.syncProject();
     var P = c.S.project, all = pagesOf(c);
     var designs = all.map(function (pg, i) { return { i: i, pg: pg }; }).filter(function (x) { return !isSheet(x.pg); });
@@ -616,6 +665,9 @@
             return pageFromCanvas(cv, { trim: trim, bleed: info.print ? info.bleed : 0, addBleed: !info.hasBleed && st.addBleed ? 3 : 0, folds: info.folds, photos: info.photos.map(function (ph) { return { name: ph.name, dpi: Math.round(ph.dpi * (info.print ? 1 : (info.total.w / trim.w))) }; }), label: list.length === 2 ? (k ? 'back' : 'front') : '' }).then(function (pp) {
               cv.width = 1; cv.height = 1;
               out.push(pp);
+              return sharpPage(c, pg, info, info.print ? info.total : trim);
+            }).then(function (bytes) {
+              out[out.length - 1].sharp = bytes;
               bar.style.width = Math.round((k + 1) / (list.length + 1) * 100) + '%';
             });
           });
@@ -635,6 +687,7 @@
         var li = [];
         li.push(['ok', res.pages + ' pages: the spec page, ' + out.length + ' artwork page' + (out.length === 1 ? '' : 's') + (res.report.sheets ? ' and ' + res.report.sheets + ' ' + st.up + '-up sheet' + (res.report.sheets === 1 ? '' : 's') : '') + ' · ' + (LE.share ? LE.share.fmt(blob.size) : Math.round(blob.size / 1024) + ' KB')]);
         li.push([lows.length ? 'warn' : 'ok', lows.length ? 'Resolution: ' + lows.map(function (p) { return p.dpi + ' dpi'; }).join(', ') + ' at this size. It may print soft.' : 'Resolution: ' + out.map(function (p) { return p.dpi; }).join(', ') + ' dpi at the finished size. Sharp.']);
+        if (out.every(function (p) { return p.sharp; })) li.push(['ok', 'Words and shapes stay sharp at any size.']);
         li.push([g.ratio > 0.01 ? 'warn' : 'ok', g.ratio > 0.01 ? 'About ' + Math.max(1, Math.round(g.ratio * 100)) + ' % uses bright screen colours CMYK cannot match; they will print a little duller.' : 'Colours: nothing very bright that CMYK cannot print.', g.ratio > 0.01 ? g.swatches : null]);
         res.report.warnings.filter(function (w) { return /fit/.test(w); }).forEach(function (w) { li.push(['warn', w]); });
         status.innerHTML = '<ul class="lps-checks">' + li.map(function (x) { return '<li class="is-' + x[0] + '">' + (x[0] === 'ok' ? IC.ok : IC.warn) + '<span>' + esc(x[1]) + (x[2] ? ' <span class="lps-swatches">' + x[2].map(function (h) { return '<i style="background:' + h + '" title="' + h + '"></i>'; }).join('') + '</span>' : '') + '</span></li>'; }).join('') + '</ul>';
@@ -663,5 +716,5 @@
   }
 
   LE.printShop = { version: 1, SHEETS: SHEETS, PAPERS: PAPERS, FINISHED: FINISHED, analyse: analyse, nup: nup, gamut: gamut, outOfGamut: outOfGamut, dpiVerdict: dpiVerdict,
-    guessFinished: guessFinished, extendBleed: extendBleed, pageFromCanvas: pageFromCanvas, build: build, open: open, _ansi: ansi };
+    guessFinished: guessFinished, extendBleed: extendBleed, pageFromCanvas: pageFromCanvas, build: build, write: write, open: open, _ansi: ansi };
 })(window);

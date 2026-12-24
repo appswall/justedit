@@ -229,6 +229,28 @@ cases['signature: thin pen strokes stay unbroken on a GPU canvas, as on a softwa
   }
 };
 
+cases['passport photo: two fingers zoom the photo, one finger moves it'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/passport-size-photo-maker/', 'small');
+  await page.setInputFiles('input[type=file]', h.PHOTO(0));
+  await page.waitForFunction(() => document.getElementById('sheet-n').textContent);
+  const r = await page.evaluate(() => {
+    const f = document.getElementById('frame'), b = f.getBoundingClientRect(), z = document.getElementById('zoom');
+    const x = b.left + b.width / 2, y = b.top + b.height / 2;
+    const ev = (t, id, px, py) => f.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', clientX: px, clientY: py, bubbles: true }));
+    const w0 = LESize._passportCrop().w;
+    ev('pointerdown', 11, x - 30, y); ev('pointerdown', 12, x + 30, y);
+    ev('pointermove', 11, x - 60, y); ev('pointermove', 12, x + 60, y);
+    const zoomed = +z.value, w1 = LESize._passportCrop().w;
+    ev('pointerup', 12, x + 60, y);
+    const x0 = LESize._passportCrop().x; ev('pointermove', 11, x - 40, y); const x1 = LESize._passportCrop().x; ev('pointerup', 11, x - 40, y);
+    return { zoomed, w0, w1, x0, x1, touch: getComputedStyle(f).touchAction };
+  });
+  h.assert(Math.abs(r.zoomed - 2) < 0.02 && Math.abs(r.w0 / r.w1 - 2) < 0.03, 'twice as far apart is twice the zoom: ' + JSON.stringify(r));
+  h.assert(r.x1 < r.x0, 'the finger that stays moves the photo');
+  h.assert.equal(r.touch, 'none', 'the page itself does not zoom');
+  h.assert.noErrors(page);
+};
+
 cases['passport photo: 35 × 45 mm at 300 dpi, 2 × 2 in, and print sheets with the right count'] = async ({ browser, base, h }) => {
   const page = await tool(browser, base, h, '/passport-size-photo-maker/');
   await page.setInputFiles('input[type=file]', h.PHOTO(0));
@@ -240,7 +262,19 @@ cases['passport photo: 35 × 45 mm at 300 dpi, 2 × 2 in, and print sheets with 
   h.assert(i.type === 'jpeg' && i.w === 413 && i.h === 531, 'download 413×531: ' + JSON.stringify(i));
   const s = await h.capture(page, () => page.click('#dl-sheet'));
   const si = h.imageInfo(s.buf);
-  h.assert(si.w === 1200 && si.h === 1800 && /6up/.test(s.name), '4×6 in sheet with 6 photos: ' + JSON.stringify(si) + ' ' + s.name);
+  h.assert(si.w === 1800 && si.h === 1200 && /8up/.test(s.name), '4×6 in sheet with 8 photos: ' + JSON.stringify(si) + ' ' + s.name);
+  for (const [what, buf] of [['photo', r.buf], ['sheet', s.buf]]) {
+    h.assert(buf.toString('latin1', 6, 10) === 'JFIF' && buf[13] === 1 && buf.readUInt16BE(14) === 300 && buf.readUInt16BE(16) === 300, what + ': the header says 300 × 300 dots per inch');
+  }
+  const pdf = await h.capture(page, () => page.click('#dl-sheet-pdf'));
+  const raw = pdf.buf.toString('latin1');
+  h.assert(/\.pdf$/.test(pdf.name) && /\/MediaBox \[0 0 432 288\]/.test(raw), 'the PDF page is exactly 6 × 4 in: ' + pdf.name);
+  const at = +/startxref\n(\d+)/.exec(raw)[1];
+  h.assert(raw.slice(at, at + 4) === 'xref' && raw.slice(+/f \n(\d{10})/.exec(raw)[1]).startsWith('1 0 obj'), 'its table points at the objects');
+  await page.selectOption('#sheet-many', '4');
+  const four = await h.capture(page, () => page.click('#dl-sheet'));
+  h.assert(/4up/.test(four.name), 'How many is kept to: ' + four.name);
+  await page.selectOption('#sheet-many', '0');
   await page.click('#papers [data-v="a4"]');
   const s2 = await h.capture(page, () => page.click('#dl-sheet'));
   const a4 = h.imageInfo(s2.buf);
@@ -283,6 +317,142 @@ cases['make a PDF: finished photos open in the PDF Studio as pages'] = async ({ 
   await page.waitForFunction(() => document.getElementById('to-pdf') && !document.getElementById('to-pdf').disabled);
   await Promise.all([page.waitForURL((u) => /pdf-studio\/\?from=convert/.test(String(u))), page.click('#to-pdf')]);
   await page.waitForFunction(() => window.PS && PS.S && PS.S.pages && PS.S.pages.length === 2, null, { timeout: 60000 });
+  h.assert.noErrors(page);
+};
+
+/* ---------- a smallest size as well: "10 to 20 KB" ---------- */
+/* The marker list of a JPEG, up to and including the start of the picture data, and what follows the last end marker. */
+function jpegParts(b) {
+  const list = []; let i = 2;
+  while (b[i] === 0xFF && b[i + 1] !== 0xDA) { list.push(b[i + 1]); i += 2 + b.readUInt16BE(i + 2); }
+  return { list, tail: b.length - (b.lastIndexOf(Buffer.from([0xFF, 0xD9])) + 2), scan: i };
+}
+const pixels = (page, buf) => page.evaluate(async (b64) => {
+  const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), bmp = await createImageBitmap(new Blob([u], { type: 'image/jpeg' }));
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d'); x.drawImage(bmp, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data; let hash = 0; for (let i = 0; i < d.length; i++) hash = (hash * 31 + d[i]) | 0;
+  return { w: c.width, h: c.height, hash };
+}, buf.toString('base64'));
+async function signaturePhoto(page) {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 900; c.height = 500; const x = c.getContext('2d');
+    x.fillStyle = '#dcd8cc'; x.fillRect(0, 0, 900, 500); x.strokeStyle = '#1f2a5a'; x.lineWidth = 7; x.beginPath(); x.moveTo(150, 280); x.bezierCurveTo(260, 60, 340, 420, 460, 230); x.lineTo(760, 260); x.stroke();
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+  });
+  return { name: 'sign.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') };
+}
+
+cases['at least and at most: a 140 × 60 signature for "10 to 20 KB" is filled up without touching a pixel'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/resize-signature/');
+  await page.setInputFiles('input[type=file]', await signaturePhoto(page));
+  await page.waitForFunction(() => !document.getElementById('dl').disabled);
+  const ready = () => page.waitForFunction(() => !document.getElementById('dl').disabled && !document.getElementById('stage').classList.contains('is-busy'));
+  await page.getByRole('radio', { name: '10 to 20 KB' }).click();
+  h.assert(await page.isDisabled('#dl'), 'Download waits for the new file');
+  await ready();
+  h.assert.equal(await page.inputValue('#kbmin') + '-' + await page.inputValue('#kb'), '10-20', 'the boxes show the range');
+  const r = await h.capture(page, () => page.click('#dl')), i = h.imageInfo(r.buf), parts = jpegParts(r.buf);
+  h.assert(i.w === 140 && i.h === 60 && r.size >= 10000 && r.size <= 20000, '140×60, 10,000 to 20,000 bytes: ' + JSON.stringify(i) + ' ' + r.size);
+  h.assert(r.size >= 10240, 'a form that counts 1 KB as 1,024 bytes takes it too: ' + r.size);
+  h.assert(parts.list.includes(0xFE) && parts.tail === 0, 'filler is in comments before the picture data, nothing after the end: ' + parts.list + ' tail ' + parts.tail);
+  h.assert.equal(parts.list[0], 0xE0, 'the JFIF header stays first');
+  h.assert(/10(\.\d)? KB, between 10 and 20 KB/.test(await page.textContent('#meta')), await page.textContent('#meta'));
+  h.assert(/already at its best quality, so harmless filler was added to reach 10 KB\./.test(await page.textContent('#res-f')), await page.textContent('#res-f'));
+  /* the same picture without the comments */
+  const plain = [r.buf.subarray(0, 2)]; let k = 2;
+  while (r.buf[k + 1] !== 0xDA) { const n = 2 + r.buf.readUInt16BE(k + 2); if (r.buf[k + 1] !== 0xFE) plain.push(r.buf.subarray(k, k + n)); k += n; }
+  plain.push(r.buf.subarray(k)); const bare = Buffer.concat(plain);
+  h.assert(bare.length < 10000, 'it was too small on its own: ' + bare.length);
+  h.assert.equal(JSON.stringify(await pixels(page, r.buf)), JSON.stringify(await pixels(page, bare)), 'the same pixels with and without filler');
+  h.assert.noErrors(page);
+};
+
+cases['at least and at most: a 200 × 230 photo for "20 to 50 KB" gets its size from quality, not filler'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/compress-image-to-50kb/');
+  await page.setInputFiles('input[type=file]', h.PHOTO(0));
+  const ready = async () => { await page.waitForTimeout(500); await page.waitForFunction(() => !document.getElementById('dl-all').disabled); };
+  await ready();
+  await page.click('#sizes [data-v="200x230"]'); await page.getByRole('radio', { name: '20 to 50 KB' }).click(); await ready();
+  const r = await h.capture(page, () => page.click('#dl-all')), i = h.imageInfo(r.buf);
+  h.assert(i.w === 200 && i.h === 230 && r.size >= 20000 && r.size <= 50000, JSON.stringify(i) + ' ' + r.size);
+  h.assert(!jpegParts(r.buf).list.includes(0xFE), 'no filler was needed');
+  h.assert(/1 of 1 between 20 and 50 KB/.test(await page.textContent('#sum')), await page.textContent('#sum'));
+  h.assert(/KB, between 20 and 50 KB/.test(await page.textContent('#list .tl-card-meta')), await page.textContent('#list .tl-card-meta'));
+  h.assert.noErrors(page);
+};
+
+cases['at least and at most: a file already under the limit but below the minimum is not left as it was; crossed limits stop Download'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/compress-image-to-100kb/');
+  await page.setInputFiles('input[type=file]', await noisy(page, 120, 90, 'image/jpeg', 'small.jpg'));
+  const ready = async () => { await page.waitForTimeout(500); await page.waitForFunction(() => !document.getElementById('dl-all').disabled); };
+  await ready();
+  h.assert(/Already under 100 KB, left as it was/.test(await page.textContent('#list')), 'kept without a minimum');
+  await page.fill('#kbmin', '50'); await ready();
+  const r = await h.capture(page, () => page.click('#dl-all'));
+  h.assert(r.size >= 50000 && r.size <= 100000 && h.imageInfo(r.buf).w === 120, 'at least 50 KB: ' + r.size);
+  await page.fill('#kbmin', '150');
+  h.assert(await page.locator('#kb-err').isVisible() && /The At least number cannot be bigger than the At most number\./.test(await page.textContent('#kb-err')), 'a message under the boxes');
+  await page.waitForTimeout(600);
+  h.assert(await page.isDisabled('#dl-all') && await page.isDisabled('#list [data-a="dl"]'), 'nothing to download while the limits cross');
+  await page.fill('#kb', '200'); await ready();
+  h.assert(!await page.locator('#kb-err').isVisible(), 'the message goes');
+  h.assert(/1 of 1 between 150 and 200 KB/.test(await page.textContent('#sum')), await page.textContent('#sum'));
+  h.assert.noErrors(page);
+};
+
+cases['at least and at most: a number the page cannot use is never swapped for another one: it says so and stops Download'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/compress-image-to-50kb/');
+  await page.setInputFiles('input[type=file]', [h.PHOTO(0), h.PHOTO(1)]);
+  await page.waitForTimeout(500); await page.waitForFunction(() => !document.getElementById('dl-all').disabled);
+  /* At least, At most, the words, the box that is marked */
+  for (const [min, max, words, box] of [
+    ['9000', '50', /At least number cannot be bigger/, '#kbmin'], ['', '3', /At most: use a number from 5 to 5000/, '#kb'],
+    ['', '10000', /At most: use a number from 5 to 5000/, '#kb'], ['9000', '10000', /use a number from/, '#kb'], ['', '', /At most: use a number/, '#kb']]) {
+    const what = 'At least "' + min + '", At most "' + max + '": ';
+    await page.fill('#kbmin', min); await page.fill('#kb', max);
+    h.assert(await page.isDisabled('#dl-all') && await page.isDisabled('#list [data-a="dl"]'), what + 'Download is off');
+    await page.locator('#kb-err').waitFor({ state: 'visible', timeout: 3000 });
+    h.assert(words.test(await page.textContent('#kb-err')), what + await page.textContent('#kb-err'));
+    h.assert.equal(await page.getAttribute(box, 'aria-invalid'), 'true', what + box + ' is marked');
+    await page.waitForTimeout(700);
+    h.assert(await page.isDisabled('#dl-all'), what + 'and stays off');
+    h.assert(!/between|under/i.test(await page.textContent('#sum')), what + 'no success words: ' + await page.textContent('#sum'));
+    h.assert.equal(await page.locator('#list .is-busy').count(), 0, what + 'nothing looks as if it were running');
+  }
+  await page.fill('#kbmin', '20'); await page.fill('#kb', '40');
+  await page.waitForTimeout(500); await page.waitForFunction(() => !document.getElementById('dl-all').disabled);
+  h.assert(!await page.locator('#kb-err').isVisible() && /2 of 2 between 20 and 40 KB/.test(await page.textContent('#sum')), await page.textContent('#sum'));
+  h.assert.noErrors(page);
+  await page.context().close();
+
+  const pass = await tool(browser, base, h, '/passport-size-photo-maker/');
+  await pass.setInputFiles('input[type=file]', h.PHOTO(0));
+  await pass.locator('#frame').waitFor({ state: 'visible' });
+  await pass.fill('#kbmin', '20'); await pass.fill('#kb', '4');
+  h.assert(await pass.isDisabled('#dl') && await pass.locator('#kb-err').isVisible(), 'passport photo: At least 20, At most 4');
+  h.assert.noErrors(pass);
+};
+
+cases['at least and at most: passport photo, and pictures that may grow use the pixels of the original first'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/passport-size-photo-maker/');
+  await page.setInputFiles('input[type=file]', h.PHOTO(0));
+  await page.locator('#frame').waitFor({ state: 'visible' });
+  await page.fill('#kbmin', '200'); await page.fill('#kb', '300');
+  const r = await h.capture(page, () => page.click('#dl')), i = h.imageInfo(r.buf);
+  h.assert(i.w === 413 && i.h === 531 && r.size >= 200000 && r.size <= 300000, JSON.stringify(i) + ' ' + r.size);
+  h.assert(/between 200 and 300 KB/.test(await page.textContent('#note')), await page.textContent('#note'));
+  await page.fill('#kbmin', '400');
+  h.assert(await page.isDisabled('#dl') && await page.locator('#kb-err').isVisible(), 'crossed limits');
+  const o = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 900; const x = c.getContext('2d');
+    for (let i = 0; i < 300; i++) { x.fillStyle = 'hsl(' + (i * 47) % 360 + ',60%,55%)'; x.fillRect((i * 97) % 1200, (i * 61) % 900, 120, 90); }
+    const r = await LESize.encodeUnder(c, { bytes: 400000, minBytes: 150000, maxEdge: 300 });
+    const f = await LESize.fill(new Blob([await (await LESize.encodeUnder(c, { bytes: 50000 })).blob.arrayBuffer()], { type: 'image/jpeg' }), 200001);
+    const bmp = await createImageBitmap(f);
+    return { size: r.blob.size, w: r.w, filler: r.filler, enough: r.enough, big: f.size, bw: bmp.width };
+  });
+  h.assert(o.enough && o.size >= 150000 && o.size <= 400000 && o.w > 300 && o.w <= 1200, 'more pixels, never more than the original: ' + JSON.stringify(o));
+  h.assert(o.big === 200001 && o.bw > 0, 'filler longer than one comment still opens: ' + JSON.stringify(o));
   h.assert.noErrors(page);
 };
 

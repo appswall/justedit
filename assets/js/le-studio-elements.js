@@ -663,7 +663,7 @@
     }
   };
   function addTable(c, th) {
-    need('charts').then(function () { if (!c.S.project) c.newDesign(1080, 1080, 'Untitled design'); window.LEStudioCharts.add(LE.charts.sample('table', th)); }, failed(c));
+    need('charts').then(function () { if (!c.S.project) c.newDesign(1080, 1080, 'Untitled design'); window.LEStudioCharts.add(window.LEStudioCharts.sample('table', th)); }, failed(c));
   }
   /* Roving focus over a grid of buttons: arrows by one and by a row (measured), Home and End. */
   function rove(g, sel) {
@@ -1535,10 +1535,10 @@
       var list = TABLE_THEMES.filter(function (t) { return themes.indexOf(t) >= 0; });
       if (list.length < 4) list = themes.slice(0, 6);
       list.forEach(function (th) {
-        var chart = C.sample('table', th);
+        var chart = S.sample('table', th);
         var name = (C.themes().filter(function (t) { return (t.id || t) === th; })[0] || {}).name || labelOf(th);
         var b = c.h('<button type="button" class="el-card" data-table="' + c.esc(th) + '" aria-label="' + c.esc(name + ' table') + '"><span class="el-card-art"><i class="sx-skel"></i></span><small>' + c.esc(name) + '</small></button>');
-        b.onclick = function () { if (!c.S.project) c.newDesign(1080, 1080, 'Untitled design'); S.add(C.sample('table', th)); };
+        b.onclick = function () { if (!c.S.project) c.newDesign(1080, 1080, 'Untitled design'); S.add(S.sample('table', th)); };
         g.appendChild(b);
         S.thumb(chart, 360, 240).then(function (cv) {
           var a = b.querySelector('.el-card-art');

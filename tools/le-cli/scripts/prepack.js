@@ -36,6 +36,8 @@ const SKIP = [
   /^assets\/vendor\/tesseract\/tesseract-core-lstm\.wasm\.js$/, /^assets\/screenshots\//,
   /* Website-only media: page and tool usage clips, launch GIFs and design-review files. */
   /^assets\/media\//, /^docs\/(launch|redesign)\//,
+  /* The help centre (270 pages, 3 MB packed): lib/static-server.js sends a help link on to the same page on justedit.io. */
+  /^help\//,
   /(^|\/)\.[^/]+$/, /\.md$/
 ];
 const KEEP_DOCS = ['docs/FORMAT-DESIGN.md', 'docs/AGENT-CLI.md', 'docs/FORMAT-BRAND.md', 'docs/DESIGN-AS-CODE.md'];

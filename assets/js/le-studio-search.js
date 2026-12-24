@@ -304,6 +304,7 @@
       SRC.pins = (Array.isArray(j.pins) ? j.pins : []).filter(function (p) { return p && p.name && p.href && Array.isArray(p.words); });
       SRC.features = (Array.isArray(j.features) ? j.features : []).filter(function (f) { return f && f[0] && /^studio\/\?mode=expert/.test(f[1] || ''); });
       /* The site's own tools (invoices, converters, compressors): offered when the studio has nothing as close. */
+      SRC.patterns = (Array.isArray(j.patterns) ? j.patterns : []).filter(function (p) { return p && p[0] && /^pattern-maker\/studio\/\?pattern=[\w-]+$/.test(p[1] || ''); });
       SRC.site = [];
       (Array.isArray(j.cats) ? j.cats : []).forEach(function (c) {
         (c.items || []).forEach(function (t) { if (t && t[0] && t[1] && !/^(studio|pdf-studio|help)\//.test(t[1]) && !(j.fold && j.fold[t[1]])) SRC.site.push({ href: t[1], name: t[0], desc: c.name + ' · ' + (t[2] || ''), words: t[3] || '' }); });
@@ -312,7 +313,7 @@
         return { href: g[1], name: g[0], desc: g[2], words: g[3], group: g[5], pic: g[4] || '', meta: g[6] || '' };
       });
       return SRC.guides;
-    }).catch(function () { SRC.guides = []; SRC.pins = []; SRC.features = []; SRC.site = []; return []; });
+    }).catch(function () { SRC.guides = []; SRC.pins = []; SRC.features = []; SRC.patterns = []; SRC.site = []; return []; });
     return siteWait;
   }
   function siteEntries() {
@@ -328,10 +329,16 @@
       return g._e;
     });
   }
+  /* Pattern types ("gingham", "polka dots"): each opens in the Pattern studio in a new tab, and Add to design brings it back. */
+  function patternEntries() {
+    if (ST.sc !== 'design') return [];
+    return (SRC.patterns || []).map(function (t) {
+      if (!t._e) t._e = prep({ key: 'p:' + t[1], kind: 'tool', icon: 'app', name: t[0], desc: 'Pattern studio · ' + t[2], words: t[3], ext: true, run: function () { window.open(ROOT + t[1], '_blank', 'noopener'); } });
+      return t._e;
+    });
+  }
   /* Expert mode features (Curves, Levels, the Healing brush, Scopes...): they open Expert with that tool, panel or effect,
-     in place, as the studio's own ?mode=expert links do (assets/js/expert/links.js). Expert needs a tablet or a computer, so
-     a phone does not list them. */
-  function phone() { return !!(window.matchMedia && matchMedia('(max-width: 767px)').matches); }
+     in place, as the studio's own ?mode=expert links do (assets/js/expert/links.js). Phones list them too. */
   function expertLink(href) {
     var u, dl = {};
     try { u = new URL(href, 'https://x/'); } catch (e) { return dl; }
@@ -347,7 +354,7 @@
     });
   }
   function featureEntries() {
-    if (ST.sc !== 'design' || phone()) return [];
+    if (ST.sc !== 'design') return [];
     return (SRC.features || []).map(function (f) {
       if (!f._e) {
         var sec = f[5] && f[5] !== 'Expert mode' ? 'Expert mode · ' + f[5] : 'Expert mode';
@@ -382,7 +389,10 @@
   function openHref(href) {
     /* inside the studio, a tool that also has its own page opens here (the gradient pin's gradient-maker/ is the Gradient maker) */
     if (href === 'gradient-maker/') href = 'studio/?tool=gradient-maker';
-    var c = studio(), m = /^studio\/\?tool=([\w-]+)$/.exec(href || '');
+    var c = studio();
+    /* the pattern pin: the pattern maker's window on the open design; the Pattern studio when none is open */
+    if (href === 'pattern-maker/') { if (c && c.S && c.S.project) { c.cmd('patternMaker'); return; } href = 'pattern-maker/studio/'; }
+    var m = /^studio\/\?tool=([\w-]+)$/.exec(href || '');
     if (m && c && c.openTool) { c.openTool(m[1]); return; }
     location.href = ROOT + href;
   }
@@ -640,10 +650,12 @@
       if (ph1) h += sec('Photos of “' + esc(ph1) + '”', photoSection(6, false), ['photos', 'See all']);
       /* A job the studio does not do itself ("invoice"): the site's own tool, when it fits better than any studio tool. */
       if (all) {
-        var site = rank(siteEntries(), q, 3), top = tools[0] ? tools[0]._s || 0 : 0;
+        var site = rank(siteEntries().filter(function (e) { return !pins.some(function (p) { return 'Open ' + e.name === p.name; }); }), q, 3), top = tools[0] ? tools[0]._s || 0 : 0;
         if (site.length && site[0]._s > top) h += sec('Elsewhere in JustEdit', site.filter(function (e) { return e._s > top * 0.6; }).map(function (e) { return row(e); }).join(''));
       }
       if (all || chip === 'tools') h += sec(all ? 'Tools and apps' : 'Tools', tools.slice(0, all ? 7 : 40).map(function (e) { return row(e); }).join(''), all && tools.length > 7 ? ['tools', 'See all ' + tools.length] : null);
+      /* A search that names a pattern ("gingham", "polka dots"): those patterns, ready in the Pattern studio. */
+      if (pins.some(function (p) { return p.pin === 'pattern'; })) h += sec('Patterns', rank(patternEntries(), q, all ? 4 : 24).map(function (e) { return row(e); }).join(''));
       if (all || chip === 'templates') {
         var tp = SRC.templates ? rank(SRC.templates, q, all ? 6 : 48) : null;
         h += sec('Templates', tp ? (tp.length ? '<div class="qs-grid qs-tpls">' + templateTiles(tp) + '</div>' : chip === 'templates' ? note('No templates match “' + esc(q) + '”.') : '') : '<div class="qs-grid qs-tpls">' + skels(all ? 4 : 8) + '</div>', all ? ['templates', 'See all'] : null);

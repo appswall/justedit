@@ -34,7 +34,7 @@
 .sx-title { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; margin-left: 4px; }
 #sx-head .sx-name { flex: 0 1 auto; min-width: 48px; }
 #sx-head .sx-name input {
-  height: 30px; padding: 0 6px; border-radius: 8px; font: 600 13px var(--font); letter-spacing: -0.005em;
+  height: 32px; padding: 0 6px; border-radius: 8px; font: 600 13px var(--font); letter-spacing: -0.005em;
   width: auto; max-width: min(280px, 100%); min-width: 6ch; field-sizing: content;
 }
 #sx-head .sx-title-btn { width: 24px; height: 28px; border-radius: 7px; margin-left: -4px; color: var(--side-dim); }
@@ -63,17 +63,17 @@
 
 /* Your designs: always in the header, next to the design name (a quiet text button; an icon on tablets and phones). */
 #sx-head .sx-designs-btn {
-  min-height: 32px !important; height: 32px; padding: 0 10px !important; gap: 6px; margin-left: 6px; flex: none; border: 0; box-shadow: none;
+  min-height: 32px !important; height: 32px; padding: 0 10px 0 8px !important; gap: 6px; margin-left: 6px; flex: none; border: 0; box-shadow: none;
   border-radius: var(--btn-radius, 8px) !important; background: transparent; color: var(--side-strong); font-size: 13px; font-weight: 600;
 }
 @media (hover: hover) { #sx-head .sx-designs-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--side-strong) 8%, transparent); } }
-#sx-head .sx-designs-btn .sx-ic { width: 16px; height: 16px; }
+#sx-head .sx-designs-btn .sx-ic { width: 16px; height: 16px; margin: 0; }
 /* Every header control keeps a word (docs/UI-CRAFT.md, audience override 1). Wide: icon and word side by side; narrower
    (below 1180 px, and phones): the word moves under the icon. A long label has a short twin (.sx-l-long / .sx-l-short). */
 .sx-l-short { display: none; }
 .sx-l-short::before { content: attr(data-l); }
-#sx-head .sx-logo-btn.has-label { width: auto; grid-auto-flow: column; align-items: center; gap: 4px; padding: 0 8px 0 6px; font: 600 13px var(--font); white-space: nowrap; }
-#sx-head .sx-iconbtn.has-label { width: auto; min-width: 32px; grid-auto-flow: column; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; font: 600 13px var(--font); white-space: nowrap; }
+#sx-head .sx-logo-btn.has-label { width: auto; grid-auto-flow: column; align-items: center; gap: 4px; padding: 0 8px 0 6px; font: 600 13px/20px var(--font); white-space: nowrap; }
+#sx-head .sx-iconbtn.has-label { width: auto; min-width: 32px; grid-auto-flow: column; align-items: center; justify-content: center; gap: 6px; padding: 0 10px 0 8px; font: 600 13px/20px var(--font); white-space: nowrap; }
 #sx-head .sx-iconbtn.has-label .sx-ic { width: 16px; height: 16px; }
 #sx-head :is(.sx-logo-btn, .sx-iconbtn, .sx-designs-btn, .sx-share, .sx-download, .sx-pet-paw) { -webkit-user-select: none; user-select: none; }
 @media (max-width: 1179px) {
@@ -87,13 +87,13 @@
 
 /* Share: the grey secondary. Download: the one filled button (app.css .btn-gold). */
 #sx-head .sx-share, #sx-head .sx-download {
-  min-height: 32px !important; height: 32px; padding: 0 12px !important; gap: 6px; border-radius: var(--btn-radius, 8px) !important;
+  min-height: 32px !important; height: 32px; padding: 0 12px 0 10px !important; gap: 6px; border-radius: var(--btn-radius, 8px) !important;
   font-size: 13px; font-weight: 600; flex: none; margin-left: 4px;
 }
 #sx-head .sx-share { background: color-mix(in srgb, var(--side-strong) 7%, transparent); color: var(--side-strong); border: 0; box-shadow: none; }
 @media (hover: hover) { #sx-head .sx-share:hover:not(:disabled) { background: color-mix(in srgb, var(--side-strong) 12%, transparent); } }
-#sx-head .sx-share .sx-ic, #sx-head .sx-download .sx-ic { width: 16px; height: 16px; }
-#sx-head .sx-download { padding: 0 14px !important; }
+#sx-head .sx-share .sx-ic, #sx-head .sx-download .sx-ic { width: 16px; height: 16px; margin: 0; }
+#sx-head .sx-download { padding: 0 14px 0 12px !important; }
 
 /* One filled button per view (spec §2 #5): while the open panel shows its own filled button, the header's Download steps
    back to the grey secondary, exactly like Share. (Export already had this rule in app.css.) .sx-cta is set by le-studio.js
@@ -127,7 +127,6 @@
 .sx-rail-pin { margin-top: auto !important; }
 #sx-rail.is-compact .sx-rail-sep { margin: 3px auto; }
 #sx-rail.is-compact .sx-rail-btn { min-height: 46px; }
-#sx-rail.is-tight .sx-rail-btn { min-height: 38px; }
 
 /* ---------- Selection toolbar (spec §6.16): 44 px, labelled 32 px buttons ---------- */
 #sx-tool { gap: 2px; padding: 0 10px; }
@@ -332,14 +331,49 @@
 /* ---------- Edit photo: Adjust · Filters · Looks ---------- */
 .sx-photo-tabs { position: sticky; top: 0; z-index: 3; background: var(--pk-sticky-bg, var(--surface)); margin-inline: calc(-1 * var(--pk-pad, 18px)) !important; padding-inline: var(--pk-pad, 18px); }
 
+#sx-panel-head .sx-sheet-done { display: none; }
+
+/* ---------- The Menu's first lines on a small phone: the design's name and how its saving stands ---------- */
+.sx-mm-design { display: grid; gap: 4px; }
+.sx-pop.is-sheet .sx-mm-design { margin-top: -32px; }   /* its label shares the line of the sheet's Close */
+.sx-mm-design label { font: 600 13px/1.3 var(--font); color: var(--muted); }
+.sx-mm-design input { width: 100%; height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line, var(--border)); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 16px var(--font); }
+.sx-mm-design input:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring, var(--accent)); }
+.sx-pop .sx-mm-save { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font: 500 14px/1.3 var(--font); text-align: left; cursor: pointer; }
+.sx-mm-save i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok, #16A34A); }
+.sx-mm-save[data-state="dirty"] i, .sx-mm-save[data-state="preview"] i { background: var(--muted); }
+.sx-pop .sx-mm-save[data-state="error"] { color: var(--err); font-weight: 600; }
+.sx-mm-save[data-state="error"] i { background: var(--err); }
+/* Work that could not be saved shows under the Menu button, where the save status itself is not in the header. */
+.sx-lbl-bad { display: none; }
+@media (max-width: 767px) {
+  .sx.is-unsaved #sx-head .sx-file-btn { position: relative; color: var(--err); padding-inline: 2px !important; }
+  .sx.is-unsaved #sx-head .sx-file-btn .sx-lbl { display: none; }
+  .sx.is-unsaved #sx-head .sx-file-btn .sx-lbl-bad { display: inline; white-space: nowrap; }
+  .sx.is-unsaved #sx-head .sx-file-btn::after { content: ""; position: absolute; top: 4px; left: calc(50% + 10px); width: 8px; height: 8px; border-radius: 50%; background: var(--err); }
+}
+
 /* ---------- Coach mark: one only ---------- */
 .sx-coach small { font-weight: 500; }
+.sx-coach.is-phone { --toast-bg: #1C1C1F; width: min(360px, calc(100vw - 24px)); max-width: none; gap: 8px; padding: 12px; border-radius: 16px; }
+.sx-coach button { justify-self: end; min-width: 88px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #FFFFFF; color: #111113; font: 650 15px/1 var(--font); cursor: pointer; pointer-events: auto; }
+.sx-coach button:active { transform: scale(0.98); }
+.sx-coach button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--toast-bg), 0 0 0 4px #FFFFFF; }
+.sx .sx-tabs.is-coached { outline: 2px solid var(--primary); outline-offset: -2px; }
 
 /* ---------- Tablet ---------- */
 
 
 /* ---------- Phone (spec §10): menu · title · Undo · Download (icon); 5 tabs; a labelled toolbar of six ---------- */
+.sx-mode-ph { display: none !important; }
 @media (max-width: 767px) {
+  /* Expert on a phone: its labelled switch joins the header, and Redo is one tap away while it is on (Designs and Search
+     stay in the menu). In Simple the switch shows where the header has room for it; the menu always has it. */
+  #sx-head .sx-mode-ph { display: grid !important; }
+  #sx-head .sx-mode-ph[aria-pressed="true"] { background: var(--selected-bg, var(--surface-3)); box-shadow: inset 0 0 0 1.5px var(--primary); }
+  .is-start #sx-head .sx-mode-ph { display: none !important; }
+  .sx.is-expert #sx-head :is(.sx-designs-btn, .sx-head-search) { display: none; }
+  .sx.is-expert #sx-head :is(.sx-redo, .sx-redo.has-label) { display: grid; }
   #sx { --head-h: 52px; }
   #sx-head { padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 4px; gap: 2px; }
   .sx-logo-home { display: none; }
@@ -347,7 +381,8 @@
   .sx-logo-btn .sx-logo-more { width: 22px; height: 22px; }
   .sx-title { flex: 1 1 auto; margin-left: 0; }
   #sx-head .sx-name { flex: 1 1 auto; min-width: 72px; }
-  #sx-head .sx-name input { width: 100%; max-width: none; height: 40px; font-size: 16px; field-sizing: fixed; }
+  #sx-head .sx-name input { width: 100%; max-width: none; height: 44px; font-size: 16px; field-sizing: fixed; }
+  #sx-head .sx-pet-paw { min-width: 44px; }
   #sx-head .sx-title-btn, #sx-head .sx-save, #sx-head .sx-redo, #sx-head .sx-redo.has-label, #sx-head .sx-share, #sx-head .sx-mode { display: none; }
   #sx-head .sx-iconbtn { width: 44px; height: 44px; border-radius: 12px; }
   #sx-head .sx-iconbtn .sx-ic { width: 22px; height: 22px; }
@@ -360,6 +395,33 @@
   #sx-head .sx-download > span, #sx-head .sx-logo-btn .sx-lbl { display: inline; }
   #sx-head :is(.sx-logo-btn, .sx-iconbtn.has-label, .sx-designs-btn, .sx-download) .sx-ic { display: block; width: 20px; height: 20px; }
 
+  /* Under 430 px the design's name and its save status are at the top of the Menu (le-studio.js, menuName), and Redo has the
+     room: Menu, Designs, Search, Undo, Redo, Expert, Download. Narrower still, a button that the Menu also has steps out:
+     Expert first, then Search. (Expert mode's own header, above, shows other buttons.) */
+  .sx:not(.is-expert) .sx-title { min-width: 74px; }
+  @media (max-width: 429px) {
+    #sx-head { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); }
+    .sx:not(.is-expert):not(.sx-no-design) .sx-title { display: none; }
+    .sx:not(.is-expert):not(.sx-no-design) #sx-head { justify-content: space-between; gap: 0; }
+    .sx:not(.is-expert):not(.sx-no-design) #sx-head .sx-grow { display: none; }
+    .sx:not(.is-expert):not(.sx-no-design) #sx-head .sx-redo.has-label { display: grid; margin: 0; }
+  }
+  /* A phone on its side has the room for Redo. */
+  @media (min-width: 560px) { .sx:not(.sx-no-design) #sx-head .sx-redo.has-label { display: grid; } }
+  /* Expert has room for the name down to 340 px. */
+  @media (max-width: 339px) { .sx.is-expert .sx-title { display: none; } .sx.is-expert #sx-head { justify-content: space-between; } .sx.is-expert #sx-head .sx-grow { display: none; } }
+  /* No design yet: the ways to start, one under another. */
+  [data-needs-design] .sx-empty-act { display: grid; justify-self: stretch; grid-template-columns: minmax(0, 360px); gap: 8px; }
+  [data-needs-design] .sx-empty-act .btn { width: 100%; min-height: 48px; }
+  /* A message's button is a finger's size. */
+  .sx-toast .sx-toast-act { flex: none; min-height: 44px; min-width: 44px; padding: 0 12px; }
+  @media (max-width: 359px) { .sx:not(.is-expert) #sx-head .sx-mode-ph { display: none !important; } }
+  @media (max-width: 309px) { .sx:not(.is-expert) #sx-head .sx-head-search { display: none; } }
+
+  /* Something selected and a sheet up: Done in the title row lets go of it (le-studio-objrail.js, sheetDone). */
+  .sx.is-sheetdone #sx-panel-head .sx-sheet-done { display: grid; color: var(--primary); }
+  .sx.is-sheetdone #sx-panel-head .sx-pin { display: none; }
+
   /* tab bar: Templates, Elements, Text, Photos, More */
   #sx-tabs .sx-rail-btn { min-height: 56px; }
 
@@ -369,7 +431,7 @@
     flex-direction: column; gap: 2px; min-width: 56px; width: auto; max-width: 132px; height: 48px; padding: 2px 4px; border: 0; border-radius: 10px;
     font-size: 11px; font-weight: 550; line-height: 1.1;
   }
-  #sx-tool .sx-tb > span { max-width: 124px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sx-tool .sx-tb > span { max-width: 124px; margin: -4px 0; padding: 4px 0; /* room for tall letters */ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #sx-tool .sx-tb .sx-ic { width: 20px; height: 20px; }
   #sx-tool .sx-tb-font span { font-size: 17px; line-height: 20px; }
   #sx-tool .sx-tb-font small { display: block; font-size: 11px; color: inherit; }
@@ -513,3 +575,56 @@
   .sx-boot-say .le-orb svg { animation: none; }
   .sx-boot-say .le-orb { animation: le-orb-pulse 1.2s ease-in-out infinite alternate; }
 }
+
+/* ---------- One rhythm for the computer's bars, as in the PDF Studio's row of tools (pdf-studio.css) ----------
+   One line height, so the words of neighbours share a baseline; icons as tall as the capitals beside them (even sizes, so
+   they land on whole pixels); the same space before the icon's ink as after the word. Not where the icon is over its word. */
+@media (min-width: 1180px) {
+  #sx-head :is(.sx-save, .sx-designs-btn, .sx-share, .sx-download, .sx-mode button, .sx-name input) { line-height: 20px !important; }
+  #sx-head .sx-name input { padding-bottom: 1px; }   /* a field's letters land 1 px under a button's beside it without this */
+  #sx-head :is(.sx-iconbtn.has-label, .sx-pet-paw.has-label, .sx-designs-btn, .sx-share, .sx-download) :is(.sx-ic, svg) { width: 14px; height: 14px; }
+}
+@media (min-width: 768px) {
+  #sx-tool .sx-tb.has-text { padding: 0 10px 0 8px; line-height: 20px; }
+  #sx-foot .sx-footbtn { line-height: 20px; }
+  #sx-foot .sx-footbtn:has(.sx-ic) { padding: 0 10px 0 8px; gap: 6px; }
+  #sx-tool .sx-tb.has-text .sx-ic, #sx-foot .sx-footbtn .sx-ic { width: 14px; height: 14px; }
+}
+
+/* ---------- Touch, wider than a phone (tablets, large phones on their side, touch laptops) ----------
+   The computer's layout with a finger on it: every control of the header, the rail, the toolbar, the mini bar and the footer
+   is 44 px. By id, so no skin makes them small again. Phones have their own sizes above. */
+@media (pointer: coarse) and (min-width: 768px) {
+  #sx { --tool-h: 52px; --foot-h: 48px; }
+  #sx-head .sx-logo-home { width: 44px; height: 44px; }
+  #sx-head :is(.sx-logo-btn, .sx-iconbtn, .sx-title-btn, .sx-designs-btn, .sx-share, .sx-download, .sx-pet-paw), #sx-head :is(.sx-logo-btn, .sx-iconbtn, .sx-pet-paw).has-label { min-width: 44px; height: 44px; min-height: 44px !important; }
+  #sx-head .sx-title-btn { margin-left: -6px; }
+  #sx-head .sx-name input { height: 44px; min-width: 44px; }
+  #sx-head .sx-save { height: 44px; min-width: 44px; }
+  #sx-head > .sx-grow { min-width: 52px; }   /* the pet sits in it: the save state gets shorter instead */
+  #sx-head .sx-mode button { min-height: 44px; min-width: 44px; }
+  #sx-rail .sx-rail-btn, #sx-rail.is-compact .sx-rail-btn { min-height: 48px; }
+  #sx-tool :is(.sx-tb, .sx-tb-font, .btn, button) { height: 44px; min-width: 44px; min-height: 44px; }
+  #sx-tool .sx-tb-size { height: 46px; }
+  #sx-tool .sx-tb-size .sx-tb { height: 44px; min-width: 44px; }
+  #sx-tool .sx-tb-size input { height: 44px; width: 56px; }
+  #sx-mini .sx-tb { min-width: 48px; height: 44px; }
+  #sx-foot .sx-footbtn { height: 44px; min-width: 44px; }
+  #sx-foot .sx-iconbtn { width: 44px; height: 44px; }
+  #sx-foot #sx-zoom { height: 44px; }
+}
+/* Little height (a large phone on its side): the rows are the 44 px of their controls and no more, so the canvas keeps the
+   rest. Their hairline is drawn as a shadow: a border would take a pixel from the target. */
+@media (pointer: coarse) and (min-width: 768px) and (max-height: 540px) {
+  #sx { --tool-h: 44px; --foot-h: 44px; }
+  #sx #sx-tool, #sx #sx-foot { border-width: 0; }
+  #sx #sx-tool { box-shadow: inset 0 -1px 0 var(--border); }
+  #sx #sx-foot { box-shadow: inset 0 1px 0 var(--border); }
+  #sx-tool .sx-tb-size { height: 44px; }
+}
+
+/* The bottom bar's height is used by the studio itself and three boxes in it, and changes each time something is picked on a
+   phone. Inherited, it restyled every element of the studio then (80 ms on a slow phone): it is handed on by name instead.
+   A browser without @property inherits it as before. */
+@property --tabs-h { syntax: '*'; inherits: false; }
+.sx-panel, .sx-main, .sx-toast { --tabs-h: inherit; }

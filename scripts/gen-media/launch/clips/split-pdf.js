@@ -1,4 +1,4 @@
-/* Split PDF tool page: a three-page PDF is added, "Every page" is picked, and it is split into three files. */
+/* Split PDF tool page: a three-page PDF is added, "One file per page" is picked, and it is split into three files. */
 'use strict';
 const path = require('path');
 const { to, tap } = require('../lib');

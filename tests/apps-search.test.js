@@ -67,8 +67,8 @@ cases['Ctrl+K and / in the studio: the studio quick search, Enter opens a result
   await page.waitForSelector('dialog.le-qs[open]');
   h.assert.equal(await page.locator('dialog.le-sx[open]').count(), 0, 'not the site search');
   await page.fill('dialog.le-qs input', 'pattern');
-  await page.waitForFunction(() => (window.LEStudioSearch.results()[0] || {}).name === 'Pattern maker', null, { timeout: 15000 });
-  h.assert(/Tools/.test(await page.evaluate(() => window.LEStudioSearch.results()[0].section)), 'tools come first');
+  await page.waitForFunction(() => (window.LEStudioSearch.results()[0] || {}).name === 'Open Pattern maker', null, { timeout: 15000 });
+  h.assert(/Best match/.test(await page.evaluate(() => window.LEStudioSearch.results()[0].section)), 'the tool comes first');
   await page.press('dialog.le-qs input', 'Enter');
   await page.waitForSelector('#sx-modal .sxpm', { timeout: 20000 });
   h.assert(!(await page.evaluate(() => window.LEStudioSearch.isOpen())), 'the search closes');

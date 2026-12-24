@@ -199,4 +199,63 @@ cases['header search: main tool first, sizes folded, a Guides group with a pictu
   await page.close();
 };
 
+/* ---------- The first card for what people type (as the header search shows it: guides and "Browse by need" pages of their own
+   come after the apps), and one honest line for the jobs JustEdit does not do ---------- */
+const FIRST = {
+  'convert-to-pdf/': ['excel to pdf', 'ppt to pdf', 'powerpoint to pdf', 'convert excel to pdf', 'excel into pdf', 'text to pdf', 'convert my excel file into a pdf'],
+  'word-to-pdf/': ['word to pdf', 'doc to pdf', 'save word as pdf'],
+  'jpg-to-pdf/': ['image to pdf', 'photo to pdf', 'png to pdf', 'heic to pdf', 'jpg 2 pdf', 'convert jpg to pdf'],
+  'pdf-to-jpg/': ['pdf to image', 'pdf to png', 'pdf to photo', 'pdf to jpg'],
+  'pdf-to-word/': ['pdf to word', 'pdf into word doc'], 'pdf-to-excel/': ['pdf to excel', 'pdf to csv'], 'pdf-to-ppt/': ['pdf to ppt'],
+  'convert-pdf/': ['pdf to text'], 'scan-to-pdf/': ['scan to pdf', 'scan document'],
+  'image-converter/': ['svg to png', 'gif to jpg', 'heic to png'], 'heic-to-jpg/': ['heic to jpg'], 'webp-to-jpg/': ['webp to jpg'], 'png-to-webp/': ['png to webp'], 'jpg-to-png/': ['jpeg to png'],
+  'image-to-base64/': ['image to base64'], 'searchable-pdf/': ['image to text', 'photo to text', 'extract text from photo', 'ocr'],
+  'password-protect-pdf/': ['remove password', 'unlock pdf', 'remove pdf password', 'password remover'],
+  'report-card-maker/': ['marksheet', 'mark sheet', 'report card'], 'menu-maker/': ['rate card', 'price list', 'menu'],
+  'pdf-studio/?panel=documents&kind=letter': ['offer letter', 'cover letter', 'experience letter', 'write a letter'],
+  'studio/?tool=your-designs': ['where are my designs', 'my designs', 'my files', 'saved designs'],
+  'themes/#language': ['change language', 'language', 'hindi'],
+  'https://github.com/withevergrow/justedit/discussions': ['report a bug', 'report a problem', 'contact', 'contact us', 'feedback'],
+  'storage-manager/?storage=1': ['restore backup', 'backup', 'storage', 'free up space', 'clear storage', 'delete my data'],
+  'install/': ['install app', 'offline'], 'pdf-studio/?panel=convert': ['flatten pdf'], 'compositing/': ['change sky'],
+  'pdf-tables-to-excel/': ['spreadsheet'], 'background-remover/': ['whatsapp sticker', 'remove background', 'cut out'], 'studio/?tool=trace': ['png to svg', 'jpg to svg', 'vectorize'],
+  'help/animate-a-design/': ['gif', 'gif maker', 'photo to video'], 'upscale-image/': ['increase image size', 'upscale'],
+  'resize-signature/': ['photo and signature', 'resize signature'], 'gallery/': ['remove background from many photos'],
+  'invoice-maker/': ['gst calculator', 'invoice', 'gst invoice', 'bill', 'receipt', 'quotation'], 'collage-maker/': ['collage', 'photo grid'],
+  'pdf-editor/': ['sign pdf', 'esign', 'signature'], 'organize-pdf/': ['delete pages from pdf', 'reorder pages'], 'split-pdf/': ['split pdf', 'extract pages'],
+  'merge-pdf/': ['merge pdf', 'join pdf'], 'compress-pdf/': ['make pdf smaller'], 'compress-pdf-to-1mb/': ['pdf under 1mb'], 'rotate-pdf/': ['rotate pdf'], 'compare-pdfs/': ['compare pdf'],
+  'add-page-numbers/': ['pdf page numbers'], 'watermark-image/': ['watermark photo'], 'image-filters/': ['black and white photo'],
+  'image-compressor/': ['reduce photo size'], 'compress-image-to-50kb/': ['compress photo to 50kb'], 'compress-image-to-20kb/': ['photo under 20kb'],
+  'image-cropper/': ['crop photo'], 'image-resizer/': ['resize photo'], 'rotate-flip-image/': ['rotate photo', 'flip image', 'mirror image'], 'object-remover/': ['remove object', 'remove person'],
+  'photo-enhancer/': ['unblur', 'old photo restore'], 'photo-to-cartoon/': ['cartoon'], 'photo-to-painting/': ['painting'], 'add-text-to-photo/': ['add text to photo'],
+  'passport-size-photo-maker/': ['passport photo'], 'id-badge-maker/': ['id card'], 'business-card-maker/': ['visiting card'], 'greeting-card-maker/': ['birthday card'],
+  'flyer-maker/': ['poster', 'flyer', 'banner'], 'thumbnail-maker/': ['youtube thumbnail'], 'social-media-templates/': ['instagram post', 'instagram story'],
+  'letterhead-maker/': ['letterhead'], 'gift-voucher-maker/': ['gift voucher'], 'ticket-maker/': ['tickets'], 'calendar-maker/': ['calendar'], 'timetable-maker/': ['timetable'],
+  'worksheet-maker/': ['worksheet'], 'question-paper-maker/': ['question paper'], 'flashcard-maker/': ['flashcards'], 'word-search-maker/': ['word search'], 'bingo-card-maker/': ['bingo'],
+  'chart-maker/': ['chart', 'pie chart', 'infographic'], 'favicon-generator/': ['favicon'], 'photo-privacy/': ['remove metadata'], 'find-sensitive-data/': ['hide aadhaar'], 'redact-pdf/': ['redact'],
+  'word-counter/': ['word counter'], 'unit-converter/': ['unit converter'], 'json-formatter/': ['json'], 'uuid-generator/': ['uuid'], 'base64-encoder/': ['base64'],
+  'password-generator/': ['password generator'], 'color-picker/': ['color picker'], 'themes/': ['dark mode'], 'font-library/': ['fonts'], 'fill-forms-from-saved-details/': ['fill form']
+};
+const NOTES = { psd: ['psd', 'open psd'], translate: ['translate', 'translate pdf'], voice: ['voice'], whiteboard: ['whiteboard'], expand: ['uncrop', 'expand photo'], croppdf: ['crop pdf'], repairpdf: ['repair pdf'],
+  video: ['edit video', 'video editor', 'mp4 to gif'], makepic: ['ai image generator', 'text to image'], barcode: ['barcode'], phototoword: ['jpg to word'], emailsig: ['email signature'], free: ['is it free'] };
+cases['everyday searches: each gives the expected first card, or one honest line'] = async ({ h }) => {
+  const bad = [];
+  const card = (q) => { const r = F.search(ix, q, { limit: 60 }); return (r.items.filter((e) => e.kind !== 'guide')[0] || {}).href; };
+  for (const want of Object.keys(FIRST)) for (const q of FIRST[want]) { const got = card(q); if (got !== want) bad.push(q + ': ' + got + ' (wanted ' + want + ')'); }
+  for (const id of Object.keys(NOTES)) for (const q of NOTES[id]) { const r = F.search(ix, q); if (!r.note || r.note.id !== id) bad.push(q + ': no line for ' + id); }
+  /* a direction is never answered backwards: no page for the opposite one above the general converter */
+  [['excel to pdf', /^pdf-to-/, 'convert-to-pdf/'], ['ppt to pdf', /^pdf-to-/, 'convert-to-pdf/'], ['word to pdf', /^pdf-to-/, 'convert-to-pdf/'], ['pdf to image', /-to-pdf\/$/, 'convert-pdf/']].forEach(([q, back, general]) => {
+    const l = hrefs(q, 60), at = l.findIndex((x) => back.test(x));
+    if (at >= 0 && at < l.indexOf(general)) bad.push(q + ': ' + l[at] + ' above ' + general);
+  });
+  /* the answers stay away from words that only look like theirs */
+  ['contact sheet', 'contract', 'design', 'print my design', 'invoice', 'back', 'restore old photo', 'free photo', 'card'].forEach((q) => {
+    const r = F.search(ix, q);
+    if (r.note || (r.items[0] && r.items[0].kind === 'action')) bad.push(q + ' is not a question about the app: ' + (r.note ? r.note.id : r.items[0].href));
+  });
+  h.assert(!bad.length, bad.length + ' wrong\n' + bad.join('\n'));
+  /* every address an answer or a line gives opens a page here */
+  DATA.direct.concat(DATA.notyet).forEach((x) => { if (/^https?:/.test(x.href)) return; h.assert(fs.existsSync(path.join(__dirname, '..', x.href.replace(/[?#].*$/, ''), 'index.html')), x.href); });
+};
+
 module.exports = cases;

@@ -47,7 +47,10 @@
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function now() { return (global.performance && performance.now) ? performance.now() : Date.now(); }
   function locale() { return LE.variables && LE.variables.locale || (global.navigator && navigator.language) || 'en-US'; }
+  /* Fields the quick makers name in short: what a person reads in the matching step. */
+  var LABELS = { awarded: 'Date awarded', no: 'Number', id: 'ID number', qr: 'QR code', wifi: 'Wi-Fi name', order: 'Order link', note: 'Message' };
   function labelOf(key) {
+    if (own(LABELS, key)) return LABELS[key];
     var s = String(key).replace(/[_.-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().toLowerCase();
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : key;
   }
@@ -60,7 +63,11 @@
   function parseToken(inner) {
     var parts = String(inner).split('|');
     var key = parts[0].trim();
-    if (!(KEY.test(key) || key === '#' || key === '#total')) return null;
+    if (!(KEY.test(key) || key === '#' || key === '#total')) {
+      /* {{Full name}}, as a spreadsheet's column is written, is the field full_name, which the column "Full name" fills */
+      if (!/[A-Za-z]/.test(key.normalize('NFKD'))) return null;
+      key = keyFrom(key);
+    }
     var pipes = [], bad = [];
     parts.slice(1).forEach(function (p) {
       var i = p.indexOf(':');
@@ -185,6 +192,7 @@
       if (used.indexOf(t.key) < 0) used.push(t.key);
       var v = values[t.key];
       if (typeof v === 'boolean') v = v ? 'Yes' : 'No';
+      if (v === '' && opts.blank && own(opts.blank, t.key)) return '';   /* empty in the list: the design's own words do not step in */
       return clean(applyPipes(v, t.pipes), 4000);
     });
     return { text: out, used: used, missing: missing, unknown: unknown };
@@ -263,11 +271,16 @@
      Works on plain pages; returns how many places changed. */
   function renamePages(pages, from, to) {
     var n = 0;
-    var rx = new RegExp('\\{\\{(\\s*)' + from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s*)(\\||\\}\\})', 'g');
     (pages || []).forEach(function (pg) {
       (pg.layers || []).forEach(function (l) {
         if (l.type === 'text' && l.text && l.text.indexOf('{{') >= 0) {
-          var t = l.text.replace(rx, function (m, a, b, c) { n++; return '{{' + a + to + b + c; });
+          var t = l.text.replace(TOKEN, function (raw, inner) {
+            var p = parseToken(inner);
+            if (!p || p.key !== from) return raw;
+            var cut = inner.indexOf('|'), name = cut < 0 ? inner : inner.slice(0, cut);
+            n++;
+            return '{{' + name.replace(name.trim(), function () { return to; }) + (cut < 0 ? '' : inner.slice(cut)) + '}}';
+          });
           l.text = t;
         }
         if (l.bind) ['content', 'color', 'show'].forEach(function (k) {
@@ -302,53 +315,9 @@
   /* =====================================================================
      3. Drawing a page with its values (the hook in LE.Scene._filled)
      ===================================================================== */
-  var mctx = null;
-  function measureCtx() {
-    if (mctx) return mctx;
-    try { var c = document.createElement('canvas'); c.width = c.height = 8; mctx = c.getContext('2d'); } catch (e) { mctx = null; }
-    return mctx;
-  }
-  function fontOf(l, size) {
-    var fam = LE.Scene && LE.Scene.fontFamily ? LE.Scene.fontFamily(l.font) : '"' + (l.font || 'sans-serif') + '", sans-serif';
-    return (l.italic ? 'italic ' : 'normal ') + (l.weight || 400) + ' ' + size + 'px ' + fam;
-  }
-  function measure(l, text, size) {
-    var ctx = measureCtx();
-    if (!ctx || !LE.Scene || !LE.Scene.wrapText) return null;
-    var sp = (l.letterSpacing || 0) * size / (l.size || size);
-    ctx.font = fontOf(l, size);
-    var t = l.uppercase ? String(text).toUpperCase() : String(text);
-    var w = Math.max(1, l.w);
-    var lines = LE.Scene.wrapText(ctx, t, w, sp);
-    var broke = t.split(/\s+/).some(function (word) { return word && LE.Scene.textWidth(ctx, word, sp) > w + 0.5; });
-    return { lines: lines, height: lines.length * size * (l.lineHeight || 1.2), broke: broke, sp: sp, ctx: ctx };
-  }
-  /* Fit filled text to its box: shrink (default), wrap, or cut with an ellipsis. Returns { size, text, overflow }. */
-  function fitText(l, text) {
-    var mode = l.overflow || 'shrink', size = l.size || 48, h = Math.max(1, l.h);
-    if (l.curve) return { size: size, text: text, overflow: false };
-    var m = measure(l, text, size);
-    if (!m) return { size: size, text: text, overflow: false };
-    var fits = function (mm) { return mm.height <= h * 1.04 + 1 && !mm.broke; };
-    if (fits(m)) return { size: size, text: text, overflow: false };
-    if (mode === 'wrap') return { size: size, text: text, overflow: m.height > h * 1.04 + 1, grew: true };
-    if (mode === 'ellipsis') {
-      var lh = size * (l.lineHeight || 1.2), max = Math.max(1, Math.floor((h + 1) / lh));
-      var lines = m.lines.slice(0, max), last = lines[lines.length - 1] || '';
-      if (m.lines.length > max || m.broke) {
-        var ctx = m.ctx, w = Math.max(1, l.w);
-        while (last && LE.Scene.textWidth(ctx, last + '…', m.sp) > w) last = last.slice(0, -1);
-        lines[lines.length - 1] = last.replace(/[\s,;:.\-–—]+$/, '') + '…';
-      }
-      return { size: size, text: lines.join('\n'), overflow: false, cut: true };
-    }
-    var min = l.minSize || Math.max(6, Math.round(size * 0.4 * 4) / 4);
-    if (min >= size) return { size: size, text: text, overflow: true };
-    var lo = min, hi = size, ml = measure(l, text, lo);
-    if (!fits(ml)) return { size: lo, text: text, overflow: true };
-    for (var i = 0; i < 14 && hi - lo > 0.25; i++) { var mid = (lo + hi) / 2; if (fits(measure(l, text, mid))) lo = mid; else hi = mid; }
-    return { size: Math.floor(lo * 4) / 4, text: text, overflow: false, shrunk: true };
-  }
+  /* Fit filled text to its box: shrink (default), wrap, or cut with an ellipsis. Returns { size, text, overflow }. The engine is
+     the scene's (le-objects.js fitText): plain words typed into a template use the same one. */
+  function fitText(l, text) { return LE.Scene && LE.Scene.fitText ? LE.Scene.fitText(l, text) : { size: l.size || 48, text: text, overflow: false }; }
   function truthy(v) {
     if (typeof v === 'boolean') return v;
     if (typeof v === 'number') return v !== 0;
@@ -453,7 +422,7 @@
       } else if (env.report && vals[b.color] !== '') env.report('bad-colour', { layer: layer.id, key: b.color, value: vals[b.color] });
     }
     if (layer.type === 'text' && layer.text && layer.text.indexOf('{{') >= 0) {
-      var f = fillText(layer.text, vals, { missing: env.missing });
+      var f = fillText(layer.text, vals, { missing: env.missing, blank: env.blank });
       if (f.unknown.length && env.report) env.report('unknown-pipe', { layer: layer.id, unknown: f.unknown });
       if (f.text !== layer.text) {
         var fit = fitText(layer, f.text);
@@ -466,6 +435,8 @@
         if (fit.cut && env.report) env.report('cut', { layer: layer.id, name: layer.name });
       }
     }
+    /* A photo or a code left empty on purpose is not printed: the design's own belongs to somebody else. */
+    if (b && b.content && env.blank && own(env.blank, b.content) && vals[b.content] === '') return null;
     if (b && b.content && layer.type === 'image' && !layer.src && env.missing === 'empty' && (!own(vals, b.content) || vals[b.content] === '')) return null;   /* an empty frame is not printed */
     if (b && b.content && own(vals, b.content) && vals[b.content] !== '') {
       var v = vals[b.content];
@@ -513,7 +484,7 @@
     var sig = JSON.stringify(layer, function (k, v) { return k === 'svg' ? (v ? v.length + ':' + v.slice(-40) : '') : k === 'points' ? 0 : v; }) + '\u0001' + scene._varStamp + '\u0001' + (scene._fontEpoch || 0) + dimsKey + (global.qrcode ? 'q' : '');
     var hit = cache[layer.id];
     if (hit && hit.sig === sig) return hit.out;
-    var out = fillWith(layer, vals, { dims: function (id) { return assetDims(scene, id); }, missing: scene._varMissing || 'keep' });
+    var out = fillWith(layer, vals, { dims: function (id) { return assetDims(scene, id); }, missing: scene._varMissing || 'keep', blank: scene._varBlank });
     cache[layer.id] = { sig: sig, out: out };
     return out;
   }
@@ -525,6 +496,17 @@
     if ((d.layers || []).some(function (l) { return l.type === 'svg' && l.bind && l.bind.content; }) && !global.qrcode) jobs.push(qrLib().catch(function () {}));
     if (LE.fonts && LE.fonts.load) (d.layers || []).forEach(function (l) { if (l.type === 'text' && l.text && l.text.indexOf('{{') >= 0) { try { jobs.push(Promise.resolve(LE.fonts.load(l.font, l.weight, !!l.italic)).catch(function () {})); } catch (e) {} } });
     return Promise.all(jobs).then(function () { if (scene._varCache) scene._varCache = {}; });
+  }
+  /* Takes the design's own words, photo and code out of the fields a filled page leaves empty (blank: { key: 1 }). */
+  function bare(pg, vals, blank) {
+    var out = function (k) { return !!blank && own(blank, k) && (vals[k] == null || vals[k] === ''); };
+    if (!blank || !Object.keys(blank).some(out)) return pg;
+    pg.layers = (pg.layers || []).filter(function (l) { return !(l.bind && l.bind.content && out(l.bind.content)); });
+    pg.layers.forEach(function (l) {
+      if (l.type !== 'text' || !hasTokens(l.text)) return;
+      l.text = l.text.replace(TOKEN, function (raw, inner) { var t = parseToken(inner); return t && out(t.key) ? '' : raw; });
+    });
+    return pg;
   }
   /* A filled copy of a plain page (for agents and checks). Hidden layers are dropped; values are removed. */
   function fillDoc(doc, values, opts) {
@@ -707,20 +689,46 @@
   /* =====================================================================
      5. Columns → fields, values, problems
      ===================================================================== */
+  /* What people call each field at the top of a column, the likeliest first: the lists of schools, offices and shops in
+     India, Britain and America. A column goes to the field that names it earliest. */
   var SYN = {
-    name: ['fullname', 'full name', 'student', 'recipient', 'person', 'attendee', 'guest', 'participant', 'awardee', 'winner', 'customer', 'title'],
-    photo: ['image', 'picture', 'pic', 'file', 'filename', 'photo file', 'headshot', 'portrait', 'img', 'avatar'],
+    name: ['full name', 'student name', 'name of student', 'name of the student', 'student', 'candidate name', 'candidate', 'participant name', 'participant', 'recipient name', 'recipient', 'employee name', 'employee',
+      'staff name', 'member name', 'member', 'child name', 'pupil name', 'pupil', 'attendee name', 'attendee', 'guest name', 'guest', 'delegate name', 'delegate', 'visitor name', 'visitor', 'customer name', 'customer', 'client name', 'client',
+      'holder', 'holder name', 'card holder', 'contact name', 'contact person', 'person', 'awardee', 'winner', 'winner name', 'name of participant', 'name of candidate', 'name of employee', 'names', 'addressee', 'nombre', 'nom', 'नाम', 'पूरा नाम', 'first name', 'title'],
+    photo: ['image', 'picture', 'pic', 'photo file', 'photo name', 'photograph', 'headshot', 'portrait', 'img', 'avatar', 'filename', 'file name', 'file'],
     price: ['cost', 'amount', 'mrp', 'rate', 'price inr', 'price usd', 'value'],
-    date: ['day', 'when', 'on'], url: ['link', 'website', 'qr', 'web', 'upi'], role: ['title', 'job', 'position', 'designation'],
+    value: ['amount', 'voucher value', 'gift value', 'voucher amount', 'worth', 'price', 'denomination', 'balance', 'offer', 'gift', 'rs', 'inr'],
+    date: ['day', 'when', 'on'], url: ['link', 'website', 'qr', 'web', 'upi'],
+    awarded: ['date', 'award date', 'date of award', 'date awarded', 'awarded on', 'issue date', 'date of issue', 'issued on', 'issued', 'date issued', 'given on', 'presented on', 'completion date', 'date of completion', 'completed on', 'certificate date', 'event date', 'day', 'when', 'on', 'दिनांक', 'तारीख'],
+    reason: ['award reason', 'reason for award', 'awarded for', 'award for', 'given for', 'achievement', 'award', 'award name', 'for', 'citation', 'prize', 'position', 'rank', 'description', 'details', 'remarks', 'activity', 'competition', 'event', 'event name', 'subject', 'category', 'message', 'text', 'कारण'],
+    role: ['job title', 'designation', 'position', 'post', 'job', 'occupation', 'job role', 'title', 'department', 'dept', 'class', 'grade', 'standard', 'section', 'company', 'organisation', 'organization', 'team', 'type', 'category', 'पद'],
     colour: ['color', 'hex', 'brand colour', 'brand color'], product: ['item', 'name', 'product name', 'item name'], sku: ['code', 'item code', 'barcode'],
     table: ['table number', 'table no', 'seat'], event: ['event name'], course: ['class', 'subject', 'programme', 'program', 'award'],
-    when: ['date', 'day', 'time']
+    when: ['date', 'day', 'time'],
+    no: ['number', 'ticket no', 'ticket number', 'ticket', 'ticket id', 'ticket code', 'card no', 'card number', 'membership no', 'membership number', 'member no', 'member number', 'member id', 'serial no', 'serial number', 'serial', 'booking no', 'booking id', 'code', 'id', 's no', 'sr no', 'sl no', 'num', 'nr'],
+    code: ['voucher code', 'voucher no', 'voucher number', 'gift code', 'coupon code', 'coupon', 'coupon no', 'promo code', 'serial no', 'serial number', 'serial', 'number', 'no', 'reference', 'ref', 'id', 's no', 'sr no', 'sl no'],
+    id: ['id no', 'id number', 'employee id', 'emp id', 'employee code', 'emp code', 'employee no', 'employee number', 'emp no', 'staff id', 'staff no', 'staff number', 'student id', 'roll no', 'roll number', 'admission no', 'admission number', 'enrolment no', 'enrollment no', 'registration no',
+      'registration number', 'reg no', 'member id', 'membership no', 'badge no', 'badge number', 'badge id', 'pass no', 'number', 'no', 'code', 'serial no', 's no', 'sr no'],
+    seat: ['seat no', 'seat number', 'seat name', 'seat or zone', 'row and seat', 'zone', 'section', 'row', 'block', 'gate', 'stand', 'table', 'table no', 'table number', 'class'],
+    to: ['recipient', 'recipient name', 'to name', 'given to', 'receiver', 'for', 'name', 'full name', 'guest', 'guest name', 'customer', 'customer name', 'client', 'person', 'first name'],
+    from: ['giver', 'sender', 'from name', 'sender name', 'given by', 'gift from', 'bought by', 'purchased by', 'buyer', 'purchaser'],
+    address: ['full address', 'postal address', 'mailing address', 'address line', 'address line 1', 'street address', 'delivery address', 'street', 'location', 'place', 'city', 'पता'],
+    phone: ['mobile', 'mobile no', 'mobile number', 'phone no', 'phone number', 'telephone', 'tel', 'cell', 'cell phone', 'contact no', 'contact number', 'whatsapp', 'whatsapp no', 'whatsapp number', 'contact', 'फोन', 'मोबाइल'],
+    email: ['e mail', 'mail', 'email id', 'email address', 'mail id', 'e mail id', 'work email'],
+    note: ['message', 'greeting', 'text', 'words', 'wish', 'wishes', 'inside message', 'body', 'comment', 'comments'],
+    branch: ['branch name', 'outlet', 'outlet name', 'store', 'store name', 'shop', 'shop name', 'location', 'restaurant', 'name'],
+    wifi: ['wi fi', 'wifi name', 'wi fi name', 'ssid', 'network', 'network name'], order: ['order link', 'order url', 'order online', 'menu link', 'link', 'url', 'website']
   };
   var TYPE_SYN = { image: ['photo', 'image', 'picture', 'file', 'img'], date: ['date', 'day', 'when'], url: ['link', 'url', 'website', 'qr', 'upi'], colour: ['colour', 'color', 'hex'], boolean: ['yes', 'flag'] };
-  function norm(s) { return String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ''); }
-  /* automap(columns, variables) → { key: column index or -1 }: exact names, labels, synonyms, then containment. */
+  /* A column that only shares a word with a field: whose name, and which date, it is not. */
+  var NOT = { name: /\b(school|college|company|business|event|course|class|subject|product|item|file|branch|house|father|mother|parent|guardian|teacher|user|last|sur|middle|award|department|dept|bank)s?\b/, awarded: /\b(birth|dob|born|expir\w*|valid|join\w*|due|start|end|admission)\b/, date: /\b(birth|dob|expir\w*)\b/ };
+  NOT.to = NOT.name; NOT.when = NOT.date;
+  function plain(s) { return String(s || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ''); }
+  function wordsOf(s) { return plain(s).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean); }
+  /* automap(columns, variables) → { key: column index or -1 }: exact names, labels, what the column means, then a shared word. */
   function automap(columns, vars) {
-    var cols = columns.map(norm), used = {}, out = {};
+    var cols = columns.map(norm), parts = columns.map(wordsOf), used = {}, out = {};
     function take(key, test) {
       if (out[key] != null && out[key] >= 0) return;
       for (var i = 0; i < cols.length; i++) if (!used[i] && cols[i] && test(cols[i], i)) { out[key] = i; used[i] = 1; return; }
@@ -728,11 +736,23 @@
     vars.forEach(function (v) { out[v.key] = -1; });
     vars.forEach(function (v) { var k = norm(v.key); take(v.key, function (c) { return c === k; }); });
     vars.forEach(function (v) { var k = norm(v.label); take(v.key, function (c) { return k && c === k; }); });
-    function syn(v) { return (SYN[v.key] || SYN[String(v.key).toLowerCase()] || []).concat(TYPE_SYN[v.type] || []).map(norm); }
-    vars.forEach(function (v) { var list = syn(v); take(v.key, function (c) { return list.indexOf(c) >= 0; }); });
-    vars.forEach(function (v) { var k = norm(v.key); if (k.length >= 3) take(v.key, function (c) { return c.indexOf(k) >= 0 || (c.length >= 3 && k.indexOf(c) >= 0); }); });
-    vars.forEach(function (v) { var list = syn(v).filter(function (x) { return x.length >= 3; }); take(v.key, function (c) { return list.some(function (x) { return c.indexOf(x) >= 0; }); }); });
+    var syns = vars.map(function (v) { return (SYN[v.key] || SYN[String(v.key).toLowerCase()] || []).concat(TYPE_SYN[v.type] || []); });
+    var exact = syns.map(function (l) { return l.map(norm); }), deep = exact.reduce(function (m, l) { return Math.max(m, l.length); }, 0);
+    /* The likeliest meaning of every field first, then the next: "Name, Title" gives Title to the role, not to the name. */
+    for (var r = 0; r < deep; r++) vars.forEach(function (v, n) { var w = exact[n][r]; if (w) take(v.key, function (c) { return c === w; }); });
+    function has(all, some) { return some.length && some.every(function (w) { return all.indexOf(w) >= 0; }); }
+    function other(v, i) { var no = NOT[String(v.key).toLowerCase()]; return !!no && no.test(plain(columns[i]).replace(/[_-]+/g, ' ')); }
+    vars.forEach(function (v) { var k = wordsOf(v.key); take(v.key, function (c, i) { return !other(v, i) && ((norm(v.key).length >= 3 && has(parts[i], k)) || (c.length >= 3 && has(k, parts[i]))); }); });
+    vars.forEach(function (v, n) { syns[n].forEach(function (w) { var ws = wordsOf(w); if (norm(w).length >= 3) take(v.key, function (c, i) { return !other(v, i) && has(parts[i], ws); }); }); });
     return out;
+  }
+  /* countUp('A-0001', 1) → 'A-0002': the last run of digits goes up and keeps its zeros; no digits, they are added. */
+  function countUp(start, i) {
+    var s = String(start == null ? '' : start), m = /^([\s\S]*?)(\d{1,12})(\D*)$/.exec(s);
+    if (!m) return s + (s && !/[\s\-_/.#]$/.test(s) ? '-' : '') + (i + 1);
+    var n = String(Number(m[2]) + i);
+    while (n.length < m[2].length) n = '0' + n;
+    return m[1] + n + m[3];
   }
   /* coerce(raw, variable) → { value, error? }. Empty → the variable's default; required empty → error "missing". */
   function coerce(raw, v) {
@@ -754,7 +774,8 @@
     if (t === 'image') return { value: s.trim() };
     return { value: s };
   }
-  /* rowsToValues(table, mapping, variables, { photos }) → { rows: [{ index, values, problems }], counts }.
+  /* rowsToValues(table, mapping, variables, { photos, fixed: { key: words for every row }, series: { key: first number },
+     blank: { key: 1 } left empty on purpose, first: the row number the table starts at }) → { rows: [{ index, values, problems }], counts }.
      Problems: missing (required), type, photo (no file of that name), overflow (filled later by check). */
   function rowsToValues(tbl, mapping, vars, opts) {
     opts = opts || {};
@@ -762,9 +783,10 @@
     var rows = tbl.rows.map(function (r, i) {
       var values = {}, problems = [];
       vars.forEach(function (v) {
-        var ci = mapping[v.key];
-        var raw = ci != null && ci >= 0 ? r[ci] : (opts.fixed && own(opts.fixed, v.key) ? opts.fixed[v.key] : '');
-        var c = coerce(raw, v);
+        var ci = mapping[v.key], from = ci != null && ci >= 0, at = opts.first == null ? i : opts.first;
+        var raw = from ? r[ci] : opts.series && own(opts.series, v.key) ? countUp(opts.series[v.key], at) : (opts.fixed && own(opts.fixed, v.key) ? opts.fixed[v.key] : '');
+        /* Left empty on purpose: no default steps in. */
+        var c = coerce(raw, !from && opts.blank && own(opts.blank, v.key) && v.default != null ? Object.assign({}, v, { default: null }) : v);
         values[v.key] = c.value;
         if (c.error) { problems.push({ key: v.key, kind: c.error, message: c.message }); counts[c.error]++; }
         if (v.type === 'image' && c.value && opts.photos && !c.error) {
@@ -957,6 +979,8 @@
        rows           [{ values }] coerced values per row (rowsToValues), or plain value objects
        asset(id)      → canvas|Blob for the template's own images (the studio passes its memory)
        photos         photoIndex(...) for image fields
+       blank          { key: 1 }: fields whose empty value stays empty (no default from the text, no photo of the template)
+       cap            most rows for this run, in place of the device's row cap (numbered runs)
        output         { kind: 'png'|'jpeg'|'webp'|'pdf'|'pdfs' (a zip of one PDF per row)|'sheet', scale, quality, name (pattern), sheet: { paper, cellW, marks, gap, margin } }
        control        { paused, cancelled } (set from the UI), onProgress({ done, total, ms, eta, name })
      result: { ok, blob, name, type, count, names, problems: [{ row, kind, message }], ms, perRow, bytes, cancelled } */
@@ -967,7 +991,8 @@
     var total = rows.length, t0 = now(), names = [], problems = [];
     if (!doc || !doc.layers) return Promise.reject(new Error('There is no template page.'));
     if (!total) return Promise.reject(new Error('Your list has no rows.'));
-    if (total > rowCap()) return Promise.reject(new Error('This device makes up to ' + rowCap() + ' designs at a time. Split your list.'));
+    var most = opts.cap || rowCap();
+    if (total > most) return Promise.reject(new Error('This device makes up to ' + most + ' designs at a time. Split your list.'));
     delete doc.values;
     var kind = out.kind === 'jpg' ? 'jpeg' : out.kind;
     var isPdf = kind === 'pdf' || (kind === 'sheet' && out.sheet && out.sheet.format !== 'png');
@@ -979,7 +1004,7 @@
     host.style.cssText = 'position:fixed;left:-10000px;top:0;width:64px;height:64px;pointer-events:none;visibility:hidden';
     document.body.appendChild(host);
     var scene = new LE.Scene({ el: host, width: doc.width, height: doc.height });
-    scene._varMissing = 'empty';
+    scene._varMissing = 'empty'; scene._varBlank = opts.blank || null;
     var photoCache = [], PHOTO_KEEP = 6;
     var maxPx = Math.ceil(Math.max(doc.width, doc.height) * (out.scale || 1) * 1.1);
     function cleanup() {
@@ -1067,7 +1092,7 @@
           var rowProbs = [];
           scene._doc.layers.forEach(function (l) {
             if (!LE.varBoot.touches(l)) return;
-            fillWith(l, v, { dims: function (id) { return assetDims(scene, id); }, missing: 'empty', report: function (kk, info) { if (kk === 'overflow' || kk === 'unknown-pipe' || kk === 'bad-colour') rowProbs.push({ row: ri, kind: kk, layer: info.layer, message: kk === 'overflow' ? 'Text “' + (info.name || info.layer) + '” is too long even at ' + info.size + ' px' : kk === 'bad-colour' ? 'Not a colour: ' + String(info.value).slice(0, 20) : 'Unknown pipe in ' + info.layer } ); } });
+            fillWith(l, v, { dims: function (id) { return assetDims(scene, id); }, missing: 'empty', blank: opts.blank, report: function (kk, info) { if (kk === 'overflow' || kk === 'unknown-pipe' || kk === 'bad-colour') rowProbs.push({ row: ri, kind: kk, layer: info.layer, message: kk === 'overflow' ? 'Text “' + (info.name || info.layer) + '” is too long even at ' + info.size + ' px' : kk === 'bad-colour' ? 'Not a colour: ' + String(info.value).slice(0, 20) : 'Unknown pipe in ' + info.layer } ); } });
           });
           problems.push.apply(problems, rowProbs);
           var scale = S ? (S.cell.w * k) / doc.width : (out.scale || 1);
@@ -1120,21 +1145,28 @@
       });
     }, function (e) { writer.abort(); cleanup(); throw e; });
   }
-  /* checkRows(doc, rows, { photos }) → rows with overflow problems added (measured with the real fonts). */
+  /* checkRows(doc, rows, { blank }) → rows with overflow problems added (measured with the real fonts). */
   function checkRows(doc, rows, opts) {
     opts = opts || {};
     return Promise.resolve(LE.fonts && LE.fonts.load ? Promise.all((doc.layers || []).filter(function (l) { return l.type === 'text'; }).map(function (l) { try { return Promise.resolve(LE.fonts.load(l.font, l.weight, !!l.italic)).catch(function () {}); } catch (e) { return null; } })) : null).then(function () {
-      rows.forEach(function (r) {
+      function one(r) {
         r.problems = (r.problems || []).filter(function (p) { return p.kind !== 'overflow' && p.kind !== 'unknown-pipe'; });
         (doc.layers || []).forEach(function (l) {
           if (l.type !== 'text' || !l.text || l.text.indexOf('{{') < 0) return;
-          fillWith(l, r.values, { missing: 'empty', report: function (k, info) {
+          fillWith(l, r.values, { missing: 'empty', blank: opts.blank, report: function (k, info) {
             if (k === 'overflow') r.problems.push({ layer: l.id, kind: 'overflow', message: '“' + (l.name || l.id) + '” is too long to fit, even at ' + info.size + ' px' });
             if (k === 'unknown-pipe') r.problems.push({ layer: l.id, kind: 'unknown-pipe', message: info.unknown.map(function (u) { return u.token + ': ' + u.why; }).join('; ') });
           } });
         });
-      });
-      return rows;
+      }
+      /* A long list is measured in slices, so the page keeps answering. */
+      var i = 0;
+      function slice() {
+        var t = now();
+        while (i < rows.length && now() - t < 24) one(rows[i++]);
+        return i < rows.length ? tick().then(slice) : rows;
+      }
+      return slice();
     });
   }
 
@@ -1247,8 +1279,99 @@
       o.rows.forEach(function (r) { if (isObj(r)) Object.keys(r).forEach(function (k) { if (cols.indexOf(k) < 0 && cols.length < LIMITS.columns) cols.push(k); }); });
       tbl = table([cols].concat(o.rows.map(function (r) { return cols.map(function (k) { var v = isObj(r) ? r[k] : ''; return v == null ? '' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v); }); })), { source: 'agent' });
     } else throw new Error('Give "rows": [ { "name": "Ana" }, … ] or "csv": "name\\nAna".');
-    var map = Object.assign(automap(tbl.columns, defs), o.map ? (function () { var m = {}; Object.keys(o.map).forEach(function (k) { m[k] = tbl.columns.indexOf(o.map[k]); }); return m; })() : {});
-    return { table: tbl, mapping: map };
+    /* map (or mapping): { field: column }, on top of the matching by name. "" or null leaves a field empty on purpose. */
+    var own1 = isObj(o.map) ? o.map : isObj(o.mapping) ? o.mapping : null, given = {}, auto = automap(tbl.columns, defs);
+    if (own1) {
+      var taken = {};
+      Object.keys(own1).forEach(function (k0) {
+        /* "Full name" in the map is the field full_name */
+        var k = defs.some(function (d) { return d.key === k0; }) ? k0 : keyFrom(k0);
+        if (!defs.some(function (d) { return d.key === k; })) k = k0;
+        if (!defs.some(function (d) { return d.key === k; })) throw Object.assign(new Error('"map" is { field: column }, and there is no field "' + clean(k, 40) + '". Fields: ' + defs.map(function (d) { return d.key; }).join(', ') + '. Columns: ' + tbl.columns.join(', ') + '.'), { path: '/map/' + clean(k, 40) });
+        given[k] = -1;
+        if (own1[k0] == null || own1[k0] === '') return;
+        var at = tbl.columns.indexOf(own1[k0]);
+        if (at < 0) at = tbl.columns.map(norm).indexOf(norm(own1[k0]));
+        if (at < 0) throw Object.assign(new Error('There is no column "' + clean(own1[k0], 40) + '". Columns: ' + tbl.columns.join(', ') + '.'), { path: '/map/' + k });
+        given[k] = at; taken[at] = 1;
+      });
+      Object.keys(auto).forEach(function (k) { if (!own(given, k) && taken[auto[k]]) auto[k] = -1; });
+    }
+    var blank = {};
+    Object.keys(given).forEach(function (k) { if (given[k] < 0) blank[k] = 1; });
+    return { table: tbl, mapping: Object.assign(auto, given), given: given, blank: blank };
+  }
+  /* A date or a price is only guessed from a field's name. Where the text prints it without a pipe the row's own words stay
+     ("12 March 2027", "£12.50"); they used to become 2027-03-12 and 12.5. A pipe or a saved type still reads the value. */
+  function ownWords(defs, project) {
+    var st = (project.meta && project.meta.studio) || {}, saved = (st.variables || []).map(function (v) { return v && v.key; }), piped = {};
+    detect(project.pages).forEach(function (f) { piped[f.key] = f.type; });
+    return defs.map(function (d) { return (d.type === 'date' || d.type === 'number') && saved.indexOf(d.key) < 0 && piped[d.key] !== d.type ? Object.assign({}, d, { type: 'text' }) : d; });
+  }
+  /* {{…}} that cannot be a field at all: it would be printed with its brackets. */
+  function notFields(doc) {
+    var out = [];
+    (doc.layers || []).forEach(function (l) { if (l.type === 'text' && l.text && l.visible !== false) l.text.replace(TOKEN, function (raw, inner) { if (!parseToken(inner) && out.indexOf(raw) < 0) out.push(raw); return raw; }); });
+    return out;
+  }
+  /* A field whose own value holds a field ("reason" is "For {{course}}", as a quick maker stores it): the words take the
+     field's place in the text, so the rows can fill it. Works on a copy of the page. */
+  function openValues(doc) {
+    var vals = doc.values || {}, keys = Object.keys(vals).filter(function (k) { return typeof vals[k] === 'string' && tokens(vals[k]).some(function (t) { return t.key !== k; }); });
+    if (!keys.length) return doc;
+    var out = clone(doc);
+    out.layers.forEach(function (l) {
+      if (l.type !== 'text' || !l.text) return;
+      l.text = l.text.replace(TOKEN, function (raw, inner) { var t = parseToken(inner); return t && keys.indexOf(t.key) >= 0 && t.pipes.every(function (p) { return p.name === 'default'; }) ? vals[t.key] : raw; });
+    });
+    keys.forEach(function (k) { delete out.values[k]; });
+    return out;
+  }
+  /* What fills each field of the page: a column, the page's own words (the same on every design), or nothing.
+     → { fixed: { key: value }, blank: [{ key, text }], unused: [column] } */
+  function fillPlan(doc, defs, r) {
+    var fixed = {}, blank = [], used = {}, vals = doc.values || {};
+    Object.keys(r.mapping).forEach(function (k) { if (r.mapping[k] >= 0) used[r.mapping[k]] = 1; });
+    detect([doc]).forEach(function (f) {
+      var k = f.key, d = defs.filter(function (x) { return x.key === k; })[0] || {};
+      if (r.mapping[k] >= 0) return;
+      var v = vals[k];
+      if (!own(r.given || {}, k) && v != null && v !== '' && !(typeof v === 'string' && hasTokens(v))) { fixed[k] = v; return; }
+      if (d.default != null && d.default !== '') return;
+      var l = (doc.layers || []).filter(function (x) { return x.id === f.uses[0].layer; })[0] || {};
+      var ts = l.type === 'text' ? tokens(l.text).filter(function (t) { return t.key === k; }) : [];
+      if (ts.length && ts.every(function (t) { return t.pipes.some(function (p) { return p.name === 'default' && p.arg; }); })) return;
+      blank.push({ key: k, text: l.type === 'text' ? clean(l.text, 60) : l.name || l.id || '', chosen: own(r.given || {}, k) });
+    });
+    return { fixed: fixed, blank: blank, unused: r.table.columns.filter(function (c, i) { return !used[i]; }) };
+  }
+  function planNotes(plan) {
+    var out = [];
+    if (plan.blank.length) out.push('Empty on every design: ' + plan.blank.map(function (b) { return b.key; }).join(', ') + '.');
+    if (plan.unused.length) out.push('Columns not used: ' + plan.unused.join(', ') + '.');
+    Object.keys(plan.fixed).forEach(function (k) { out.push('No column for "' + k + '": every design says "' + clean(plan.fixed[k], 60) + '".'); });
+    return out;
+  }
+  /* The refusal: which fields nothing fills, the columns left over, and the map that probably mends it. */
+  function blankError(plan) {
+    var bad = plan.blank.filter(function (b) { return !b.chosen; });
+    if (!bad.length) return null;
+    var fix = null;
+    if (bad.length === 1 && plan.unused.length === 1) { fix = { map: {} }; fix.map[bad[0].key] = plan.unused[0]; }
+    return { path: '/map', fix: fix || undefined, unused: plan.unused, blank: bad.map(function (b) { return b.key; }),
+      message: 'Nothing fills ' + bad.map(function (b) { return '"' + b.key + '"' + (b.text ? ' (' + b.text + ')' : ''); }).join(', ') + '. ' +
+        (plan.unused.length ? 'Columns not used: ' + plan.unused.join(', ') + '. Name the column with "map": { "' + bad[0].key + '": "' + plan.unused[0] + '" }' : 'Every column is used already. Add a column for it') +
+        ', or leave it empty with allow_blank: true (command line: --allow-blank). Nothing was made.' };
+  }
+  /* The first design as it will read: { layer id: words, or the value of a photo, code, colour or show field }. */
+  function firstRow(doc, values) {
+    var out = {};
+    if (!values) return out;
+    (doc.layers || []).forEach(function (l) {
+      if (l.type === 'text' && hasTokens(l.text)) out[l.id] = clean(fillText(l.text, values, { missing: 'empty' }).text, 160);
+      else if (l.bind && l.bind.content && own(values, l.bind.content)) out[l.id] = clean(values[l.bind.content], 160);
+    });
+    return out;
   }
   function photosFromData(photos) {
     var files = [];
@@ -1270,24 +1393,32 @@
     var pi = o.page == null ? (project.activePage || 0) : Number(o.page);
     var doc = project.pages[pi];
     if (!doc) return Promise.resolve({ ok: false, code: 'invalid', message: 'No page ' + o.page + '.', path: '/page' });
-    var defs = definitions(project);
+    doc = openValues(doc);
+    var pages = project.pages.slice();
+    pages[pi] = doc;
+    var defs = ownWords(definitions({ pages: pages, meta: project.meta }), { pages: pages, meta: project.meta }).filter(function (d) { return !d.unused || d.required || d.default; });
     if (!defs.length) return Promise.resolve({ ok: false, code: 'invalid', message: 'This page has no fields. Put {{name}} in a text layer or bind a layer first (variables.set).' });
     var r;
-    try { r = agentRows(o, defs); } catch (e) { return Promise.resolve({ ok: false, code: 'invalid', message: e.message, path: '/rows' }); }
+    try { r = agentRows(o, defs); } catch (e) { return Promise.resolve({ ok: false, code: 'invalid', message: e.message, path: e.path || '/rows' }); }
     if (r.table.rows.length > rowCap()) return Promise.resolve({ ok: false, code: 'too-large', message: 'Up to ' + rowCap() + ' rows at a time here.' });
+    var plan = fillPlan(doc, defs, r), stop = o.allowBlank || o.allow_blank || o.dryRun ? null : blankError(plan), odd = notFields(doc);
+    if (odd.length && !stop && !(o.allowBlank || o.allow_blank || o.dryRun)) return Promise.resolve({ ok: false, code: 'invalid', path: '/map', message: '"' + clean(odd[0], 60) + '" is not a field name, so every design would show it with its brackets. Name fields with letters a to z, numbers and _ ({{full_name}}), then name the column with "map": { "full_name": "the column" }. Nothing was made.' });
+    if (stop) return Promise.resolve({ ok: false, code: 'invalid', message: stop.message, path: stop.path, fix: stop.fix, blank: stop.blank, unused: stop.unused });
     var photos = photosFromData(o.photos);
-    var conv = rowsToValues(r.table, r.mapping, defs, { photos: defs.some(function (d) { return d.type === 'image'; }) ? photos : null });
-    return checkRows(doc, conv.rows).then(function (rows) {
+    var conv = rowsToValues(r.table, r.mapping, defs, { fixed: plan.fixed, blank: r.blank, photos: defs.some(function (d) { return d.type === 'image'; }) ? photos : null });
+    return checkRows(doc, conv.rows, { blank: r.blank }).then(function (rows) {
       var problems = [];
       rows.forEach(function (row) { row.problems.forEach(function (p) { problems.push(Object.assign({ row: row.index }, p)); }); });
       var mapped = {};
       Object.keys(r.mapping).forEach(function (k) { mapped[k] = r.mapping[k] >= 0 ? r.table.columns[r.mapping[k]] : null; });
-      var base = { ok: true, rows: rows.length, mapping: mapped, columns: r.table.columns, problems: problems, warnings: r.table.warnings };
+      var base = { ok: true, rows: rows.length, mapping: mapped, columns: r.table.columns, first: firstRow(doc, rows[0] && rows[0].values), problems: problems, warnings: (r.table.warnings || []).concat(planNotes(plan), odd.length ? ['Not a field name, so it is printed as it stands: ' + clean(odd[0], 60) + '.'] : []) };
+      if (plan.blank.length) base.blank = plan.blank.map(function (b) { return b.key; });
+      if (plan.unused.length) base.unused = plan.unused;
       if (o.dryRun) return base;
       var blocking = { missing: 1, type: 1 };
       rows.forEach(function (row) { if (o.skipProblems !== false && row.problems.some(function (p) { return blocking[p.kind]; })) row.skip = true; });
       var kind = o.output || 'png';
-      return run({ doc: doc, rows: rows, asset: env.asset, photos: photos, output: { kind: kind, scale: o.scale || 1, quality: o.quality, name: o.name || '{{#}}', sheet: o.sheet }, title: project.name }).then(function (res) {
+      return run({ doc: doc, rows: rows, blank: r.blank, asset: env.asset, photos: photos, output: { kind: kind, scale: o.scale || 1, quality: o.quality, name: o.name || '{{#}}', sheet: o.sheet }, title: project.name }).then(function (res) {
         base.count = res.count; base.ms = Math.round(res.ms); base.msPerRow = Math.round(res.perRow); base.bytes = res.bytes;
         base.problems = problems.concat(res.problems);
         base.skipped = rows.filter(function (x) { return x.skip; }).map(function (x) { return x.index; });
@@ -1304,23 +1435,24 @@
     var pi = op.page == null ? W.active : Number(op.page);
     var doc = W.pages[pi];
     if (!doc) throw E(err, 'invalid', 'No page ' + op.page + '.', path + '/page');
-    var defs = definitions({ pages: W.pages, meta: { studio: { variables: W.studio.variables || [] } } });
+    doc = openValues(doc);
+    var like = { pages: W.pages.map(function (p, i) { return i === pi ? doc : p; }), meta: { studio: { variables: W.studio.variables || [] } } }, defs = ownWords(definitions(like), like);
     var r;
-    try { r = agentRows(op, defs); } catch (e) { throw E(err, 'invalid', e.message, path + '/rows'); }
+    try { r = agentRows(op, defs); } catch (e) { throw E(err, 'invalid', e.message, path + (e.path || '/rows')); }
     var room = LIMITS.pages - W.pages.length;
     if (r.table.rows.length > room) throw E(err, 'too-large', 'A design holds up to ' + LIMITS.pages + ' pages; there is room for ' + room + ' more. Use output "png" or "pdf" for more rows.', path + '/rows');
-    var conv = rowsToValues(r.table, r.mapping, defs, {});
-    var problems = [];
+    var plan = fillPlan(doc, defs, r), conv = rowsToValues(r.table, r.mapping, defs, { fixed: plan.fixed, blank: r.blank });
+    var odd = notFields(doc), problems = [], notes = planNotes(plan).concat(odd.length ? ['Not a field name, so it is printed as it stands: ' + clean(odd[0], 60) + '.'] : []);
     var fresh = conv.rows.map(function (row) {
       row.problems.forEach(function (p) { problems.push(Object.assign({ row: row.index }, p)); });
       var pg = clone(doc); delete pg.id; pg.values = LE.Scene.valuesOf(row.values) || {};
-      return pg;
+      return bare(pg, row.values, r.blank);
     });
     Array.prototype.splice.apply(W.pages, [pi + 1, 0].concat(fresh));
     if (W.studio.pageIds) Array.prototype.splice.apply(W.studio.pageIds, [pi + 1, 0].concat(fresh.map(function () { return ''; })));
     W.pages.forEach(function (p, i) { if (i > pi) W.replacedPages[i] = 1; });
     W.structural = true;
-    return { added: fresh.length, problems: problems };
+    return Object.assign({ added: fresh.length, problems: problems, first: firstRow(doc, conv.rows[0] && conv.rows[0].values) }, notes.length ? { warnings: notes } : null);
   }
 
   /* =====================================================================
@@ -1354,10 +1486,10 @@
   LE.variables = {
     VERSION: VERSION, LIMITS: LIMITS, TYPES: TYPES, PIPES: PIPES, DATE_STYLES: DATE_STYLES, PAPER: PAPER, locale: null,
     rowCap: rowCap,
-    /* placeholders */ tokens: tokens, hasTokens: hasTokens, fillText: fillText, format: applyPipes, parseToken: parseToken, toNumber: toNumber, toDate: toDate, hexOf: hexOf, truthy: truthy,
+    /* placeholders */ tokens: tokens, hasTokens: hasTokens, fillText: fillText, format: applyPipes, parseToken: parseToken, ownWords: ownWords, toNumber: toNumber, toDate: toDate, hexOf: hexOf, truthy: truthy,
     /* model */ detect: detect, definitions: definitions, storedList: storedList, renamePages: renamePages, renameList: renameList, keyFrom: keyFrom, labelOf: labelOf, guessType: guessType,
-    /* drawing */ fillLayer: fillLayer, fillWith: fillWith, fillDoc: fillDoc, fitText: fitText, prepare: prepare, qrLib: qrLib,
-    /* data */ parseCSV: parseCSV, parseFile: parseFile, table: table, decoderFor: decoderFor, automap: automap, coerce: coerce, rowsToValues: rowsToValues, checkRows: checkRows,
+    /* drawing */ fillLayer: fillLayer, fillWith: fillWith, fillDoc: fillDoc, bare: bare, fitText: fitText, prepare: prepare, qrLib: qrLib,
+    /* data */ parseCSV: parseCSV, parseFile: parseFile, table: table, decoderFor: decoderFor, automap: automap, countUp: countUp, coerce: coerce, rowsToValues: rowsToValues, checkRows: checkRows,
     /* photos */ photoIndex: photoIndex, photoKey: photoKey,
     /* output */ namer: namer, safeName: safeName, ZipWriter: ZipWriter, PdfWriter: PdfWriter, csvReport: csvReport, sheetLayout: sheetLayout, pageMM: pageMM, run: run,
     /* agents */ agent: { 'variables.set': agentVarsSet, 'values.set': agentValuesSet, 'bulk.pages': agentBulkPages, bulk: agentBulk,

@@ -163,6 +163,10 @@ that overflow or break, not pages that are ugly.
 - Library: the templates as page thumbnails, and the person's saved copies.
 - Pages: every page, live, with zoom. A change redraws after a short pause.
 - Settings: the controls by group.
+- Share, first in the menu on a touch device whose browser can hand files to another app (`navigator.canShare`), and
+  nowhere else: PDF, or Pictures up to ten pages. The pages are drawn one at a time under a small sheet with the progress
+  and Cancel, then `LE.share.send` (le-share.js, fetched on the tap) opens the system's share sheet, or "Your file is
+  ready" when the browser asks for a fresh tap. One file for each child and leaving out the answer key are not built yet.
 - Print (the browser's print dialog at the exact paper size, sharp text, "Save as PDF" there), Download PDF and
   Download pictures (pages drawn to pictures on the device), and a settings file to share or keep.
 - Storage: `localStorage` `le-mini-<id>` (the last spec) and `le-mini-<id>-saved`; chosen photos in IndexedDB.
@@ -351,7 +355,7 @@ sentences under the title (each kind has a default).
 | `controls` | The controls whose ids are in `ids`, in that order, drawn exactly as the settings draw them (rows and custom controls included). Without `ids`, every control of `group` (default `Content`). |
 | `import` | The AI prompt and import step (below). Dropped when the app has no `ai`; added before `review` when the app has `ai` and lists no import step. |
 | `elements` | The Add tiles and a list of what is on the pages. |
-| `review` | Page count and paper, Print, Download PDF, Download pictures, Save a copy. |
+| `review` | Page count and paper, Share (where the browser can hand on files), Print, Download PDF, Download pictures, Save a copy. |
 
 A step may have `when(spec) → boolean`: when it says `false` (a sudoku has no words to import), Back and Next step over
 it and its dot is dimmed. It is read each time the person moves, so a choice made in an earlier step counts.
@@ -552,7 +556,14 @@ Up to 979 px the studio is one column that fills the screen: a one-row top bar (
 stay in view while the panel under them scrolls, and shrink rather than leave when the keyboard is up), a row of five
 (Templates, Settings, Add, Wizard, More), then the panel. Page number, zoom and "Full page" float over the foot of the
 pages. Menus and long lists are sheets from the bottom. Controls are at least 44 px tall and text boxes are 16 px.
-Tested at 320, 360, 390 and 430 px.
+Under 320 px the top bar shows Undo and Redo only once there is something to undo, and its message drops below the bar.
+Tested at 280, 320, 360, 390 and 430 px.
+
+A phone on its side (`SIDEWAYS` in `le-mini-studio.js`, and the same media query in `mini-studio.css` and
+`mini-shell.css`: 560 to 979 px wide, at most 500 px high, landscape) has two columns: the pages on the left at 52% and
+the full height, and on the right the row of five, the "New here?" offer (`placeOffer()` moves it there from above the
+pages) and the panel, which scrolls by itself. The wizard fills the right column with a low foot, so the first question
+and Next are on screen together. The top bar is one 48 px line. Tested at 667x375, 740x360, 844x390 and 932x430.
 
 ### What is kept, and what goes out
 

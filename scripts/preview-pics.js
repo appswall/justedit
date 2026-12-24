@@ -35,7 +35,8 @@ const LIBS = {
   shapes: { page: '/svg-shape-generator/studio/', src: 'assets/js/le-shape-studio.js', dir: 'assets/img/previews/shapes', q: 0.8 },
   wordart: { page: '/studio/', src: 'assets/js/le-wordart-studio.js', dir: 'assets/img/previews/wordart', q: 0.78 },
   charts: { page: '/studio/', src: 'assets/js/le-studio-charts.js', dir: 'assets/img/previews/charts', q: 0.82 },
-  patterns: { page: '/studio/', src: 'assets/js/le-pattern-maker.js', dir: 'assets/img/previews/patterns', q: 0.8 }
+  patterns: { page: '/studio/', src: 'assets/js/le-pattern-maker.js', dir: 'assets/img/previews/patterns', q: 0.8 },
+  patterntiles: { page: '/pattern-maker/studio/', src: 'assets/js/le-pattern-tiles.js', dir: 'assets/img/previews/patterntiles', q: 0.8 }
 };
 /* s: what the pictures were made from (ids and specs), so tests/preview-pics.test.js knows when they are older than the looks. */
 function srcHash(list) { return crypto.createHash('sha1').update(JSON.stringify(list.map((p) => [p.id, p.spec]))).digest('hex').slice(0, 8); }
@@ -49,6 +50,10 @@ async function listOf(page, lib) {
   if (lib === 'shapes') {
     await page.waitForFunction(() => window.LE && window.LE.shapes && window.LEShapePics);
     return page.evaluate(() => window.LEShapePics.list());
+  }
+  if (lib === 'patterntiles') {
+    await page.waitForFunction(() => window.LE && window.LE.patternTiles && window.LE.shapes);
+    return page.evaluate(() => { const T = window.LE.patternTiles; return T.shapes.map((x) => ({ id: x.id, spec: T.shapeSpec(x.id) })).concat(T.geo.map((x) => ({ id: x.id, spec: T.geoSpec(x.id) }))); });
   }
   await page.waitForFunction(() => window.LEStudio && window.LE && window.LE.modules);
   if (lib === 'wordart') {
@@ -93,6 +98,14 @@ async function drawOne(lib, item) {
     const flat = document.createElement('canvas'); flat.width = cv.width; flat.height = cv.height;
     const x = flat.getContext('2d'); x.fillStyle = item.bg; x.fillRect(0, 0, flat.width, flat.height); x.drawImage(cv, 0, 0);
     return flat;
+  }
+  if (lib === 'patterntiles') {
+    /* a corner of the page, close enough to read the shapes at the size of a tile */
+    const cv = document.createElement('canvas'); cv.width = 240; cv.height = 180;
+    const T = window.LE.patternTiles;
+    const w = T.sizeOf(item.spec).w;   /* a geometric tile is one dot or stripe, so a few of them */
+    await T.paint(cv.getContext('2d'), item.spec, 1080, 1080, item.spec.kind === 'pattern' ? Math.max(0.6, Math.min(1.4, 54 / w)) : 236 / w);
+    return cv;
   }
   if (lib === 'wordart') {
     const cv = await window.LE.wordart.render(item.spec, { size: 280, fast: true });

@@ -87,11 +87,12 @@ Not done at draw time: `transform.quad` on non-photo layers.
 (window.LE_FX_DEFS = window.LE_FX_DEFS || []).push({      // or LE.fx.register(def) once le-fx.js is loaded
   id: 'bloom', name: 'Bloom', group: 'effects', version: 1,
   space: 'linear',                    // 'linear' | 'display' | 'oklab': the space g.source is handed over in and expected back in (oklab: colour operations only)
-  needs: [],                          // 'alpha' 'scene' 'below' 'depth' 'normals' 'face' 'stats'
+  needs: [],                          // 'alpha' 'scene' 'below' 'depth' 'normals' 'face' 'areas' 'stats'
   params: { threshold: { type: 'number', min: 0, max: 4, default: 1, step: 0.01, label: 'Threshold' } },
   radius: function (p, scale, box) { return 0; },   // target pixels of neighbourhood read; drives tile overlap. box: { w, h } of the layer in document pixels
   grow: function (p, scale, box) { return 0; },     // optional: target pixels the result extends beyond the layer box
   draft: function (p) { return p; },             // optional: cheaper parameters while a control is dragged
+  fuse: function (g, list) { },                 // optional: a run of plain entries of this effect (full amount, normal blend, no mask) drawn together: [p…] → handle
   passes: function (g, p) { /* build passes and return the result handle, or call only g.color() */ },
   cpu: null,                                     // optional: function (imageData, p, info) for devices without WebGL2
   support: { needs: ['webgl2'], wants: ['webgl-float'], memoryMB: 200 },
@@ -211,7 +212,8 @@ Every image handle is premultiplied RGBA in the effect's declared `space`, in a 
 | `g.gamut` | `'srgb'` or `'display-p3'`: the gamut this render is for (see "Float sources") |
 | `g.far({ maxSide: 512 }, function (w) { … return handle; })` | builds passes over the **whole layer box** instead of the working rectangle: `w` is a builder like `g` (`w.pass`, `w.blur`, `w.downsample`, `w.scale`, `w.width` …) whose target is the box reduced to `maxSide` and whose `w.source` is `g.whole()` at that size in the effect's space. The handle it returns is the same for every tile; sample it with `boxUV()`. For rays, streaks and flares, whose `radius()` then need not cover the distance. `null` when there is no whole picture |
 | `g.subject()` | silhouette stage only: the layer as it entered the stage, at working resolution (premultiplied; its `space` is on the handle). Read `.a` for the silhouette. Later silhouette entries do not change it, so a reflection does not cast a shadow and their order stops mattering. `null` before that stage |
-| `g.map(kind, { part })` | a map of the layer as a handle over the working rectangle, full precision, computed once per run: `'depth'` (`r` = stored depth, near 1, edge-extended), `'subject'` (`r` = the cut-out), `'face'` (`r` = the area `part`), `'segments'` (`r` person, `g` hair, `b` skin, `a` clothes). `handle.missing` is `true` when the layer has no such map; the handle is then constant (depth 0, the others 1) and no warning is raised. With `{ whole: true, maxSide: 512 }` the handle covers the whole layer box instead (sample it with `boxUV()`), the same for every tile: for following a map further than a tile reaches (a long relight shadow) |
+| `g.map(kind, { part })` | a map of the layer as a handle over the working rectangle, full precision, computed once per run: `'depth'` (`r` = stored depth, near 1, edge-extended), `'areas'` (the scene map; `{ set: 'a' }` = people, sky, plants in `rgb`, `'b'` = ground, water, buildings, `'c'` = mountains, lamps, everything else; these nine add up to 1. `'d'`, `'e'` = up to six figures, one to a channel), `'subject'` (`r` = the cut-out), `'face'` (`r` = the area `part`), `'segments'` (`r` person, `g` hair, `b` skin, `a` clothes). `handle.missing` is `true` when the layer has no such map; the handle is then constant (depth and areas 0, the others 1) and no warning is raised. With `{ whole: true, maxSide: 512 }` the handle covers the whole layer box instead (sample it with `boxUV()`), the same for every tile: for following a map further than a tile reaches (a long relight shadow) |
+| `g.sceneGeometry()` | the photo as a place, from its scene and depth maps (`FX.sceneGeometry`, `le-fx-lighting.js`, see `docs/LIGHTING.md`): horizon `yh`, focal `f`, depth scale `al` and `d0`, `ground`, each figure's spot (`figures`), the main distance `main`. Lengths are camera heights. `null` without both maps |
 | `g.scene()` | what is behind the layer, aligned with the working rectangle; `null` unless the effect declares `scene` |
 | `g.below()` | the layer directly below this one, drawn alone (premultiplied, display-referred, aligned with the working rectangle): `.a` its alpha, `.rgb` its colour. `null` unless the effect declares `below` in `needs` and such a layer exists. Like `scene`, `below` makes the effect run at draw time |
 | `g.stats()` | whole-image statistics of the input (`needs: ['stats']`), the same object `LE.fx.analyze` returns, measured once on a ≤ 256-pixel copy run through the entries before yours |
@@ -289,6 +291,7 @@ The compositor (`LE.Scene`) is a 2D canvas on the main thread, and adjustment la
 | Call | Use |
 |---|---|
 | `LE.fx.apply(source, { fx, mask, quad, scale, tile, preview, key, colorSpace, pad, layer, assets })` | a canvas, an image or float pixels through a stack; returns a canvas with `._fx = { pad, padPx, … }`. Tests, thumbnails, tools |
+| `LE.fx.warm(source, opts)` | builds the programs a stack needs beside the page, ahead of its first picture; the same options as `apply`, and a small source used for nothing else. Resolves with the number started (0 where the browser cannot) |
 | `LE.fx.interactive(bool)`, `LE.fx.on(fn)`, `LE.fx.stamp()` | draft/refine, events, the cache stamp |
 | `LE.fx.status()` | `{ available, lost, float, p3, maxTexture, renderer, memory: { bytes, cacheBytes, budget }, stats, warnings }` |
 | `LE.fx.configure({ tile, budgetMB, workMP, eightBit })`, `LE.fx.trim(all)`, `LE.fx.profile(bool)` | tests and the bench; `trim` frees GPU memory |
@@ -389,7 +392,7 @@ Every effect ships one golden at 256 px on the test card and, when it is spatial
 - **Value shapes are the control kit's**: `point { x, y }`, `curve { master, r, g, b }`, `wheel { h, a, l }`, `bands` 8 × `{ h, s, l }`; `LE.fx.describe()` is an array (the index; `LE.fx.defs()` for full registrations) and `LE.fx.schema()` carries the rest.
 - **In `.jedesign.json` a layer's `fx` is the stack when it is a list**; the older baked-effect object keeps working and is written as `fxBaked` when a layer has both.
 - **Cut-out order.** Changed by ruling: the cut-out is applied before the stack whenever a layer has `fx` (see "Render order"). Layers without expert data are untouched.
-- **Effects may declare** `grow`, `draft`, `needs: ['stats']` and `inert` (described and validated, never drawn).
+- **Effects may declare** `grow`, `draft`, `fuse`, `needs: ['stats']` and `inert` (described and validated, never drawn). `fuse(g, [p…])` replaces `passes` for a run of consecutive plain entries of the same effect, so geometry that resamples (Shape warp) samples the picture once for the whole run; the stage cache keys its output to the run's last entry.
 - **Unknown effect types are kept as inert data** instead of being dropped at load. Effect ids may contain dots.
 - **The legacy `adjust`/`filter` fields still run on the CPU** before the stack; they were not moved to the GPU, so documents without expert data draw exactly as before.
 - **Preview** reuses the scene's per-layer bitmap cache at its preview size rather than rendering only the visible region; adjustment layers and other draw-time work do run at screen resolution on the visible canvas.

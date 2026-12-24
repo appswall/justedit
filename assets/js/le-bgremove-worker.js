@@ -17,6 +17,7 @@
 (function () {
   'use strict';
   try { importScripts('le-ai-engine.js'); } catch (e) { /* the engine then comes from its full file */ }
+  try { importScripts('le-ai-lean.js'); } catch (e) { /* the model then starts the plain way */ }
 
   var ort = null, session = null, spec = null, ep = 'wasm', inName = '', outName = '', gpuDevice = null;
   function step(id, stage) { try { self.postMessage({ type: 'progress', id: id, stage: stage }); } catch (e) { /* closing */ } }
@@ -129,7 +130,8 @@
         graphOptimizationLevel: m.graphOpt || 'all'
       };
       if (m.session) Object.keys(m.session).forEach(function (k2) { so[k2] = m.session[k2]; });
-      session = await ort.InferenceSession.create(u8, so);
+      /* le-ai-lean.js: the weights are read from this buffer where they are, not copied into the engine's memory */
+      session = self.LEAiLean ? await self.LEAiLean.create(ort, u8, so) : await ort.InferenceSession.create(u8, so);
       u8 = null;
     } catch (e) { throw new Error('session create failed: ' + explain(e)); }
     if (ep === 'webgpu') watchDevice();

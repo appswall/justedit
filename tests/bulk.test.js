@@ -334,7 +334,7 @@ cases['agents: bulk.create returns files and problems per row; pages output goes
   const page = await studio(browser, base, h);
   const r = await page.evaluate(async (tpl) => {
     const project = { name: 'Badges', activePage: 0, pages: [tpl], meta: { studio: { variables: [{ key: 'name', required: true }, { key: 'colour', type: 'colour' }] } }, assets: {} };
-    const a = await LE.variables.agent.bulk({ rows: [{ name: 'Ana', colour: 'f00' }, { name: '', colour: 'nope' }, { name: 'Bo' }], output: 'png', name: '{{name}}' }, project);
+    const a = await LE.variables.agent.bulk({ rows: [{ name: 'Ana', colour: 'f00' }, { name: '', colour: 'nope' }, { name: 'Bo' }], output: 'png', name: '{{name}}', allowBlank: true }, project);
     const dry = await LE.variables.agent.bulk({ csv: 'name\nAna\n', dryRun: true }, project);
     const W = { pages: [JSON.parse(JSON.stringify(tpl))], active: 0, studio: { variables: project.meta.studio.variables, pageIds: [''] }, assets: {}, blobs: {}, pagesTouched: {}, replacedPages: {} };
     const p = await LE.variables.agent.op('bulk.create', W, { rows: [{ name: 'A' }, { name: 'B' }] }, '/ops/0', (c, m, path) => Object.assign(new Error(m), { code: c, path }));
@@ -409,6 +409,67 @@ cases['Create step: plain-word choices, a clip that loads only when opened, and 
   }
   const bad = await page.evaluate(() => [].filter.call(document.querySelectorAll('.vx-body .le-help-i.is-corner'), (i) => i.parentElement && /^(BUTTON|A)$/.test(i.parentElement.tagName)).length);
   h.assert.equal(bad, 0, 'no badge on a button corner');
+  h.assert.noErrors(page);
+};
+
+cases['agents: map and mapping name the column; a field nothing fills stops files and warns for pages'] = async ({ browser, base, h }) => {
+  const page = await studio(browser, base, h);
+  const r = await page.evaluate(async () => {
+    const t = (id, text) => ({ id, type: 'text', text, x: 0, y: 0, w: 400, h: 60, font: 'Inter', weight: 400, size: 30, color: '#111111', visible: true });
+    const project = { name: 'C', activePage: 0, pages: [{ width: 400, height: 300, background: { type: 'color', color: '#ffffff' }, values: { date: '12 May' }, layers: [t('who', '{{name}}'), t('why', 'For {{reason}}'), t('when', '{{date}}')] }], meta: { studio: {} }, assets: {} };
+    const rows = [{ name: 'Ana', course: 'Maths' }], V = LE.variables.agent, out = {};
+    out.stop = await V.bulk({ rows, output: 'png' }, project);
+    out.map = (await V.bulk({ rows, dryRun: true, map: { reason: 'Course' } }, project)).first;
+    out.mapping = (await V.bulk({ rows, dryRun: true, mapping: { reason: 'course' } }, project)).first;
+    const W = { pages: [JSON.parse(JSON.stringify(project.pages[0]))], active: 0, studio: {}, assets: {}, blobs: {}, pagesTouched: {}, replacedPages: {} };
+    out.pages = await V.op('bulk.create', W, { rows }, '/ops/0');
+    return out;
+  });
+  h.assert(r.stop.ok === false && /Nothing fills "reason"/.test(r.stop.message) && r.stop.fix.map.reason === 'course' && r.stop.blank.join() === 'reason', 'stops: ' + JSON.stringify(r.stop));
+  h.assert.equal(JSON.stringify(r.map), JSON.stringify({ who: 'Ana', why: 'For Maths', when: '12 May' }), 'map, and the page keeps its own date');
+  h.assert.equal(JSON.stringify(r.mapping), JSON.stringify(r.map), 'mapping is another name for map');
+  h.assert(r.pages.added === 1 && r.pages.warnings.some((w) => /reason/.test(w)), 'pages are added, with a warning: ' + JSON.stringify(r.pages));
+  h.assert.noErrors(page);
+};
+
+cases['agents: a column name with a space is a field; brackets that cannot be one stop the job'] = async ({ browser, base, h }) => {
+  const page = await studio(browser, base, h);
+  const r = await page.evaluate(async () => {
+    const t = (id, text) => ({ id, type: 'text', text, x: 0, y: 0, w: 400, h: 60, font: 'Inter', weight: 400, size: 30, color: '#111111', visible: true });
+    const make = (text) => ({ name: 'C', activePage: 0, pages: [{ width: 400, height: 300, background: { type: 'color', color: '#ffffff' }, layers: [t('who', text), t('why', 'For {{Course}}')] }], meta: { studio: {} }, assets: {} });
+    const V = LE.variables.agent, csv = 'Full name,Course\nAna Silva,Maths';
+    const p = make('{{Full name|upper}}');
+    return { first: await V.bulk({ csv, dryRun: true }, p), kept: p.pages[0].layers[0].text, map: await V.bulk({ csv, dryRun: true, map: { 'Full name': 'Course' } }, make('{{Full name}}')), odd: await V.bulk({ csv, output: 'png' }, make('{{名前}}')),
+      words: (await V.bulk({ rows: [{ date: '12 March 2027', price: '£12.50', Course: 'x' }], dryRun: true }, make('{{date}} · {{price}}'))).first, piped: (await V.bulk({ rows: [{ date: '12 March 2027', Course: 'x' }], dryRun: true }, make('{{date|date:iso}}'))).first };
+  });
+  h.assert.equal(JSON.stringify(r.first.first), JSON.stringify({ who: 'ANA SILVA', why: 'For Maths' }), JSON.stringify(r.first));
+  h.assert.equal(r.kept, '{{Full name|upper}}', 'the design itself is not changed');
+  h.assert.equal(r.map.first.who, 'Maths', 'the map takes the same name');
+  h.assert.equal(r.words.who, '12 March 2027 · £12.50', 'the words of the row are printed as written');
+  h.assert.equal(r.piped.who, '2027-03-12', 'a pipe still reads the date');
+  h.assert(!r.odd.ok && /名前.*not a field name/.test(r.odd.message), JSON.stringify(r.odd));
+  h.assert.noErrors(page);
+};
+
+cases['Create many in the studio: a column name with a space fills its field, a written date prints as written'] = async ({ browser, base, h }) => {
+  const page = await studio(browser, base, h);
+  await page.evaluate(() => window.LEStudio.useSample());
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const sc = window.LEStudio.scene, t = (id, text, y) => ({ id, type: 'text', text, x: 40, y, w: 900, h: 90, font: 'Inter', weight: 400, size: 48, color: '#111111', visible: true });
+    sc._before(null); sc.add(t('who', '{{Full name}}', 100)); sc.add(t('when', 'On {{date}}', 260)); sc._after();
+  });
+  await h.openPanel(page, 'bulk');
+  await page.locator('#vx-paste').fill('Full name,date\nAna Silva,12 March 2027\nBo Lee,3 April 2027');
+  await page.waitForTimeout(500);
+  for (let i = 0; i < 6; i++) {
+    if (await page.locator('.vx-stepper').count()) break;
+    await page.locator('#sx-panel .vx-next').click();
+    await page.waitForTimeout(700);
+  }
+  const shown = await page.evaluate(() => { const c = window.LEStudio; return LE.variables.fillDoc(c.scene.toJSON(), c.scene._varPreview).layers.filter((l) => l.type === 'text').map((l) => l.text); });
+  h.assert.equal(shown.join(' | '), 'Ana Silva | On 12 March 2027');
+  h.assert(await page.evaluate(() => window.LEStudio.scene.layers().some((l) => l.text === '{{Full name}}')), 'the design keeps what was typed');
   h.assert.noErrors(page);
 };
 

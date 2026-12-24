@@ -101,7 +101,7 @@ async function walk(page, h, tag, shots) {
   if (shots) await page.screenshot({ path: shots + '-half.png' });
   /* the grip, up: full; the picture is a strip on top, the list most of the screen */
   const g = await page.locator('.sx-lab-grip').boundingBox();
-  await drag(page, { x: g.x + g.width / 2, y: g.y + 8 }, { x: g.x + g.width / 2, y: g.y - 260 });
+  await drag(page, { x: g.x + g.width / 2, y: g.y + 8 }, { x: g.x + g.width / 2, y: g.y - 260 }, 12, true);   /* rests before lifting: after a flick the test browser gives the next tap no click */
   await rest(page);
   let b = await state(page);
   h.assert.equal(b.at, 'full', tag + ' grip up: full ' + JSON.stringify(b));
@@ -118,7 +118,7 @@ async function walk(page, h, tag, shots) {
   const picked0 = await page.evaluate(() => { const t = document.querySelector('.sx-lab-lib .sx-lab-tile[aria-pressed="true"], .sx-lab-lib .sx-lab-tile[aria-current="true"]'); return t ? t.textContent : ''; });
   const tile = await page.evaluate(() => { const lb = document.querySelector('.sx-lab-lib').getBoundingClientRect(); const t = [...document.querySelectorAll('.sx-lab-lib .sx-lab-tile')].map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.top > lb.top && r.bottom < innerHeight - 60)[1]; return t && { x: t.x + t.width / 2, y: t.y + t.height / 2 }; });
   h.assert(tile, tag + ' a style in view at half');
-  await drag(page, tile, { x: tile.x, y: tile.y - 200 });
+  await drag(page, tile, { x: tile.x, y: tile.y - 200 }, 12, true);
   await rest(page);
   b = await state(page);
   h.assert.equal(b.at, 'full', tag + ' a drag up from a style: full');

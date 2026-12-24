@@ -596,14 +596,14 @@ cases['tool registry: a feature team registers a tool with options in the option
 
 /* ---------- Layout, phone, accessibility ---------- */
 /* WP1 (spec §5.5, owner decision 4): Expert is not offered under 768 px. The switch says why and the Simple shell stays. */
-cases['phone: Expert is not offered under 768 px; the switch says why and the Simple shell stays'] = async ({ browser, base, h }) => {
+cases['phone: Expert opens under 768 px in its own layout; its tab bar stands in for the simple tabs'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base, { w: 390, h: 844 });
-  await page.evaluate(() => window.LEStudio.mode('expert'));
-  await page.waitForTimeout(400);
-  h.assert(!(await page.evaluate(() => !!(window.LE.expert && window.LE.expert.active && window.LE.expert.active()))), 'Expert did not open');
-  h.assert(/larger screen/.test(await page.locator('#sx-toast').textContent()), 'says it needs a larger screen');
-  h.assert(await page.locator('#sx-tabs').isVisible(), 'simple tabs stay');
-  h.assert(!page.requests.some((u) => /expert\/expert\.js/.test(u)), 'the Expert workspace is not downloaded');
+  h.assert(!page.requests.some((u) => /expert\/expert\.js/.test(u)), 'the Expert workspace is not downloaded before it is asked for');
+  await page.evaluate(() => { window.LEStudio.mode('expert'); });
+  await page.waitForFunction(() => window.LE.expert && window.LE.expert.active && window.LE.expert.active() && document.querySelector('.xp-dock'));
+  h.assert(!/larger screen/.test(await page.locator('#sx-toast').textContent()), 'no note about a larger screen');
+  h.assert(await page.locator('.xp-dock').isVisible() && !(await page.locator('#sx-tabs').isVisible()), 'the Expert tab bar stands in for the simple tabs');
+  h.assert(page.requests.some((u) => /expert\/phone\.js/.test(u)), 'the phone layout arrives with it');
   h.assert(await h.noOverflow(page), 'no sideways scroll');
   h.assert.noErrors(page);
 };

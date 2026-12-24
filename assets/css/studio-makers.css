@@ -7,7 +7,10 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px;
   border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13px; color: var(--ink);
 }
-.mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* A section of the gallery: Business, Shop, Events... */
+.mk-job { grid-column: 1 / -1; margin: 12px 0 0; font: 700 17px/1.3 var(--font); letter-spacing: -0.01em; color: var(--ink); }
+.mk-job:first-child { margin-top: 0; }
 .mk-card {
   display: grid; gap: 4px; align-content: start; padding: 0 0 10px; min-width: 0; text-align: left; cursor: pointer;
   border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); overflow: hidden;
@@ -18,8 +21,9 @@
 .mk-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .mk-card b { padding: 0 10px; font: 700 13.5px/1.25 var(--font); }
 .mk-card small { padding: 0 10px; font-size: 12px; line-height: 1.35; color: var(--muted); }
-.mk-thumb { display: block; aspect-ratio: 4 / 5; background: var(--surface-2); margin-bottom: 6px; position: relative; overflow: hidden; }
-.mk-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dur-2, 200ms); }
+.mk-thumb { display: block; aspect-ratio: 1; padding: 12px; box-sizing: border-box; background: var(--surface-2); margin-bottom: 8px; position: relative; overflow: hidden; }
+/* The whole design shows, wide or tall: a card is never cropped to its middle. */
+.mk-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity var(--dur-2, 200ms); }
 .mk-thumb.is-ready img { opacity: 1; }
 .mk-cats { margin-bottom: 2px; }
 
@@ -55,9 +59,34 @@
   background: var(--surface-2); border-bottom: 1px solid var(--line);
 }
 .mk-canvas { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; }
-.mk-render { position: absolute; inset: 0; margin: auto; display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 6px; box-shadow: 0 6px 24px rgba(15, 15, 15, 0.18); }
+.mk-render { position: absolute; inset: 0; margin: auto; display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 6px 24px rgba(15, 15, 15, 0.18); }
+/* Touches belong to the frame, not to the picture in it: a picture replaced in the middle of a swipe would take the end
+   of the swipe with it. */
+.mk-canvas > :is(canvas, img) { pointer-events: none; }
+/* Several pages in one picture: each has its own hairline; one shadow around them all would join them. */
+.mk-render.is-many { box-shadow: none; }
 /* The chosen style's ready-made picture, scaled up until the real drawing is there: as large as the box allows. */
 img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: none; }
+/* The picture on its way out, over the new one. */
+.mk-leave { position: absolute; inset: 0; z-index: 1; margin: auto; display: block; max-width: 100%; max-height: 100%; pointer-events: none; animation: mk-leave 180ms ease-out both; }
+@keyframes mk-leave { to { opacity: 0; } }
+/* The place of the field being typed in. */
+.mk-spot { position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; border: 2px solid var(--primary); border-radius: 8px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); pointer-events: none; opacity: 0; transition: opacity 160ms ease-out, transform 200ms var(--ease-out, ease-out); }
+.mk-spot.is-on { opacity: 1; }
+.mk-canvas.is-word { cursor: text; }
+.mk-field.is-hit > label { animation: mk-hit 900ms ease-out; }
+@keyframes mk-hit { from { opacity: 0.2; } 25% { opacity: 1; } 45% { opacity: 0.35; } to { opacity: 1; } }
+/* The look step: the picture's name with the look before and after it. */
+.mk-lookbar { display: none; }
+.mk-sheet.is-wiz.is-look .mk-preview { grid-template-rows: minmax(0, 1fr) auto; gap: 8px; touch-action: pan-y; }
+.mk-sheet.is-wiz.is-look .mk-lookbar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 420px; min-width: 0; }
+.mk-lookbar b { flex: 1 1 0; min-width: 0; text-align: center; font: 640 14px/20px var(--font); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-lookbar .btn { flex: none; min-width: 44px; min-height: 44px; padding: 0 12px; gap: 8px; }
+.mk-lookbar .btn .sx-ic { width: 16px; height: 16px; }
+.mk-lookbar .btn[data-d="-1"] .sx-ic { transform: scaleX(-1); }
+.mk-sheet.is-wiz.is-look .mk-pages, .mk-sheet.is-wiz.is-look .mk-larger { display: none !important; }
+.mk-sheet.is-wiz.is-look .mk-busy { top: 8px; bottom: auto; }
+.mk-color .btn[hidden] { display: none; }
 .mk-busy { position: absolute; right: 12px; bottom: 8px; font-size: 11px; font-weight: 650; color: var(--faint); }
 .mk-form { display: grid; gap: 14px; padding: 14px 16px 20px; min-width: 0; }
 .mk-field { display: grid; gap: 6px; min-width: 0; }
@@ -130,6 +159,8 @@ img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 10
   .mk-foot { padding: 12px 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .mk-leave, .mk-field.is-hit > label { animation: none; }
+  .mk-spot { transition: none; }
   .mk-sheet, .mk-card-sheet, .mk-thumb img, .mk-card { transition: none; }
 }
 .mk-sheet .sx-seg button, .mk-sheet .btn-sm, .mk-banner .btn-sm { min-height: 44px; }
@@ -137,29 +168,42 @@ img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 10
 /* ---------- Style picker: thumbnails drawn by the maker (le-studio-makers.js, stylePicker) ---------- */
 .mk-stylebox { gap: 8px; }
 .mk-style-count { font-weight: 500; color: var(--faint); }
-.mk-style-head { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
-.mk-style-head small { font-weight: 600; color: var(--faint); letter-spacing: 0; }
-.mk-style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; min-width: 0; }
+.mk-looks { display: grid; gap: 24px; min-width: 0; }
+.mk-look-sec { display: grid; gap: 12px; min-width: 0; }
+.mk-style-head { margin: 0; font: 700 15px/1.3 var(--font); color: var(--ink); }
+.mk-style-head small { margin-left: 4px; font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Two across on a phone, three or four beside the preview: big enough to judge a look by. */
+.mk-style-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.mk-tags { margin: 0 -16px; padding: 4px 16px; scroll-padding: 0 16px; }
+.mk-tags .sx-chip { flex: none; min-height: 44px; padding: 0 16px; }
+.mk-all-looks { width: 100%; min-height: 44px; }
 .mk-style {
-  display: grid; gap: 5px; align-content: start; min-width: 0; min-height: 44px; padding: 5px 5px 7px; text-align: left; cursor: pointer;
-  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink);
-  transition: border-color var(--dur-1, 120ms), box-shadow var(--dur-1, 120ms), transform var(--dur-1, 120ms);
+  position: relative; display: grid; gap: 8px; align-content: start; min-width: 0; min-height: 44px; padding: 8px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); color: var(--ink);
+  transition: transform var(--dur-1, 120ms);
 }
 .mk-style:hover { border-color: var(--border-hover); }
 .mk-style:active { transform: scale(0.98); }
 .mk-style:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.mk-style[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.mk-style-thumb { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: var(--surface-2); }
-.mk-style-thumb img { display: block; max-width: 92%; max-height: 92%; width: auto; height: auto; object-fit: contain; box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 15, 15, 0.18)); opacity: 0; transition: opacity var(--dur-2, 200ms); }
+.mk-style[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+/* The chosen look: a ring, a tick and its name, so colour alone never says it. */
+.mk-style::after {
+  content: ""; position: absolute; right: 8px; bottom: 6px; width: 20px; height: 20px; border-radius: 50%; opacity: 0; transform: scale(0.8);
+  background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.8 10.4l2.8 2.8 5.6-6'/%3E%3C/svg%3E") center / 20px no-repeat;
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+.mk-style[aria-pressed="true"]::after { opacity: 1; transform: none; }
+.mk-style-thumb { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; }
+.mk-style-thumb img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; opacity: 0; transition: opacity var(--dur-2, 200ms); }
+.mk-style-thumb.is-duo { gap: 4px; }
+.mk-style-thumb.is-stack { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.mk-style-thumb.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mk-style-thumb.is-duo > img:only-child { grid-area: 1 / 1 / -1 / -1; }
 .mk-style-thumb.is-ready img { opacity: 1; }
-.mk-style-name { font-size: 12px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; padding: 0 2px; }
-.mk-style[aria-pressed="true"] .mk-style-name { font-weight: 750; }
-.mk-style-fold { border-top: 1px solid var(--line); padding-top: 6px; }
-.mk-style-fold > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; font-weight: 650; color: var(--ink); }
-.mk-style-fold > summary small { font-weight: 600; color: var(--faint); }
-.mk-style-fold[open] > .mk-style-grid { margin-top: 4px; }
-@media (min-width: 900px) { .mk-style-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } }
-@media (prefers-reduced-motion: reduce) { .mk-style, .mk-style-thumb img { transition: none; } }
+.mk-style-name { min-height: 20px; font-size: 13px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; padding: 0 24px 0 4px; }
+@media (min-width: 600px) and (min-height: 500px) { .mk-style-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .mk-style-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); } .mk-tags { margin: 0 -4px; padding: 4px; } }
+@media (prefers-reduced-motion: reduce) { .mk-style, .mk-style::after, .mk-style-thumb img { transition: none; } }
 
 /* ---------- Business profile and brand kit in the form (le-profile.js; docs/MAKERS.md "Business profile and brand") ---------- */
 /* Maker form: "From your business profile" */
@@ -170,6 +214,8 @@ img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 10
 .mk-from { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--ok); }
 
 /* Style picker: "Your brand" */
+.mk-brand-t { font-size: 13px; font-weight: 640; color: var(--ink); }
+.mk-brandrow .btn { justify-self: start; min-height: 44px; }
 .mk-brandbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .mk-brandbar .mk-toggle { min-height: 44px; font-size: 13px; }
 .mk-brand-sw { display: inline-flex; gap: 0; vertical-align: middle; margin-left: 6px; }
@@ -202,6 +248,37 @@ img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 10
   .mk-modes button { flex: 1 1 0; justify-content: center; }
 }
 
+/* The guided form's three steps: a number, a word, the current one filled, the ones behind ticked. */
+.mk-steps { display: none; align-items: center; min-width: 0; }
+.mk-sheet.is-wiz .mk-steps { display: flex; }
+.mk-steps button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; border: 0; border-radius: 12px; background: none; cursor: pointer;
+  color: var(--muted); font: 600 14px/20px var(--font); white-space: nowrap;
+}
+.mk-steps button:hover { color: var(--ink); }
+.mk-steps button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.mk-steps i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--border-strong, var(--border)); font: 700 12px/1 var(--font); font-variant-numeric: tabular-nums; }
+.mk-steps [aria-current] { color: var(--ink); }
+.mk-steps [aria-current] i { background: var(--primary); color: var(--on-primary, #fff); box-shadow: none; }
+.mk-steps .is-done i { background: var(--ink); color: var(--surface); box-shadow: none; }
+/* Which business: with the words, and only when there are several to choose from. */
+.mk-sheet.is-wiz .mk-switch { display: none; }
+.mk-sheet.is-wiz.is-words.has-biz-choice .mk-switch { display: block; }
+@media (max-width: 899px) {
+  /* one row: the steps, then the way to the other form */
+  .mk-sheet.is-wiz .mk-modes { flex: none; margin-left: auto; }
+  .mk-sheet.is-wiz .mk-modes button[aria-pressed="true"] { display: none; }
+  .mk-sheet.is-wiz .mk-modes button .sx-ic { display: none; }   /* room for the three steps beside it */
+}
+/* Very narrow: the step you are on keeps its word, the others their number (their names stay for screen readers). */
+@media (max-width: 359px) {
+  .mk-steps button { padding: 0 8px; justify-content: center; min-width: 44px; }
+  .mk-steps button:not([aria-current]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mk-sheet.is-wiz .mk-modes button { padding: 0 6px; }
+  .mk-sheet.is-wiz .mk-head-tools { gap: 4px; flex-wrap: nowrap; }
+  .mk-sheet .sx-seg { overflow-x: auto; scrollbar-width: none; }
+}
+
 /* "Sample words are shown" and where a value came from */
 .mk-fillbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 6px 6px 12px; border-radius: 12px;
@@ -219,6 +296,13 @@ img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 10
 }
 .mk-field > .mk-tag, .mk-field > .mk-from { justify-self: start; margin-left: 0; }
 .mk-from-last { color: var(--muted); }
+.mk-field > label > .mk-from { margin-left: 4px; }   /* a flex box drops the space its words start with */
+/* How many? Start at */
+.mk-count-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.mk-count-row label { display: grid; gap: 4px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.mk-count-row .sx-input { width: 100%; min-height: 44px; font-size: 16px; box-sizing: border-box; }
+.mk-count .mk-hint { margin: 0; font-size: 13px; }
+.mk-count-go { justify-self: start; min-height: 44px; white-space: normal; }
 .mk-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Full form: essentials open, then the look, then two folds */
@@ -234,24 +318,16 @@ img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 10
 /* Guided form: a maker's own extras belong to the full form */
 .mk-sheet.is-wiz .mk-body > :not(.mk-preview):not(.mk-form) { display: none; }
 .mk-wiz { display: grid; gap: 14px; min-width: 0; }
-.mk-wiz-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
-.mk-wiz-count { font-size: 11.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.mk-wiz-skipall {
-  min-height: 44px; padding: 0 2px; border: 0; background: none; cursor: pointer; color: var(--muted);
-  font: 600 13px/1 var(--font); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-hover);
-}
-.mk-wiz-skipall:hover { color: var(--ink); }
-.mk-wiz-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: -8px; }
-.mk-wiz-bar i { height: 4px; border-radius: 4px; background: var(--line); transition: background-color var(--dur-2, 200ms); }
-.mk-wiz-bar i.is-done { background: var(--primary-edge, var(--primary)); }
-.mk-wiz-bar i.is-now { background: var(--primary); }
-.mk-wiz-step { display: grid; gap: 14px; align-content: start; min-width: 0; animation: mkw-in 260ms var(--ease-out, ease-out) both; }
+.mk-wiz-step { display: grid; gap: 14px; align-content: start; min-width: 0; animation: mkw-in 200ms var(--ease-out, ease-out) both; }
 .mk-wiz-step.is-back { animation-name: mkw-back; }
 @keyframes mkw-in { from { opacity: 0; transform: translateX(14px); } }
 @keyframes mkw-back { from { opacity: 0; transform: translateX(-14px); } }
-.mk-wiz-q { margin: 4px 0 0; font: 700 clamp(22px, 2.3vw, 27px)/1.2 var(--font-display, var(--font)); letter-spacing: -0.02em; color: var(--ink); text-wrap: balance; outline: none; }
-.mk-wiz-sub { margin: -6px 0 0; max-width: 52ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.mk-wiz-fields { display: grid; gap: 14px; min-width: 0; }
+.mk-wiz-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.mk-wiz-q { margin: 0; font: 700 clamp(22px, 2.1vw, 26px)/1.2 var(--font-display, var(--font)); letter-spacing: -0.02em; color: var(--ink); text-wrap: balance; outline: none; }
+.mk-wiz-sub { grid-column: 1 / -1; margin: 0; max-width: 52ch; font-size: 14px; line-height: 20px; color: var(--muted); }
+.mk-ask { display: grid; gap: 12px; min-width: 0; }
+.mk-ask + .mk-ask, .mk-prof + .mk-ask { padding-top: 8px; }
+.mk-ask-q { margin: 0; font: 700 16px/1.3 var(--font); color: var(--ink); }
 .mk-wiz .mk-field .sx-input { min-height: 52px; font-size: 17px; border-radius: 12px; }
 .mk-wiz .mk-area { min-height: 128px; }
 .mk-wiz .mk-use { min-height: 52px; }
@@ -270,46 +346,32 @@ img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 10
 .mk-opt-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border-strong, var(--border)); box-sizing: border-box; }
 .mk-opt[aria-checked="true"] .mk-opt-dot { border: 5px solid var(--primary); }
 
-/* The start: two big choices */
-.mk-wiz-intro { gap: 16px; }
-.mk-wiz-choices { display: grid; gap: 10px; margin-top: 2px; }
-.mk-wiz-choice {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) 18px; align-items: center; gap: 14px; min-height: 76px; padding: 14px 16px;
-  text-align: left; cursor: pointer; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--ink);
-  transition: border-color var(--dur-1, 120ms), box-shadow var(--dur-2, 200ms), transform var(--dur-1, 120ms);
-}
-.mk-wiz-choice:hover { border-color: var(--border-hover); box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 15, 15, 0.12)); }
-.mk-wiz-choice:active { transform: scale(0.99); }
-.mk-wiz-choice.is-main { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.mk-wiz-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--surface-2); color: var(--ink); }
-.mk-wiz-ic .sx-ic { width: 20px; height: 20px; }
-.mk-wiz-choice.is-main .mk-wiz-ic { background: var(--primary); color: var(--on-primary); }
-.mk-wiz-ct { display: grid; gap: 3px; min-width: 0; }
-.mk-wiz-ct b { font: 700 15.5px/1.25 var(--font); }
-.mk-wiz-ct small { font-size: 13px; line-height: 1.35; color: var(--muted); }
-.mk-wiz-choice > .sx-ic { width: 18px; height: 18px; color: var(--faint); }
-.mk-opt:focus-visible, .mk-wiz-choice:focus-visible, .mk-wiz-skipall:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.mk-opt:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* Footer: Back · Skip · Next while answering; Make it on the start and the last screen */
-.mk-wback, .mk-wskip, .mk-wnext { display: none; gap: 6px; align-items: center; }
+/* Next is the screen's one filled button: the profile's offer among the words stays plain. */
+.mk-sheet .mk-wiz .bp-prompt .btn.btn-gold:not(:disabled) { background: var(--surface); color: var(--ink); border-color: var(--border); box-shadow: none; text-shadow: none; }
+/* The profile's line or its first offer, never both. */
+.mk-wiz:has(> .bp-prompt) > .mk-prof { display: none; }
+/* Footer: Back, Make it, Next; on the last step Back and Make it. */
+.mk-wback, .mk-wnext { display: none; gap: 8px; align-items: center; }
 .mk-wback .sx-ic, .mk-wnext .sx-ic { width: 16px; height: 16px; }
 .mk-warn { order: -2; }
-.mk-sheet.is-wiz:not(.is-intro) .mk-wback { display: inline-flex; order: -1; margin-right: auto; }
-.mk-sheet.is-wiz:not(.is-intro):not(.is-last) .mk-wskip, .mk-sheet.is-wiz:not(.is-intro):not(.is-last) .mk-wnext { display: inline-flex; }
-.mk-sheet.is-wiz:not(.is-intro) .mk-cancel,
-.mk-sheet.is-wiz:not(.is-intro):not(.is-last) .mk-make,
-.mk-sheet.is-wiz:not(.is-intro):not(.is-last) .mk-many { display: none; }
-.mk-foot .mk-wnext { min-width: 132px; justify-content: center; }
+.mk-sheet.is-wiz:not(.is-look) .mk-wback { display: inline-flex; order: -1; margin-right: auto; }
+.mk-sheet.is-wiz:not(.is-last) .mk-wnext { display: inline-flex; }
+.mk-sheet.is-wiz:not(.is-look) .mk-cancel, .mk-sheet.is-wiz .mk-foot .mk-many { display: none; }
+.mk-sheet.is-wiz:not(.is-last) .mk-foot .mk-make { flex: 0 0 auto; }
+.mk-foot .mk-wnext { min-width: 160px; justify-content: center; }
+.mk-finish-many .mk-many { justify-self: start; min-height: 44px; white-space: normal; text-align: left; }
 @media (max-width: 899px) {
   .mk-sheet.is-wiz .mk-preview { height: 30vh; min-height: 180px; }
 }
 @media (min-width: 900px) {
-  .mk-sheet.is-wiz .mk-form { padding: 22px 30px 28px; }
-  .mk-wiz-intro { padding-top: 8px; }
+  .mk-sheet.is-wiz .mk-form { padding: 24px 24px 32px; }
+  .mk-sheet.is-wiz .mk-body { grid-template-columns: minmax(0, 1fr) minmax(400px, 1.1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .mk-wiz-step { animation: none; }
-  .mk-opt, .mk-wiz-choice, .mk-wiz-bar i { transition: none; }
+  .mk-opt { transition: none; }
 }
 
 /* The file Download will save, in the title area and in the Download panel; the sample warning above Download. */
@@ -321,21 +383,26 @@ img.mk-render-first { height: 100%; width: auto; max-width: 100%; max-height: 10
 .mk-sample-warn p { flex: 1 1 200px; margin: 0; font-size: 13px; color: var(--ink); }
 .mk-sample-warn .btn { min-height: 44px; }
 
-/* The first screen has one filled button (Make it); the other ways in are quiet. */
-.mk-sheet.is-intro .mk-modes { display: none; }
-.mk-clip { margin: 10px 0 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
-.mk-clip > summary { cursor: pointer; padding: 10px 12px; min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--ink); }
-.mk-clip video { display: block; width: 100%; max-height: 200px; object-fit: contain; border-radius: 0 0 12px 12px; background: #000; }
-.mk-wiz-choice.is-main { border-color: var(--border); box-shadow: none; }
-.mk-wiz-choice.is-main .mk-wiz-ic { background: var(--surface-2); color: var(--ink); }
+/* "Watch how it works": a quiet word beside the heading, the clip under it when asked for. */
+.mk-clip { grid-column: 2; grid-row: 1; min-width: 0; }
+.mk-clip > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; list-style: none; font-size: 13px; font-weight: 600; color: var(--accent, var(--ink)); }
+.mk-clip > summary::-webkit-details-marker { display: none; }
+.mk-clip > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mk-clip[open] { grid-column: 1 / -1; grid-row: 3; }
+.mk-clip video { display: block; width: 100%; max-height: 200px; object-fit: contain; border-radius: 12px; background: #000; }
 
 /* Phones: the main action runs the full width at the bottom, under thumbs; the quieter ones share the row above it.
    Cancel goes: Close in the header does the same, and three buttons fought for one row. */
 @media (max-width: 599px) {
   .mk-foot .mk-make { flex: 1 1 100%; max-width: none; order: 10; }
   .mk-foot .mk-many { flex: 1 1 auto; }
-  .mk-foot .mk-many:not([hidden]) ~ .mk-cancel,
-  .mk-foot .mk-cancel:has(~ .mk-many:not([hidden])) { display: none; }
+  .mk-foot .mk-cancel { display: none; }
+  /* guided: Back, Make it and Next share the row, Next takes what is left */
+  .mk-sheet.is-wiz .mk-foot .mk-make { order: 0; }
+  .mk-sheet.is-wiz:not(.is-last) .mk-foot .mk-make { flex: 0 1 auto; }
+  .mk-sheet.is-wiz.is-last .mk-foot .mk-make { flex: 1 1 0; }
+  .mk-sheet.is-wiz .mk-foot .btn { padding-left: 14px; padding-right: 14px; }
+  .mk-sheet.is-wiz .mk-foot .mk-wnext { flex: 1 1 130px; min-width: 0; }
 }
 
 /* ---------- Phones, keyboards and messages (Dec 2026) ---------- */
@@ -389,7 +456,7 @@ body.mk-open .sx-toast { z-index: 1300; bottom: calc(var(--mk-foot, 140px) + 10p
   .mk-eyebrow { display: none; }
   .mk-switch { flex: 0 1 auto; }
   .mk-foot { flex-wrap: nowrap; padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
-  .mk-foot .mk-make { flex: 0 1 260px; order: 0; }
+  .mk-sheet:not(.is-wiz) .mk-foot .mk-make { flex: 0 1 260px; order: 0; }
   .mk-foot .mk-warn { flex: 1 1 auto; }
 }
 /* The set-up-your-profile card inside the form scrolls under the sticky preview like the fields do (as a grid item its
@@ -407,7 +474,7 @@ body.mk-open .sx-toast .sx-toast-act { pointer-events: auto; }
 
 /* Small phones held upright (an iPhone SE is 320 x 568 or 375 x 667, an iPhone 13 in Safari 390 x 664): the big preview, the header and the two rows of buttons left
    about 100px for the form, less than one style card. The preview is a third of the screen, the header loses its
-   eyebrow, and Cancel sits beside Make it. */
+   eyebrow. */
 @media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) {
   .mk-sheet:not(.is-kbd) .mk-preview { height: min(30vh, 172px); min-height: 132px; padding: 8px 16px; }
   .mk-sheet:not(.is-kbd) .mk-body { scroll-padding-top: calc(min(30vh, 172px) + 12px); }
@@ -416,5 +483,52 @@ body.mk-open .sx-toast .sx-toast-act { pointer-events: auto; }
   .mk-sheet .mk-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; padding-bottom: 8px; }
   .mk-sheet .mk-foot > .mk-fail, .mk-sheet .mk-foot > .mk-warn, .mk-sheet .mk-foot > .mk-many { flex: 1 1 100%; }
   .mk-sheet .mk-foot .mk-cancel { flex: 0 0 auto; order: 1; }
-  .mk-sheet .mk-foot .mk-make { flex: 1 1 0; order: 2; min-width: 0; }
+  .mk-sheet:not(.is-wiz) .mk-foot .mk-make { flex: 1 1 0; order: 2; min-width: 0; }
 }
+
+/* ---------- An upright phone: the first field in view (le-studio-makers.js phoneMaker, sizePreview) ---------- */
+.mk-larger, .mk-kbdone { display: none; }
+@media (max-width: 559px) {
+  /* --mk-pv: the height the preview takes in the form. Small or large, the form under it does not move: the margin
+     gives back what the preview gave up, or pulls the form under it. */
+  .mk-sheet { --mk-pv: max(36vh, 200px); --mk-ps: min(150px, var(--mk-pv)); --mk-pl: 58vh; }
+  .mk-sheet.is-wiz { --mk-pv: max(30vh, 180px); }
+  .mk-sheet.is-wiz.is-look { --mk-pv: 232px; --mk-ps: 176px; }
+  .mk-sheet.is-wiz.is-look .mk-preview { height: var(--mk-pv); min-height: 0; padding: 12px 16px 4px; }
+  .mk-lookbar .btn span { display: none; }
+  .mk-sheet.is-pvsmall:not(.is-kbd) .mk-preview { height: var(--mk-ps); min-height: 0; margin-bottom: calc(var(--mk-pv) - var(--mk-ps)); padding: 8px 16px; }
+  .mk-sheet.is-pvsmall:not(.is-kbd) .mk-body { scroll-padding-top: calc(var(--mk-ps) + 12px); }
+  .mk-sheet.is-pvlarge:not(.is-kbd) .mk-preview { height: var(--mk-pl); margin-bottom: calc(var(--mk-pv) - var(--mk-pl)); padding: 12px 16px 60px; box-shadow: var(--shadow-md, 0 8px 24px rgba(15, 15, 15, 0.2)); }
+  .mk-card-sheet > .mk-head { grid-row: 1; } .mk-card-sheet > .mk-body { grid-row: 2; } .mk-card-sheet > .mk-foot { grid-row: 3; } .mk-card-sheet > * { grid-column: 1; }
+  .mk-sheet:is(.is-pvsmall, .is-pvlarge):not(.is-kbd) .mk-larger { display: inline-flex; grid-row: 2; z-index: 7; align-self: start; justify-self: end; min-height: 44px; margin: calc(var(--mk-ps) - 52px) 8px 0 0; }
+  .mk-sheet.is-pvfail:not(.is-kbd) .mk-larger { visibility: hidden; }
+  .mk-sheet.is-pvlarge:not(.is-kbd) .mk-larger { margin-top: calc(var(--mk-pl) - 52px); }
+  .mk-sheet:is(.is-pvsmall, .is-pvlarge) .mk-busy { top: 8px; bottom: auto; }
+  /* the business button and Guided / All fields share a row */
+  .mk-head-tools { flex-wrap: nowrap; }
+  .mk-switch { flex: 0 1 auto; }
+  .mk-modes { flex: 1 0 auto; }
+  .mk-modes button { min-height: 40px; padding: 0 10px; }
+  .mk-switch ~ .mk-modes button .sx-ic { display: none; }
+  .mk-chip-more { display: none; }
+  .mk-fillbar { flex-wrap: nowrap; padding: 2px 2px 2px 12px; }
+  .mk-fillbar > span { flex: 1 1 0; }
+  .mk-fillbar .btn { flex: none; }
+  .mk-body > .mk-form ~ .mk-field { margin: 0 16px 20px; }
+  .mk-body > .mk-many { display: flex; width: calc(100% - 32px); min-height: 44px; margin: 0 16px 20px; white-space: normal; }
+}
+@media (max-width: 559px) and (max-height: 700px) and (orientation: portrait) {
+  .mk-sheet, .mk-sheet.is-wiz { --mk-pv: clamp(132px, 30vh, 172px); }
+  .mk-sheet.is-wiz.is-look { --mk-pv: 168px; --mk-ps: 148px; }
+  .mk-sheet.is-wiz.is-look:not(.is-kbd) .mk-preview { height: var(--mk-pv); min-height: 0; padding: 8px 16px 0; gap: 4px; }
+}
+@media (max-width: 339px) {
+  .mk-head-tools { flex-wrap: wrap; }
+  .mk-switch { flex: 1 1 100%; }
+}
+/* A phone on its side with the keyboard up (under 260 px left): only the form, and Done beside it. */
+.mk-sheet.is-tight :is(.mk-head, .mk-foot, .mk-preview) { display: none; }
+.mk-sheet.is-tight .mk-card-sheet { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) auto; }
+.mk-sheet.is-tight .mk-body { grid-row: 1; grid-column: 1; display: block; overflow-y: auto; scroll-padding: 8px 0; }
+.mk-sheet.is-tight .mk-body > .mk-form { overflow: visible; padding: 8px 12px; }
+.mk-sheet.is-tight .mk-kbdone { grid-row: 1; grid-column: 2; display: inline-flex; align-self: start; min-height: 44px; margin: 8px calc(12px + env(safe-area-inset-right, 0px)) 0 0; }

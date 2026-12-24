@@ -365,19 +365,29 @@ PHONES.forEach(([vp, tag]) => {
 });
 
 /* ---------- 8. Short laptop screens ---------- */
-cases['1280x560: every tool is reachable from the rail (visible or under its More), nothing below the fold'] = async ({ browser, base, h }) => {
+cases['1280x560: every tool is on the rail with its word; the rail scrolls, with a fade at the end that has more'] = async ({ browser, base, h }) => {
   const page = await at(browser, base, 1280, 560);
   await (await h.sizeCards(page)).first().click();
   await page.waitForTimeout(400);
   await quiet(page);
   const m = await page.evaluate(() => {
-    const vis = [...document.querySelectorAll('#sx-rail button')].filter((b) => b.offsetParent);
-    return { below: vis.filter((b) => b.getBoundingClientRect().bottom > innerHeight).map((b) => b.dataset.panelBtn || b.dataset.cmd), shown: vis.map((b) => b.dataset.panelBtn).filter(Boolean), hidden: window.LEStudio.S.railHidden, all: window.LEStudio.railItems().map((x) => x.id), scroll: document.getElementById('sx-rail').scrollHeight - document.getElementById('sx-rail').clientHeight };
+    const R = document.getElementById('sx-rail'), vis = [...R.querySelectorAll('button')].filter((b) => b.offsetParent);
+    const words = vis.every((b) => { const w = b.querySelector('.sx-rail-lb').getBoundingClientRect(); return w.width > 10 && w.height > 8; });
+    return { shown: vis.map((b) => b.dataset.panelBtn), all: window.LEStudio.railItems().map((x) => x.id), words, first: R.scrollTop, fade: R.className, sizes: vis.map((b) => b.getBoundingClientRect().height) };
   });
-  h.assert(m.below.length === 0 && m.scroll <= 1, 'rail below the fold ' + JSON.stringify(m));
-  h.assert(m.all.every((id) => m.shown.includes(id) || m.hidden.includes(id)), 'every tool reachable ' + JSON.stringify(m));
-  const sizes = await page.evaluate(() => [...document.querySelectorAll('#sx-rail button')].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().height));
-  h.assert(sizes.every((x) => x >= 36), 'rail buttons stay usable: ' + sizes);
+  h.assert.equal(m.shown.slice().sort().join(), m.all.slice().sort().join(), 'every tool is on the rail');
+  h.assert(m.words && m.sizes.every((x) => x >= 44), 'words and sizes ' + JSON.stringify(m));
+  h.assert(m.first === 0 && /is-more-after/.test(m.fade) && !/is-more-before/.test(m.fade), 'a fade at the end ' + m.fade);
+  /* the last tool comes into view by scrolling, and a panel opened another way brings its button into view */
+  await page.hover('#sx-rail');
+  await page.mouse.wheel(0, 400);
+  await page.waitForFunction(() => !document.getElementById('sx-rail').classList.contains('is-more-after'), null, { timeout: 5000 }).catch(() => {});
+  const e = await page.evaluate(() => { const R = document.getElementById('sx-rail'), l = R.querySelector('[data-panel-btn=layers]').getBoundingClientRect(); return { b: l.bottom, end: R.getBoundingClientRect().bottom, fade: R.className }; });
+  h.assert(e.b <= e.end + 1 && !/is-more-after/.test(e.fade) && /is-more-before/.test(e.fade), 'scrolled to its end ' + JSON.stringify(e));
+  await page.evaluate(() => window.LEStudio.openPanel('templates'));
+  await page.waitForTimeout(500);
+  const t = await page.evaluate(() => { const R = document.getElementById('sx-rail').getBoundingClientRect(), b = document.querySelector('#sx-rail [data-panel-btn=templates]').getBoundingClientRect(); return [b.top - R.top, R.bottom - b.bottom]; });
+  h.assert(t[0] >= 0 && t[1] >= 0, 'the open panel\'s button is in view ' + t);
 };
 
 /* ---------- 9. Keyboard and focus ---------- */
@@ -536,24 +546,26 @@ cases['asset thumbnails from many photos stay within the thumbnail cache limit']
 };
 
 /* ---------- Polish: the design name keeps room on the narrowest phone; Download commits a text edit ---------- */
-/* WP1 (spec §10): the phone header is menu · title · Undo · Download; Redo is in the menu and on a long press of Undo. */
-cases['360px header: a long design name keeps at least 72px beside Undo and Download, and nothing scrolls sideways'] = async ({ browser, base, h }) => {
+/* Below 430 px the name is in the Menu and Redo has its room (tests/studio-shapes.test.js). */
+cases['430px header: a long design name keeps at least 72px beside Undo and Download, and nothing scrolls sideways'] = async ({ browser, base, h }) => {
   const page = await h.newDesign(browser, base, 'small', 'Instagram post');
   await quiet(page);
+  await page.setViewportSize({ width: 430, height: 800 });
+  await page.waitForTimeout(300);
   await page.evaluate(() => { const i = document.getElementById('sx-name'); i.value = 'Autumn market poster for the bakery'; i.dispatchEvent(new Event('change', { bubbles: true })); });
   const n = await box(page, '#sx-head .sx-name');
   h.assert(n.width >= 72, 'name is ' + Math.round(n.width) + 'px wide');
   for (const sel of ['#sx-head [data-cmd=undo]', '#sx-head .sx-download']) {
     const b = await box(page, sel);
-    h.assert(b && b.width >= 44 && b.height >= 44 && b.right <= 360 && b.left >= n.right, sel + ' ' + JSON.stringify(b));
+    h.assert(b && b.width >= 44 && b.height >= 44 && b.right <= 430 && b.left >= n.right, sel + ' ' + JSON.stringify(b));
   }
   h.assert.equal(await page.getAttribute('#sx-head .sx-download', 'aria-label'), 'Download', 'the Download button is named');
-  h.assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360, 'no sideways scroll');
+  h.assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 430, 'no sideways scroll');
   await page.locator('#sx-head [data-cmd=fileMenu]').tap();
   await page.waitForTimeout(300);
   h.assert(await page.locator('#sx-pop [data-cmd="redo"]').count() === 1, 'Redo is in the menu');
-  /* WP1 (spec §5.5): Expert is not offered under 768 px; the menu says why */
-  h.assert(await page.locator('#sx-pop [data-cmd="mode:expert"][disabled]').count() === 1, 'Expert mode is listed, disabled with a reason');
+  /* Expert is offered on a phone too (its own layout: tests/expert-phone.test.js) */
+  h.assert(await page.locator('#sx-pop [data-cmd="mode:expert"]:not([disabled])').count() === 1, 'Expert mode is listed and can be chosen');
 };
 cases['phone: opening Download commits the text being edited'] = async ({ browser, base, h }) => {
   const page = await h.newDesign(browser, base, 'phone', 'Instagram post');

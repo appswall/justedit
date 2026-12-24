@@ -29,6 +29,8 @@
   function ic(n) { return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || ICONS.file) + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function h(tag, cls, html, attrs) { var n = d.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] != null && attrs[k] !== false) n.setAttribute(k, attrs[k] === true ? '' : attrs[k]); }); return n; }
+  /* an icon with its word under it on phones (pdf-resume.css) */
+  function wi(icon, word) { return ic(icon) + '<span class="rsm-w">' + word + '</span>'; }
   function btn(cls, html, fn, attrs) { var b = h('button', cls, html, Object.assign({ type: 'button' }, attrs || {})); if (fn) b.addEventListener('click', fn); return b; }
   function $(s, r) { return (r || d).querySelector(s); }
   function $$(s, r) { return [].slice.call((r || d).querySelectorAll(s)); }
@@ -91,7 +93,7 @@
         var li = h('li', 'rsm-draft');
         var when = new Date(doc.updated);
         li.appendChild(btn('rsm-draft-open', '<strong>' + esc(doc.basics.name || 'Untitled résumé') + '</strong><small>' + esc((doc.basics.title || R.design(doc.design).name) + ' · ' + when.toLocaleDateString()) + '</small>', function () { openEditor(doc, { mode: 'steps' }); }, { 'data-draft': doc.id }));
-        li.appendChild(btn('ps-ib rsm-draft-x', ic('trash'), function () {
+        li.appendChild(btn('ps-ib rsm-draft-x', wi('trash', 'Delete'), function () {
           if (!global.confirm('Delete this résumé from this device? This cannot be undone.')) return;
           RS.store.remove(doc.id); renderPanel(pane);
         }, { 'aria-label': 'Delete ' + (doc.basics.name || 'résumé'), title: 'Delete' }));
@@ -133,9 +135,9 @@
           '<button type="button" role="tab" data-mode="page" aria-selected="false">' + ic('pen') + '<span>On the page</span></button>' +
         '</div>' +
         '<div class="rsm-head-acts">' +
-          '<button class="ps-ib" type="button" data-act="resume-undo" aria-label="Undo" title="Undo (Ctrl+Z)">' + ic('undo') + '</button>' +
-          '<button class="ps-ib" type="button" data-act="resume-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">' + ic('redo') + '</button>' +
-          '<button class="btn rsm-dl" type="button" data-act="resume-pdf">' + ic('download') + '<span>Download PDF</span></button>' +
+          '<button class="ps-ib" type="button" data-act="resume-undo" aria-label="Undo" title="Undo (Ctrl+Z)">' + wi('undo', 'Undo') + '</button>' +
+          '<button class="ps-ib" type="button" data-act="resume-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">' + wi('redo', 'Redo') + '</button>' +
+          '<button class="btn rsm-dl" type="button" data-act="resume-pdf" aria-label="Download PDF">' + ic('download') + '<span class="rsm-dl-w">Download PDF</span><span class="rsm-w" aria-hidden="true">Download</span></button>' +
         '</div>' +
       '</header>' +
       '<div class="rsm-tabs" role="tablist" aria-label="View"><button type="button" role="tab" data-view="edit" aria-selected="true">Edit</button><button type="button" role="tab" data-view="preview" aria-selected="false">Preview</button></div>' +
@@ -154,12 +156,12 @@
         var v = b.getAttribute('data-view');
         $('.rsm-body', W).setAttribute('data-view', v);
         $$('.rsm-tabs button', W).forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
-        if (v === 'preview') schedule(0);
+        if (v === 'preview') schedule(0); else showDot();
       });
     });
     $('[data-act="resume-undo"]', W).addEventListener('click', undo);
     $('[data-act="resume-redo"]', W).addEventListener('click', redo);
-    $('[data-act="resume-pdf"]', W).addEventListener('click', function (e) { downloadPdf(false, e.currentTarget); });
+    $('[data-act="resume-pdf"]', W).addEventListener('click', function (e) { downloadAsked(false, e.currentTarget); });
     $('.rsm-pages', W).addEventListener('click', onPreviewClick);
     d.addEventListener('keydown', function (e) {
       if (!W || W.hidden) return;
@@ -202,7 +204,7 @@
   function openEditor(doc, opts) {
     opts = opts || {};
     workbench();
-    st = { doc: RS.sanitize(doc), step: opts.step || 0, mode: opts.mode || RS.store.prefs().mode || 'steps', timer: 0, seq: 0, hist: [], fut: [], histT: 0, saveT: 0, pop: null, ats: null, lastHist: '' };
+    st = { doc: RS.adoptSample(RS.sanitize(doc)), step: opts.step || 0, mode: opts.mode || RS.store.prefs().mode || 'steps', timer: 0, seq: 0, hist: [], fut: [], histT: 0, saveT: 0, pop: null, ats: null, lastHist: '' };
     st.lastHist = JSON.stringify(st.doc);
     W.hidden = false;
     d.body.classList.add('rsm-open');
@@ -214,7 +216,8 @@
   function changed(opts) {
     opts = opts || {};
     if (!st) return;
-    if (st.doc.sampleMark && opts.own !== false) { st.doc.sampleMark = false; var b = $('.rsm-sample', W); if (b) b.remove(); }
+    RS.markSample(st.doc);
+    $$('.rsm-sample', W).forEach(function (b) { if (st.doc.sampleMark) fillBanner(b); else b.remove(); });
     clearTimeout(st.histT);
     st.histT = setTimeout(pushHist, 500);
     clearTimeout(st.saveT);
@@ -353,7 +356,7 @@
     var box = $('.rsm-pages', W), pop = h('div', 'rsm-pop', '', { role: 'dialog', 'aria-label': 'Edit this part' });
     var head = h('div', 'rsm-pop-head');
     head.appendChild(h('strong', null, esc(popTitle(ref))));
-    head.appendChild(btn('ps-ib', ic('x'), closePop, { 'aria-label': 'Done editing', title: 'Done' }));
+    head.appendChild(btn('ps-ib', wi('x', 'Done'), closePop, { 'aria-label': 'Done editing', title: 'Done' }));
     pop.appendChild(head);
     var body = h('div', 'rsm-pop-body');
     fillEditorFor(ref, body);
@@ -382,8 +385,8 @@
   function fillEditorFor(ref, host) {
     var B = st.doc.basics;
     if (ref === 'basics.name' || ref === 'basics.title') {
-      host.appendChild(field('Full name', B.name, function (v) { B.name = v; changed(); }, { f: 'name', autocomplete: 'name' }));
-      host.appendChild(field('Headline', B.title, function (v) { B.title = v; changed(); }, { f: 'title', placeholder: 'For example: Senior Product Designer' }));
+      host.appendChild(field('Full name', B.name, function (v) { setB('name', v); }, { f: 'name', autocomplete: 'name' }));
+      host.appendChild(field('Headline', B.title, function (v) { setB('title', v); }, { f: 'title', placeholder: 'For example: Senior Product Designer' }));
       return;
     }
     if (ref === 'basics.contact') { contactFields(host); return; }
@@ -412,7 +415,7 @@
     var row = h('div', 'rsm-row-btns');
     row.appendChild(btn('btn', ic('plus') + '<span>Add a section</span>', function () { setMode('steps'); goStep(6); }));
     row.appendChild(btn('btn', ic('check') + '<span>Check and download</span>', function () { setMode('steps'); goStep(7); }));
-    row.appendChild(btn('btn', ic('file') + '<span>Edit in the PDF Studio</span>', function (e) { openInStudio(e.currentTarget); }, { 'data-act': 'resume-studio-page' }));
+    row.appendChild(btn('btn', ic('file') + '<span>Edit in the PDF Studio</span>', function (e) { var b = e.currentTarget; asked('open', function () { return openInStudio(b); }); }, { 'data-act': 'resume-studio-page' }));
     host.appendChild(row);
     main.scrollTop = 0;
   }
@@ -430,6 +433,7 @@
       ol.appendChild(li);
     });
     prog.appendChild(ol);
+    showDot();
     prog.appendChild(h('div', 'rsm-bar', '<i style="width:' + Math.round(st.step / (STEPS.length - 1) * 100) + '%"></i>', { 'aria-hidden': 'true' }));
     var host = $('.rsm-step', W), S = STEPS[st.step];
     host.innerHTML = '';
@@ -437,7 +441,7 @@
     host.appendChild(h('p', 'rsm-step-kicker', 'Step ' + (st.step + 1) + ' of ' + STEPS.length));
     host.appendChild(h('h3', 'rsm-step-title', esc(S.title)));
     host.appendChild(h('p', 'rsm-step-hint', esc(S.hint)));
-    if (st.doc.sampleMark && st.step <= 2) host.appendChild(sampleBanner());
+    if (st.doc.sampleMark && (st.step <= 2 || S.id === 'finish')) host.appendChild(sampleBanner());
     ({ design: stepDesign, you: stepYou, summary: stepSummary, experience: function (x) { stepSection(x, 'experience'); }, education: function (x) { stepSection(x, 'education'); },
       skills: function (x) { stepSection(x, 'skills'); }, more: stepMore, finish: stepFinish })[S.id](host);
     var nav = $('.rsm-nav', W);
@@ -447,18 +451,29 @@
     if (st.step < STEPS.length - 1) {
       if (st.step >= 1 && st.step < STEPS.length - 2) nav.appendChild(btn('btn btn-quiet', 'Skip to download', function () { goStep(STEPS.length - 1); }));
       nav.appendChild(btn('btn btn-primary rsm-next', '<span>Next: ' + esc(STEPS[st.step + 1].title) + '</span>' + ic('next'), function () { goStep(st.step + 1); }, { 'data-act': 'resume-next' }));
-    }
+    } else nav.appendChild(btn('btn btn-primary rsm-next', ic('download') + '<span>Download PDF</span>', function (e) { downloadAsked(false, e.currentTarget); }, { 'data-act': 'resume-pdf-3' }));
   }
-  function sampleBanner() {
-    var b = h('div', 'rsm-sample', '<p>' + ic('info') + '<span>This is a <strong>sample</strong> so you can see each design filled in. Type over it, or start empty.</span></p>');
-    b.appendChild(btn('btn btn-sm', 'Clear the sample', function () {
-      var keep = { design: st.doc.design, accent: st.doc.accent, paper: st.doc.paper, id: st.doc.id };
-      st.doc = Object.assign(RS.blank(), keep);
-      changed({ rerender: true, now: true });
-      if (st.mode === 'page') renderPageSide();
-    }, { 'data-act': 'resume-clear-sample' }));
-    return b;
+  /* the step in use is always wholly in view in the strip of steps */
+  function showDot() {
+    var ol = $('.rsm-dots', W), li = ol && $('.is-on', ol);
+    if (!li) return;
+    var o = ol.getBoundingClientRect(), r = li.getBoundingClientRect();
+    if (o.width) ol.scrollLeft += r.left + r.width / 2 - o.left - o.width / 2;
   }
+  /* which parts are still the example person's, with one tap to clear them; it follows every change */
+  function lower(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
+  function listOf(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function sampleBanner() { var b = h('div', 'rsm-sample'); fillBanner(b); return b; }
+  function fillBanner(b) {
+    var parts = RS.sampleParts(st.doc), key = parts.map(function (p) { return p.id; }).join();
+    if (b.getAttribute('data-left') === key) return;
+    b.setAttribute('data-left', key);
+    b.innerHTML = '<p>' + ic('info') + '<span>Still the <strong>sample</strong> person’s: ' + esc(listOf(parts.map(function (p, i) { return i ? lower(p.name) : p.name; }))) + '. Type over it, or clear it in one tap. What you typed stays.</span></p>';
+    b.appendChild(btn('btn btn-sm', 'Clear the sample', function () { clearLeft(); }, { 'data-act': 'resume-clear-sample' }));
+  }
+  function clearLeft() { st.doc = RS.clearParts(st.doc); changed({ rerender: true, now: true }); if (st.mode === 'page') renderPageSide(); }
+  function setB(k, v) { RS.typed(st.doc, 'mine', k, v); st.doc.basics[k] = v; changed(); }
+  function setIt(it, k, v) { RS.typed(it, 'own', k, v); it[k] = v; changed(); }
 
   /* ---------- fields ---------- */
   function field(label, value, onInput, o) {
@@ -681,10 +696,10 @@
   function contactFields(host) {
     var B = st.doc.basics;
     var g = h('div', 'rsm-grid2');
-    g.appendChild(field('Email', B.email, function (v) { B.email = v.trim() === v ? v : v; changed(); }, { f: 'email', type: 'email', autocomplete: 'email', half: true, inputmode: 'email' }));
-    g.appendChild(field('Phone', B.phone, function (v) { B.phone = v; changed(); }, { f: 'phone', type: 'tel', autocomplete: 'tel', half: true }));
+    g.appendChild(field('Email', B.email, function (v) { setB('email', v); }, { f: 'email', type: 'email', autocomplete: 'email', half: true, inputmode: 'email' }));
+    g.appendChild(field('Phone', B.phone, function (v) { setB('phone', v); }, { f: 'phone', type: 'tel', autocomplete: 'tel', half: true }));
     host.appendChild(g);
-    host.appendChild(field('City and country', B.location, function (v) { B.location = v; changed(); }, { f: 'location', autocomplete: 'address-level2', placeholder: 'For example: Pune, India', help: 'A full street address is not needed.' }));
+    host.appendChild(field('City and country', B.location, function (v) { setB('location', v); }, { f: 'location', autocomplete: 'address-level2', placeholder: 'For example: Pune, India', help: 'A full street address is not needed.' }));
     var links = h('div', 'rsm-links');
     links.appendChild(h('span', 'rsm-label', 'Links'));
     var list = h('div', 'rsm-link-list');
@@ -699,7 +714,7 @@
         u.value = l.url || '';
         u.addEventListener('input', function () { l.url = u.value; changed(); });
         row.appendChild(a); row.appendChild(u);
-        row.appendChild(btn('ps-ib', ic('trash'), function () { B.links.splice(i, 1); draw(); changed(); }, { 'aria-label': 'Remove link ' + (i + 1), title: 'Remove' }));
+        row.appendChild(btn('ps-ib', wi('trash', 'Delete'), function () { B.links.splice(i, 1); draw(); changed(); }, { 'aria-label': 'Delete link ' + (i + 1), title: 'Delete' }));
         list.appendChild(row);
       });
     };
@@ -710,8 +725,8 @@
   }
   function stepYou(host) {
     var B = st.doc.basics;
-    host.appendChild(field('Full name', B.name, function (v) { B.name = v; changed(); }, { f: 'name', autocomplete: 'name', placeholder: 'Your name' }));
-    host.appendChild(field('Headline', B.title, function (v) { B.title = v; changed(); }, { f: 'title', placeholder: 'For example: Senior Product Designer', help: 'Usually the job title you want. Tracking systems often match it against the role.' }));
+    host.appendChild(field('Full name', B.name, function (v) { setB('name', v); }, { f: 'name', autocomplete: 'name', placeholder: 'Your name' }));
+    host.appendChild(field('Headline', B.title, function (v) { setB('title', v); }, { f: 'title', placeholder: 'For example: Senior Product Designer', help: 'Usually the job title you want. Tracking systems often match it against the role.' }));
     contactFields(host);
     photoFields(host);
   }
@@ -797,13 +812,13 @@
       var key = f[0], label = f[1], kind = f[2];
       if (kind === 'long') {
         if (grid.childNodes.length) { host.appendChild(grid); grid = h('div', 'rsm-grid2'); }
-        if (T === 'skill') host.appendChild(field(label, it[key], function (v) { it[key] = v; changed(); }, { long: true, rows: 2, help: 'Separate with commas: Figma, Prototyping, User research.' }));
+        if (T === 'skill') host.appendChild(field(label, it[key], function (v) { setIt(it, key, v); }, { long: true, rows: 2, help: 'Separate with commas: Figma, Prototyping, User research.' }));
         else host.appendChild(richField(label, it[key], function (v) { it[key] = v; changed(); }, { rows: 4, tip: 'Bullets work best', starters: STARTERS[sec.type], help: T === 'job' ? 'Three to five bullets. Start with a verb, end with a number: “Cut onboarding time by 30%”.' : '' }));
         return;
       }
       if (kind === 'date') {
         var cur = key === 'end' && T === 'job';
-        grid.appendChild(monthField(label, it[key], function (v) { it[key] = v; changed(); }, { disabled: cur && it.current }));
+        grid.appendChild(monthField(label, it[key], function (v) { (it.own = it.own || {})[key] = true; it[key] = v; changed(); }, { disabled: cur && it.current }));
         if (cur) {
           var ck = check('I work here now', it.current, function (v) { it.current = v; changed({ rerender: !!st.pop ? false : false }); var inp = ck.previousSibling && $('input', ck.previousSibling); if (inp) inp.disabled = v; });
           ck.classList.add('rsm-current');
@@ -816,13 +831,13 @@
         var sel = h('select', 'input rsm-input', null, { id: nid('rl') });
         levels.forEach(function (lv, i) { sel.appendChild(h('option', null, esc(lv || (T === 'language' ? 'Not shown' : 'Not shown')), { value: i })); });
         sel.value = String(it.level || 0);
-        sel.addEventListener('change', function () { it.level = parseInt(sel.value, 10) || 0; changed(); });
+        sel.addEventListener('change', function () { it.level = parseInt(sel.value, 10) || 0; (it.own = it.own || {}).level = true; changed(); });
         var w = h('div', 'rsm-field is-half'); w.appendChild(h('label', null, esc(label), { for: sel.id })); w.appendChild(sel);
         if (T === 'skill') w.appendChild(h('p', 'rsm-help', 'Shown as dots or bars in some designs, always with the word.'));
         grid.appendChild(w);
         return;
       }
-      grid.appendChild(field(label, it[key], function (v) { it[key] = v; changed(); var sm = host.closest && host.closest('.rsm-item'); if (sm) { var s = itemSummary(sec, it); $('.rsm-item-a', sm).textContent = s.a; $('.rsm-item-b', sm).textContent = s.b; } }, { half: true, f: key }));
+      grid.appendChild(field(label, it[key], function (v) { setIt(it, key, v); var sm = host.closest && host.closest('.rsm-item'); if (sm) { var s = itemSummary(sec, it); $('.rsm-item-a', sm).textContent = s.a; $('.rsm-item-b', sm).textContent = s.b; } }, { half: true, f: key }));
     });
     if (grid.childNodes.length) host.appendChild(grid);
   }
@@ -833,11 +848,11 @@
     var sm = h('summary', 'rsm-item-sum', '<span class="rsm-item-t"><span class="rsm-item-a">' + esc(s.a) + '</span><span class="rsm-item-b">' + esc(s.b) + '</span></span>');
     var acts = h('span', 'rsm-item-acts');
     var stop = function (fn) { return function (e) { e.preventDefault(); e.stopPropagation(); fn(); }; };
-    acts.appendChild(btn('ps-ib', ic('up'), stop(function () { if (i > 0) { list.splice(i - 1, 0, list.splice(i, 1)[0]); redraw(); changed(); } }), { 'aria-label': 'Move up', title: 'Move up', disabled: i === 0 }));
-    acts.appendChild(btn('ps-ib', ic('down'), stop(function () { if (i < list.length - 1) { list.splice(i + 1, 0, list.splice(i, 1)[0]); redraw(); changed(); } }), { 'aria-label': 'Move down', title: 'Move down', disabled: i === list.length - 1 }));
-    acts.appendChild(btn('ps-ib', ic(it.hidden ? 'eyeoff' : 'eye'), stop(function () { it.hidden = !it.hidden; redraw(); changed(); }), { 'aria-label': it.hidden ? 'Show on the résumé' : 'Hide from the résumé', title: it.hidden ? 'Hidden: show it' : 'Hide', 'aria-pressed': String(!!it.hidden) }));
-    acts.appendChild(btn('ps-ib', ic('copy'), stop(function () { var c = RS.clone(it); c.id = RS.uid('i'); list.splice(i + 1, 0, c); st.openItem = c.id; redraw(); changed(); }), { 'aria-label': 'Duplicate', title: 'Duplicate' }));
-    acts.appendChild(btn('ps-ib', ic('trash'), stop(function () {
+    acts.appendChild(btn('ps-ib', wi('up', 'Up'), stop(function () { if (i > 0) { list.splice(i - 1, 0, list.splice(i, 1)[0]); redraw(); changed(); } }), { 'aria-label': 'Move up', title: 'Move up', disabled: i === 0 }));
+    acts.appendChild(btn('ps-ib', wi('down', 'Down'), stop(function () { if (i < list.length - 1) { list.splice(i + 1, 0, list.splice(i, 1)[0]); redraw(); changed(); } }), { 'aria-label': 'Move down', title: 'Move down', disabled: i === list.length - 1 }));
+    acts.appendChild(btn('ps-ib', wi(it.hidden ? 'eyeoff' : 'eye', it.hidden ? 'Show' : 'Hide'), stop(function () { it.hidden = !it.hidden; redraw(); changed(); }), { 'aria-label': it.hidden ? 'Show on the résumé' : 'Hide from the résumé', title: it.hidden ? 'Hidden: show it' : 'Hide', 'aria-pressed': String(!!it.hidden) }));
+    acts.appendChild(btn('ps-ib', wi('copy', 'Copy'), stop(function () { var c = RS.clone(it); c.id = RS.uid('i'); list.splice(i + 1, 0, c); st.openItem = c.id; redraw(); changed(); }), { 'aria-label': 'Copy', title: 'Make a copy' }));
+    acts.appendChild(btn('ps-ib', wi('trash', 'Delete'), stop(function () {
       var removed = list.splice(i, 1)[0]; redraw(); changed();
       say('Removed “' + s.a + '”.', 4000);
       if (PS.sayAction) PS.sayAction('Undo', function () { list.splice(i, 0, removed); redraw(); changed(); });
@@ -912,9 +927,9 @@
         var sum = h('summary', 'rsm-sec-sum', '<span class="rsm-sec-t"><strong>' + esc(s.title) + '</strong><small>' + s.items.filter(function (x) { return !x.hidden; }).length + ' ' + (s.items.length === 1 ? 'entry' : 'entries') + (s.hidden ? ' · hidden' : '') + '</small></span>');
         var acts = h('span', 'rsm-item-acts');
         var stop = function (fn) { return function (e) { e.preventDefault(); e.stopPropagation(); fn(); }; };
-        acts.appendChild(btn('ps-ib', ic('up'), stop(function () { if (i > 0) { doc.sections.splice(i - 1, 0, doc.sections.splice(i, 1)[0]); draw(); changed(); } }), { 'aria-label': 'Move ' + s.title + ' up', disabled: i === 0 }));
-        acts.appendChild(btn('ps-ib', ic('down'), stop(function () { if (i < doc.sections.length - 1) { doc.sections.splice(i + 1, 0, doc.sections.splice(i, 1)[0]); draw(); changed(); } }), { 'aria-label': 'Move ' + s.title + ' down', disabled: i === doc.sections.length - 1 }));
-        acts.appendChild(btn('ps-ib', ic('trash'), stop(function () {
+        acts.appendChild(btn('ps-ib', wi('up', 'Up'), stop(function () { if (i > 0) { doc.sections.splice(i - 1, 0, doc.sections.splice(i, 1)[0]); draw(); changed(); } }), { 'aria-label': 'Move ' + s.title + ' up', disabled: i === 0 }));
+        acts.appendChild(btn('ps-ib', wi('down', 'Down'), stop(function () { if (i < doc.sections.length - 1) { doc.sections.splice(i + 1, 0, doc.sections.splice(i, 1)[0]); draw(); changed(); } }), { 'aria-label': 'Move ' + s.title + ' down', disabled: i === doc.sections.length - 1 }));
+        acts.appendChild(btn('ps-ib', wi('trash', 'Delete'), stop(function () {
           if (s.items.some(function (x) { return RS.itemText(x); }) && !global.confirm('Delete the section “' + s.title + '” and everything in it?')) return;
           doc.sections.splice(i, 1); draw(); changed();
         }), { 'aria-label': 'Delete ' + s.title }));
@@ -1000,12 +1015,12 @@
     host.appendChild(h('h4', 'rsm-sub', 'Download'));
     var des = R.design(doc.design);
     var dl = h('div', 'rsm-dls');
-    dl.appendChild(dlCard('PDF', des.layout === 'single' ? 'The design as you see it. One column, so it is also the best copy for online forms.' : 'The design as you see it, for email and print.', function (b) { downloadPdf(false, b); }, 'resume-pdf-2', true));
-    if (des.layout !== 'single' || des.header === 'band' || des.header === 'block') dl.appendChild(dlCard('ATS copy (PDF)', 'One column in the same fonts and colour, no photo: for job portals and tracking systems.', function (b) { downloadPdf(true, b); }, 'resume-ats'));
-    dl.appendChild(dlCard('Edit in the PDF Studio', 'Open the finished PDF here to sign it, add pages such as certificates, or merge it with a cover letter.', function (b) { openInStudio(b); }, 'resume-studio'));
-    dl.appendChild(dlCard('LaTeX', 'Source for Overleaf or pdfLaTeX' + (doc.photo.src && des.photo ? ', zipped with your photo.' : '.'), downloadLatex, 'resume-latex'));
-    dl.appendChild(dlCard('Plain text', 'For forms that ask you to paste your résumé.', function () { saveBlob(new Blob([RS.text(doc) + '\n'], { type: 'text/plain;charset=utf-8' }), RS.fileBase(doc) + '.txt'); }, 'resume-txt'));
-    dl.appendChild(dlCard('JSON Resume', 'Your data in the open JSON Resume format, to import here or elsewhere later.', function () { saveBlob(new Blob([JSON.stringify(RS.toJsonResume(doc), null, 2)], { type: 'application/json' }), RS.fileBase(doc) + '.json'); }, 'resume-json'));
+    dl.appendChild(dlCard('PDF', des.layout === 'single' ? 'The design as you see it. One column, so it is also the best copy for online forms.' : 'The design as you see it, for email and print.', function (b) { downloadAsked(false, b); }, 'resume-pdf-2', true));
+    if (des.layout !== 'single' || des.header === 'band' || des.header === 'block') dl.appendChild(dlCard('ATS copy (PDF)', 'One column in the same fonts and colour, no photo: for job portals and tracking systems.', function (b) { downloadAsked(true, b); }, 'resume-ats'));
+    dl.appendChild(dlCard('Edit in the PDF Studio', 'Open the finished PDF here to sign it, add pages such as certificates, or merge it with a cover letter.', function (b) { asked('open', function () { return openInStudio(b); }); }, 'resume-studio'));
+    dl.appendChild(dlCard('LaTeX', 'Source for Overleaf or pdfLaTeX' + (doc.photo.src && des.photo ? ', zipped with your photo.' : '.'), function (b) { asked('download', function () { return downloadLatex(b); }); }, 'resume-latex'));
+    dl.appendChild(dlCard('Plain text', 'For forms that ask you to paste your résumé.', function () { asked('download', function () { var doc = st.doc; saveBlob(new Blob([RS.text(doc) + '\n'], { type: 'text/plain;charset=utf-8' }), RS.fileBase(doc) + '.txt'); }); }, 'resume-txt'));
+    dl.appendChild(dlCard('JSON Resume', 'Your data in the open JSON Resume format, to import here or elsewhere later.', function () { asked('download', function () { var doc = st.doc; saveBlob(new Blob([JSON.stringify(RS.toJsonResume(doc), null, 2)], { type: 'application/json' }), RS.fileBase(doc) + '.json'); }); }, 'resume-json'));
     host.appendChild(dl);
     /* what a parser reads */
     var read = h('details', 'rsm-fold rsm-read');
@@ -1027,7 +1042,7 @@
     if (!st || !W) return;
     var top = $('.rsm-score', W), list = $('.rsm-checks', W);
     if (!top || !list) return;
-    var des = R.design(st.doc.design), items = RS.check(st.doc, des), score = RS.score(items);
+    var des = R.design(st.doc.design), items = RS.check(st.doc, des, st.res && st.res.pictures), score = RS.score(items);
     var fix = items.filter(function (x) { return x.level === 'fix'; }).length, warn = items.filter(function (x) { return x.level === 'warn'; }).length;
     top.innerHTML = '<div class="rsm-ring" style="--p:' + score + '"><span><strong>' + score + '</strong><small>ATS check</small></span></div>' +
       '<div><p class="rsm-score-t">' + (fix ? esc(fix + ' to fix, ' + warn + ' to consider') : warn ? esc(warn + ' suggestions') : 'Ready to send') + '</p>' +
@@ -1069,12 +1084,72 @@
   }
 
   /* ---------- downloads ---------- */
+  /* a question over the workbench. o: { title, text, rows: [{ id, name, text }], buttons: [[label, value, primary, act]] } */
+  function ask(o) {
+    return new Promise(function (resolve) {
+      var prev = d.activeElement, back = h('div', 'rsm-ask', null, { role: 'presentation' });
+      var box = h('div', 'rsm-ask-box', null, { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'rsm-ask-h', 'aria-describedby': 'rsm-ask-p' });
+      function done(v) { back.remove(); if (prev && prev.isConnected) try { prev.focus({ preventScroll: true }); } catch (e) {} resolve(v); }
+      function draw() {
+        box.innerHTML = '';
+        box.appendChild(h('h3', null, esc(o.title), { id: 'rsm-ask-h' }));
+        box.appendChild(h('p', null, esc(o.text), { id: 'rsm-ask-p' }));
+        var rows = o.rows ? o.rows() : null;
+        if (rows) {
+          if (!rows.length) { done('clear'); return; }
+          var ul = h('ul', 'rsm-ask-list');
+          rows.forEach(function (p) {
+            var li = h('li', null, '<span><strong>' + esc(p.name) + ':</strong> ' + esc(p.text) + '</span>', { 'data-part': p.id });
+            li.appendChild(btn('btn btn-sm btn-ghost', 'It is mine', function () { o.keep(p.id); draw(); }, { 'data-act': 'sample-mine', 'aria-label': 'It is mine: ' + p.name }));
+            ul.appendChild(li);
+          });
+          box.appendChild(ul);
+        }
+        var acts = h('div', 'rsm-ask-acts'), main = null;
+        o.buttons.forEach(function (x) { var b = btn('btn' + (x[2] ? ' btn-primary' : ''), esc(x[0]), function () { done(x[1]); }, { 'data-act': x[3] }); if (x[2]) main = b; acts.appendChild(b); });
+        box.appendChild(acts);
+        if (main) main.focus({ preventScroll: true });
+      }
+      back.appendChild(box);
+      back.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.stopPropagation(); done(''); return; }
+        if (e.key !== 'Tab') return;
+        var all = $$('button', box), i = all.indexOf(d.activeElement);
+        if (i < 0 || (e.shiftKey ? i === 0 : i === all.length - 1)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+      });
+      back.addEventListener('click', function (e) { if (e.target === back) done(''); });
+      W.appendChild(back);
+      draw();
+    });
+  }
+  /* The example person's details never leave by accident: the parts left are named, and one tap clears them. */
+  function asked(verb, go) {
+    if (!st) return Promise.resolve();
+    RS.markSample(st.doc);
+    if (!st.doc.sampleMark) return Promise.resolve(go());
+    var me = st;
+    return ask({ title: 'This still has sample details', text: 'They belong to the example person. The page says SAMPLE until they are gone.', rows: function () { return RS.sampleParts(me.doc); }, keep: function (id) { RS.keepPart(me.doc, id); changed(); },
+      buttons: [[verb.charAt(0).toUpperCase() + verb.slice(1) + ' anyway', 'go', false, 'sample-anyway'], ['Edit details', 'edit', false, 'sample-edit'], ['Clear them', 'wipe', true, 'sample-clear']] }).then(function (v) {
+      if (st !== me || !v) return null;
+      if (v === 'go' || v === 'clear') return go();
+      if (v === 'wipe') { clearLeft(); say('Cleared. Now add your own details.', 4000); return null; }
+      var id = RS.sampleParts(st.doc)[0].id;
+      jumpTo(id === 'name' ? 'basics.name' : id === 'title' ? 'basics.title' : id === 'contact' ? 'basics.contact' : id === 'summary' ? 'summary' : 'sec:' + id);
+      return null;
+    });
+  }
+  function downloadAsked(ats, b) { return asked('download', function () { return downloadPdf(ats, b); }); }
+  /* letters or fonts that are missing are told before the file is saved */
+  function lettersOk(out) {
+    var w = (out.warnings || []).filter(function (x) { return x.id === 'letters' || x.id === 'fonts'; })[0];
+    return w ? ask({ title: w.id === 'letters' ? 'Some letters cannot be shown' : 'The design’s fonts are missing', text: w.text, buttons: [['Do not save', '', false, 'letters-no'], ['Save anyway', 'go', true, 'letters-yes']] }).then(function (v) { return v === 'go'; }) : Promise.resolve(true);
+  }
   function downloadPdf(ats, b) {
     if (!st) return Promise.resolve();
     if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
     var doc = RS.clone(st.doc);
-    if (doc.sampleMark && !global.confirm('This is still the sample résumé. Download it anyway? (It has a SAMPLE mark.)')) { if (b) { b.disabled = false; b.removeAttribute('aria-busy'); } return Promise.resolve(); }
-    return R.pdf(doc, { ats: !!ats }).then(function (out) {
+    return R.pdf(doc, { ats: !!ats }).then(function (out) { return lettersOk(out).then(function (ok) { return ok ? out : null; }); }).then(function (out) {
+      if (!out) return;
       saveBlob(new Blob([out.bytes], { type: 'application/pdf' }), out.name);
       save(true);
       if (PS.resume) PS.resume.lastPdf = { name: out.name, size: out.bytes.length, pages: out.pages };
@@ -1088,7 +1163,8 @@
     if (!st) return Promise.resolve();
     if (b) b.disabled = true;
     var doc = RS.clone(st.doc);
-    return R.pdf(doc).then(function (out) {
+    return R.pdf(doc).then(function (out) { return lettersOk(out).then(function (ok) { return ok ? out : null; }); }).then(function (out) {
+      if (!out) return null;
       var file = new File([out.bytes], out.name, { type: 'application/pdf' });
       close();
       if (PS.openPanel) PS.openPanel('');

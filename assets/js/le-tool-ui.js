@@ -91,6 +91,7 @@
         b.setAttribute('aria-checked', on ? 'true' : 'false');
         b.tabIndex = on ? 0 : -1;
       });
+      if (!group.querySelector('[aria-checked="true"]') && items()[0]) items()[0].tabIndex = 0;   /* a typed value matches no button: the Tab key still finds the row */
       if (!quiet && onChange) onChange(String(v));
     };
     group.addEventListener('click', function (e) {
@@ -120,9 +121,10 @@
   /* ---------- Copy with a morphing label ---------- */
   T.copy = function (btn, text) {
     if (!text) { if (IT.say) IT.say('Nothing to copy yet'); return; }
-    if (IT.copy) IT.copy(text);
-    var lab = btn.querySelector('.tl-morph') || btn;
+    var lab = btn.querySelector('.tl-morph') || btn, sent = IT.copy && IT.copy(text);
     if (!btn._label) btn._label = lab.textContent;
+    /* the browser refused: the message says so, and the button must not say "Copied" */
+    if (sent && sent.then) sent.then(function (ok) { if (ok === false) { clearTimeout(btn._t1); clearTimeout(btn._t2); lab.textContent = btn._label; btn.classList.remove('is-morphing'); } });
     btn.classList.add('is-morphing');
     clearTimeout(btn._t1); clearTimeout(btn._t2);
     btn._t1 = setTimeout(function () { lab.textContent = 'Copied'; btn.classList.remove('is-morphing'); }, 90);
@@ -137,26 +139,77 @@
      le-engine.js, loaded then). Each file's own card still downloads just that file. If the ZIP cannot be made, the files are saved one by one as before. */
   T.ZIP_FROM = 2;
   T.zips = function (n) { return n >= T.ZIP_FROM; };
-  var zipJob = null;
-  function zipper() {
-    if (global.LE && global.LE.zip) return Promise.resolve(global.LE.zip);
-    if (!zipJob) {
-      zipJob = new Promise(function (res, rej) {
+  var partJobs = {};
+  /* A part of window.LE that a page needs only now and then, brought in the first time it is asked for. */
+  function part(name, src) {
+    if (global.LE && global.LE[name]) return Promise.resolve(global.LE[name]);
+    if (!partJobs[name]) {
+      partJobs[name] = new Promise(function (res, rej) {
         var r = root(), s = doc.createElement('script');
-        s.src = (r && r.charAt(r.length - 1) !== '/' ? r + '/' : r) + 'assets/js/le-engine.js';
-        s.onload = function () { if (global.LE && global.LE.zip) res(global.LE.zip); else rej(new Error('zip')); };
-        s.onerror = function () { rej(new Error('zip')); };
+        s.src = (r && r.charAt(r.length - 1) !== '/' ? r + '/' : r) + src;
+        s.onload = function () { if (global.LE && global.LE[name]) res(global.LE[name]); else rej(new Error(name)); };
+        s.onerror = function () { s.remove(); rej(new Error(name)); };
         doc.head.appendChild(s);
-      }).catch(function (e) { zipJob = null; throw e; });
+      }).catch(function (e) { delete partJobs[name]; throw e; });
     }
-    return zipJob;
+    return partJobs[name];
   }
+  function zipper() { return part('zip', 'assets/js/le-engine.js'); }
+  /* Protected PDFs (le-tool-open.js). isEncrypted(pdf) asks a file pdf.js has already opened, so a normal PDF loads
+     nothing; opener() brings the part that decrypts. */
+  T.isEncrypted = function (pdf) {
+    return pdf.getMetadata().then(function (m) { return !!(m && m.info && m.info.EncryptFilterName); }, function () { return false; });
+  };
+  /* The PDF of a page that works on one file, open in pdf-lib: { bytes, doc, note }. A normal file loads nothing extra.
+     A protected one is opened in place, in a card in o.host (le-tool-open.js), and bytes is then the decrypted copy.
+     Call it as soon as the file is chosen, with the promise of its bytes: the last call for a host is the file the person
+     wants, and an earlier one that is still reading, asking or decrypting ends there, without touching the page.
+     o: { name, host, pages, ui, sum, onOther }. Rejects with code 'cancelled' then, and when the person chose another PDF. */
+  T.readPdf = function (reading, o) {
+    var bytes, mine = o.host._pdf = {}, work = o.host.closest('.tl-work');
+    var load = function (b) { return global.PDFLib.PDFDocument.load(b, { updateMetadata: false }); };
+    var still = function (v) { if (o.host._pdf !== mine) { var e = new Error('Cancelled'); e.code = 'cancelled'; throw e; } return v; };
+    /* .is-asking: the settings and pages of a file that is not open yet stay out of the way (le-tool-open.css) */
+    var asking = function (on) { if (work && o.host._pdf === mine) work.classList.toggle('is-asking', on); };
+    T.stopPdf(o.host); asking(false);
+    return Promise.resolve(reading).then(still).then(function (b) { bytes = b; return load(b); }).then(function (d) { return { bytes: bytes, doc: d, note: '' }; }, function (e) {
+      still();
+      if (!bytes || !/encrypt/i.test(String(e && e.message)) && !saysEncrypted(bytes)) throw e;
+      if (o.ui) o.ui.progress(false);
+      if (o.sum) o.sum.textContent = o.name;
+      return T.opener().then(still).then(function (O) { return O.open(bytes, Object.assign({}, o, { onAsk: function () { asking(true); } })); }).then(function (r) {
+        asking(false);
+        return load(r.bytes).then(function (d) { return { bytes: r.bytes, doc: d, note: r.note }; });
+      }, function (x) { asking(false); throw x; });
+    }).then(still);
+  };
+  /* The file whose card is in host was replaced or removed: the card goes and its password box is emptied. */
+  T.stopPdf = function (host) { if (host && global.LE && global.LE.toolOpen) global.LE.toolOpen.cancel(host); };
+  /* An encrypted file that pdf-lib could not read far enough to say so: the trailer names /Encrypt near an end of it. */
+  function saysEncrypted(bytes) {
+    var b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), n = 65536, dec = new TextDecoder('latin1');
+    return /\/Encrypt\b/.test(dec.decode(b.subarray(0, n)) + ' ' + dec.decode(b.subarray(Math.max(0, b.length - n))));
+  }
+  /* What a page says when readPdf fails, or null when there is nothing to say. */
+  T.pdfProblem = function (e) {
+    if (e && e.code === 'cancelled') return null;
+    if (e && e.code === 'unsupported') return { title: 'This PDF cannot be opened here', text: 'It is protected in a way we cannot open, for example with a certificate. Ask the person who sent it for a copy without protection.' };
+    if (e && e.code === 'engine') return { title: 'This PDF is protected', text: e.message };
+    return { title: 'Could not read this PDF', text: 'The file may be damaged or not a real PDF. Try opening it in another app and saving it again as PDF.' };
+  };
+  T.opener = function () {
+    return part('toolOpen', 'assets/js/le-tool-open.js').catch(function () {
+      var e = new Error('The part that opens protected PDFs could not be loaded. Check your connection and try again.'); e.code = 'engine'; throw e;
+    });
+  };
   /* A number the way this visitor writes it (20,000, 20.000, 20 000): never one country's grouping for everyone. */
   T.num = function (n) { try { return Math.round(n).toLocaleString(); } catch (e) { return String(Math.round(n)); } };
   /* What the note after a save says about where the files are. */
   T.where = function (n) { return T.zips(n) ? 'They are together in one ZIP file in your Downloads folder. Open it to see each one.' : 'Check your Downloads folder.'; };
+  var batch = null;   /* the files of the last save, for the done card's next steps: the pictures themselves, not their ZIP */
   T.saveAll = function (files, zipName) {
     files = (files || []).filter(function (f) { return f && f.blob; });
+    batch = { at: Date.now(), files: files.slice(0, 21) };
     var one = function () {
       files.forEach(function (f, i) { setTimeout(function () { IT.download(f.blob, f.name, { quiet: true }); }, i * 350); });
       return { zip: false };
@@ -189,6 +242,42 @@
     upd();
   };
 
+  /* Why a picture could not be opened, in plain words. e: the error, when there is one ('declined': the HEIC reader was not wanted). */
+  T.why = function (f, e) {
+    var is = function (ext) { return new RegExp('\\.(' + ext + ')$', 'i').test((f && f.name) || '') || new RegExp('^image/(' + ext + ')', 'i').test((f && f.type) || ''); };
+    if (is('heic|heif')) return e && e.code === 'declined' ? 'This browser needs a small HEIC reader (1.4 MB) to open iPhone photos. Add the photo again and choose Download, or open this page in Safari.' : 'This HEIC photo could not be opened. It may be damaged, or not fully downloaded from iCloud.';
+    if (is('avif')) return 'This browser cannot open AVIF pictures. Try a current Chrome, Edge, Firefox or Safari.';
+    return 'This file could not be opened. It may be damaged or in a format this browser cannot read.';
+  };
+
+  /* ---------- Photo cards ---------- */
+  /* The words under a photo and its Save and Remove buttons ([data-a="dl"], [data-a="rm"]), the same on every photo page. */
+  T.cardBody = function (meta) {
+    return '<div class="tl-card-body"><p class="tl-card-name"></p><p class="tl-card-meta">' + meta + '</p><div class="tl-card-acts">' +
+      '<button type="button" class="btn btn-sm" data-a="dl" disabled>Save</button><button type="button" class="btn btn-sm tl-danger" data-a="rm">Remove</button></div></div>';
+  };
+  /* Names the two buttons after the file. In a list of small rows (.tl-photos on a phone) it also makes the picture a button
+     that opens it large, with the compare slider where the page has one, and folds it again. */
+  T.cardActions = function (li, name) {
+    li.querySelector('[data-a="dl"]').setAttribute('aria-label', 'Save ' + name);
+    li.querySelector('[data-a="rm"]').setAttribute('aria-label', 'Remove ' + name);
+    var peek = doc.createElement('button'), word = doc.createElement('span');
+    peek.type = 'button'; peek.className = 'tl-peek'; peek.appendChild(word);
+    var set = function (big) {
+      li.classList.toggle('is-big', big); word.textContent = big ? 'Smaller' : 'Larger';
+      peek.setAttribute('aria-expanded', String(big)); peek.setAttribute('aria-label', word.textContent + ' picture: ' + name);
+    };
+    peek.addEventListener('click', function () { set(!li.classList.contains('is-big')); });
+    set(false);
+    li.querySelector('.tl-card-media').appendChild(peek);
+  };
+  /* "More options" folds the settings few people change (.tl-opts), under 900px only: beside the photos they are all open. */
+  doc.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.tl-opts-btn'); if (!b) return;
+    var open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Fewer options' : 'More options';
+  });
+
   /* ---------- Drop zone ---------- */
   /* opts: accept, multiple, paste, onFiles(files), app (the .tl-app, gets .is-drag while files hover the page). */
   T.drop = function (zone, opts) {
@@ -196,7 +285,7 @@
     var app0 = opts.app || zone.closest('.tl-app');
     /* Every way in (choose, drop, paste, hand-off) passes here: a file this tool cannot take gets a message that stays
        in the drop zone and points to the tool that can; files it takes bring the work area into view. */
-    var given = opts.onFiles;
+    var given = opts.onFiles, fromLine = null, came = 0;
     if (given) {
       opts = Object.assign({}, opts, {
         onFiles: function (list) {
@@ -204,6 +293,7 @@
           var fit = list.filter(function (f) { return T.accepts(acc, f.type || '', f.name || '') || (!f.type && !/\.[a-z0-9]{2,5}$/i.test(f.name || '')); });
           if (!fit.length) { wrongFile(zone, list[0], acc); return; }
           wrongFile(zone, null);
+          if (fromLine && came++) { fromLine.remove(); fromLine = null; }   /* files of the person's own choice: the line about the last step has done its work */
           var before = app0 && app0.getAttribute('data-state');
           given(list);
           if (app0) setTimeout(function () { if (app0.getAttribute('data-state') !== 'empty' || before !== 'empty') T.reveal(app0); }, 80);
@@ -240,6 +330,8 @@
     /* Files handed over by a hub's drop zone (/tools/, /photo/, /pdf/: ?from=hub, assets/js/le-hub-hero.js) open here once. */
     if (opts.onFiles && /[?&]from=hub(&|$)/.test(location.search)) {
       T.takeHandoff(input.accept || '').then(function (list) {
+        var said = global.LE && LE.toolNext ? LE.toolNext.line(list) : null;
+        if (said) { zone.parentNode.insertBefore(said, zone); fromLine = said; }
         if (!list.length) return;
         var photos = opts.heic !== 'keep' && /(^|,)\s*image\//.test(input.accept || '') && IT.heicReady;
         if (photos) IT.heicReady(list).then(function (out) { if (out.length) opts.onFiles(out); });
@@ -340,49 +432,9 @@
     }
   }
 
-  /* The hand-off store the studios use (LE.handoff in le-engine.js: IndexedDB "localeditor", store "kv", key "handoff"),
-     read without the engine: the files that match accept, as File objects; the entry is removed once read. */
+  /* The files handed to this page by a hub or by another tool's last step (le-tool-next.js), once, as File objects. */
   T.takeHandoff = function (accept) {
-    var clean = function () {
-      try { localStorage.removeItem('le-handoff-at'); } catch (e) {}
-      try { if (global.history && history.replaceState) history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])from=hub(&|$)/, function (m, a, b) { return b ? a : ''; }).replace(/[?&]$/, '') + location.hash); } catch (e) {}
-    };
-    var ok = function (type, name) {
-      var a = String(accept || '').toLowerCase();
-      if (!a) return true;
-      return a.split(',').some(function (p) {
-        p = p.trim();
-        if (!p) return false;
-        if (p.charAt(0) === '.') return String(name).toLowerCase().slice(-p.length) === p;
-        if (/\/\*$/.test(p)) return type.indexOf(p.slice(0, -1)) === 0;
-        return type === p;
-      });
-    };
-    return new Promise(function (res) {
-      if (!global.indexedDB) { res([]); return; }
-      var req;
-      try { req = indexedDB.open('localeditor', 1); } catch (e) { res([]); return; }
-      req.onupgradeneeded = function () { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); };
-      req.onerror = function () { res([]); };
-      req.onsuccess = function () {
-        var db = req.result;
-        try {
-          var tx = db.transaction('kv', 'readwrite'), store = tx.objectStore('kv'), get = store.get('handoff');
-          get.onsuccess = function () {
-            var v = get.result;
-            /* pictures written as bytes (a browser that refuses Blobs) come back as Blobs */
-            if (global.LE && global.LE.safe) v = global.LE.safe.unpack(v);
-            store.delete('handoff');
-            var raw = v && v.meta && Array.isArray(v.meta.files) ? v.meta.files : v && v.blob ? [{ blob: v.blob, name: (v.meta && v.meta.name) || 'file', type: v.blob.type }] : [];
-            var out = raw.filter(function (x) { return x && x.blob && ok(String(x.type || x.blob.type || ''), x.name || ''); }).slice(0, 200).map(function (x) {
-              return new File([x.blob], String(x.name || 'file').slice(0, 120), { type: x.type || x.blob.type || '' });
-            });
-            tx.oncomplete = function () { db.close(); clean(); res(out); };
-          };
-          tx.onerror = tx.onabort = function () { db.close(); res([]); };
-        } catch (e) { db.close(); res([]); }
-      };
-    });
+    return part('toolNext', 'assets/js/le-tool-next.js').then(function (N) { return N.take(accept); }).catch(function () { return []; });
   };
 
   /* ---------- The app controller ---------- */
@@ -483,8 +535,9 @@
     }).then(function (r) { if (btn) btn.disabled = false; return r; });
   };
 
-  /* A done or error card: { kind: 'done'|'error', title, text, actions: [{ label, primary, onClick, href }], share }.
-     Done cards also offer "Share or save to Photos" where the device can share files (share: false leaves it out). */
+  /* A done or error card: { kind: 'done'|'error', title, text, actions: [{ label, primary, onClick, href }], share, files, next }.
+     Done cards also offer "Share or save to Photos" where the device can share files (share: false leaves it out), and
+     the next steps for the files just saved, or for `files` (next: false leaves them out). */
   var ICONS = {
     done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
     error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>'
@@ -543,8 +596,27 @@
     }
     host.appendChild(box);
     host.hidden = false;
+    if (o.kind !== 'error' && o.next !== false) nextStep(box, o);
     return box;
   };
+  /* "Do more with this file" under a done card (le-tool-next.js): for the files saved with this card, which the row keeps
+     hold of. A card with nothing saved (copied text), or with only a ZIP, has none. */
+  function nextStep(box, o) {
+    var since = Date.now() - 5000, tries = [0, 80, 1500], put = false;
+    (function look() {
+      setTimeout(function () {
+        if (put || !box.isConnected) return;
+        var files = o.files || (batch && batch.at >= since ? batch.files : recentFiles(since));
+        if (!files.length) { if (tries.length) look(); return; }
+        put = true;
+        if (!files.every(function (f) { return /^(image\/(jpeg|png|webp|avif)|application\/pdf)$/.test(f.type || (f.blob && f.blob.type) || ''); })) return;
+        part('toolNext', 'assets/js/le-tool-next.js').then(function (N) {
+          var row = box.isConnected && N.row(files, { without: o.without });
+          if (row) box.appendChild(row);
+        }).catch(function () { /* the file is saved; only the shortcuts are missing */ });
+      }, tries.shift());
+    })();
+  }
 
   /* ---------- Published media (pictures and clips) ----------
      Pictures are made by the media session and land in assets/photos/tools/<slug>/ (hero.webp, card.webp, og.jpg,
@@ -634,7 +706,62 @@
     if (cel) IT.celebrate = function (msg, ms) { if (Date.now() - doneAt < 600) { T.announce(msg); return; } return cel.call(IT, msg, ms || 2000); };
   }
 
+  /* ---------- The December 2026 tool page (body.tl-v2; tools.css section 13) ----------
+     Three small helpers, neither needed for the tool to work:
+     - sections below the first screen reveal once as they scroll in (never under reduced motion);
+     - long prose on a phone shows its first paragraph, then a "Read more" button (the text is always in the page);
+     - one labelled button at the foot of a phone screen once the tool has scrolled away: it opens the file chooser while
+       the tool is empty and goes back to the work otherwise. It steps aside while the tool, the closing call or the
+       footer is on screen, so it never doubles the page's filled button or covers the footer's links. */
+  T.v2 = function () {
+    if (!doc.body.classList.contains('tl-v2') || T._v2) return;
+    T._v2 = true;
+    var phone = !!(global.matchMedia && matchMedia('(max-width: 719px)').matches);
+    if (phone) Array.prototype.forEach.call(doc.querySelectorAll('.tl-prose'), function (p, i) {
+      if (p.children.length < 2) return;
+      p.id = p.id || 'tl-prose-' + (i + 1);
+      /* the rest of the prose goes into one grid row, so it can open and close without a jump (tools.css section 14) */
+      var wrap = doc.createElement('div'), inner = doc.createElement('div');
+      wrap.className = 'tl-more-wrap';
+      while (p.children.length > 1) inner.appendChild(p.children[1]);
+      wrap.appendChild(inner); p.appendChild(wrap);
+      p.classList.add('is-clamp');
+      var b = doc.createElement('button');
+      b.type = 'button'; b.className = 'tl-more-btn'; b.textContent = 'Read more';
+      b.setAttribute('aria-controls', p.id); b.setAttribute('aria-expanded', 'false');
+      b.addEventListener('click', function () { var shut = p.classList.toggle('is-clamp'); b.setAttribute('aria-expanded', shut ? 'false' : 'true'); b.textContent = shut ? 'Read more' : 'Show less'; });
+      p.appendChild(b);
+    });
+    if (!('IntersectionObserver' in global)) return;
+    /* sections below the first screen reveal once as they come in; whatever is already on screen is never hidden */
+    if (!reduced()) {
+      var io = new IntersectionObserver(function (xs) {
+        xs.forEach(function (x) {
+          if (!x.isIntersecting) return;
+          var t = x.target; io.unobserve(t); t.classList.add('is-in');
+          setTimeout(function () { t.classList.remove('tl-rv', 'is-in'); }, 600);
+        });
+      }, { rootMargin: '0px 0px -8% 0px' });
+      Array.prototype.forEach.call(doc.querySelectorAll('main > .tl-sec, main > .tl-cta'), function (t) {
+        if (t.getBoundingClientRect().top > global.innerHeight + 80) { t.classList.add('tl-rv'); io.observe(t); }
+      });
+    }
+    var app = doc.querySelector('.tl-app'), choose = app && app.querySelector('[data-tl-choose]');
+    if (!app || !choose) return;
+    var bar = doc.createElement('div'); bar.className = 'tl-stick'; bar.setAttribute('inert', '');
+    var btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-primary btn-lg';
+    var first = (choose.textContent || '').trim() || 'Choose a file';
+    bar.appendChild(btn); doc.body.appendChild(bar);
+    var seen = { app: true }, empty = function () { return app.getAttribute('data-state') === 'empty'; };
+    var label = function () { btn.textContent = empty() ? first : 'Back to your files'; };
+    var up = function () { var on = !seen.app && !seen.end && !seen.foot; bar.classList.toggle('is-on', on); if (on) { label(); bar.removeAttribute('inert'); } else bar.setAttribute('inert', ''); };
+    btn.addEventListener('click', function () { if (empty()) choose.click(); else { try { app.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { app.scrollIntoView(); } } });
+    [[app, 'app'], [doc.querySelector('.tl-cta'), 'end'], [doc.querySelector('footer'), 'foot']].forEach(function (p) {
+      if (p[0]) new IntersectionObserver(function (x) { seen[p[1]] = x[0].isIntersecting; up(); }, { threshold: 0 }).observe(p[0]);
+    });
+  };
+
   /* ---------- Start ---------- */
-  var start = function () { if (doc.querySelector('[data-tl-src], [data-tl-clip]')) T.media(); };
+  var start = function () { if (doc.querySelector('[data-tl-src], [data-tl-clip]')) T.media(); T.v2(); };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(window);

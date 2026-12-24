@@ -30,18 +30,32 @@
     for (var i = 0; i < sel.length; i++) { var l = by[sel[i]]; if (l && l.type === 'group' && l.chart) return l; if (l && l.groupId && by[l.groupId] && by[l.groupId].chart) return by[l.groupId]; }
     return null;
   }
-  function sig(layers, gid) { return layers.filter(function (l) { return l.groupId === gid; }).map(function (l) { return l.type === 'text' ? 't' + l.text + l.color : 's' + (l.fill && l.fill.color || ''); }).join('|'); }
+  /* The chart of a group with the words typed on the page in it (LE.charts.adopt). */
+  function live(c, g) { return C.adopt({ layers: c.scene.layers(), background: c.doc().background }, g.id, cx(c)).chart || g.chart; }
+  function isTable(ch) { return !!ch && ch.type === 'table'; }
+  /* The person's money: their saved business profile, then the region of their browser. */
+  var MONEY = { IN: 'INR', GB: 'GBP', CA: 'CAD', AU: 'AUD', NZ: 'NZD', SG: 'SGD', AE: 'AED', SA: 'SAR', ZA: 'ZAR', NG: 'NGN', KE: 'KES', EG: 'EGP', PK: 'PKR', BD: 'BDT', LK: 'LKR', NP: 'NPR', JP: 'JPY', KR: 'KRW', CN: 'CNY', HK: 'HKD', TW: 'TWD', ID: 'IDR', MY: 'MYR', PH: 'PHP', TH: 'THB', VN: 'VND', BR: 'BRL', MX: 'MXN', AR: 'ARS', CL: 'CLP', CO: 'COP', CH: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', CZ: 'CZK', HU: 'HUF', TR: 'TRY', IL: 'ILS' };
+  function money() {
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem('le-business-profile') || 'null'); } catch (e) { p = null; }
+    if (p && /^[A-Z]{3}$/.test(p.currency || '')) return p.currency;
+    var r = p && /^[A-Z]{2}$/.test(p.country || '') ? p.country : (/-([A-Z]{2})\b/.exec(navigator.language || '') || [])[1] || '';
+    return MONEY[r] || (/^(DE|FR|ES|IT|NL|BE|AT|IE|PT|FI|GR|SK|SI|EE|LV|LT|LU|MT|CY|HR)$/.test(r) ? 'EUR' : 'USD');
+  }
+  /* (words are kept, so only colours and missing parts count as changes made by hand) */
+  function sig(layers, gid) { return layers.filter(function (l) { return l.groupId === gid; }).map(function (l) { return l.type === 'text' ? 't' + l.color : 's' + (l.fill && l.fill.color || ''); }).join('|'); }
   /* Redraws the chart group from changed data or settings: one undo step. */
   function change(c, gid, fn, done) {
     var doc = c.scene.toJSON(), g = doc.layers.filter(function (l) { return l.id === gid && l.chart; })[0];
     if (!g) return;
+    g.chart = C.adopt(doc, gid, cx(c)).chart || g.chart;   /* words typed on the page first */
     var before = sig(doc.layers, gid), was = C.regenerate(doc, gid, cx(c)), my = ++ST.seq;
-    var edited = was && sig(was.layers, gid) !== before;
+    var edited = was && sig(was.layers, gid) !== before, old = clone(g.chart);
     fn(g.chart, g);
     g.chart = C.sanitize(g.chart);
     C.ready(g.chart, cx(c)).then(function () {
       if (my !== ST.seq) return;
-      var r = C.regenerate(doc, gid, cx(c));
+      var r = C.reflow(doc, gid, old, cx(c));
       doc.layers = r.layers;
       c.replaceDoc(doc, true);
       c.scene.select([gid]);
@@ -50,8 +64,31 @@
       if (done) done(); else refresh(c);
     });
   }
+  /* A table cell typed on the page (le-studio-lazy.js calls this when the typing ends): the table is laid out again, as its
+     rows form does it. t: { gid, id, before: the page before the typing, steps: how many undo steps there were }. The words
+     and the new layout are one undo step, as long as nothing else happened since. */
+  function typed(c, t) {
+    var sc = c.scene, g = sc.layer(t.gid), done = sc._snapshot(), pid = c.S.project && c.S.project.id;
+    if (!g || !isTable(g.chart)) return Promise.resolve(false);
+    var run = function () {
+      if (sc._editing || !c.S.project || c.S.project.id !== pid || !sc.layer(t.gid)) return false;   /* the next text's own end does it */
+      var doc = sc.toJSON(), r = C.typed(doc, t.gid, t.id, cx(c)), h = sc._hist;
+      if (!r) return false;
+      doc.layers = r.layers;
+      if (sc._snapshot() === done && t.hist === h && h.undo.length > t.steps && h.undo[t.steps] === t.before) {
+        h.undo.length = t.steps;
+        sc._restore(t.before, true);
+      }
+      c.replaceDoc(doc, true);
+      c.scene.select([r.id && sc.layer(r.id) ? r.id : t.gid]);
+      refresh(c);
+      return true;
+    };
+    if (ST.fonts === g.chart.theme) return Promise.resolve(run());
+    return C.ready(g.chart, cx(c)).then(function () { ST.fonts = g.chart.theme; return run(); });
+  }
   function insert(c, chart) {
-    if (!c.S.project) { c.toast('Start a design first: pick a size, then add the chart.'); return; }
+    if (!c.S.project) c.newDesign(1080, 1080, 'Chart');
     var theme = chart.theme || c.lsGet('le-chart-theme', 'clean');
     chart = C.sanitize(Object.assign({}, chart, { theme: theme }));
     C.ready(chart, cx(c)).then(function () {
@@ -60,12 +97,14 @@
       c.replaceDoc(res.doc, true);
       c.scene.select([res.id]);
       ST.notes = res.warnings; ST.view = 'edit'; ST.tab = 'chart'; ST.table = null;
+      /* A table on a phone: its rows are what comes next. */
+      if (isTable(chart) && c.isPhone && c.isPhone()) { ST.grid = { data: clone(chart.data), gid: res.id, first: true }; ST.view = 'grid'; }
       /* Added from another panel (a table from Elements): the editor has Back to that panel, and clearing the selection
          on the canvas returns there. */
       if (c.S.panel === 'chart') c.renderPanel(true);
       else if (c.S.panel && c.editFrom) c.editFrom({ id: c.S.panel, opts: c.S.panelOpts }, {}, 'chart');
       else c.openPanel('chart');
-      c.toast('Chart added. Every bar and label is an ordinary layer you can still edit.');
+      if (ST.view !== 'grid') c.toast(isTable(chart) ? 'Table added. Every word is an ordinary layer you can still edit.' : 'Chart added. Every bar and label is an ordinary layer you can still edit.');
     });
   }
   function refresh(c) { if (c.S.panel === 'chart') c.renderPanel(true); }
@@ -75,7 +114,7 @@
      (docs/LOADING.md "Tool previews"). Shown for the examples when they would look the same: the Clean theme and no brand
      colours. Any other theme or a brand kit, and a picture that cannot load, draws the real chart as before. */
   /* previewpics:start */
-  var PREVIEW_PICS = {"s":"c5ed2c13","p":{"bar":["60e142f6","#dbe0ea",360,240],"column":["5c453eb1","#d6dce8",360,240],"line":["fdeb110c","#f7f8fc",360,240],"area":["e5660af4","#adc8a3",360,240],"pie":["f77c2cab","#b2b9cb",360,240],"donut":["2ded40f7","#c6d0d8",360,240],"scatter":["bd998551","#f8f8fa",360,240],"bubble":["37e3b0ef","#f6f7fb",360,240],"histogram":["825a0c28","#c8d7f7",360,240],"combo":["22c325db","#e2e5ec",360,240],"waterfall":["c8761e55","#dedcd4",360,240],"funnel":["b1f276a5","#d0dcf6",360,240],"radar":["fe424f1b","#f1f0ed",360,240],"gauge":["da16c5ee","#c7d1e7",360,240],"lollipop":["d0cbf2d3","#eff2f8",360,240],"slope":["d1a314ae","#f6f8fa",360,240],"bullet":["562c18b2","#e0e7f5",360,240],"heatmap":["8da7e561","#91aae0",360,240],"treemap":["97a29f8d","#557bcd",360,240],"pictogram":["255f3f97","#dbe4f9",360,240],"stat":["8236c3d9","#e5e7e6",360,240],"sparkline":["4122ff5b","#f7f8fc",360,240],"table":["a3c2cf6b","#f2f3f7",360,240]}};
+  var PREVIEW_PICS = {"s":"8a45bad5","p":{"bar":["60e142f6","#dbe0ea",360,240],"column":["5c453eb1","#d6dce8",360,240],"line":["fdeb110c","#f7f8fc",360,240],"area":["e5660af4","#adc8a3",360,240],"pie":["f77c2cab","#b2b9cb",360,240],"donut":["2ded40f7","#c6d0d8",360,240],"scatter":["bd998551","#f8f8fa",360,240],"bubble":["37e3b0ef","#f6f7fb",360,240],"histogram":["825a0c28","#c8d7f7",360,240],"combo":["22c325db","#e2e5ec",360,240],"waterfall":["c8761e55","#dedcd4",360,240],"funnel":["b1f276a5","#d0dcf6",360,240],"radar":["fe424f1b","#f1f0ed",360,240],"gauge":["da16c5ee","#c7d1e7",360,240],"lollipop":["d0cbf2d3","#eff2f8",360,240],"slope":["d1a314ae","#f6f8fa",360,240],"bullet":["562c18b2","#e0e7f5",360,240],"heatmap":["8da7e561","#91aae0",360,240],"treemap":["97a29f8d","#557bcd",360,240],"pictogram":["255f3f97","#dbe4f9",360,240],"stat":["8236c3d9","#e5e7e6",360,240],"sparkline":["4122ff5b","#f7f8fc",360,240],"table":["0bfa71c8","#f5f6f8",360,240]}};
   /* previewpics:end */
   var PIC_ROOT = (function () {
     var s = document.currentScript && document.currentScript.src;
@@ -84,6 +123,7 @@
   })();
   function examplePic(type, theme, c) {
     var p = PREVIEW_PICS && PREVIEW_PICS.p[type];
+    if (type === 'table' && money() !== 'USD') return null;
     if (!p || !PIC_ROOT || theme !== 'clean' || cx(c).brand) return null;
     var im = document.createElement('img');
     im.alt = ''; im.width = p[2]; im.height = p[3]; im.decoding = 'async'; im.className = 'cx-thumb-cv';
@@ -179,7 +219,7 @@
     C.types().forEach(function (t, i) {
       var b = card(t.name, '');
       b.setAttribute('data-type', t.id);
-      b.onclick = function () { insert(c, C.sample(t.id, c.lsGet('le-chart-theme', 'clean'))); };
+      b.onclick = function () { insert(c, C.sample(t.id, c.lsGet('le-chart-theme', 'clean'), money())); };
       var node = b.querySelector('.cx-thumb'), chart = C.sample(t.id, theme), im = examplePic(t.id, theme, c);
       if (im) {
         /* the first two rows at once, the rest lazily; drawn for real when the picture cannot load */
@@ -228,8 +268,10 @@
   }
   /* A small grid to type in: a table on wide screens, one card per row on a phone (the CSS does that). 60 rows at a time. */
   function viewGrid(c, body) {
-    var G = ST.grid, d = G.data, shown = Math.min(d.rows.length, G.shown || 60);
-    body.appendChild(el('<p class="cx-lead">' + (G.gid ? 'Change the numbers, then choose Done. The chart is redrawn.' : 'Type your labels and numbers. The first row names the columns.') + '</p>'));
+    var G = ST.grid, now = G.gid && c.scene.layer(G.gid), d = G.data;
+    G.table = isTable(now && now.chart);
+    var shown = Math.min(d.rows.length, G.shown || 60);
+    body.appendChild(el('<p class="cx-lead">' + (G.table ? 'Change the words, then choose Done.' : G.gid ? 'Change the numbers, then choose Done. The chart is redrawn.' : 'Type your labels and numbers. The first row names the columns.') + '</p>'));
     var wrap = el('<div class="cx-gridwrap"><table class="cx-table"><thead><tr></tr></thead><tbody></tbody></table></div>'), hr = wrap.querySelector('thead tr'), tb = wrap.querySelector('tbody');
     d.columns.forEach(function (col, ci) {
       var th = el('<th><input class="sx-input cx-cell cx-head" aria-label="Column ' + (ci + 1) + ' name" value="' + esc(col) + '"></th>');
@@ -241,6 +283,7 @@
       d.columns.forEach(function (col, ci) {
         var td = el('<td data-label="' + esc(col) + '"><input class="sx-input cx-cell" aria-label="' + esc(col) + ', row ' + (ri + 1) + '" value="' + esc(d.rows[ri][ci] == null ? '' : d.rows[ri][ci]) + '"></td>');
         td.firstChild.oninput = function (e) { d.rows[ri][ci] = e.target.value; };
+        if (G.first && !ri && !ci) { G.first = false; setTimeout(function () { td.firstChild.focus({ preventScroll: true }); td.firstChild.select(); }, 350); }
         if (G.focus && G.focus[0] === ri && G.focus[1] === ci) setTimeout(function () { td.firstChild.focus(); td.firstChild.select(); td.firstChild.classList.add('is-bad'); }, 30);
         tr.appendChild(td);
       });
@@ -263,6 +306,9 @@
       else { ST.table = { data: data, note: '', warnings: [], name: '', sheets: [], sheet: '' }; ST.view = 'suggest'; refresh(c); }
     };
     body.appendChild(act);
+    /* One Done here, this form's: the sheet's own lets go of the item and would leave the typed rows behind. */
+    var top = c.E.panelHead && c.E.panelHead.querySelector('.sx-sheet-done');
+    if (top) top.style.display = 'none';
   }
 
   function chips(list, on, pick) {
@@ -286,11 +332,16 @@
   function hc(n, id) { if (n && n.setAttribute) n.setAttribute('data-le-help', id); return n; }
   function foldc(c, title, id, o) { var P = window.LEStudioPanels; return P && P._fold ? P._fold(c, title, id, Object.assign({ help: id }, o || {})) : hc(c.ui.section(title), id); }
   function viewEdit(c, body, g) {
-    var ch = g.chart, gid = g.id, o = ch.options, type = C.types().filter(function (t) { return t.id === ch.type; })[0] || C.types()[0];
+    var ch = live(c, g), gid = g.id, o = ch.options, type = C.types().filter(function (t) { return t.id === ch.type; })[0] || C.types()[0];
     var Pp = C.prepare(ch), A = Pp.A, multi = Pp.series.length > 1;
     var set = function (k, v) { change(c, gid, function (x) { if (v == null || v === '') delete x.options[k]; else x.options[k] = v; }); };
     body.appendChild(el('<div class="cx-sum"><b>' + esc(type.name) + '</b><p class="cx-alt">' + esc(C.summary(ch)) + '</p></div>'));
-    body.appendChild(c.ui.seg([['chart', 'Chart'], ['data', 'Data'], ['text', 'Words']], ST.tab, function (t) { ST.tab = t; refresh(c); }, 'cx-tabs'));
+    body.appendChild(c.ui.seg([['chart', isTable(ch) ? 'Table' : 'Chart'], ['data', 'Data'], ['text', 'Words']], ST.tab, function (t) { ST.tab = t; refresh(c); }, 'cx-tabs'));
+    if (o.words && Object.keys(o.words).length) {
+      var own = el('<div class="cx-sum"><p class="cx-alt">Some words here are your own: ' + esc(Object.keys(o.words).slice(0, 4).map(function (k) { return '“' + o.words[k] + '”'; }).join(', ')) + '</p><button type="button" class="btn btn-ghost cx-btn" data-a="words">Use the number again</button></div>');
+      own.querySelector('button').onclick = function () { change(c, gid, function (x) { delete x.options.words; }); };
+      body.appendChild(own);
+    }
     ST.notes.forEach(function (n) { body.appendChild(el('<p class="sx-note cx-note">' + esc(n) + '</p>')); });
 
     if (ST.tab === 'chart') {
@@ -338,8 +389,8 @@
       body.appendChild(ys);
       queue(c, items);
     } else if (ST.tab === 'data') {
-      var row = el('<div class="cx-row"><button type="button" class="btn cx-btn" data-a="edit">Edit the numbers</button><button type="button" class="btn btn-ghost cx-btn" data-a="new">Use other data</button></div>');
-      row.querySelector('[data-a=edit]').onclick = function () { ST.grid = { data: clone(ch.data), gid: gid }; ST.view = 'grid'; refresh(c); };
+      var row = el('<div class="cx-row"><button type="button" class="btn cx-btn" data-a="edit">' + (isTable(ch) ? 'Edit the rows' : 'Edit the numbers') + '</button><button type="button" class="btn btn-ghost cx-btn" data-a="new">Use other data</button></div>');
+      row.querySelector('[data-a=edit]').onclick = function () { ST.grid = { data: clone(live(c, c.scene.layer(gid) || g).data), gid: gid }; ST.view = 'grid'; refresh(c); };
       row.querySelector('[data-a=new]').onclick = function () { ST.replace = !ST.replace; refresh(c); };
       body.appendChild(row);
       if (ST.replace) body.appendChild(dataBox(c, function () {
@@ -422,7 +473,7 @@
 
   /* ---------- registration ---------- */
   var H = P._hooks = P._hooks || {};
-  P.chart = { eyebrow: 'Data', title: 'Chart', sheet: 'full', render: render, close: function () { ST.job++; } };
+  P.chart = { eyebrow: 'Data', title: function (c) { var g = c.scene ? current(c) : null; return isTable(g && g.chart) ? 'Table' : 'Chart'; }, sheet: 'full', render: render, close: function () { ST.job++; } };
   (P._cmds = P._cmds || {}).chart = function (c, arg) { if (arg === 'edit') { ST.view = 'edit'; ST.tab = 'chart'; } c.openPanel('chart'); };
   (P._appRender = P._appRender || {}).chart = function (c) { setTimeout(function () { c.openPanel('chart'); }, 0); };
   (H.select = H.select || []).push(function (c) {
@@ -435,7 +486,10 @@
 
   window.LEStudioCharts = {
     state: function () { return ST; },
+    sample: function (type, theme) { return C.sample(type, theme, money()); },
     add: function (chart) { return insert(window.LEStudio, chart); },
+    typed: function (t) { return typed(window.LEStudio, t); },
+    warm: function (chart) { C.ready(chart, cx(window.LEStudio)).then(function () { ST.fonts = chart.theme; }); },
     setTable: function (table, name) { setTable(window.LEStudio, table, name); ST.view = 'suggest'; refresh(window.LEStudio); },
     thumb: function (chart, w, h) { return thumb(chart, w || 360, h || 240, window.LEStudio); }
   };

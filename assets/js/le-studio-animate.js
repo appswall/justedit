@@ -11,8 +11,9 @@
      every picture under it. A frame is then only drawImage with alpha, a move, a scale, a clip (wipe, and typewriter: the
      finished text revealed run of letters by run, so it never moves or shows a half-typed {{field}}), or a blur filter.
      All pictures are released after (canvas width 1).
-   - Export: MP4 (WebM where MP4 cannot be recorded) through MediaRecorder in real time, and GIF through le-gif.js (own
-     encoder, loaded on first use), one page at a time, the page or every page in a row. Sizes keep the device's video cap.
+   - Export: MP4 frame by frame through the browser's own encoder (le-mp4.js, loaded on first use: no frame is lost on a slow
+     phone); where that is missing, MediaRecorder in real time (MP4, or WebM); GIF through le-gif.js. One page at a time, the
+     page or every page in a row. A video is sized by its short side (480, 720, 1080), a recording also by the device's cap.
 
    Loaded by le-studio-lazy.js (id 'animate'): the panel, the commands animate and animPreview, the Video & GIF tab
    (P._motionTab), and any design that already has animation. */
@@ -249,22 +250,31 @@
 
   /* ---------- Sprites ---------- */
   function release(cv) { if (cv && cv.getContext) { cv.width = 1; cv.height = 1; } }
-  /* Crops a transparent picture to what it covers ({ cv, x, y, w, h } in page pixels at this scale), or null when empty. */
-  function trim(cv) {
-    var w = cv.width, h = cv.height;
-    var x = cv.getContext('2d');
-    var data;
-    try { data = x.getImageData(0, 0, w, h).data; } catch (e) { return { cv: cv, x: 0, y: 0, w: w, h: h }; }
+  /* What a picture covers: { top, bottom, left, right }, widened by each part of it that is read (the browser paints a part when
+     it is read, so a big photo is painted part by part). null when it cannot be read. */
+  function reach(cv, y0, box) {
+    var w = cv.width, h = cv.height, data, i, j, row;
+    try { data = cv.getContext('2d').getImageData(0, 0, w, h).data; } catch (e) { return null; }
     var u = new Uint32Array(data.buffer, data.byteOffset, w * h);
-    var top = -1, bottom = -1, left = w, right = -1, i, j, row;
-    for (j = 0; j < h && top < 0; j++) { row = j * w; for (i = 0; i < w; i++) if (u[row + i]) { top = j; break; } }
-    if (top < 0) { release(cv); return null; }
-    for (j = h - 1; j >= top && bottom < 0; j--) { row = j * w; for (i = 0; i < w; i++) if (u[row + i]) { bottom = j; break; } }
-    for (j = top; j <= bottom; j++) {
+    box = box || { top: -1, bottom: -1, left: w, right: -1 };
+    for (j = 0; j < h; j++) {
       row = j * w;
-      for (i = 0; i < left; i++) if (u[row + i]) { left = i; break; }
-      for (i = w - 1; i > right; i--) if (u[row + i]) { right = i; break; }
+      for (i = 0; i < w && !u[row + i]; i++) { /* first ink */ }
+      if (i === w) continue;
+      if (box.top < 0) box.top = y0 + j;
+      box.bottom = y0 + j;
+      if (i < box.left) box.left = i;
+      for (i = w - 1; i > box.right; i--) if (u[row + i]) { box.right = i; break; }
     }
+    return box;
+  }
+  /* Crops a transparent picture to what it covers ({ cv, x, y, w, h } in page pixels at this scale), or null when empty. */
+  function trim(cv, box) {
+    var w = cv.width, h = cv.height;
+    box = box || reach(cv, 0);
+    if (!box) return { cv: cv, x: 0, y: 0, w: w, h: h };
+    var top = box.top, bottom = box.bottom, left = box.left, right = box.right;
+    if (top < 0) { release(cv); return null; }
     var bw = right - left + 1, bh = bottom - top + 1;
     if (bw * bh > w * h * 0.85) return { cv: cv, x: 0, y: 0, w: w, h: h };
     var out = document.createElement('canvas');
@@ -384,11 +394,22 @@
     function check() { if (o.signal && o.signal.cancelled) throw cancelled(); }
     function draw1(d, bg) {
       check();
-      return fs.render(d, scale, { includeBackground: !!bg }).then(function (cv) {
+      var sheet = null, box = null, lost = false;
+      /* Part by part onto one canvas, so a big photo is not painted in one go when the first frame needs it. */
+      function part(s, y, w, h) {
+        check();
+        if (!sheet) { sheet = document.createElement('canvas'); sheet.width = w; sheet.height = h; all.push(sheet); }
+        var r = lost ? null : reach(s, y, box);
+        if (r) box = r; else lost = true;
+        sheet.getContext('2d').drawImage(s, 0, y);
+      }
+      part.pixels = 2.5e5;
+      return fs.render(d, scale, { includeBackground: !!bg, strips: o.small ? null : part }).then(function (cv) {
         tick();
+        cv = cv || sheet;
         if (bg) return { cv: cv, x: 0, y: 0, w: cv.width, h: cv.height };
-        return trim(cv);
-      }).then(function (sp) { if (sp) all.push(sp.cv); return sp; });
+        return trim(cv, cv === sheet && !lost ? box : null);
+      }).then(function (sp) { if (sp && all.indexOf(sp.cv) < 0) all.push(sp.cv); return sp; });
     }
     var chain = Promise.resolve();
     jobs.forEach(function (j) {
@@ -709,7 +730,7 @@
     title: 'Animate', eyebrow: 'Video and GIF', select: true,
     render: function (c, body) {
       icons(c);
-      if (P._u && P._u.needProject && P._u.needProject(c, body)) return;
+      if (P._u && P._u.needProject && P._u.needProject(c, body, P._moving(c))) return;
       var ids = selUnits(c);
       if (ST.selKey !== selKey(c)) { ST.view = null; ST.selKey = selKey(c); }
       var view = ST.view || (ids.length ? 'sel' : 'page');
@@ -830,15 +851,36 @@
     if (!MO) MO = Object.assign({ format: '', size: 'm', loop: 0, pages: 'current' }, c.lsGet('le-studio-motion', {}));
     return MO;
   }
-  var SIZES = { video: [['s', 'Small', 540], ['m', 'Medium', 720], ['l', 'Full', 1080]], gif: [['s', 'Small', 320], ['m', 'Medium', 480], ['l', 'Large', 640]] };
-  function edgeFor(o, d) {
-    var K = KIT(), cap = K ? K.videoCap() : 720;
-    var list = SIZES[o.format === 'gif' ? 'gif' : 'video'];
-    var row = list.filter(function (x) { return x[0] === o.size; })[0] || list[1];
-    return Math.min(row[2], cap, Math.max(d.width, d.height));
+  var SIZES = { video: [['s', 'Small', 480], ['m', 'Medium', 720], ['l', 'Full HD', 1080]], gif: [['s', 'Small', 320], ['m', 'Medium', 480], ['l', 'Large', 640]] };
+  var FPS = 30;
+  /* What the frame-by-frame encoder can do here: { short: the largest short side, or 0 }. null until asked. */
+  var VC = null, vcJob = null;
+  function needMp4() { var M = LE.modules; return LE.mp4 ? Promise.resolve(LE.mp4) : M && M.need ? M.need('mp4').then(function () { return LE.mp4; }) : Promise.reject(new Error('The video maker is not in this build.')); }
+  function probe() {
+    if (VC) return Promise.resolve(VC);
+    if (typeof window.VideoEncoder !== 'function') { VC = { short: 0 }; return Promise.resolve(VC); }
+    return vcJob = vcJob || needMp4().then(function (M) {
+      return M.support(1080, 1920, FPS, rate(1080, 1920, 0)).then(function (big) { return big ? 1080 : M.support(720, 1280, FPS, rate(720, 1280, 0)).then(function (m) { return m ? 720 : 0; }); });
+    }).then(function (n) { return (VC = { short: n }); }, function () { vcJob = null; return { short: 0 }; });
   }
+  function askSizes(c, i) {
+    var idle = window.requestIdleCallback || function (f) { setTimeout(f, 200); };
+    if (i >= SIZES.video.length || c.S.panel !== 'export') return;
+    idle(function () {
+      if (!c.S.project || !LE.mp4) return;
+      var o = mOpts(c), d = docsFor(c, o)[0], z = d && dims({ format: 'video', size: SIZES.video[i][0] }, d);
+      if (z) LE.mp4.support(z.W, z.H, FPS, rate(z.W, z.H, photoShare(d))).then(function () { askSizes(c, i + 1); });
+    });
+  }
+  /* The largest short side here: Full HD is held back on a device short of memory; a recording keeps the device's video cap. */
+  function shortCap() { var K = KIT(), cap = K ? K.videoCap() : 720; return VC && VC.short ? Math.min(VC.short, cap <= 540 ? 720 : 1080) : cap; }
+  /* Bits a second for a size: photos (pf, 0 to 1: how much of the page is photo) need more than flat colour. */
+  function rate(W, H, pf) { return Math.round(clamp(W * H * 4.5 * (1 + 0.35 * pf), 1.5e6, 12e6)); }
   function dims(o, d) {
-    var K = KIT(), e = edgeFor(o, d), k = Math.min(1, e / Math.max(d.width, d.height));
+    var K = KIT(), gif = o.format === 'gif', list = SIZES[gif ? 'gif' : 'video'], row = (list.filter(function (x) { return x[0] === o.size; })[0] || list[1])[2];
+    var big = Math.max(d.width, d.height), side = Math.min(row, shortCap());
+    /* a video by its short side, inside a 16:9 frame that way up or on its side; a GIF by its long side */
+    var k = gif ? Math.min(1, Math.min(row, K ? K.videoCap() : 720) / big) : Math.min(1, side / Math.min(d.width, d.height), side * 16 / 9 / big);
     var ev = K ? K.even : function (n) { return Math.round(n); };
     return { W: ev(d.width * k), H: ev(d.height * k), scale: ev(d.width * k) / d.width };
   }
@@ -850,9 +892,9 @@
   function formats() {
     var K = KIT(), types = K ? K.videoTypes() : [];
     var can = types.length && window.HTMLCanvasElement && HTMLCanvasElement.prototype.captureStream;
-    var mp4 = can && types.some(function (t) { return t.ext === 'mp4'; });
+    var enc = !!(VC && VC.short), mp4 = enc || (can && types.some(function (t) { return t.ext === 'mp4'; }));
     var out = [];
-    if (can) out.push({ id: 'video', label: mp4 ? 'MP4' : 'Video (WebM)' });
+    if (can || enc) out.push({ id: 'video', label: mp4 ? 'MP4' : 'Video (WebM)' });
     out.push({ id: 'gif', label: 'GIF' });
     return out;
   }
@@ -872,13 +914,13 @@
   /* The file size, from what moves where and when (measured against real files: within about a factor of two). GIF: the
      first frame whole, then per frame the box around everything that moves, at a cost per pixel that depends on how much
      of it is photo; a slow zoom alone runs at half the frame rate, as exportGif does. Video: the bit rate times the length,
-     times what the recorder actually reaches. */
+     times what the encoder or the recorder actually uses of it. */
   function estimate(o, docs) {
     var bytes = 0, secs = 0;
     docs.forEach(function (d) {
       var z = dims(o, d), L = lengthOf(d), px = z.W * z.H, pf = photoShare(d);
       secs += L;
-      if (o.format !== 'gif') { bytes += Math.min(8e6, Math.max(1.5e6, px * 4.5)) * L / 8 * (0.2 + 0.3 * pf); return; }
+      if (o.format !== 'gif') { bytes += rate(z.W, z.H, pf) * L / 8 * (VC && VC.short ? 0.11 + 0.15 * pf : 0.2 + 0.3 * pf); return; }
       var bpp = clamp(0.06 * Math.sqrt(102400 / px), 0.015, 0.12) * (1 - pf) + 0.73 * pf, P0 = d.width * d.height || 1;
       var byId = {};
       (d.layers || []).forEach(function (l) { byId[l.id] = l; });
@@ -904,12 +946,7 @@
     });
     return { bytes: bytes, secs: secs };
   }
-  /* Two significant figures: "about 53 KB", "about 11 MB" (an estimate should not look exact). */
-  function roughSize(b) {
-    if (b < 1024) return Math.max(1, Math.round(b)) + ' B';
-    var mb = b >= 1048576, v = b / (mb ? 1048576 : 1024);
-    return (v >= 100 ? Math.round(v / 10) * 10 : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + (mb ? ' MB' : ' KB');
-  }
+  function roughSize(b) { return KIT().rough(b); }
   function needGif() { var M = LE.modules; return LE.gif ? Promise.resolve(LE.gif) : M && M.need ? M.need('gif').then(function () { return LE.gif; }) : Promise.reject(new Error('The GIF maker is not in this build.')); }
   function nameFor(c, o) { var K = KIT(); return (K ? K.base(c) : 'design') + (o.pages === 'all' ? '-all-pages' : ''); }
 
@@ -971,11 +1008,58 @@
       }, function (err) { release(out); throw err; });
     });
   }
-  /* Video: recorded in real time from a canvas (MediaRecorder), paused while the next page gets ready. */
+  /* Video, frame by frame where the browser can encode (every frame at its own time, however slow the phone), else recorded. */
   function exportVideo(c, o) {
-    o = o || {};
+    o = Object.assign({}, o, { format: 'video' });
+    return (o.container === 'webm' ? Promise.resolve({ short: 0 }) : probe()).then(function (can) {
+      if (!can.short) return recordVideo(c, o);
+      var docs = o.docs || docsFor(c, o), z = dims(o, docs[0]);
+      return LE.mp4.support(z.W, z.H, FPS, rate(z.W, z.H, photoShare(docs[0]))).then(function (cfg) {
+        if (!cfg) return recordVideo(c, o);
+        return encodeVideo(c, o, docs, z, cfg).catch(function (err) {
+          if ((err && err.cancelled) || !videoType(o)) throw err;
+          return recordVideo(c, o);   /* the phone's encoder gave up: record it instead */
+        });
+      });
+    });
+  }
+  /* Lets the page draw, scroll and answer; not slowed down in a tab that is not in view, as a timer is. */
+  function breath() { return new Promise(function (res) { var ch = new MessageChannel(); ch.port1.onmessage = function () { ch.port1.close(); res(); }; ch.port2.postMessage(0); }); }
+  async function encodeVideo(c, o, docs, z0, cfg) {
+    var signal = o.signal || {}, out = document.createElement('canvas'), pl = null, enc = null;
+    out.width = z0.W; out.height = z0.H;
+    var ctx = out.getContext('2d');
+    var total = docs.reduce(function (n, d) { return n + Math.max(1, Math.round(lengthOf(d) * FPS)); }, 0), done = 0;
+    function say(f, text) { if (o.onProgress) o.onProgress(f, text); }
+    try {
+      enc = LE.mp4.encoder(cfg);
+      for (var i = 0; i < docs.length; i++) {
+        var d = docs[i], label = 'Getting page ' + (i + 1) + ' ready';
+        pl = await build(c, d, Math.min(z0.W / d.width, z0.H / d.height), { small: Math.max(z0.W, z0.H) <= 900, signal: signal, onProgress: function () { say(done / total, label); } });
+        var n = Math.max(1, Math.round(pl.length * FPS)), ox = Math.round((z0.W - pl.W) / 2), oy = Math.round((z0.H - pl.H) / 2), t0 = performance.now(), moved = true;
+        for (var f = 0; f < n; f++) {
+          if (signal.cancelled) throw cancelled();
+          var t = f === n - 1 ? pl.length : f / FPS, busy = pl.busy(t) > 0;
+          if (busy || moved || f === n - 1) {
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, z0.W, z0.H);
+            ctx.save(); ctx.translate(ox, oy); pl.draw(ctx, t); ctx.restore();
+          }
+          moved = busy;
+          await enc.add(out);
+          done++;
+          if (performance.now() - t0 > 12) { say(done / total, 'Making your video, ' + Math.floor(done / total * 100) + '%'); await breath(); t0 = performance.now(); }
+        }
+        pl.release(); pl = null;
+      }
+      var blob = await enc.finish();
+      if (signal.cancelled) throw cancelled();
+      return { blob: blob, mime: 'video/mp4', ext: 'mp4', width: z0.W, height: z0.H, frameCount: total, fps: FPS, duration: total / FPS, name: nameFor(c, o) + '.mp4' };
+    } finally { if (pl) pl.release(); if (enc) enc.close(); release(out); }
+  }
+  /* Recorded in real time from a canvas (MediaRecorder), paused while the next page gets ready. */
+  function recordVideo(c, o) {
     var type = videoType(o);
-    if (!type) return Promise.reject(new Error('This browser cannot record video. Choose GIF instead.'));
+    if (!type) return Promise.reject(new Error('This browser cannot make a video. Choose GIF, or open JustEdit in Chrome, Edge or Safari for MP4.'));
     var docs = o.docs || docsFor(c, o);
     var signal = o.signal || {};
     var z0 = dims(o, docs[0]);
@@ -985,7 +1069,7 @@
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, z0.W, z0.H);
     var stream = out.captureStream(30);
     var track = stream.getVideoTracks && stream.getVideoTracks()[0];
-    var rec = new MediaRecorder(stream, { mimeType: type.mime, videoBitsPerSecond: Math.round(Math.min(8e6, Math.max(1.5e6, z0.W * z0.H * 4.5))) });
+    var rec = new MediaRecorder(stream, { mimeType: type.mime, videoBitsPerSecond: rate(z0.W, z0.H, photoShare(docs[0])) });
     var chunks = [];
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     var stopped = new Promise(function (res) { rec.onstop = res; });
@@ -996,7 +1080,7 @@
       if (pi >= docs.length) return Promise.resolve();
       var d = docs[pi++];
       var sc = Math.min(z0.W / d.width, z0.H / d.height);
-      return build(c, d, sc, { small: z0.W <= 720, signal: signal, onProgress: function (f) { if (o.onProgress) o.onProgress(doneS / total, 'Getting page ' + pi + ' ready'); } }).then(function (pl) {
+      return build(c, d, sc, { small: Math.max(z0.W, z0.H) <= 900, signal: signal, onProgress: function (f) { if (o.onProgress) o.onProgress(doneS / total, 'Getting page ' + pi + ' ready'); } }).then(function (pl) {
         var ox = Math.round((z0.W - pl.W) / 2), oy = Math.round((z0.H - pl.H) / 2);
         function frame(t) { if (ox || oy) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, z0.W, z0.H); ctx.save(); ctx.translate(ox, oy); pl.draw(ctx, t); ctx.restore(); } else pl.draw(ctx, t); if (track && track.requestFrame) track.requestFrame(); }
         frame(0);
@@ -1032,6 +1116,9 @@
     icons(c);
     K = K || KIT();
     var o = mOpts(c);
+    /* Can this browser make each size? It holds the page for a moment to answer, so it is asked now, not when Download is pressed. */
+    probe().then(function (can) { if (can.short) askSizes(c, 0); });
+    if (!VC) probe().then(function () { if (c.S.panel === 'export' && body.isConnected && wrap.isConnected) c.renderPanel(true); });
     var fm = formats();
     if (!fm.some(function (f) { return f.id === o.format; })) o.format = fm[0].id;
     function save() { c.lsSet('le-studio-motion', o); }
@@ -1053,13 +1140,26 @@
     function sec(title, help) { return pk.section(wrap, { title: title, help: help }); }
     var s1 = sec('File type', 'export.motion.format');
     pk.seg(s1, fm.map(function (f) { return { id: f.id, label: f.label }; }), { value: o.format, label: 'File type', onChange: function (v) { o.format = v; save(); c.renderPanel(true); } });
-    s1.appendChild(K.note(c, o.format === 'gif' ? 'Plays everywhere, even in email, with no sound. Best short and small.' : (fm[0].label === 'MP4' ? 'For Instagram, WhatsApp status, TikTok and YouTube Shorts.' : 'This browser records WebM. Most apps take it; some ask for MP4.')));
-    if (!fm.some(function (f) { return f.id === 'video'; })) s1.appendChild(K.note(c, 'This browser cannot record video, so GIF it is. Chrome, Edge and Safari make MP4.', 'sxe-support'));
+    s1.appendChild(K.note(c, o.format === 'gif' ? 'Plays everywhere, even in email, with no sound. Best short and small.' : (fm[0].label === 'MP4' ? 'For Instagram, WhatsApp status, TikTok and YouTube Shorts.' : 'This browser makes WebM. Most apps take it. For MP4, open JustEdit in Chrome, Edge or Safari.')));
+    if (!fm.some(function (f) { return f.id === 'video'; })) s1.appendChild(K.note(c, 'This browser cannot make a video. Choose GIF here, or open JustEdit in Chrome, Edge or Safari for MP4.', 'sxe-support'));
     var s2 = sec('Size', 'export.motion.size');
-    var cap = K.videoCap();
-    var allowed = SIZES[o.format === 'gif' ? 'gif' : 'video'].filter(function (x) { return x[2] <= cap || x[0] === 's'; });
-    if (!allowed.some(function (x) { return x[0] === o.size; })) o.size = allowed[allowed.length - 1][0];
-    pk.seg(s2, SIZES[o.format === 'gif' ? 'gif' : 'video'].map(function (x) { return { id: x[0], label: x[1], disabled: x[2] > cap && x[0] !== 's' }; }), { value: o.size, label: 'Size', onChange: function (v) { o.size = v; save(); paintInfo(); } });
+    /* Each size with the pixels it has for this page. A size that would come out the same as a smaller one is left out; one
+       that this device cannot make stays, with the reason. */
+    var gifNow = o.format === 'gif', cap = gifNow ? K.videoCap() : shortCap(), rows = c.h('<div class="sxa-sizes" role="group" aria-label="Size"></div>'), last = '', fine = [];
+    var held = false;
+    SIZES[gifNow ? 'gif' : 'video'].forEach(function (x) {
+      var off = x[2] > cap && x[0] !== 's', z = dims({ format: o.format, size: x[0] }, d), px = z.W + ' × ' + z.H, small = Math.min(d.width, d.height) <= cap;
+      if (px === last && (!off || small)) return;
+      if (off) held = true; else { fine.push(x[0]); last = px; }
+      var b = c.h('<button type="button" class="sxa-size" data-size="' + x[0] + '"' + (off ? ' disabled' : '') + '><b>' + x[1] + '</b><span>' + (off ? 'Not on this device' : px) + '</span></button>');
+      b.onclick = function () { o.size = x[0]; save(); mark(); paintInfo(); };
+      rows.appendChild(b);
+    });
+    if (fine.indexOf(o.size) < 0) o.size = fine[fine.length - 1];
+    function mark() { rows.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-size') === o.size)); }); }
+    mark();
+    s2.appendChild(rows);
+    if (held) s2.appendChild(K.note(c, VC && VC.short ? 'Full HD needs more memory than this device has free.' : 'This browser records the video while it plays, so the largest size is left out on this device.'));
     var s3 = c.h('<div class="sxa-len"></div>');
     wrap.appendChild(s3);
     var key = null;
@@ -1172,6 +1272,15 @@
 
   window.LEStudioAnimate = {
     styles: STYLES.map(function (s) { return s.id; }), entrances: INS.map(function (x) { return x.id; }),
+    list: { entrances: INS.map(function (x) { return { id: x.id, name: x.name, dur: x.dur }; }), styles: STYLES.map(function (s) { return { id: s.id, name: s.name }; }) },
+    moves: hasAnim,
+    withStyle: function (doc, style) {   /* a copy of the page with a page style; the page itself is not changed */
+      var d = JSON.parse(JSON.stringify(doc)), m = {};
+      styleAnims(d, style).forEach(function (x) { m[x.id] = x.anim; });
+      d.layers.forEach(function (l) { if (m[l.id]) l.anim = m[l.id]; else delete l.anim; });
+      d.anim = { length: clamp(Math.max(5, autoLength(d)), 2, 30), style: style };
+      return d;
+    },
     applyStyle: function (style, c) { applyStyle(c || window.LEStudio, style); },
     set: function (ids, anim, c) { c = c || window.LEStudio; return write(c, [].concat(ids).map(function (id) { return { id: id, anim: anim }; })); },
     entrance: function (ids, inId, c) { return applyIn(c || window.LEStudio, [].concat(ids), inId); },
@@ -1185,7 +1294,9 @@
     build: function (doc, scale, c, o) { return build(c || window.LEStudio, doc, scale, o); },
     gif: function (c, o) { return exportGif(c || window.LEStudio, o || {}); },
     video: function (c, o) { return exportVideo(c || window.LEStudio, o || {}); },
+    ready: probe,   /* asks once what this browser can encode; formats() and the sizes are right after it */
     formats: formats,
+    dims: function (o, doc) { var z = dims(o || {}, doc || window.LEStudio.doc()); return { w: z.W, h: z.H }; },
     estimate: function (o, doc) { return estimate(Object.assign({ format: 'gif', size: 'm' }, o || {}), [doc || window.LEStudio.doc()]).bytes; }   /* bytes */
   };
 })();

@@ -325,6 +325,66 @@ cases['D18: a table from a converted Word file round-trips, and CSV/XLSX exports
   h.assert.equal(r.sheets.length, 2, 'two sheets with unique names: ' + r.sheets);
 };
 
+/* Statements made here with pdf-lib: every row is compared with what was drawn. A value that lands in the wrong column
+   without a word about it is the fault this guards against. */
+cases['D18: a statement keeps deposits and withdrawals apart when a column is nearly empty, and says when it cannot be sure'] = async ({ browser, base, h }) => {
+  const page = await studio(h, browser, base);
+  const res = await page.evaluate(async () => {
+    await LE.pdf.ready();
+    if (!LE.pdfToOffice) await LE.modules.need('tooffice').catch(() => LE.lazy('../assets/js/le-pdf-to-office.js'));
+    const P = PDFLib, money = (n) => n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    async function make(o) {
+      const doc = await P.PDFDocument.create(), f = await doc.embedFont('Helvetica'), fb = await doc.embedFont('Helvetica-Bold');
+      const names = o.names === 0 ? null : o.names || ['Date', 'Description', 'Withdrawal', 'Deposit', 'Balance'], truth = o.names === 0 ? [] : [names];
+      let n = 0, bal = 60000;
+      for (let pg = 0; pg < (o.pages || 2); pg++) {
+        const p = doc.addPage([595, 842]);
+        const put = (t, i, y, font, right) => p.drawText(t, { x: o.xs[i] - (right && i > 1 ? font.widthOfTextAtSize(t, 10) : 0), y, size: 10, font });
+        if (names && (!pg || !o.once)) names.forEach((t, i) => (o.nameX ? p.drawText(t, { x: o.nameX[i], y: 700, size: 10, font: fb }) : put(t, i, 700, fb, o.right)));
+        for (let r = 0; r < 25; r++) {
+          n++;
+          const dep = (o.dep || []).includes(n), a = 137.5 * n + 100; bal += dep ? a : -a / 3;
+          const row = [String(n % 28 + 1).padStart(2, '0') + '/11/2026', 'UPI Shop ' + n, dep ? '' : money(a), dep ? money(a) : '', money(bal)];
+          row.forEach((t, i) => t && put(t, i, 680 - r * 18, f, o.right));
+          truth.push(row);
+        }
+      }
+      return { bytes: await doc.save(), truth };
+    }
+    const L = [50, 130, 335, 415, 500], R = [50, 130, 380, 460, 545];
+    const shapes = {
+      'one deposit in 50': { xs: L, dep: [17] },
+      'one deposit, amounts to the right': { xs: R, right: true, dep: [33] },
+      'no deposit on the first page': { xs: R, right: true, dep: [30, 31, 40, 44] },
+      'names on the first page only': { xs: R, right: true, dep: [3, 5], once: true },
+      'names on the first page only, one deposit on the second': { xs: R, right: true, dep: [40], once: true },
+      'a column that is always empty': { xs: L, names: ['Date', 'Description', 'Debit', 'Credit', 'Balance'] },
+      'names beside their amounts': { xs: [50, 130, 385, 475, 565], nameX: [50, 130, 310, 400, 490], right: true, dep: [21], names: ['Date', 'Description', 'Debit', 'Credit', 'Balance'] },
+      'names close together': { xs: [50, 130, 360, 396, 450], nameX: [50, 130, 360, 389, 424], names: ['Date', 'Description', 'Debit', 'Credit', 'Balance'], pages: 1 }
+    };
+    const out = {};
+    for (const k of Object.keys(shapes)) {
+      const m = await make(shapes[k]), t = await LE.pdfDocs.extractTables(m.bytes, { page: 'all' });
+      const x = await LE.pdfToOffice.detect(m.bytes, {});
+      out[k] = { same: t.length === 1 && JSON.stringify(t[0].rows) === JSON.stringify(m.truth), n: t.length, unsure: t[0] && t[0].unsure, head: t[0] && t[0].rows[0],
+        excel: x.pages.map((p) => p.tables.map((y) => y.cols).join()).join(' ') };
+    }
+    const bare = await make({ xs: R, right: true, dep: [12], names: 0, pages: 1 });
+    const b = await LE.pdfDocs.extractTables(bare.bytes, { page: 'all' });
+    const conv = await LE.pdfToOffice.convert(bare.bytes, { format: 'xlsx', ocr: false });
+    out.bare = { same: JSON.stringify(b[0].rows) === JSON.stringify(bare.truth), unsure: b[0].unsure, warnings: conv.report.warnings };
+    return out;
+  });
+  const bare = res.bare; delete res.bare;
+  Object.keys(res).forEach((k) => {
+    h.assert(res[k].same, k + ': not cell for cell ' + JSON.stringify(res[k]));
+    h.assert.equal(res[k].unsure, 0, k + ' is certain');
+    h.assert(/^5( 5)*$/.test(res[k].excel), k + ': PDF to Excel sees five columns on every page: ' + res[k].excel);
+  });
+  h.assert(bare.same && bare.unsure > 0, 'without names the lone deposit gets a column of its own, marked: ' + JSON.stringify(bare));
+  h.assert(/not certain.*page 1/.test(bare.warnings.join()), 'the result says so: ' + bare.warnings);
+};
+
 cases['D18: in the studio a person finds a table, fixes a column and downloads CSV and Excel'] = async ({ browser, base, h }) => {
   const page = await studio(h, browser, base);
   await page.evaluate(() => PS.openPanel('docs'));   /* Docs is a page of Tools (Business documents); no rail tab of its own */

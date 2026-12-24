@@ -134,7 +134,8 @@
       }
       host.appendChild(info);
       host.appendChild(h('div', { class: 'mw-outs' }, [
-        big('print', 'Print', 'Print, or save as a PDF with sharp text', function () { ctx.out.print(); }, true),
+        ctx.out.share ? big('share', 'Share', 'Send to WhatsApp, Mail or another app', function () { ctx.out.share(); }, true) : null,
+        big('print', 'Print', 'Print, or save as a PDF with sharp text', function () { ctx.out.print(); }, !ctx.out.share),
         big('pdf', 'Download PDF', 'Every page in one PDF file', function () { ctx.out.pdf(); }),
         big('pics', 'Download pictures', 'A PNG picture of each page', function () { ctx.out.pictures(); }),
         big('file', 'Save a copy on this device', 'Come back to these pages later', function () { ctx.out.save(); })

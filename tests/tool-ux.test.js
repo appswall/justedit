@@ -117,17 +117,118 @@ cases['done card: "Share or save to Photos" shares the photos just saved, where 
 };
 
 cases['phone: Merge PDF rows point their move buttons up and down'] = async ({ browser, base, h }) => {
+  /* the list is redrawn as each file is read: the style is taken from an arrow that is on the page at that moment */
+  const arrow = async (p) => (await p.waitForFunction(() => { const s = document.querySelector('#tool [data-a="up"] svg'); return s && getComputedStyle(s).transform; })).jsonValue();
   const page = await h.open(browser, base, '/merge-pdf/', 'phone');
   await page.setInputFiles('#tool input[type=file]', [PDF, PDF2]);
-  await page.waitForSelector('#tool [data-a="up"]');
-  const t = await page.$eval('#tool [data-a="up"] svg', (s) => getComputedStyle(s).transform);
-  h.assert(t && t !== 'none', 'the arrow is turned to point up: ' + t);
+  const t = await arrow(page);
+  h.assert(t !== 'none', 'the arrow is turned to point up: ' + t);
   const d = await h.open(browser, base, '/merge-pdf/', 'desktop');
   await d.setInputFiles('#tool input[type=file]', [PDF, PDF2]);
-  await d.waitForSelector('#tool [data-a="up"]');
-  h.assert.equal(await d.$eval('#tool [data-a="up"] svg', (s) => getComputedStyle(s).transform), 'none', 'desktop cards sit side by side: arrows point left and right');
+  h.assert.equal(await arrow(d), 'none', 'desktop cards sit side by side: arrows point left and right');
   h.assert.noErrors(page);
   h.assert.noErrors(d);
+};
+
+cases['next step: a finished photo goes on to a PDF, then to a password, once each'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/image-compressor/', 'small', { acceptDownloads: true });
+  await page.setInputFiles('#tool input[type=file]', JPG);
+  await page.waitForFunction(() => { const b = document.querySelector('#dl-all'); return b && !b.disabled; }, null, { timeout: 15000 });
+  await page.click('#dl-all');
+  await page.waitForSelector('.le-next');
+  const first = await page.$$eval('.le-next .btn', (l) => l.map((b) => ({ id: b.dataset.next, t: b.textContent, h: b.offsetHeight, svg: !!b.querySelector('svg') })));
+  h.assert.equal(first.map((b) => b.id).join(), 'size,pdf,bg,design', 'never the page itself');
+  h.assert(first.every((b) => b.h >= 44 && b.svg && b.t.length > 4), 'labelled 44 px buttons: ' + JSON.stringify(first));   /* offsetHeight: the card may still be growing into place */
+  h.assert(await h.noOverflow(page), 'no sideways scroll at 360 px');
+  await page.click('[data-next="pdf"]');
+  await page.waitForURL('**/jpg-to-pdf/**');
+  await page.waitForSelector('.le-next-from');
+  h.assert(/arch-03-compressed\.jpg is ready from the last step\./.test(await page.textContent('.le-next-from')), 'the next page names the file');
+  await page.waitForFunction(() => document.querySelector('#tool').getAttribute('data-state') === 'ready');
+  h.assert(!/from=/.test(page.url()), 'the mark leaves the address');
+  await page.click('button:visible:has-text("Make PDF")');
+  await page.waitForSelector('.le-next', { timeout: 20000 });
+  h.assert((await page.$$('.le-next .btn')).length <= 4, 'at most four');
+  await page.click('[data-next="password"]');
+  await page.waitForURL('**/password-protect-pdf/**');
+  await page.waitForFunction(() => window.LEPdfLockPage && window.LEPdfLockPage.state().file);
+  /* A reload does not open it again. */
+  await page.reload();
+  await page.waitForFunction(() => window.LEPdfLockPage);
+  await wait(500);
+  h.assert(!(await page.evaluate(() => window.LEPdfLockPage.state().file)), 'the record is read once');
+  h.assert.noErrors(page);
+};
+
+cases['next step: a finished PDF is number 1 when joined, and opens in the PDF Studio to sign'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/rotate-pdf/', 'desktop', { acceptDownloads: true });
+  const make = () => page.evaluate(async () => {
+    const b = await (await fetch('../tests/fixtures/pdf-bulk/form-template.pdf')).blob();
+    const host = document.createElement('div'); document.querySelector('#tool').appendChild(host);
+    window.LETool.notice(host, { kind: 'done', title: 'x', text: '', files: [{ blob: new Blob([b], { type: 'application/pdf' }), name: 'carried.pdf' }] });
+  });
+  await page.waitForFunction(() => window.LETool);
+  await make();
+  await page.click('[data-next="join"]');
+  await page.waitForURL('**/merge-pdf/**');
+  await page.waitForFunction(() => document.querySelector('#tool').getAttribute('data-state') !== 'empty', null, { timeout: 15000 });
+  await page.setInputFiles('#tool input[type=file]', PDF2);
+  await page.waitForFunction(() => !document.querySelector('#mergeBtn').disabled, null, { timeout: 15000 });
+  h.assert(!(await page.$('.le-next-from')), 'the line goes once other files are added');
+  const text = await page.textContent('#tool');
+  h.assert(text.indexOf('carried.pdf') >= 0 && text.indexOf('carried.pdf') < text.indexOf('payslips-30.pdf'), 'the carried file comes first');
+  await page.goto(base + '/rotate-pdf/');
+  await page.waitForFunction(() => window.LETool);
+  await make();
+  await page.click('[data-next="sign"]');
+  await page.waitForURL('**/pdf-studio/**');
+  await page.waitForFunction(() => /carried/.test(document.body.innerHTML) || [...document.querySelectorAll('input')].some((i) => /carried/.test(i.value)), null, { timeout: 30000 });
+  h.assert.noErrors(page);
+};
+
+cases['next step: blocked storage says so plainly, and a ZIP or copied text gets no row'] = async ({ browser, base, h }) => {
+  const page = await h.open(browser, base, '/image-resizer/', 'phone');
+  await page.waitForFunction(() => window.LETool);
+  const put = (type, name) => page.evaluate(([t, n]) => {
+    let host = document.querySelector('#nx'); if (!host) { host = document.createElement('div'); host.id = 'nx'; document.querySelector('#tool').appendChild(host); }
+    window.LETool.notice(host, { kind: 'done', title: 'x', text: '', files: n ? [{ blob: new Blob(['abc'], { type: t }), name: n }] : [] });
+  }, [type, name]);
+  await put('application/zip', 'a.zip'); await wait(400);
+  h.assert(!(await page.$('.le-next')), 'no row for a ZIP');
+  await put('', ''); await wait(1800);
+  h.assert(!(await page.$('.le-next')), 'no row with nothing saved');
+  await put('image/png', 'a.png'); await page.waitForSelector('.le-next');
+  await page.evaluate(() => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; });
+  await page.click('[data-next="small"]');
+  await page.waitForURL('**/image-compressor/**');
+  await page.waitForSelector('.le-next-from');
+  h.assert(/could not pass your file on/.test(await page.textContent('.le-next-from')), 'says what happened');
+  h.assert.noErrors(page);
+};
+
+cases['a phone on its side shows the main button on the first screen; a folded phone cuts nothing at the right'] = async ({ browser, base, h }) => {
+  const ctx = await browser.newContext({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  try {
+    for (const [url, sel] of [['/', '.lh-hero .btn-gold'], ['/image-compressor/', '[data-tl-choose]'], ['/merge-pdf/', '[data-tl-choose]'], ['/background-remover/', '.pg-hero .btn-gold'], ['/recipes/', '[data-rl-cta]'], ['/gallery/', '.ga-start-acts .btn-primary']]) {
+      for (const [w, hh] of [[667, 375], [740, 360], [932, 430]]) {
+        await page.setViewportSize({ width: w, height: hh });
+        await page.goto(base + url);
+        await page.waitForSelector(sel);
+        await wait(300);
+        const b = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+        h.assert(b.top >= 0 && b.bottom <= hh, url + ' at ' + w + ' x ' + hh + ': the button ends at ' + Math.round(b.bottom));
+      }
+    }
+    await page.setViewportSize({ width: 280, height: 653 });
+    for (const url of ['/', '/background-remover/', '/flyer-maker/', '/tools/']) {
+      await page.goto(base + url);
+      await wait(400);
+      const cut = await page.$$eval('main :is(h1, h2, p, .btn), footer :is(p, .btn)', (l) => { const inRow = (e) => { for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; };   /* a row that scrolls sideways by design */
+        return l.filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > 281 && !e.closest('[aria-hidden="true"]') && !inRow(e); }).map((e) => e.textContent.trim().slice(0, 30)); });
+      h.assert.equal(cut.join(' | '), '', url + ' at 280 px');
+    }
+  } finally { await ctx.close(); }
 };
 
 module.exports = cases;

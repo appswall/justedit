@@ -18,7 +18,7 @@
   var LE = global.LE = global.LE || {}, Shell = LE.miniShell, doc = document;
   if (!Shell || Shell.parts.picker) return;
   var TABS = [['upload', 'Your photos'], ['samples', 'Samples'], ['stock', 'Stock photos'], ['illus', 'Illustrations'], ['icons', 'Icons'], ['stickers', 'Stickers']];
-  var COLLAGE = ['books-01', 'books-02', 'books-03', 'books-04', 'paper-01', 'paper-02', 'people-01', 'people-02', 'people-03', 'people-04', 'people-05', 'people-06', 'people-07', 'people-08',
+  var COLLAGE = ['books-01', 'books-02', 'books-03', 'books-04', 'paper-01', 'paper-02', 'portrait-01', 'portrait-02', 'portrait-03', 'people-01', 'people-05', 'people-06', 'people-07', 'people-08', 'pet-01',
     'nature-01', 'nature-02', 'garden-01', 'garden-02', 'garden-03', 'garden-04', 'garden-05', 'garden-06', 'sky-01', 'sky-02', 'sky-03', 'sky-04', 'still-01', 'still-02', 'still-03', 'still-04',
     'arch-01', 'arch-02', 'arch-03', 'arch-04', 'street-01', 'street-02', 'street-03', 'street-04', 'travel-01', 'travel-02', 'travel-03', 'travel-04', 'travel-05', 'travel-06', 'travel-07', 'travel-08', 'soft-01', 'soft-02', 'screen-01'];
   var ILLUS_PACKS = [['gfx-school', 'School'], ['', 'Everything'], ['illlustrations', 'Scenes'], ['peeps', 'People'], ['doodles', 'Doodles'], ['gfx-badges', 'Badges'], ['gfx-banners', 'Banners'], ['gfx-frames', 'Frames'], ['gfx-party', 'Party'], ['gfx-festive', 'Festivals'], ['gfx-food', 'Food'], ['coolshapes', 'Shapes'], ['flowers-original', 'Flowers']];

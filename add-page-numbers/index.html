@@ -103,8 +103,8 @@
       <input type="file" aria-label="Choose a PDF file">
     </div>
 
-    <div class="tl-work tl-split" id="work" hidden>
-      <div style="display:grid;gap:var(--s-4);min-width:0">
+    <div class="tl-work tl-split tl-first" id="work" hidden>
+      <div class="tl-main">
         <div class="tl-bar">
           <p class="tl-bar-sum" id="sum"></p>
           <button class="btn btn-primary" id="go" type="button" disabled>Add page numbers</button>
@@ -113,7 +113,7 @@
         <div id="note" hidden></div>
         <div class="tl-preview">
           <div class="tl-preview-stage" id="stage"><canvas id="cv" role="img" aria-label="Preview of the numbered page"></canvas></div>
-          <div class="tl-preview-nav"><button class="tl-ibtn" type="button" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span id="pinfo"></span><button class="tl-ibtn" type="button" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+          <div class="tl-preview-nav"><button class="tl-ibtn tl-ibtn-w tl-ibtn-row" type="button" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Previous</span></button><span id="pinfo"></span><button class="tl-ibtn tl-ibtn-w tl-ibtn-row" type="button" id="next" aria-label="Next page"><span>Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
         </div>
       </div>
       <div class="tl-side">
@@ -324,7 +324,7 @@ $('#skip').addEventListener('change', function () { prefs.set({ skip: this.check
 });
 $('#col').addEventListener('input', function () { colChips.set(this.value, true); prefs.set({ col: this.value }); changed(); });
 
-LETool.drop($('#drop'), { accept: 'application/pdf,.pdf', onFiles: function (f) { onFile(f[0]); } });
+var input = LETool.drop($('#drop'), { accept: 'application/pdf,.pdf', onFiles: function (f) { onFile(f[0]); } });
 function fail(title, text, actions) { ui.state('error').progress(false); LETool.notice($('#note'), { kind: 'error', title: title, text: text, actions: actions }); }
 
 function opts() { return { pos: pos.get(), fmt: fmt.get(), start: Math.max(0, parseInt($('#start').value, 10) || 0), fs: +$('#fs').value, mg: +$('#mg').value, color: hexRgb($('#col').value), skip: $('#skip').checked }; }
@@ -372,7 +372,7 @@ var preview = debounce(function () {
         var off = document.createElement('canvas'); off.width = vp.width; off.height = vp.height;
         return pg.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise.then(function () {
           if (my !== tok) return;
-          var cv = $('#cv'); cv.width = off.width; cv.height = off.height; cv.style.width = (off.width / dpr) + 'px';
+          var cv = $('#cv'); cv.width = off.width; cv.height = off.height; cv.style.maxWidth = 'min(100%, ' + off.width / dpr + 'px)';   /* not a width: with the height limit it would squash the page */
           cv.getContext('2d').drawImage(off, 0, 0);
           cv.setAttribute('aria-label', 'Preview of page ' + (page + 1) + (n === null ? ', no number' : ', numbered ' + text(o, n, Math.max(total, 1))));
         });
@@ -390,26 +390,32 @@ function changed() { if (lastOut) { lastOut = null; LETool.notice($('#note'), nu
 $('#prev').onclick = function () { if (page > 0) { page--; preview(); } };
 $('#next').onclick = function () { if (page < count() - 1) { page++; preview(); } };
 
+/* "Choose another PDF" on the password card: the page goes back to the start with the file picker open. */
+function startOver() {
+  $('#work').hidden = true; $('#drop').classList.remove('is-compact'); ui.state('empty').step(1);
+  input.value = ''; input.click();
+}
+var gen = 0, openNote = '';
 function onFile(f) {
   if (!f) return;
   if (!isPdf(f)) { IT.say('That file is not a PDF'); return; }
+  var mine = ++gen; openNote = ''; bytes = null;
   file = f; srcDoc = null; page = 0; lastOut = null; LETool.notice($('#note'), null);
   $('#work').hidden = false; $('#drop').classList.add('is-compact');
   $('#sum').textContent = 'Reading ' + f.name + '…'; $('#go').disabled = true;
   ui.state('working').progress(null);
-  f.arrayBuffer().then(function (b) {
-    bytes = new Uint8Array(b);
-    return PDFDocument.load(bytes, { updateMetadata: false });
-  }).then(function (doc) {
-    srcDoc = doc; ui.progress(false).state('ready').step(2);
+  LETool.readPdf(f.arrayBuffer().then(function (b) { return new Uint8Array(b); }), { name: f.name, host: $('#note'), ui: ui, sum: $('#sum'), onOther: startOver }).then(function (r) {
+    if (mine !== gen) return;
+    var doc = r.doc;
+    bytes = r.bytes; openNote = r.note; srcDoc = doc; ui.progress(false).state('ready').step(2);
     page = $('#skip').checked && doc.getPageCount() > 1 ? 1 : 0;
     summary(); preview();
     /* bring the preview into view: the page and its number should be visible without scrolling */
     try { var r = $('#tool').getBoundingClientRect(); if (r.top > 90 || r.top < 0) window.scrollTo({ top: window.scrollY + r.top - 72 }); } catch (e) {}
   }).catch(function (e) {
+    if (mine !== gen) return;
     $('#sum').textContent = f.name;
-    if (/encrypt/i.test(e && e.message)) fail('This PDF is protected', 'It needs a password or is locked against changes, so numbers cannot be added. If you know the password, unlock it first, then add the unlocked copy.', [{ label: 'Unlock a PDF', href: '../password-protect-pdf/' }]);
-    else fail('Could not read this PDF', 'The file may be damaged or not a real PDF. Try opening it in another app and saving it again as PDF.');
+    var p = LETool.pdfProblem(e); if (p) fail(p.title, p.text);
   });
 }
 $('#go').onclick = function () {
@@ -425,10 +431,10 @@ $('#go').onclick = function () {
     lastOut = { blob: new Blob([out], { type: 'application/pdf' }), name: IT.baseName(file.name) + '-numbered.pdf' };
     IT.download(lastOut.blob, lastOut.name, { quiet: true });
     ui.state('done').progress(false);
-    LETool.notice($('#note'), { kind: 'done', title: lastOut.name, text: list.length + ' page' + (list.length > 1 ? 's' : '') + ' numbered · ' + IT.formatBytes(lastOut.blob.size) + '. Your download has started.', actions: [{ label: 'Download again', onClick: function () { IT.download(lastOut.blob, lastOut.name, { quiet: true }); } }] });
+    LETool.notice($('#note'), { kind: 'done', title: lastOut.name, text: list.length + ' page' + (list.length > 1 ? 's' : '') + ' numbered · ' + IT.formatBytes(lastOut.blob.size) + '. Your download has started.' + (openNote ? ' ' + openNote : ''), actions: [{ label: 'Download again', onClick: function () { IT.download(lastOut.blob, lastOut.name, { quiet: true }); } }] });
     IT.celebrate('Numbered PDF ready');
   }).catch(function (e) {
-    fail('Could not add the numbers', (e && e.message || String(e)) + '. Try again, or save the PDF again from the app that made it.');
+    fail('Could not add the numbers', 'Nothing was saved. Try again, or save the PDF again from the app that made it.');
   }).then(function () { btn.removeAttribute('aria-busy'); summary(); });
 };
 ui.state('empty').step(1);

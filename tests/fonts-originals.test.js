@@ -9,7 +9,7 @@ const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/data/fonts-o
 /* The first twenty (intent attention/trust/positive/tension) and the display set (intent "display",
    tools/typefoundry/build_display.py; tests/fonts-display.test.js checks those in depth). */
 const ALL = MANIFEST.families;
-const FAMS = ALL.filter((f) => f.intent !== 'display' && f.set !== 'display-2');
+const FAMS = ALL.filter((f) => f.intent !== 'display' && f.set !== 'display-2' && f.set !== 'calligraphy');
 const DISPLAY = ALL.filter((f) => f.intent === 'display');
 const SHIM = '<script src="../assets/js/le-fonts-originals.js"></script>';
 
@@ -60,12 +60,12 @@ module.exports = {
     });
   },
 
-  'byte budget: every woff2 under 40 KB (display faces under 72 KB), totals reported': async ({ h }) => {
+  'byte budget: every woff2 under 40 KB (display and calligraphy faces under 72 KB), totals reported': async ({ h }) => {
     let w2 = 0, w1 = 0, n = 0;
     ALL.forEach((f) => Object.keys(f.files).forEach((w) => {
       const a = fs.statSync(path.join(ROOT, f.files[w].woff2)).size;
       const b = fs.statSync(path.join(ROOT, f.files[w].woff)).size;
-      h.assert(a < (f.intent === 'display' ? 72 : 40) * 1024, f.family + ' ' + w + ' woff2 is ' + a + ' bytes');
+      h.assert(a < (f.intent === 'display' || f.set === 'calligraphy' ? 72 : 40) * 1024, f.family + ' ' + w + ' woff2 is ' + a + ' bytes');
       w2 += a; w1 += b; n++;
     }));
     h.assert(w2 < 2000 * 1024, 'all woff2 together under 2000 KB (' + w2 + ')');
@@ -114,7 +114,11 @@ module.exports = {
     out.forEach((r) => {
       const id = r.fam + ' ' + r.w;
       h.assert(!r.missing.length, id + ' missing ' + r.missing.join(' '));
-      h.assert(r.upm === 1000 && r.asc === 950 && r.desc === -250 && r.gap === 0, id + ' shared vertical metrics');
+      /* the calligraphy fonts each have their own line box, with room for loops and swashes (family.json) */
+      const cal = ALL.find((f) => f.family === r.fam && f.set === 'calligraphy');
+      const pen = cal && JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/fonts/originals', cal.slug, 'family.json'), 'utf8')).metrics;
+      h.assert(pen ? r.upm === pen.unitsPerEm && r.asc === pen.ascender && r.desc === pen.descender && r.gap === pen.lineGap : r.upm === 1000 && r.asc === 950 && r.desc === -250 && r.gap === 0, id + ' shared vertical metrics');
+      if (pen) ['n', 'H', 'space', 'minAdv', 'maxAdv'].forEach((k) => { r[k] *= 1000 / r.upm; });   /* per 1000, like the others */
       /* the wide brutalist display face (Slabhouse) is allowed a wider n */
       h.assert(r.n > 250 && r.n < 1300 && r.H > 300 && r.H < 1500, id + ' sane n/H advances ' + r.n + '/' + r.H);
       h.assert(r.space > 100 && (r.space < 450 || r.space === r.n), id + ' space ' + r.space + ' (the monospace: one cell)');

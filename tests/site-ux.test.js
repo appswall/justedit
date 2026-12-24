@@ -11,17 +11,20 @@ cases['home: the first screen is there at once; the coding-agent blocks sit afte
     const at = (c) => order.findIndex((x) => x.split(' ').includes(c));
     const anim = (s) => getComputedStyle(document.querySelector(s)).animationName;
     return {
-      agent: at('lh-agent'), faq: at('hp-faq'), make: at('hp-make'), feats: at('lh-feats'),
+      agent: at('lh-agent'), faq: at('hp-faq'), make: at('hp-make'), tpl: at('lh-tpl'), feats: at('lh-feats'), nxBand: at('nx-band'), priv: at('lh-priv'),
       lead: anim('.lh-hero .lh-lead'), cta: anim('.lh-hero .lh-cta'), kicker: anim('.lh-hero .lh-kicker'),
       leadOpacity: getComputedStyle(document.querySelector('.lh-hero .lh-lead')).opacity,
       pop: getComputedStyle(document.querySelector('.home > section.lh-pop')).display,
-      cost: (() => { const i = document.querySelector('.nx-cost-img').getBoundingClientRect(); return i.height / i.width; })()
+      band: at('nx-band') >= 0 ? Math.round(document.querySelector('.home > section.nx-band').getBoundingClientRect().height) : 0,
+      old: document.querySelectorAll('.nx-catch, .nx-cost').length
     };
   });
   h.assert(r.agent > r.faq && r.make < r.feats && r.feats < r.faq, 'the agent block comes after the questions: ' + JSON.stringify(r));
+  /* Dec 2026: the job tiles come straight after the hero, then templates, the studios, the no-catch band and privacy. */
+  h.assert(r.make === 1 && r.tpl === 2 && r.feats === 3 && r.nxBand === 4 && r.priv === 5, 'jobs first, then templates, studios, the band, privacy: ' + JSON.stringify(r));
   h.assert(r.lead === 'none' && r.cta === 'none' && r.kicker === 'none' && r.leadOpacity === '1', 'the lead, the buttons and the promises do not fade in: ' + JSON.stringify(r));
   h.assert.equal(r.pop, 'none', 'phones: the separate Popular list gives way to the directory\'s Popular tab');
-  h.assert(r.cost > 0.55 && r.cost < 0.7, 'phones: the cost pictures are 16:10, not squares: ' + r.cost.toFixed(2));
+  h.assert(r.old === 0 && r.band > 0 && r.band < 600, 'phones: one compact no-catch band stands where the catch card and the cost cards were: ' + r.band);
   /* The directory's Popular tab holds the most searched jobs, and its search finds them. */
   const popular = await page.$$eval('[data-dir-group="popular"] .hp-tool b', (b) => b.map((x) => x.textContent));
   ['Background remover', 'Compress PDF', 'Merge PDF', 'Image Compressor'].forEach((n) => h.assert(popular.includes(n), 'Popular has ' + n + ': ' + popular.join(', ')));

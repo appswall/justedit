@@ -104,6 +104,14 @@
           "tip": "Click **Touch up by hand** again, or press **Done**, to leave the brush."
         },
         {
+          "title": "Keep or remove one person or thing",
+          "text": [
+            "Click **Pick objects**. Before a cut-out it is under **Or do it yourself**; after one it is under **Fix edges**. JustEdit looks for the people and things in the photo and draws a dashed outline round each one, with its name.",
+            "Tap one, then press **Keep** to have it in the cut-out or **Remove** to take it out. If the thing you mean has no outline, draw a box round it, then press **Keep** or **Remove**. **Undo** takes back the last step. Press **Done** when you have finished.",
+            "On a phone the buttons sit under the photo, and two fingers zoom in and move the photo."
+          ]
+        },
+        {
           "title": "The large editor",
           "text": "**Open the large editor** shows the cut-out big on a checkerboard, with colour dots underneath to preview a background and **Compare**, **Fit**, **100%** and **400%** to zoom. On the right are **Soft hair edges**, **Clean colour fringes**, **Edge shift** (shrink or grow), **Smooth edge**, a **Model** choice and the **Precise tools** (**Outline**, **Hints**, **Colour**, **Brush**, **Box**, **Crop**). Press **Apply** to keep your changes or **Cancel** to leave.",
           "shot": {
@@ -1355,8 +1363,8 @@
         {
           "title": "Hide for good",
           "text": [
-            "Your saved design keeps the original photo underneath. If you will share the project file itself, press **Hide for good**. It replaces the photo with a copy where the hidden parts are gone and removes the original from the project, so the file can be shared safely too.",
-            "A box asks **Hide for good?** first. You can undo it until you leave the studio, and earlier versions in version history may still hold the original; delete them there if you need to."
+            "Your saved design keeps what is underneath: photos, words and shapes. If you will share the design file or a template link, press **Hide for good**. What is under your covers is removed on every page. The part of an item that still shows stays, as a picture or in its photo.",
+            "A box asks **Hide for good?** first, because this cannot be undone. The Undo steps, the earlier versions and the photos the design does not show are deleted too. To keep the original for yourself, make a copy of the design first."
           ],
           "shot": {
             "name": "redact-bake",
@@ -1370,7 +1378,7 @@
           "text": "Read the box and press **Hide for good** to go ahead or **Cancel** to stop.",
           "shot": {
             "name": "redact-confirm",
-            "alt": "A dialog titled Hide for good, explaining that the photo is replaced with a copy where the hidden parts are gone, with Cancel and Hide for good buttons.",
+            "alt": "A dialog titled Hide for good, explaining that what is under the covers is removed and that this cannot be undone, with Cancel and Hide for good buttons.",
             "caption": "The check before it is permanent."
           }
         },
@@ -1381,7 +1389,7 @@
       ],
       "tips": [
         "For text, numbers and plates use **Box**. Blur and pixelate are better for faces.",
-        "Do not share the project file unless you have pressed **Hide for good**."
+        "Do not share the design file or a template link unless you have pressed **Hide for good**."
       ],
       "faq": [
         {

@@ -22,7 +22,8 @@
     'no-session': 'There is no active session: call begin({ name, task }). Sessions end on Take over, Turn off, end(), reload or a crash.',
     consent: 'The person has not allowed this (agent mode, a remote image host, a file). Ask them in chat; never click consent buttons yourself.',
     unsupported: 'Not available here (for example remote images in headless mode, or a missing studio module).',
-    'too-large': 'Over a size limit (batch, export, image). Use smaller images, a lower scale, or download: true.'
+    'too-large': 'Over a size limit (batch, export, image). Use smaller images, a lower scale, or download: true.',
+    'mp4-unavailable': 'This browser cannot write MP4 video. Ask for format: "gif" instead.'
   };
 
   /* ---------- small helpers ---------- */
@@ -293,11 +294,38 @@
     return chain;
   }
   /* Parses an open-format document (or a mini one) through LE.design.parse and pulls its assets into W. */
+  /* "src": "stock:<id>" in what an agent wrote: the photo that ships with JustEdit. A copy of the document with a local name
+     for each, and the files by that name; null when there is none. */
+  function shippedPhotos(doc) {
+    var refs = {}, n = 0;
+    (function look(v) { if (!v || typeof v !== 'object') return; Object.keys(v).forEach(function (k) { if (k === 'src' && typeof v[k] === 'string' && /^stock:/i.test(v[k])) n++; else look(v[k]); }); })(doc);
+    if (!n) return null;
+    doc = clone(doc); n = 0;
+    (function walk(v, at) {
+      if (!v || typeof v !== 'object') return;
+      Object.keys(v).forEach(function (k) {
+        if (k === 'src' && typeof v[k] === 'string' && /^stock:/i.test(v[k])) { var name = 'stock/a' + (n++) + '.img'; refs[name] = { ref: v[k].toLowerCase(), at: at + '/src' }; v[k] = name; } else walk(v[k], at + '/' + k);
+      });
+    })(doc, '');
+    var files = {};
+    return { doc: doc, files: Promise.all(Object.keys(refs).map(function (name) {
+      return stockFile(refs[name].ref).then(function (f) {
+        if (f) { files[name] = f; return; }
+        var id = refs[name].ref.slice(6), e = new Error('There is no stock photo ' + quote(id) + '.' + (LE.stockLocal ? meant(id, LE.stockLocal.list().map(function (p) { return p.id; })) : '') + ' catalog("photos", "words") finds them.');
+        e.at = refs[name].at; throw e;
+      });
+    })).then(function () { return files; }) };
+  }
   function parseInto(W, doc, basePath, single, opts) {
     opts = opts || {};
+    var shipped = shippedPhotos(opts.layer || doc);
+    if (shipped) return shipped.files.then(function (files) {
+      var ask = opts.resolve || resolver();
+      return parseInto(W, opts.layer ? doc : shipped.doc, basePath, single, Object.assign({}, opts, opts.layer ? { layer: shipped.doc } : null, { resolve: function (p) { return own(files, p) ? Promise.resolve(files[p]) : ask ? ask(p) : Promise.resolve(null); } }));
+    }, function (e) { throw err('invalid', e.message, basePath + mapPath(e.at || '', single)); });
     /* opts.layer: parse one layer with LE.design.parseLayer (paths come back relative to the layer). */
-    var parsed = opts.layer ? LE.design.parseLayer(opts.layer, { width: opts.page.width, height: opts.page.height, assets: W.assets }, { resolve: resolver() })
-      : LE.design.parse(doc, { assets: W.assets, resolve: resolver() });
+    var parsed = opts.layer ? LE.design.parseLayer(opts.layer, { width: opts.page.width, height: opts.page.height, assets: W.assets }, { resolve: opts.resolve || resolver() })
+      : LE.design.parse(doc, { assets: W.assets, resolve: opts.resolve || resolver() });
     return parsed.then(function (res) {
       /* Fields the reader does not know, in what the agent wrote: a near miss ("colour") fails with the field that was
          meant, every one in one answer; anything else is a warning in the result. */
@@ -501,9 +529,29 @@
       if (layer.groupId) out.groupId = layer.groupId; else delete out.groupId;
       page.layers[hit.index] = out;
       touch(W, hit.page, out.id);
+      return keepWords(out, set, layer);
+    }).then(function (out) {
       if (out.groupId) syncGroups(page);
       return out;
     });
+  }
+  /* Words that keep their box (LE.Scene.keepsBox) after a change by an agent: as in the studio (Scene._patchWords). The font is
+     waited for, so the words are measured in it. h: "auto" asks for the opposite (the box follows the words): left alone. */
+  function keepWords(l, set, was) {
+    var S = LE.Scene, sc = S && S.prototype;
+    if (!S || !S.keepsBox || !S.keepsBox(l) || set.h === 'auto' || own(set, 'fit')) return l;
+    if (set.size != null && set.maxSize == null && was.maxSize > 0) {
+      if (set.w != null || set.h != null) { if (was.size > 0) { l.maxSize = r2(was.maxSize * l.size / was.size); if (was.minSize) l.minSize = r2(was.minSize * l.size / was.size); } return l; }
+      l.maxSize = l.size;
+      if (l.minSize > l.size) delete l.minSize;
+      return fontReady(l).then(function () { l.h = Math.max(l.h, sc.wordsHeight.call(sc, l)); return l; });
+    }
+    if (!['text', 'font', 'weight', 'italic', 'uppercase', 'letterSpacing', 'lineHeight', 'w', 'h', 'overflow', 'maxSize', 'minSize'].some(function (k) { return own(set, k); })) return l;
+    return fontReady(l).then(function () { sc._fitWords.call(sc, l); return l; });
+  }
+  function fontReady(l) {
+    if (!LE.fonts || !LE.fonts.load) return Promise.resolve();
+    return Promise.race([Promise.resolve(LE.fonts.load(l.font, l.weight, !!l.italic)).catch(function () {}), delay(6000)]);
   }
   function resolveNum(v, total, size, path) {
     if (typeof v === 'number' && isFinite(v)) return v;
@@ -595,6 +643,28 @@
      (Openverse, Iconify, Pixabay, Pexels, Unsplash), through the same module, cache and budgets. Only after the person
      turned "Search online libraries" on (Settings, or the question the panel asks once); an agent never turns it on.
      Nothing is fetched here but the search; a picture is fetched when it is used, after the person allows that host. */
+  /* catalog("photos", q, { orientation }): the photos that ship with JustEdit, searched on this device as the Photos panel does.
+     Use one with "src": "stock:<id>". */
+  function photoSearch(q, o) {
+    return (LE.stockLocal ? Promise.resolve() : LE.lazy(HERE + 'le-stock-local.js')).then(function () { return LE.modules && LE.modules.need ? LE.modules.need('stockui') : null; }).then(function () {
+      var S = window.LEStudioStock;
+      if (!S) return fail('unsupported', 'The photos are not available on this page.');
+      return Promise.all([S.ready(), LE.stockLocal.load()]).then(function () {
+        var words = String(q || '').toLowerCase().split(/[\s,]+/).filter(Boolean), shapes = { portrait: 1, landscape: 1, square: 1 }, shape = o.orientation || words.filter(function (w) { return shapes[w]; })[0];
+        var cats = LE.stockLocal.categories(), id = String(q || '').trim().replace(/^stock:/, ''), all = LE.stockLocal.list(), one = all.filter(function (p) { return p.id === id; })[0], r = null, list;
+        words = words.filter(function (w) { return !shapes[w]; });
+        if (one) list = [one];
+        else if (!words.length) list = all;
+        else if (cats.indexOf(words.join('-')) >= 0) list = LE.stockLocal.list(words.join('-'));
+        else { r = S.search(words.join(' ')); list = ((r && r.items) || []).filter(function (p) { return p.local && p.provider === 'justedit'; }); }
+        if (shape) list = list.filter(function (p) { return shape === 'portrait' ? p.h > p.w * 1.05 : shape === 'landscape' ? p.w > p.h * 1.05 : Math.abs(p.w - p.h) <= Math.max(p.w, p.h) * 0.05; });
+        var res = paged('photos', list.map(function (p) { return { id: p.id, ref: 'stock:' + p.id, category: p.cat, width: p.w, height: p.h, alt: p.alt, tags: p.tags }; }), Object.assign({ limit: 24 }, o));
+        res.hint = (!list.length ? 'No photo matches. Try one word or a category: ' + cats.join(', ') + '. ' : r && r.partial ? 'No photo has every word; the closest come first. ' : '') + 'Use one: { "op": "add", "layer": { "type": "image", "src": "stock:<id>", "x": 0, "y": 0, "w": "100%", "h": "100%", "fit": "cover" } }.';
+        if (!q) res.categories = cats;
+        return res;
+      });
+    }, function () { return fail('unsupported', 'The photos could not be loaded. Check the connection and try again.'); });
+  }
   function stockSearch(q, o) {
     o = o || {};
     var need = LE.stock ? Promise.resolve() : LE.modules && LE.modules.need ? LE.modules.need('stock') : LE.lazy(HERE + 'le-stock.js');
@@ -830,30 +900,73 @@
     W.active = Math.min(W.active > pi ? W.active - 1 : W.active, W.pages.length - 1);
     W.structural = true;
   };
+  /* One size: a preset id or name (catalog("sizes")), a paper (a3, a4, a5, letter, legal: 300 dpi, with the print size), "WxH", or { w, h, name }. */
+  function sizeOf(z, path) {
+    var c = C(), w, h, name = null, m, print = null, slug = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
+    if (isObj(z)) { w = z.w != null ? z.w : z.width; h = z.h != null ? z.h : z.height; name = typeof z.name === 'string' ? z.name.slice(0, 60) : null; }
+    else if (typeof z === 'string' && (m = /^\s*(\d{2,5})\s*[x×]\s*(\d{2,5})\s*$/i.exec(z))) { w = +m[1]; h = +m[2]; }
+    else if (typeof z === 'string') {
+      var all = (c && c.SIZES) || [], hit = all.filter(function (s) { return s.id === z || slug(s.name) === slug(z); })[0], pp = LE.names && LE.names.paper ? LE.names.paper(z) : null;
+      if (pp) { print = LE.Scene.printOf(pp.print); if (!hit) hit = { w: pp.width, h: pp.height, name: pp.name }; }
+      if (!hit) { var near = LE.names.nearSize(z, all); throw err('invalid', 'No size ' + quote(String(z).slice(0, 40)) + '.' + (near ? ' Did you mean ' + quote(near) + '?' : '') + ' catalog("sizes") lists them.', path); }
+      w = hit.w; h = hit.h; name = hit.name;
+    }
+    if (typeof w !== 'number' || typeof h !== 'number' || w < 16 || h < 16 || w > 20000 || h > 20000) throw err('invalid', 'A size is 16 to 20000 pixels a side: "1080x1920", a preset id, or { "w", "h" }.', path);
+    return { w: Math.round(w), h: Math.round(h), name: name, print: print };
+  }
   OPS['page.resize'] = function (W, op, path) {
     var pi = pageIndex(W, op.page, path + '/page');
-    var page = W.pages[pi];
+    var page = W.pages[pi], paper = null;
+    if (op.size != null) {
+      if (op.width != null || op.height != null) throw err('invalid', 'Give "size" or "width" and "height", not both.', path + '/size');
+      var z = sizeOf(op.size, path + '/size');
+      op = Object.assign({}, op, { width: z.w, height: z.h }); paper = z.print;
+    }
     ['width', 'height'].forEach(function (k) { if (typeof op[k] !== 'number' || op[k] < 16 || op[k] > 20000) throw err('invalid', k + ' must be a number of pixels from 16 to 20000.', path + '/' + k); });
     var sx = op.width / page.width, sy = op.height / page.height, k = (Math.abs(sx) + Math.abs(sy)) / 2;
-    if (op.scaleContent !== false) {
+    var c = C();
+    if (op.scaleContent !== false && Math.abs(sx / sy - 1) > 0.01 && c && c.size && typeof c.size.compute === 'function') {
+      /* another shape: laid out again, not pulled wide or high */
+      return sizing(path).then(function () {
+        page = W.pages[pi] = laidOut(page, op.width, op.height);
+        layerList(page).forEach(function (l) { touch(W, pi, l.id); });
+        sized();
+      });
+    } else if (op.scaleContent !== false) {
       layerList(page).forEach(function (l) {
         l.x = r2(l.x * sx); l.y = r2(l.y * sy); l.w = r2(l.w * sx); l.h = r2(l.h * sy);
-        if (l.type === 'text') l.size = Math.max(1, r2(l.size * k));
+        if (l.type === 'text') { l.size = Math.max(1, r2(l.size * k)); if (l.maxSize) l.maxSize = r2(l.maxSize * k); if (l.minSize) l.minSize = Math.max(1, r2(l.minSize * k)); }
         if (l.type === 'path') { (l.points || []).forEach(function (p) { p[0] *= sx; p[1] *= sy; }); l.width = r2(l.width * k); }
         touch(W, pi, l.id);
       });
     }
-    page.width = Math.round(op.width); page.height = Math.round(op.height);
-    W.pagesTouched[pi] = 1;
-    if (pi === W.active) W.resizedActive = true;
+    sized();
+    function sized() {
+      page.width = Math.round(op.width); page.height = Math.round(op.height);
+      if (paper) page.print = paper;
+      W.pagesTouched[pi] = 1;
+      if (pi === W.active) W.resizedActive = true;
+    }
   };
-  /* After a resize: a layer that touched page edges stays on them (a bottom band stays at the bottom, a full-width strip
-     stays full width). o: the layer before (page w0 × h0); l: after (page W × H). Text keeps its width. */
-  function pinEdges(o, l, w0, h0, W, H) {
-    if (typeof o.x !== 'number' || typeof o.y !== 'number' || typeof o.w !== 'number' || typeof o.h !== 'number' || typeof l.w !== 'number' || typeof l.h !== 'number') return;
-    var ex = w0 * 0.01, ey = h0 * 0.01, L = o.x <= ex, R = o.x + o.w >= w0 - ex, T = o.y <= ey, B = o.y + o.h >= h0 - ey, wide = l.type !== 'text' && l.type !== 'icon';
-    if (L && R && wide) { l.x = 0; l.w = W; } else if (L && !R) l.x = Math.round(o.x / w0 * W * 100) / 100; else if (R && !L) l.x = Math.round((W - l.w - (w0 - o.x - o.w) / w0 * W) * 100) / 100;
-    if (T && B && wide) { l.y = 0; l.h = H; } else if (T && !B) l.y = Math.round(o.y / h0 * H * 100) / 100; else if (B && !T) l.y = Math.round((H - l.h - (h0 - o.y - o.h) / h0 * H) * 100) / 100;
+  /* A quarter turn of the page with everything on it (LE.pageTurn, as Turn left / Turn right on the main photo). */
+  OPS['page.turn'] = function (W, op, path) {
+    var pi = pageIndex(W, op.page, path + '/page'), by = op.by == null || op.by === 'right' ? 90 : op.by === 'left' ? -90 : op.by;
+    if ([90, 180, 270, -90, -180, -270].indexOf(by) < 0) throw err('invalid', '"by" is 90 (to the right), -90 (to the left) or 180.', path + '/by');
+    return LE.modules.need('pageturn').then(function () {
+      var page = W.pages[pi], d = LE.pageTurn(page, by);
+      if (!d) throw err('unsupported', 'This page is ' + (page.collage ? 'a collage' : page.carousel ? 'a carousel' : 'made by a maker') + ', laid out for its shape, so it cannot be turned. Use page.resize for another shape.', path + '/page');
+      W.pages[pi] = d;
+      layerList(d).forEach(function (l) { touch(W, pi, l.id); });
+      W.pagesTouched[pi] = 1;
+      if (pi === W.active) W.resizedActive = true;
+      return { page: pi, width: d.width, height: d.height };
+    });
+  };
+  /* le-resize.js is a deferred module: laidOut() needs it. */
+  function sizing(path) { return C().size.ready(true).catch(function (e) { throw err('unsupported', e.message, path); }); }
+  /* A page laid out for another size, as the studio's Resize does it. */
+  function laidOut(src, w, h) {
+    return C().size.compute(clone(src), w, h, { fit: 'cover', focal: { x: 0.5, y: 0.5 }, scaleContent: true, baseId: null });
   }
   /* Copy to more sizes (the studio's Resize engine, as the "Copy to more sizes" panel uses it): one adapted copy of a page
      per size, after it. Ids on the copies end in -2, -3 … (the same as in a design file), so later operations can name them. */
@@ -863,43 +976,31 @@
     var list = Array.isArray(op.sizes) ? op.sizes : op.sizes != null ? [op.sizes] : [];
     if (!list.length) throw err('invalid', '"sizes" lists the sizes to copy the page to: preset ids from catalog("sizes") ("ig-story"), "1200x628", or { "w": 1200, "h": 628, "name": "Link preview" }.', path + '/sizes');
     if (list.length > 40) throw err('too-large', 'At most 40 sizes at a time.', path + '/sizes');
-    var slug = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
-    var sizes = list.map(function (z, i) {
-      var w, h, name = null, m;
-      if (isObj(z)) { w = z.w != null ? z.w : z.width; h = z.h != null ? z.h : z.height; name = typeof z.name === 'string' ? z.name.slice(0, 60) : null; }
-      else if (typeof z === 'string' && (m = /^\s*(\d{2,5})\s*[x×]\s*(\d{2,5})\s*$/i.exec(z))) { w = +m[1]; h = +m[2]; }
-      else if (typeof z === 'string') {
-        var hit = (c.SIZES || []).filter(function (s) { return s.id === z || slug(s.name) === slug(z); })[0];
-        if (!hit) { var near = (c.SIZES || []).filter(function (s) { return slug(s.name).indexOf(slug(z)) >= 0 || slug(z).indexOf(s.id) >= 0; })[0]; throw err('invalid', 'No size ' + quote(String(z).slice(0, 40)) + '.' + (near ? ' Did you mean ' + quote(near.id) + '?' : '') + ' catalog("sizes") lists them.', path + '/sizes/' + i); }
-        w = hit.w; h = hit.h; name = hit.name;
-      }
-      if (typeof w !== 'number' || typeof h !== 'number' || w < 16 || h < 16 || w > 20000 || h > 20000) throw err('invalid', 'A size is 16 to 20000 pixels a side: "1080x1920", a preset id, or { "w", "h" }.', path + '/sizes/' + i);
-      return { w: Math.round(w), h: Math.round(h), name: name };
-    });
+    var sizes = list.map(function (z, i) { return sizeOf(z, path + '/sizes/' + i); });
     if (W.pages.length + sizes.length > 50) throw err('too-large', 'A design can have up to 50 pages; there is room for ' + (50 - W.pages.length) + ' more.', path + '/sizes');
-    var taken = {};
-    W.pages.forEach(function (pg) { layerList(pg).forEach(function (l) { taken[l.id] = 1; }); });
-    var cover = layerList(src).filter(function (l) { return l.type === 'image' && l.x <= src.width * 0.02 && l.y <= src.height * 0.02 && l.x + l.w >= src.width * 0.98 && l.y + l.h >= src.height * 0.98; })[0];
-    var ids = W.studio.pageIds || [];
-    while (ids.length < W.pages.length) ids.push('');
-    var made = [];
-    sizes.forEach(function (z, i) {
-      var d = c.size.compute(clone(src), z.w, z.h, { fit: 'cover', focal: { x: 0.5, y: 0.5 }, scaleContent: true, baseId: cover ? cover.id : null });
-      delete d.carousel; delete d.id; delete d.hidden;
-      var before = layerList(src);
-      layerList(d).forEach(function (l, li) { var o = before[li]; if (o && l.type !== 'group' && l.type !== 'path' && !(cover && l.id === cover.id)) pinEdges(o, l, src.width, src.height, z.w, z.h); });
-      d.name = z.name ? z.name + ' · ' + z.w + ' × ' + z.h : z.w + ' × ' + z.h;
-      var map = {};
-      layerList(d).forEach(function (l) { var n = 2; while (taken[l.id + '-' + n]) n++; var nid = (l.id + '-' + n).slice(0, 48); taken[nid] = 1; map[l.id] = nid; });
-      layerList(d).forEach(function (l) { l.id = map[l.id] || l.id; if (l.groupId && map[l.groupId]) l.groupId = map[l.groupId]; });
-      var at = pi + 1 + i;
-      W.pages.splice(at, 0, d);
-      ids.splice(at, 0, '');
-      W.replacedPages[at] = 1;
-      made.push({ page: at, width: z.w, height: z.h, name: z.name, ids: map });
+    return sizing(path).then(function () {
+      var taken = {};
+      W.pages.forEach(function (pg) { layerList(pg).forEach(function (l) { taken[l.id] = 1; }); });
+      var ids = W.studio.pageIds || [];
+      while (ids.length < W.pages.length) ids.push('');
+      var made = [];
+      sizes.forEach(function (z, i) {
+        var d = laidOut(src, z.w, z.h);
+        delete d.carousel; delete d.id; delete d.hidden;
+        if (z.print) d.print = z.print;
+        d.name = z.name ? z.name + ' · ' + z.w + ' × ' + z.h : z.w + ' × ' + z.h;
+        var map = {};
+        layerList(d).forEach(function (l) { var n = 2; while (taken[l.id + '-' + n]) n++; var nid = (l.id + '-' + n).slice(0, 48); taken[nid] = 1; map[l.id] = nid; });
+        layerList(d).forEach(function (l) { l.id = map[l.id] || l.id; if (l.groupId && map[l.groupId]) l.groupId = map[l.groupId]; });
+        var at = pi + 1 + i;
+        W.pages.splice(at, 0, d);
+        ids.splice(at, 0, '');
+        W.replacedPages[at] = 1;
+        made.push({ page: at, width: z.w, height: z.h, name: z.name, ids: map });
+      });
+      W.studio.pageIds = ids; W.active = pi + 1; W.structural = true;
+      return { page: pi + 1, pages: made, note: 'Layer ids on the new pages end in -2, -3 …; "ids" maps each original id to its copy.' };
     });
-    W.studio.pageIds = ids; W.active = pi + 1; W.structural = true;
-    return { page: pi + 1, pages: made, note: 'Layer ids on the new pages end in -2, -3 …; "ids" maps each original id to its copy.' };
   };
   OPS['page.background'] = function (W, op, path) {
     var pi = pageIndex(W, op.page, path + '/page');
@@ -923,6 +1024,7 @@
         var pi = pageIndex(W, op.page, path + '/page');
         W.pages[pi] = P.pages[0];
         W.replacedPages[pi] = 1;
+        if (/^template\./.test((design.pages[0] || {}).id || '')) nameTemplatePage(W, pi, design.pages[0].id);
         if (W.pages[pi].width !== (r.project.pages[0].width)) W.structural = true;
         W.structural = true;
       } else {
@@ -1001,13 +1103,214 @@
       W.replacedPages[pi] = 1;
     });
   };
+  /* ---------- makers for agents (LE.agentKit; the command line and MCP use the same code through page-adapter.js) ----------
+     A half-filled form in the studio previews with example words. An agent gets no such preview: a missing detail is an error
+     that names every missing field, and example words left on a page are found by placeholdersIn. */
+  function shortText(v, n) { var s = typeof v === 'string' ? v : JSON.stringify(v); s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  var PHOTO_INPUT = { photo: 1, photos: 1, image: 1 };
+  /* makerErrors(id, values, base, draft) → [{ path, message, label, example, required }], all at once. draft: missing fields are fine. */
+  function makerErrors(id, values, base, draft) {
+    var m = LE.makers.get(id), v = LE.makers.validate(id, values == null ? {} : values);
+    var sample = (m && m.sample && m.sample.values) || {}, by = {}, keys = [];
+    ((m && m.inputs) || []).forEach(function (i) { by[i.key] = i; keys.push(i.key); });
+    return v.errors.filter(function (e) { return !(draft && e.required); }).map(function (e) {
+      var i = by[e.key], o = { path: base + (e.key ? '/' + e.key : ''), message: e.message };
+      if (!i) { if (e.key) o.message = 'There is no field "' + str(e.key, 32) + '".' + (meant(e.key, keys)) + ' Fields: ' + keys.join(', ') + '.'; return o; }
+      o.label = i.label || i.key;
+      /* A person sees the label above the field; an agent writes the key ("This is a must be one of" was no sentence). */
+      if (!e.required && o.message.indexOf(o.label + ' ') === 0) o.message = '"' + i.key + '"' + o.message.slice(o.label.length);
+      if (e.required) {
+        o.required = true;
+        if (PHOTO_INPUT[i.type]) o.message += ' A photo is put in afterwards: make a draft with placeholders: true (command line: --placeholders), then fill the empty photo slot.';
+      }
+      var ex = i.columns ? rowExample(i, sample[e.key]) : i.placeholder || sample[e.key];
+      if (ex != null && ex !== '' && !PHOTO_INPUT[i.type]) { o.example = shortText(ex, 80); o.message += ' Example: ' + (typeof ex === 'string' ? '"' + o.example + '"' : o.example); }
+      return o;
+    });
+  }
+  /* What one field of a maker takes. columns: the names to use in each row of a list or table ({ "name": …, "price": … }). */
+  function makerInput(i, sample) {
+    var o = { key: i.key, label: i.label, type: i.type, required: !!i.required };
+    if (i.max != null) o.max = i.max;
+    if (i.options) o.options = i.options.map(function (x) { return isObj(x) ? x.id : x; });
+    if (i.columns) { o.columns = i.columns.map(function (c) { return typeof c === 'string' ? c : c.key; }); o.example = rowExample(i, sample && sample[i.key]); }
+    return o;
+  }
+  /* A list or table value as an agent writes it: [{ "name": "Flat white", "price": "3.60" }]. */
+  function rowExample(i, rows) {
+    var first = (LE.makers.table ? LE.makers.table.unpack(rows, 0) : [])[0] || [], o = {};
+    i.columns.forEach(function (c, n) { if (first[n]) o[typeof c === 'string' ? c : c.key] = shortText(first[n], 40); else if (!first.length && n < 2) o[typeof c === 'string' ? c : c.key] = '…'; });
+    return [o];
+  }
+  /* Optional fields the caller left empty, so it can ask the person about them. */
+  function makerUnfilled(id, values) {
+    var m = LE.makers.get(id), v = LE.makers.validate(id, values || {}).values;
+    return ((m && m.inputs) || []).filter(function (i) { return !i.required && v[i.key] === undefined && i.default === undefined && i.type !== 'color' && i.type !== 'choice' && i.type !== 'toggle'; }).map(function (i) { return i.key; });
+  }
+  /* Words the makers write themselves when a field is empty (their files cannot be asked): maker → [[words, field]]. */
+  var FILLER = {
+    menu: [['Your first dish', 'items'], ['Your first service', 'items'], ['Type or paste your menu in the form', 'items'], ['Your café', 'business']],
+    catalogue: [['Your first product', 'items'], ['Paste your rows in the form', 'items']],
+    chartposter: [['Add a column of numbers to draw bars', 'data']],
+    letterhead: [['Write your letter here', ''], ['Recipient’s name', 'toName'], ['Street, town and postcode', 'toAddress']],
+    greetingcard: [['Write your message here', 'message']],
+    payposter: [['Add your UPI ID', 'upiId']], paycounter: [['Add your UPI ID', 'upiId'], ['Your shop', 'shop']],
+    wifisign: [['Add the password to make the code', 'password']],
+    weddingsuite: [['Add your number in the form', 'phone'], ['Rehearsal dinner', 'events'], ['Dinner with family and the wedding party', 'events'], ['Dinner, toasts and dancing', 'events']],
+    labels: [['=Label', 'lines'], ['=For you', 'lines']], receipt: [['=Item', 'items']], stickers: [['=Well done!', 'items']]
+  };
+  /* placeholdersIn(pages) → [{ page, index, layer, key, text }]: page words that are a maker's example, not the person's. */
+  function placeholdersIn(pages) {
+    var out = [];
+    (pages || []).forEach(function (pg, pi) {
+      /* Data that was never turned into words (an older menu made from rows written as objects). */
+      ((pg && pg.layers) || []).forEach(function (l, li) { if (l.type === 'text' && l.visible !== false && String(l.text || '').indexOf('[object Object]') >= 0) out.push({ page: pi, index: li, layer: l.id, key: '', text: shortText(l.text, 80) }); });
+      var mk = pg && pg.maker, m = mk && LE.makers && LE.makers.get && LE.makers.get(mk.id), kit = LE.templateFill, tid = !mk && kit && pg ? kit.idOfPage(pg.id) : null;
+      if (tid && TPL[tid]) kit.left(TPL[tid], pg).forEach(function (x) { out.push({ page: pi, index: x.index, layer: x.layer, key: '', text: x.text, template: tid, kind: x.kind, size: x.size, was: x.was, room: x.room }); });
+      if (!mk) return;
+      var given = mk.values || {}, list = [];
+      (FILLER[mk.id] || []).forEach(function (f) { if (!f[1] || given[f[1]] === undefined) list.push({ words: f[0].replace(/^=/, '').toLowerCase(), exact: f[0].charAt(0) === '=', key: f[1] }); });
+      ((m && m.inputs) || []).forEach(function (i) {
+        if (!i.required || given[i.key] !== undefined) return;
+        var s = ((m.sample || {}).values || {})[i.key];
+        [i.placeholder, s].forEach(function (w) { if (typeof w === 'string' && w.trim()) list.push({ words: w.trim().toLowerCase(), exact: w.trim().length < 5, key: i.key }); });
+      });
+      if (!list.length) return;
+      var mine = JSON.stringify(given).toLowerCase(), vals = pg.values || {};
+      list = list.filter(function (f) { return mine.indexOf(f.words) < 0; });
+      (pg.layers || []).forEach(function (l, li) {
+        if (l.type !== 'text' || !l.text || l.visible === false) return;
+        var text = String(l.text).replace(/\{\{\s*([\w#-]+)\s*(?:\|([^{}]*))?\}\}/g, function (raw, k, pipes) { var d = /(?:^|\|)\s*default:([^|]*)/.exec(pipes || ''); return own(vals, k) && vals[k] !== '' ? String(vals[k]) : d ? d[1] : raw; });
+        var low = text.trim().toLowerCase();
+        for (var n = 0; n < list.length; n++) {
+          if (list[n].exact ? low !== list[n].words : low.indexOf(list[n].words) < 0) continue;
+          var words = shortText(text, 80), same = out.filter(function (x) { return x.page === pi && x.key === list[n].key && x.text === words; })[0];
+          if (same) same.more = (same.more || 0) + 1;   /* a sheet of labels says it once */
+          else out.push({ page: pi, index: li, layer: l.id, key: list[n].key, text: words });
+          return;
+        }
+      });
+    });
+    return out;
+  }
+  function placeholderMessage(p) { return p.kind === 'overflow' ? 'The words in “' + p.layer + '” are too long for their box: they shrank to ' + p.size + ' px (the template has ' + p.was + ' px). Shorten them to about ' + p.room + ' letters, or make the box larger.' : p.template ? 'This is still the template\'s sample: "' + p.text + '". Write the person\'s own in the layer “' + p.layer + '” (ask them when you do not know), or leave it only if it is true for them.' : 'This is example text: "' + p.text + '"' + (p.more ? ' (here and in ' + p.more + ' more places)' : '') + '. ' + (p.key ? 'Fill in "' + p.key + '".' : 'Write your own words in the layer “' + p.layer + '”.'); }
+  /* ---------- ready-made templates (le-template-fill.js holds the search, the filling and the comparing) ---------- */
+  var TPL = {};   /* template id → its design, or null when it could not be read */
+  function fillKit() { return LE.templateFill ? Promise.resolve(LE.templateFill) : LE.lazy(HERE + 'le-template-fill.js').then(function () { return LE.templateFill; }); }
+  function templateDesign(id) {
+    if (TPL[id]) return Promise.resolve(TPL[id]);
+    return fetch(HERE + '../data/templates/gallery/t/' + id + '.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return (TPL[id] = d && Array.isArray(d.pages) && d.pages[0] ? d : null); });
+  }
+  function templateIds(pages) {
+    var ids = [];
+    (pages || []).forEach(function (p) { var m = /^template\.([a-z0-9][a-z0-9-]*)/.exec((p && p.id) || ''); if (m && ids.indexOf(m[1]) < 0) ids.push(m[1]); });
+    return ids;
+  }
+  /* The page keeps where it came from in its id, unless a link in the design leads to the id it has. */
+  function nameTemplatePage(W, pi, id) {
+    var ids = W.studio.pageIds = W.studio.pageIds || [], old = ids[pi];
+    while (ids.length < W.pages.length) ids.push('');
+    if (old && JSON.stringify(W.pages).indexOf('"#page-' + old + '"') >= 0) return;
+    var n = 1, k = id;
+    while (ids.some(function (x, i) { return x === k && i !== pi; })) k = id + '.' + (++n);
+    ids[pi] = k;
+  }
+  function templatesModule() {
+    var M = LE.modules;
+    return (LE.templates && LE.templates.load ? Promise.resolve() : M && M.need ? Promise.resolve(M.need('templates')) : Promise.resolve()).then(function () {
+      if (!LE.templates || !LE.templates.load) throw err('unsupported', 'The templates are not available on this page.');
+      return fillKit();
+    });
+  }
+  /* "stock:<id>", "stock:<category>" or "stock:<category>#<n>" → the picture that ships with JustEdit, or null. */
+  function stockFile(ref) {
+    return (LE.stockLocal ? Promise.resolve() : LE.lazy(HERE + 'le-stock-local.js')).then(function () { return LE.stockLocal.load(); }).then(function () {
+      var id = ref.slice(6), im = LE.stockLocal.list().filter(function (x) { return x.id === id; })[0];
+      if (!im && LE.stockLocal.categories().indexOf(id.split('#')[0]) < 0 && !LE.stockLocal.list(id.split('#')[0]).length) return null;
+      return fetch(im ? im.url : LE.stockLocal.resolve(ref)).then(function (r) { return r.ok ? r.blob() : null; });
+    }).then(function (b) { return b && new File([b], 'photo.' + (/png|webp|jpeg|avif/.exec(b.type) || ['webp'])[0].replace('jpeg', 'jpg'), { type: b.type || 'image/webp' }); }, function () { return null; });
+  }
+  OPS['template.use'] = function (W, op, path) {
+    var id = String(op.template || op.id || ''), photos = op.photos != null ? op.photos : op.images, kit, tpl, bad = null;
+    if (op.newPage && W.pages.length >= 50) throw err('too-large', 'A design can have up to 50 pages.', path);
+    return templatesModule().then(function (k) {
+      kit = k;
+      return LE.templates.index();
+    }).then(function (ix) {
+      if (!ix.templates.some(function (t) { return t.id === id; })) throw err('invalid', 'No template ' + quote(id) + '.' + (meant(id, ix.templates.map(function (t) { return t.id; })) || '') + ' Find one with catalog("templates", "words").', path + '/template');
+      return LE.templates.load(id);
+    }).then(function (d) {
+      tpl = d;
+      var plan = kit.plan(tpl, op.texts, photos);
+      if (plan.errors.length) throw err('invalid', plan.errors[0].message, path + plan.errors[0].path, { errors: plan.errors.map(function (e) { return { path: path + e.path, message: e.message }; }) });
+      var doc = kit.fill(tpl, plan, 'template.' + id), refs = {}, files = {}, n = 0, normal = resolver();
+      [doc.pages[0].background].concat(doc.pages[0].layers).forEach(function (o) {
+        if (!o || typeof o.src !== 'string' || !/^stock:/.test(o.src)) return;
+        var key = 'stock/p' + (n++) + '.img';
+        refs[key] = o.src; o.src = key;
+        if (own(plan.photos, o.id)) bad = bad || {}, bad[key] = o.id;
+      });
+      return Promise.all(Object.keys(refs).map(function (k) { return stockFile(refs[k]).then(function (f) { files[k] = f; }); })).then(function () {
+        Object.keys(bad || {}).forEach(function (k) { if (!files[k]) throw err('invalid', 'There is no stock photo ' + quote(refs[k]) + '.', path + '/photos/' + bad[k]); });
+        return parseInto(W, doc, path, false, { allowEmpty: op.allowEmpty, resolve: function (p) { return own(refs, p) ? Promise.resolve(files[p]) : normal ? normal(p) : Promise.resolve(null); } });
+      }).then(function (r) {
+        var pg = r.project.pages[0], pi;
+        if (op.newPage) { pi = W.active + 1; W.pages.splice(pi, 0, pg); (W.studio.pageIds || []).splice(pi, 0, ''); W.active = pi; }
+        else { pi = pageIndex(W, op.page, path + '/page'); W.pages[pi] = pg; }
+        W.replacedPages[pi] = 1;
+        W.structural = true;
+        nameTemplatePage(W, pi, 'template.' + id);
+        TPL[id] = tpl;
+        if (r.regenerate && r.regenerate.length) W.regenPages = (W.regenPages || []).concat([pi]);
+        return Object.assign({ page: pi }, kit.report(tpl, plan));
+      });
+    });
+  };
+  /* catalog("templates", q, { size, cat }): one line each; the words and photos of one template with its id, or of a few hits. */
+  function templateCatalog(q, o) {
+    return templatesModule().then(function (kit) {
+      return LE.templates.index().then(function (ix) {
+        var wrong = kit.filterError(ix, o);
+        if (wrong) return fail('invalid', wrong.message, { path: wrong.path });
+        var hits = kit.search(ix, q, o), one = hits.length === 1 && hits[0].id === String(q || '').trim().toLowerCase();
+        var res = paged('templates', hits.map(function (t) { return kit.brief(ix, t); }), Object.assign({ limit: 20 }, o));
+        res.partial = hits.partial;
+        res.hint = 'Use one: { op: "template.use", template: "<id>", texts: { "<text id>": "your words" }, photos: { "<photo id>": "stock:<id>" } }. catalog("templates", "<id>") lists its words and photos.';
+        if (!hits.length) res.hint = 'Nothing matches. Kinds: ' + ix.cats.map(function (c) { return c.id; }).join(', ') + '. Sizes: ' + ix.sizes.map(function (s) { return s.id; }).join(', ') + '.';
+        res.hint = kit.hiddenBySize(ix, q, o, hits) + res.hint;
+        if (!one && res.items.length > 4) return res;
+        return Promise.all(res.items.map(function (t) { return LE.templates.load(t.id).then(function (d) { var s = kit.slots(d); t.texts = s.texts; t.photos = s.photos; }, function () {}); })).then(function () { return res; });
+      });
+    });
+  }
+
+  /* The makers and templates a design's pages came from, loaded, so placeholdersIn can compare with them. */
+  function placeholdersReady(pages) {
+    var ids = [], tpls = templateIds(pages);
+    if (tpls.length) return Promise.all([fillKit().catch(function () {})].concat(tpls.map(function (id) { return templateDesign(id).catch(function () {}); }))).then(function () { return placeholdersReady((pages || []).filter(function (p) { return p && !/^template\./.test(p.id || ''); })); });
+    (pages || []).forEach(function (p) { if (p && p.maker && ids.indexOf(p.maker.id) < 0) ids.push(p.maker.id); });
+    return ids.length && LE.makers && LE.makers.ready ? Promise.resolve(LE.makers.ready(ids)).catch(function () {}) : Promise.resolve();
+  }
+  /* A style or size a maker does not have: the first one is used, and a warning says so with the likely one. */
+  function makerChoices(id, style, size, base) {
+    var m = LE.makers.get(id), out = [];
+    [['style', style, m && m.styles], ['size', size, m && m.sizes]].forEach(function (x) {
+      var ids = (x[2] || []).map(function (s) { return typeof s === 'string' ? s : s.id; });
+      if (x[1] == null || x[1] === '' || !ids.length || ids.indexOf(x[1]) >= 0) return;
+      out.push({ path: base + '/' + x[0], kind: 'unknown-' + x[0], message: 'The ' + id + ' maker has no ' + x[0] + ' ' + quote(x[1]) + ', so ' + quote(ids[0]) + ' was used.' + meant(x[1], ids) + ' It has: ' + ids.slice(0, 40).join(', ') + '.' });
+    });
+    return out;
+  }
+  LE.agentKit = { makerInput: makerInput, makerChoices: makerChoices, makerScore: makerScore, makerErrors: makerErrors, makerUnfilled: makerUnfilled, placeholdersIn: placeholdersIn, placeholdersReady: placeholdersReady, placeholderMessage: placeholderMessage };
+
   OPS.make = function (W, op, path) {
     if (!LE.makers || !LE.makers.build) throw err('unsupported', 'Quick makers are not loaded on this page.', path);
     var id = op.maker || op.id;
     return LE.makers.ready().then(function () {
-      if (!LE.makers.get(id)) throw err('invalid', 'No maker ' + quote(id) + '. See catalog("makers").', path + '/maker');
-      var v = LE.makers.validate(id, op.values || {});
-      if (!v.ok) { var e0 = v.errors[0]; throw err('invalid', e0.message, path + '/values/' + (e0.key || ''), { errors: v.errors }); }
+      if (!LE.makers.get(id)) throw err('invalid', LE.names.noMaker(id, LE.makers.list()) + ' catalog("makers") lists them.', path + '/maker');
+      W.warnings = W.warnings.concat(makerChoices(id, op.style, op.size, path));
+      var bad = makerErrors(id, op.values, path + '/values', op.placeholders === true);
+      if (bad.length) throw err('invalid', bad[0].message, bad[0].path, { errors: bad });
       return LE.makers.build(id, op.values || {}, { size: op.size, style: op.style, qrStyle: op.qrStyle });
     }).then(function (res) {
       var pg = res.pages && res.pages[0];
@@ -1019,9 +1322,11 @@
       W.replacedPages[pi] = 1;
       W.structural = true;
       W.warnings = W.warnings.concat((res.warnings || []).map(function (w) { return { path: path, kind: w.kind || 'maker', message: w.message || String(w) }; }));
+      var ph = placeholdersIn([pg]).map(function (x) { return { layer: x.layer, key: x.key, text: x.text }; }), un = makerUnfilled(id, op.values);
+      return Object.assign({}, ph.length ? { placeholders: ph } : null, un.length ? { unfilled: un } : null);
     });
   };
-  var OP_ALIASES = { 'add-layer': 'add', set: 'update', patch: 'update', delete: 'remove', order: 'reorder', 'page.background': 'page.background', background: 'page.background', 'replace-text': 'text.replace', fill: 'image.fill', maker: 'make' };
+  var OP_ALIASES = { 'add-layer': 'add', set: 'update', patch: 'update', delete: 'remove', order: 'reorder', 'page.background': 'page.background', background: 'page.background', 'replace-text': 'text.replace', fill: 'image.fill', maker: 'make', template: 'template.use' };
 
   /* ---------- the gate and the commit ---------- */
   function gate(W, p) {
@@ -1104,6 +1409,7 @@
         }
       }
       if (c.renderHead) try { c.renderHead(); } catch (e) {}
+      if (c.pages && c.pages.settle) c.pages.settle(label);   /* pages that are not open: undone and redone with this step */
     } finally { A.committing = false; }
     c.syncProject();
     var after = clone(p.pages);
@@ -1504,7 +1810,7 @@
       Col.specToBg(c, pg.background.spec, { width: pg.width, height: pg.height }).then(function (bg) {
         if (!bg) return;
         if (i === p.activePage) { A.committing = true; try { c.scene.setBackground(bg, { history: false }); } finally { A.committing = false; } c.syncProject(); }
-        else p.pages[i] = Object.assign({}, pg, { background: bg });
+        else pg.background = bg;   /* the same page: a picture made again is not a step of its own */
         settleKnown();
         c.markDirty();
       }).catch(function () {});
@@ -1575,7 +1881,7 @@
       return LE.design.lint(p).map(function (w) {
         var m = /^\/pages\/(\d+)/.exec(w.path || '');
         return { page: m ? Number(m[1]) : 0, layer: w.layer || null, kind: w.kind, message: w.message };
-      });
+      }).concat(placeholdersIn(p.pages).map(function (x) { return { page: x.page, layer: x.layer, kind: x.kind || 'placeholder-text', severity: 'error', message: placeholderMessage(x) }; }));
     } catch (e) { return []; }
   }
   function pagesInfo(p) {
@@ -1648,7 +1954,20 @@
     var slice = items.slice(off, off + lim);
     return { ok: true, kind: kind, total: total != null ? total : items.length, offset: off, items: slice, next: off + lim < items.length ? off + lim : null };
   }
+  /* How well a maker answers a search (0: not at all): its id or name first, then its words. */
+  function makerScore(m, q) {
+    q = String(q || '').toLowerCase().trim();
+    if (!q) return 1;
+    var name = (m.id + ' ' + m.name).toLowerCase(), hay = (name + ' ' + m.category + ' ' + m.summary + ' ' + [].concat(m.keywords || []).join(' ')).toLowerCase(), words = q.split(/\s+/), t = 0;
+    var said = LE.names && LE.names.makerWords ? LE.names.makerWords(q).indexOf(m.id) : -1;   /* "visiting card", "price list" */
+    if (said >= 0) return 100 - said;
+    if (!words.every(function (w) { return hay.indexOf(w) >= 0; })) return 0;
+    words.forEach(function (w) { t += m.id === w ? 8 : name.split(/[^a-z0-9]+/).indexOf(w) >= 0 ? 5 : name.indexOf(w) >= 0 ? 3 : 1; });
+    return t;
+  }
+  function makerLine(m) { return { id: m.id, name: m.name, summary: shortText(m.summary, 90), required: (m.inputs || []).filter(function (i) { return i.required; }).map(function (i) { return i.key; }), styles: (m.styles || []).length }; }
   function match(q, hay) { if (!q) return true; q = q.toLowerCase(); return hay.toLowerCase().indexOf(q) >= 0; }
+  var KINDS = ['fonts', 'icons', 'shapes', 'recipes', 'makers', 'templates', 'photos', 'collages', 'sizes', 'animations', 'patterns', 'filters', 'shapegen', 'posters', 'art', 'charts', 'fx', 'stock'];
   function catalog(kind, q, o) {
     o = isObj(q) ? q : (o || {});
     if (isObj(q)) q = q.q;
@@ -1658,8 +1977,12 @@
     if (K === 'collage' || K === 'layouts') K = 'collages'; if (K === 'size' || K === 'page-sizes' || K === 'presets') K = 'sizes'; if (K === 'pattern') K = 'patterns'; if (K === 'filter') K = 'filters';
     try {
       if (K === 'fonts') {
-        var fl = (LE.fonts && LE.fonts.list ? LE.fonts.list() : []).map(function (f) { return { id: f.family, name: f.family, category: f.category, weights: f.weights, italic: !!f.italic }; });
-        return Promise.resolve(paged(K, fl.filter(function (f) { return match(q, f.name + ' ' + f.category); }), o, null));
+        /* The fonts index holds the writing systems (devanagari, arabic …) each family draws. */
+        return Promise.resolve(LE.fonts && LE.fonts.ready ? LE.fonts.ready() : null).catch(function () {}).then(function () {
+          var tongue = LE.names && LE.names.scriptOf ? LE.names.scriptOf(q) : null;   /* "hindi" finds the Devanagari fonts */
+          var fl = (LE.fonts && LE.fonts.list ? LE.fonts.list() : []).map(function (f) { return { id: f.family, name: f.family, category: f.category, weights: f.weights, italic: !!f.italic, scripts: (f.scripts || []).filter(function (s) { return s !== 'latin'; }) }; });
+          return paged(K, fl.filter(function (f) { return match(q, f.name + ' ' + f.category + ' ' + f.scripts.join(' ')) || (tongue && f.scripts.indexOf(tongue) >= 0); }), o, null);
+        });
       }
       if (K === 'icons') {
         if (!LE.assets) return Promise.resolve({ ok: false, code: 'unsupported', message: 'Icons are not loaded on this page.' });
@@ -1681,14 +2004,20 @@
       if (K === 'makers') {
         if (!LE.makers) return Promise.resolve({ ok: false, code: 'unsupported', message: 'Makers are not loaded on this page.' });
         return LE.makers.ready().then(function () {
-          var ml = LE.makers.list().map(function (m) {
-            return { id: m.id, name: m.name, category: m.category, summary: m.summary, styles: (m.styles || []).map(function (s) { return s.id; }),
-              sizes: (m.sizes || ['square', 'portrait', 'story']).map(function (s) { return typeof s === 'string' ? s : s.id; }),
-              inputs: (m.inputs || []).map(function (i) { return { key: i.key, type: i.type, required: !!i.required, max: i.max, options: i.options }; }) };
-          });
-          return paged(K, ml.filter(function (m) { return match(q, m.id + ' ' + m.name + ' ' + m.category + ' ' + m.summary); }), o);
+          /* Without an id: one line per maker, the best match first. With an exact id (or detail: true): the whole form. */
+          var ml = LE.makers.list(), one = q ? LE.makers.get(q) : null;
+          if (one || o.detail) {
+            return Object.assign(paged(K, (one ? [one] : ml.filter(function (m) { return makerScore(m, q) > 0; })).map(function (m) {
+              return { id: m.id, name: m.name, category: m.category, summary: m.summary, styles: (m.styles || []).map(function (s) { return s.id; }),
+                sizes: (m.sizes || ['square', 'portrait', 'story']).map(function (s) { return typeof s === 'string' ? s : s.id; }),
+                inputs: (m.inputs || []).map(function (i) { return makerInput(i, m.sample && m.sample.values); }), sample: m.sample && m.sample.values };
+            }), o), one ? { also: ml.filter(function (m) { return m !== one && makerScore(m, q) > 0; }).map(function (m) { return m.id; }) } : null);
+          }
+          var hits = ml.map(function (m, n) { return { m: m, n: n, s: makerScore(m, q) }; }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s || a.n - b.n; });
+          return Object.assign(paged(K, hits.map(function (x) { return makerLine(x.m); }), o), { hint: (LE.names && LE.names.person(q) ? LE.names.person(q) + ' ' : '') + 'catalog("makers", "<id>") has one maker in full: fields, styles, sizes and a sample.' });
         });
       }
+      if (K === 'templates' || K === 'template') return templateCatalog(q, o);
       if (K === 'collages') {
         var G = LE.collage && LE.collage.layouts ? LE.collage : null;
         if (!G) return Promise.resolve({ ok: false, code: 'unsupported', message: 'Collage layouts are not loaded on this page.' });
@@ -1706,14 +2035,27 @@
           return paged(K, st.map(function (s) { return { id: s.id, name: s.name, slots: s.slotCount, templates: s.count, kind: 'style', hint: 'catalog("collages", "' + s.id + '") lists its templates; a number like catalog("collages", "4") lists layouts for 4 photos' }; }), o);
         });
       }
+      if (K === 'photos' || K === 'photo') return photoSearch(q, o);
       if (K === 'stock' || K === 'online') return stockSearch(q, o);
       if (K === 'shapegen' || K === 'shape-generator' || K === 'generators') {
-        return shapesReady().then(function (S) { var g = shapeGenCatalog(S, q); return { ok: true, kind: 'shapegen', mixes: g.mixes, presets: g.presets, families: g.families, palettes: g.palettes, hint: 'Use one with { op: "shape.generate", mix | preset | family, p, seed, palette, random, x, y, w }.' }; });
+        return shapesReady().then(function (S) {
+          var g = shapeGenCatalog(S, q), hint = 'Use one with { op: "shape.generate", mix | preset | family, p, seed, palette, random, x, y, w }.', kinds = ['mixes', 'presets', 'families', 'palettes'];
+          var exact = {}, some = false;
+          kinds.forEach(function (k) { exact[k] = shapeGenCatalog(S, '')[k].filter(function (x) { return q && x.id === q.toLowerCase(); }); some = some || exact[k].length > 0; });
+          if (some) return Object.assign({ ok: true, kind: 'shapegen' }, exact, { hint: hint });
+          if (o.detail) return Object.assign({ ok: true, kind: 'shapegen' }, g, { hint: hint });
+          var out = { ok: true, kind: 'shapegen' };
+          kinds.forEach(function (k) { out[k] = g[k].map(function (x) { return { id: x.id, name: x.name }; }); });
+          out.hint = hint + ' catalog("shapegen", "<id>") has one in full, with a family\'s parameters.';
+          return out;
+        });
       }
       if (K === 'sizes') {
         var sz = ((C() && C().SIZES) || []).map(function (s) { return { id: s.id, name: s.name, group: s.group, width: s.w, height: s.h }; });
+        if (LE.names && LE.names.paperSizes) LE.names.paperSizes().forEach(function (p) { if (!sz.some(function (s) { return s.id === p.id; })) sz.push(p); });
         return Promise.resolve(paged(K, sz.filter(function (s) { return match(q, s.id + ' ' + s.name + ' ' + s.group); }), o));
       }
+      if (K === 'animations') return LE.modules.need('agentexport').then(function () { return LE.agentExport.choices(); }).then(function (l) { return paged(K, l.filter(function (x) { return match(q, x.id + ' ' + x.name + ' ' + x.kind); }), o); });
       if (K === 'patterns') {
         var pt = (LE.assets && LE.assets.patterns ? LE.assets.patterns() : []).map(function (x) { return { id: x.id || x[0], name: x.name || x[1] }; });
         return Promise.resolve(paged(K, pt.filter(function (x) { return match(q, x.id + ' ' + x.name); }), o));
@@ -1723,7 +2065,7 @@
         return Promise.resolve(paged(K, fk.filter(function (k) { return match(q, k); }).map(function (k) { return { id: k, name: k }; }), o));
       }
     } catch (e) { return Promise.resolve({ ok: false, code: 'invalid', message: String(e && e.message || e) }); }
-    return Promise.resolve({ ok: false, code: 'invalid', message: 'Unknown catalog ' + quote(kind) + '. Kinds: fonts, icons, shapes, recipes, makers, collages, sizes, patterns, filters.' });
+    return Promise.resolve({ ok: false, code: 'invalid', message: 'Unknown catalog ' + quote(kind) + '. Kinds: ' + KINDS.join(', ') + '.' });
   }
 
   /* ---------- find ---------- */
@@ -1848,7 +2190,9 @@
         case 'page.background': return 'Change the background';
         case 'page.add': return 'Add a page';
         case 'page.remove': return 'Remove page ' + str(op.page, 8);
-        case 'page.resize': return 'Resize the page to ' + op.width + ' × ' + op.height;
+        case 'page.resize': return 'Resize the page to ' + (op.size != null ? str(typeof op.size === 'string' ? op.size : 'another size', 40) : op.width + ' × ' + op.height);
+        case 'page.turn': return 'Turn the page' + (Math.abs(op.by) === 180 ? ' upside down' : op.by === -90 || op.by === 270 || op.by === 'left' ? ' to the left' : ' to the right');
+        case 'cutout.frame': return 'Framed for selling';
         case 'page.sizes': return 'Copy the page to ' + (Array.isArray(op.sizes) ? op.sizes.length : 1) + ' more size' + (Array.isArray(op.sizes) && op.sizes.length > 1 ? 's' : '');
         case 'replace': return op.page != null ? 'Replace page ' + str(op.page, 8) : 'Replace the whole design';
         case 'text.replace': return 'Replace “' + str(op.find, 30) + '” with “' + str(op.replace, 30) + '”';
@@ -1917,7 +2261,7 @@
       A.newNotes = [];
       persist();
       emit('session', { active: true, session: sessionInfo() });
-      return wrap({ ok: true, session: sessionInfo(), state: stateLite(), notes: project() ? notesList().filter(function (n) { return n.status === 'open'; }) : [], help: 'LEAgent.help() lists every operation. Read state(), apply small batches, check(), then end({ summary }).' });
+      return wrap({ ok: true, session: sessionInfo(), state: stateLite(), notes: project() ? notesList().filter(function (n) { return n.status === 'open'; }) : [], help: 'LEAgent.help() lists every method and operation by name; help("make") explains one. Read state(), apply small batches, check(), then end({ summary }).' });
     }
     if (HEADLESS || (A.mode && !A.askNext)) return Promise.resolve(start());
     if (!A.ui || !A.ui.askConsent) return Promise.resolve(fail('consent', 'Agent mode cannot be turned on here (the studio agent module is missing).'));
@@ -1945,7 +2289,7 @@
     if (!s) return;
     var cancelled = stopAll(reason === 'taken-over' ? 'The person took over' : 'The session ended', 'no-session');
     A.session = null;
-    A.ended = { reason: reason, at: now(), name: s.name, summary: summary || '', cancelled: cancelled };
+    A.ended = { reason: reason, id: s.id, at: now(), name: s.name, summary: summary || '', cancelled: cancelled };
     A.stopped = null;
     if (reason !== 'ended') A.askNext = true;
     setPaused(false);
@@ -1962,7 +2306,7 @@
       ok: true, version: VERSION, session: sessionInfo(), speed: A.speed, queued: A.queue.length + (A.running ? 1 : 0),
       design: p ? designOf(p) : null, page: p ? p.activePage || 0 : 0, pages: p ? pagesInfo(p) : [], selection: c.scene.selection(),
       fonts: fontsInfo(), problems: problems(), notes: p ? notesList(p).filter(function (n) { return n.status === 'open'; }) : [],
-      catalogs: 'LEAgent.catalog(kind, q): fonts icons shapes recipes makers collages sizes patterns filters'
+      catalogs: 'LEAgent.catalog(kind, q): ' + KINDS.join(' ')
     };
     if (!p) res.hint = 'No design is open. apply() with { "op": "replace", "design": { … } } or { "op": "page.resize", … } starts one.';
     if (!o.image) return Promise.resolve(wrap(res));
@@ -1973,9 +2317,100 @@
     if (bad) return Promise.resolve(bad);
     var p = syncP();
     if (!p) return Promise.resolve(wrap({ ok: true, problems: [], count: 0 }));
-    var list = problems().map(function (pr) { var f = fixFor(pr, p); if (f) pr.fix = f; return pr; });
-    return Promise.resolve(wrap({ ok: true, count: list.length, problems: list, clean: !list.length,
-      next: list.length ? 'Apply the suggested "fix" operations (or better ones) in one batch, then check() again.' : 'No problems found. Look at state({ image: true }) once before you end.' }));
+    return placeholdersReady(p.pages).then(function () {
+      var list = problems().map(function (pr) { var f = fixFor(pr, p); if (f) pr.fix = f; return pr; });
+      return wrap({ ok: true, count: list.length, problems: list, clean: !list.length,
+        next: list.length ? 'Apply the suggested "fix" operations (or better ones) in one batch, then check() again.' : 'No problems found. Look at state({ image: true }) once before you end.' });
+    });
+  }
+  /* The pages an export asks for: left out or "current" = the open page, "all", a number (from 0) or a page id. */
+  function exportIdx(c, p, o) {
+    var v = o.pages != null ? o.pages : o.page, open = p.activePage || 0;
+    if (v == null || v === 'current') return [open];
+    if (v === 'all') return c.exportPages ? c.exportPages() : p.pages.map(function (x, i) { return i; });
+    if (Array.isArray(v) && v.length === 1) v = v[0];
+    var ids = (p.meta && p.meta.studio && p.meta.studio.pageIds) || [], i = typeof v === 'number' ? v : p.pages.findIndex(function (x, k) { return (x.id || ids[k]) === v; });
+    if (i < 0 && /^\d+$/.test(String(v))) i = Number(v);
+    if (typeof i !== 'number' || i % 1 !== 0 || !p.pages[i]) throw err('invalid', 'There is no page ' + quote(shortText(v, 40)) + '. "pages" is "all", one page number (0 to ' + (p.pages.length - 1) + '; 0 is the first) or a page id. Left out, it is the open page.', '/pages');
+    return [i];
+  }
+  function dataUrl(blob) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsDataURL(blob); }); }
+  /* A PDF at the paper size of each page, its words as text (LEStudioExportMore.agentPdf). pdf: 'picture': pages as pictures. */
+  function exportPdf(c, p, o, scale) {
+    if (o.pdf != null && o.pdf !== 'text' && o.pdf !== 'picture') return Promise.resolve(fail('invalid', 'pdf is "text" (words can be selected, the default) or "picture" (every page is one picture).'));
+    var idx = exportIdx(c, p, o);
+    return LE.modules.need('exportmore').then(function () {
+      return window.LEStudioExportMore.agentPdf(c, idx.map(function (i) { return { d: p.pages[i], index: i }; }), { mode: o.pdf, scale: scale, title: p.name });
+    }).then(function (r) {
+      var P = window.LEStudioPanels;
+      return Promise.resolve(P && P._pdfLinks ? P._pdfLinks(r.bytes, idx.map(function (i) { return p.pages[i]; })) : r.bytes).then(function (bytes) {
+        var blob = new Blob([bytes], { type: 'application/pdf' });
+        var res = { ok: true, format: 'pdf', bytes: blob.size, pages: idx.length, paper: r.paper[0], text: r.text };
+        if (r.paper.some(function (x) { return x !== r.paper[0]; })) res.papers = r.paper;
+        if (r.warnings.length) res.warnings = r.warnings;
+        if (o.download) {
+          c.download(blob, c.safeName(p.name || 'design') + '.pdf');
+          try { LE.project.log('exported', p.id, { format: 'pdf', pages: idx.length, bytes: blob.size }); } catch (e) { /* the log is optional */ }
+          return wrap(Object.assign(res, { downloaded: true, message: 'The normal download started in the person’s browser.' }));
+        }
+        if (blob.size > LIMITS.exportBytes) return fail('too-large', 'The export is ' + Math.round(blob.size / 1048576) + ' MB; use a smaller scale or download: true.');
+        return dataUrl(blob).then(function (url) { return wrap(Object.assign(res, { dataUrl: url })); });
+      });
+    }).catch(function (e) { return fail('invalid', 'The PDF could not be made: ' + String((e && e.message) || e)); });
+  }
+  /* GIF and MP4, one file per size, and pictures under a file size (le-agent-export.js). The design is never changed. */
+  function exportFiles(c, p, o, fmt, scale) {
+    var moving = fmt === 'gif' || fmt === 'mp4', signal = { cancelled: false }, card = null, X, max = 0, warnings = [];
+    function say(f, text) { if (card) card.set(f, text); }
+    function one(d, name) {
+      if (moving) return X.motion(c, [].concat(d), { format: fmt, size: o.size, loop: o.loop, animate: o.animate, signal: signal, onProgress: say, exact: o.sizes != null }).then(function (r) { r.name = name; if (r.note) { r.name = name.replace(/\d+x\d+$/, r.width + 'x' + r.height); warnings.push({ kind: 'film-size', message: r.note }); } return r; });
+      d = [].concat(d)[0];
+      function draw() { return c.hiddenRender(d, Math.min(scale, c.maxScale(d)), { includeBackground: !(o.transparent && fmt !== 'jpeg') }); }
+      if (max) return X.fit(draw, { format: fmt, maxBytes: max, quality: o.quality }).then(function (r) { r.name = name; return r; });
+      return draw().then(function (cv) {
+        var w = cv.width, h = cv.height;
+        return LE.toBlob(cv, 'image/' + fmt, fmt === 'png' ? undefined : o.quality || 0.92).then(function (b) { cv.width = cv.height = 1; return { blob: b, width: w, height: h, format: String(b.type).split('/')[1] || fmt, name: name }; });
+      });
+    }
+    function facts(r) { var f = { name: r.name, format: r.format, bytes: r.blob.size, width: r.width, height: r.height }; ['quality', 'length', 'frames', 'size'].forEach(function (k) { if (r[k] != null) f[k] = r[k]; }); return f; }
+    return LE.modules.need('agentexport').then(function () {
+      X = LE.agentExport;
+      if (o.maxBytes != null) { max = X.bytes(o.maxBytes); X.fitFormat(fmt); }
+      if (fmt === 'pdf') throw err('invalid', 'sizes gives png, jpeg, webp, gif or mp4, one file per size. A PDF has every page: use pages: "all".', '/sizes');
+      if (moving && !HEADLESS && A.ui) return LE.modules.need('export').then(function () {
+        var K = window.LEStudioPanels._exportKit, host = document.createElement('div');
+        host.className = 'sxe-agentjob'; document.body.appendChild(host);
+        var pr = K.progress(c, host, (A.session ? A.session.name : 'An assistant') + ' is making a ' + (fmt === 'gif' ? 'GIF' : 'video'), signal);
+        card = { set: pr.set, done: function () { pr.done(); host.remove(); } };
+      });
+    }).then(function () {
+      var idx = exportIdx(c, p, o), base = c.safeName(p.name || 'design'), jobs = [], laid = Promise.resolve();
+      if (o.sizes != null) idx.forEach(function (i) { laid = laid.then(function () {
+        var W = { pages: [clone(p.pages[i])], studio: { pageIds: [''] }, active: 0, replacedPages: {} };
+        return OPS['page.sizes'](W, { sizes: o.sizes, page: 0 }, '').then(function (res) { res.pages.forEach(function (z, k) { jobs.push({ d: W.pages[k + 1], name: base + (idx.length > 1 ? '-page-' + (i + 1) : '') + '-' + z.width + 'x' + z.height, size: Array.isArray(o.sizes) && typeof o.sizes[k] === 'string' ? o.sizes[k] : z.name || z.width + 'x' + z.height }); }); });
+      }); });
+      else if (moving) jobs.push({ d: idx.map(function (i) { return clone(p.pages[i]); }), name: base });
+      else idx.forEach(function (i) { jobs.push({ d: p.pages[i], name: base + (idx.length > 1 ? '-page-' + (i + 1) : '') }); });
+      var out = [], seen = {};
+      return laid.then(function () { return jobs.reduce(function (q, j) { return q.then(function () { return one(j.d, j.name); }).then(function (r) { if (signal.cancelled) throw { cancelled: true }; var n = r.name; seen[n] = (seen[n] || 0) + 1; r.name = n + (seen[n] > 1 ? '-' + seen[n] : '') + '.' + (r.format === 'jpeg' ? 'jpg' : r.format); if (j.size) r.size = j.size; out.push(r); }); }, Promise.resolve()).then(function () { return out; }); });
+    }).then(function (out) {
+      var total = out.reduce(function (n, r) { return n + r.blob.size; }, 0), many = out.length > 1 || o.sizes != null, res = many ? { ok: true, format: fmt, bytes: total } : Object.assign({ ok: true }, facts(out[0]));
+      if (warnings.length) res.warnings = warnings;
+      if (o.download) {
+        if (out.length === 1) c.download(out[0].blob, out[0].name);
+        else return Promise.all(out.map(function (r) { return r.blob.arrayBuffer().then(function (b) { return { name: r.name, data: new Uint8Array(b) }; }); })).then(function (f) { return LE.zip(f); }).then(function (z) { c.download(z, c.safeName(p.name || 'design') + '.zip'); return wrap(Object.assign(res, { files: out.map(facts), downloaded: true, message: 'One zip with ' + out.length + ' files was downloaded in the person’s browser.' })); });
+        return wrap(Object.assign(res, many ? { files: out.map(facts) } : {}, { downloaded: true, message: 'The normal download started in the person’s browser.' }));
+      }
+      if (total > LIMITS.exportBytes) return fail('too-large', 'The export is ' + Math.round(total / 1048576) + ' MB; use ' + (moving ? 'size: "small"' : 'a smaller scale') + ' or download: true.');
+      return Promise.all(out.map(function (r) { return dataUrl(r.blob); })).then(function (urls) {
+        if (!many) return wrap(Object.assign(res, { dataUrl: urls[0] }));
+        return wrap(Object.assign(res, { files: out.map(function (r, i) { return Object.assign(facts(r), { dataUrl: urls[i] }); }) }));
+      });
+    }).then(function (r) { if (card) card.done(); return r; }, function (e) {
+      if (card) card.done();
+      if (e && e.cancelled) return fail('interrupted', 'The person stopped it. Do not start it again unless they ask.');
+      return fail((e && e.code) || 'invalid', String((e && e.message) || e), e && e.path ? { path: e.path } : undefined);
+    });
   }
   function exportImage(o) {
     o = o || {};
@@ -1983,11 +2418,15 @@
     if (bad) return Promise.resolve(bad);
     var c = C(), p = syncP();
     if (!p) return Promise.resolve(fail('invalid', 'No design is open.'));
-    var fmt = String(o.format || 'png').toLowerCase().replace('jpg', 'jpeg');
-    if (['png', 'jpeg', 'webp', 'pdf'].indexOf(fmt) < 0) return Promise.resolve(fail('invalid', 'format is png, jpeg, webp or pdf.'));
-    var scale = Math.max(0.05, Math.min(4, Number(o.scale) || 1));
+    var fmt = String(o.format || (o.maxBytes != null ? 'jpeg' : 'png')).toLowerCase().replace('jpg', 'jpeg');
+    if (['png', 'jpeg', 'webp', 'pdf', 'gif', 'mp4'].indexOf(fmt) < 0) return Promise.resolve(fail('invalid', 'format is png, jpeg, webp, pdf, gif or mp4.'));
+    if (o.scale != null && !(Number(o.scale) > 0)) return Promise.resolve(fail('invalid', '"scale" is a number above 0, at most 4 (2 is twice the page size).', { path: '/scale' }));
+    var scale = Math.max(0.05, Math.min(4, Number(o.scale) || 1)), idx;
+    try { idx = exportIdx(c, p, o); } catch (e) { return Promise.resolve(fail(e.code || 'invalid', e.message, { path: e.path })); }
+    if (Number(o.scale) > 4) return exportImage(Object.assign({}, o, { scale: 4 })).then(function (r) { if (r && r.ok) r.warnings = (r.warnings || []).concat([{ kind: 'clamped', path: '/scale', message: 'scale ' + o.scale + ' was lowered to 4, the most there is.' }]); return r; });
+    if (fmt === 'gif' || fmt === 'mp4' || (o.pages !== 'all' && idx[0] !== (p.activePage || 0) && fmt !== 'pdf') || o.sizes != null || o.maxBytes != null) return exportFiles(c, p, o, fmt, scale);
+    if (fmt === 'pdf') return exportPdf(c, p, o, scale);
     var opts = { format: fmt, scale: scale, pages: o.pages === 'all' ? 'all' : 'current', quality: o.quality || 0.92, transparent: !!o.transparent, dryRun: !o.download };
-    if (o.download && fmt !== 'pdf' && opts.pages === 'all') opts.pages = 'all';
     return c.exportImage(opts).then(function (blob) {
       if (!blob) return fail('invalid', 'Export failed.');
       if (o.download) return wrap({ ok: true, downloaded: true, format: fmt, bytes: blob.size, message: 'The normal download started in the person’s browser.' });
@@ -2063,7 +2502,7 @@
     if (!isObj(cmd) || typeof cmd.op !== 'string') return Promise.resolve(fail('invalid', 'A command is a JSON object with "op", for example {"op":"help"}, {"op":"begin","name":"Claude","task":"…"} or {"op":"apply","ops":[…]}.'));
     var o = cmd;
     switch (o.op) {
-      case 'help': return Promise.resolve(help());
+      case 'help': return Promise.resolve(help(o.all ? { all: true } : o.topic != null ? o.topic : o.q));
       case 'version': return Promise.resolve({ ok: true, version: VERSION, protocol: PROTOCOL });
       case 'begin': return begin(o);
       case 'end': return end(o);
@@ -2126,7 +2565,7 @@
         headless: 'Set window.LE_AGENT_HEADLESS = true before the scripts load (the CLI does): no consent sheet, no animation, nothing saved to the person\'s designs. load(design) and save({ images }) move files in and out.'
       },
       methods: {
-        'help()': 'This description.',
+        'help(topic?)': 'The names of everything; with a topic ("make", "cutout", "begin", "layers") that subject in full; { all: true } for all of it.',
         'begin({ name, task, wait? })': 'Starts a visible session. Asks the person the first time (waits up to wait ms, default 120000; if unanswered returns code "consent" — call again). → { session, state }.',
         'end({ summary })': 'Ends your session; the person sees the summary.',
         'state({ image? })': '→ { design (open format, long form; images by asset id), page, pages, selection, fonts, problems, notes, rev, paused, queued, image? }. image: true or a max edge in px.',
@@ -2135,7 +2574,7 @@
         'find(query)': 'Layers by id, name, type or text: "the title", "all photos", "photo slots", "selection" (what the person selected: "make this bigger"), { type: "text", text: "sale" }. → { layers: [{ id, name, type, page, text, x, y, w, h }] }.',
         'catalog(kind, q?, { offset, limit })': 'Names and ids, paged. kinds: fonts, icons (needs q), shapes, recipes, makers, collages (q = photo count for layouts, or a style id for its templates), sizes, patterns, filters.',
         'check()': 'Problems (overflow, clipped, off-page, low-contrast, missing-image, unknown-font) with layer ids and a suggested fix operation each.',
-        'export({ format: png|jpeg|webp|pdf, scale?, download? })': 'A data URL of the current page, or the normal download when download: true.',
+        'export({ format: png|jpeg|webp|pdf|gif|mp4, scale?, pages?, download?, maxBytes?, sizes?, size?, loop?, animate? })': 'A data URL of the current page, or the normal download when download: true. maxBytes: 300000 or "300 KB": a JPG (or webp) under that size. sizes: ["ig-post", "ig-story"]: one file per size in "files", the design stays as it is. gif and mp4 need something that moves (update a layer with { anim: { in: "rise" } }, catalog("animations")) or animate: "rise"; size small, medium or full.',
         'notes({ status? }) / resolveNote(id, reply?)': 'The person\'s pinned notes { id, page, layer?, x, y, text, status, reply? }; mark one done with a short reply.',
         'on(event, fn) → unsubscribe': 'Events: note, notes, note-resolved, person-edit, change, pause, resume, stop, session, batch, feed, queue, undo.',
         'result(batchId)': 'The outcome of a queued batch.',
@@ -2155,12 +2594,14 @@
         select: { example: { op: 'select', ids: ['title'] } },
         'page.add': { example: { op: 'page.add', width: 1080, height: 1350, background: '#FFFFFF', layers: [], id: 'slide-2' }, fields: 'or { duplicate: <page> }. The new page becomes current.' },
         'page.remove': { example: { op: 'page.remove', page: 1 } },
-        'page.resize': { example: { op: 'page.resize', width: 1080, height: 1920, scaleContent: true } },
+        'page.resize': { example: { op: 'page.resize', width: 1080, height: 1920, scaleContent: true }, fields: 'Or "size": a preset id, "1200x628", or a paper: a3, a4, a5, letter, legal (also "a5 landscape"), 300 dpi with the print size set. The design is laid out again for the new shape; scaleContent false changes the page only.' },
+        'page.turn': { example: { op: 'page.turn', by: 90 }, fields: 'A quarter turn of the page with everything on it: by 90 (to the right, the default), -90 (to the left) or 180. Nothing is resized. Collage, carousel and maker pages are laid out for their shape and are refused.' },
         'page.sizes': { example: { op: 'page.sizes', sizes: ['ig-story', '1280x720', { w: 1200, h: 628, name: 'Link preview' }] }, fields: 'Copy to more sizes: one adapted, editable copy of the page per size, after it (the Resize engine: one scale for the content, the photo that covers the page reframed). Ids on the copies end in -2, -3 …; the answer maps them. page: which page (default current).' },
         'page.background': { example: { op: 'page.background', background: { type: 'linear', colors: ['#14213D', '#2F6BFF'], angle: 90 } }, fields: 'a colour, gradient ({ type: "linear" | "radial", colors, angle }, as shape fills), pattern { type: "pattern", id: "dots", fg, bg } or image { type: "image", src }' },
         'page.select': { example: { op: 'page.select', page: 0 } },
         replace: { example: { op: 'replace', design: { format: 'justedit-design', version: 1, pages: [{ width: 1080, height: 1080, background: '#FFF3E2', layers: [] }] } }, fields: 'design: a whole open-format document (replaces every page), or with page: replaces only that page with design.pages[0].' },
         make: { example: { op: 'make', maker: 'quote', style: 'editorial', size: 'square', values: { quote: 'Ship small, ship often.', author: 'The team' } }, fields: 'Replaces the current page (or newPage: true). catalog("makers") lists ids, styles, sizes and inputs. qrStyle?: a QR look (preset id or style spec, docs/QR.md) for makers that draw a code.' },
+        'template.use': { example: { op: 'template.use', template: 'party-diwali', texts: { headline: 'Diwali at ours' }, photos: { photo: 'stock:<id>' } }, fields: 'Puts a ready-made template on the current page (page: n, or newPage: true) with your words and photos, as one undo step. Keys of texts and photos are the layer ids from catalog("templates", "<id>"); a text of "" takes that layer away. The answer lists notFilled: sample words still on the page (detail: true marks names, prices, dates and numbers to replace).' },
         recipe: { example: { op: 'recipe', id: 'hero', recipe: 'golden-hour', strength: 80 }, fields: 'recipe: null removes it. catalog("recipes").' },
         collage: { example: { op: 'collage', layout: 'r-2.3', count: 5, spacing: 16, margin: 40, radius: 18 }, fields: 'or template: <id>. Lays out the page\'s photo slots (creates count slots if there are none).' },
         'text.replace': { example: { op: 'text.replace', find: '2025', replace: '2026', page: 'all' } },
@@ -2256,6 +2697,7 @@
   OPS['page.resize'] = function (W, op, path) {
     var pi = pageIndex(W, op.page, path + '/page'), page = W.pages[pi], w0 = page.width, h0 = page.height;
     var out = resizeBase(W, op, path);
+    if (out && out.then) return out;   /* another shape is laid out again (after its module has loaded): the lengths of effects go along */
     var expert = op.scaleContent !== false && layerList(page).filter(function (l) { return Array.isArray(l.fx) || l.layerMask; });
     if (!expert || !expert.length) return out;
     var k = (Math.abs(page.width / w0) + Math.abs(page.height / h0)) / 2;
@@ -2480,7 +2922,7 @@
       r.operations['fx.reorder'] = { example: { op: 'fx.reorder', layer: 'photo', id: 'grain', index: 0 }, fields: 'Moves an entry inside its stack; the first runs first.' };
       r.operations['mask.set'] = { example: { op: 'mask.set', layer: 'photo', fx: 'gaussian-blur', mask: { parts: [{ kind: 'radial', cx: 0.5, cy: 0.4, rx: 0.3, ry: 0.3, feather: 0.5, invert: true }] } }, fields: 'Without fx it sets the layer mask; mask: null clears.' };
       r.operations['adjust.add'] = { example: { op: 'adjust.add', fx: [{ type: 'contrast', p: { amount: 15 } }], name: 'Grade', above: 'photo' }, fields: 'An adjustment layer over the page (or x, y, w, h); clip: true limits it to the layer below.' };
-      r.methods['bulk({ rows | csv, output, name, photos, dryRun })'] = 'One design per row of a list: output "pages" adds pages (one undo step); "png", "jpg", "pdf" or "designs" answers with a zip.';
+      r.methods['bulk({ rows | csv, map, output, name, photos, dryRun, allowBlank })'] = 'map: { field: column } when names differ; a field nothing fills stops files unless allowBlank. One design per row of a list: output "pages" adds pages (one undo step); "png", "jpg", "pdf" or "designs" answers with a zip.';
       r.operations['variables.set'] = { example: { op: 'variables.set', variables: [{ key: 'name', label: 'Name', required: true }, { key: 'price', type: 'number' }] }, fields: 'Defines the template fields of the design. rename: { from, to } renames one everywhere. Layers use them through bind or {{key}} in text.' };
       r.operations['values.set'] = { example: { op: 'values.set', values: { name: 'Ana', price: '12.50' }, page: 'all' }, fields: 'Fills the fields on one page or all (default).' };
       r.operations['bulk.create'] = { example: { op: 'bulk.create', rows: [{ name: 'Ana' }, { name: 'Ben' }], page: 0 }, fields: 'One page per row after the template page, in this batch.' };
@@ -2494,6 +2936,7 @@
       r.operations['raw.autoTone'] = { example: { op: 'raw.autoTone', layer: 'raw' }, fields: 'Sets exposure, highlights, shadows, whites and blacks from the picture.' };
       r.operations['image.cutout'] = { example: { op: 'image.cutout', id: 'photo', subjects: 'all', preview: true }, fields: 'Removes the background of the photo layer on this device after the batch; followUp has feedback (verdict, issues with a ready op, a preview). model, box, matte: false. docs/AGENT-GUIDE.md "Cut-out loop".' };
       r.operations['cutout.clean'] = { example: { op: 'cutout.clean', id: 'photo' }, fields: 'The last polish in one step: drops loose specks (islands: true or the largest share of the photo, 0.004), fills pinholes (holes: true or the largest share, 0.0015; backdrop-coloured gaps stay open unless gaps: true), faint: true clears a haze, keep: "largest" or n keeps only the biggest parts.' };
+      r.operations['cutout.frame'] = { example: { op: 'cutout.frame', id: 'photo', preset: 'white-square' }, fields: 'A shop picture from a cut-out: sizes the page, centres the product and sets the background in one step. preset: white-square (2000 x 2000), white-shadow, tall-3x4, soft-colour; or width and height. fill (85), shadow none | soft | under, background a colour, auto or transparent. After image.cutout in the same batch it runs too (followUp).' };
       r.operations['cutout.brush'] = { example: { op: 'cutout.brush', id: 'photo', strokes: [{ mode: 'erase', size: 18, hard: true, points: [[520, 300], [560, 310]] }] }, fields: 'Paints the mask: mode erase or keep (restore), size = diameter in page units, hard, points. units: "photo" with a tiny size for single pixels.' };
       r.operations['cutout.refine'] = { example: { op: 'cutout.refine', id: 'photo', matte: true, shift: -1 }, fields: 'Edges: matte (hair), shift (- contract, + expand), smooth, feather, decontaminate.' };
       r.operations['shape.generate'] = { example: { op: 'shape.generate', mix: 'mix-bauhaus-burst' }, fields: 'The Shape studio generator as an svg layer: mix (a ready poster, fills the page), preset, or family with p, seed, palette; random: a number shuffles the controls. x, y, w (or h; the other follows the drawing). catalog("shapegen") lists them.' };
@@ -2901,7 +3344,7 @@
       return LE.cutoutKit.bind({ err: err, findLayer: findLayer, touch: touch, C: C, quote: quote, HEADLESS: HEADLESS });
     }, function () { throw err('unsupported', 'The cut-out tools could not be loaded.'); });
   }
-  ['image.crop', 'cutout.shape', 'cutout.brush', 'cutout.points', 'cutout.color', 'cutout.refine', 'cutout.clean'].forEach(function (name) {
+  ['image.crop', 'cutout.shape', 'cutout.brush', 'cutout.points', 'cutout.color', 'cutout.refine', 'cutout.clean', 'cutout.frame'].forEach(function (name) {
     OPS[name] = function (W, op, path, B) { return cutKit().then(function (K) { return K.agentOp(name)(W, op, path, B); }); };
   });
   /* image.detect (a query): what is in a photo layer: people (with faces), faces, objects, animals, a kind and the remover to use.
@@ -3248,12 +3691,55 @@
     return r;
   };
 
+  /* ---------- help in small answers ----------
+     help(): the first steps and the names of everything. help("make"), help("cutout"), help("begin"), help("layers"): one
+     subject in full. help({ all: true }): all of it. This wraps every help above, so their sections are all found. */
+  var helpAll = help;
+  var HELP_TOPICS = {
+    cutout: ['image.cutout', 'text.behind'], cutouts: ['cutout', 'image.cutout', 'text.behind'], background: ['image.cutout', 'page.background'], poster: ['art', 'badge', 'features', 'layout', 'layer.echo', 'text.fx'], posters: ['poster', 'art', 'badge', 'features', 'layout', 'layer.echo', 'text.fx'],
+    text: ['text'], photo: ['image', 'recipe', 'fx', 'mask', 'raw'], effects: ['fx', 'mask', 'adjust'], charts: ['chart'], bulk: ['variables', 'values'], variables: ['values', 'bulk'], fields: ['variables', 'values', 'bulk'], pages: ['page'], makers: ['make']
+  };
+  function helpNames(list) {
+    var g = {};
+    list.forEach(function (n) { var k = n.indexOf('.') > 0 ? n.split('.')[0] : 'layers'; (g[k] = g[k] || []).push(n); });
+    Object.keys(g).forEach(function (k) { g[k] = g[k].sort().join(' '); });
+    return g;
+  }
+  help = function (topic) {
+    var full = helpAll();
+    if (topic === 'all' || (isObj(topic) && topic.all)) return full;
+    var ops = Object.keys(OPS).concat(Object.keys(full.operations)).filter(function (n, i, a) { return a.indexOf(n) === i; });
+    if (isObj(topic)) topic = topic.topic;
+    if (topic == null || topic === '') {
+      return { ok: true, version: VERSION, protocol: PROTOCOL, firstSteps: full.firstSteps, needsSession: full.needsSession,
+        methods: Object.keys(full.methods).map(function (m) { return m.replace(/\s+/g, ' '); }).join(' | '), operations: helpNames(ops), errors: Object.keys(CODES).join(' '),
+        catalogs: 'fonts icons shapes recipes makers templates photos collages sizes animations patterns filters fx charts posters art shapegen raw stock',
+        sections: Object.keys(full).filter(function (k) { return ['ok', 'version', 'protocol', 'methods', 'operations', 'errors', 'firstSteps', 'needsSession'].indexOf(k) < 0; }).join(' ') + ' errors',
+        more: 'Fields and an example of one thing: LEAgent.help("make"), help("cutout"), help("begin"), help("layers"). Everything at once (long): help({ all: true }).' };
+    }
+    var t = String(topic).trim().toLowerCase().slice(0, 48), alias = OP_ALIASES[t], out = { ok: true, topic: t }, heads = [t].concat(HELP_TOPICS[t] || []);
+    if (alias) heads.push(alias);
+    var found = {}, meth = {};
+    ops.forEach(function (n) { if (heads.some(function (h) { return n === h || n.indexOf(h + '.') === 0; }) || (t.length > 3 && n.indexOf(t) >= 0)) found[n] = full.operations[n] || { fields: 'See docs/AGENT-GUIDE.md, "Operations".' }; });
+    Object.keys(full.methods).forEach(function (m) { var n = m.split('(')[0].trim().toLowerCase(); if (n === t || (t.length > 3 && n.indexOf(t) >= 0) || m.toLowerCase().indexOf('catalog("' + t) === 0) meth[m] = full.methods[m]; });
+    if (Object.keys(found).length) out.operations = found;
+    if (Object.keys(meth).length) out.methods = meth;
+    var sec = Object.keys(full).filter(function (k) { return k.toLowerCase() === t; })[0];
+    if (sec) out[sec] = full[sec];
+    if (CODES[t]) out.errors = {}, out.errors[t] = CODES[t];
+    if (Object.keys(out).length === 2) return { ok: false, code: 'invalid', message: 'help has nothing on ' + quote(t) + '.' + (meant(t, ops.concat(Object.keys(HELP_TOPICS))) || '') + ' help() lists the names.' };
+    if (t === 'make' || t === 'makers') out.next = 'catalog("makers", "menu") has one maker\'s fields. Missing details are refused; ask the person for them.';
+    return out;
+  };
+
   window.LEAgent = {
     version: VERSION, protocol: PROTOCOL, headless: HEADLESS, codes: Object.keys(CODES),
     help: help, begin: begin, end: end, state: state, apply: apply, applyExternal: applyExternal,
     find: function (q) { return Promise.resolve(findApi(q)); }, catalog: catalog, check: check, export: exportImage,
     analyze: analyze, cutoutPreview: cutoutPreview, cutoutSubjects: cutoutSubjects, detect: detectImage, cutoutInspect: function (o) { return cutoutKitQuery('inspect', o); }, cutoutCompare: function (o) { return cutoutKitQuery('compare', o); }, bulk: bulk, file: fileRef, notes: notes, resolveNote: resolveNote, on: on, result: result, load: load, save: save, toLink: toLink, command: command,
     undo: agentUndo, revert: agentUndo,
+    /* Hide for good (le-studio-privacy.js): the copies of the design this session keeps for its own undo go too. */
+    forget: function () { A.feed.length = 0; A.changes.length = 0; settleKnown(); emit('feed', null); },
     /* Every operation name apply() takes (aliases not included). */
     get ops() { return Object.keys(OPS).sort(); },
     configure: function (o) { o = o || {}; if (typeof o.resolve === 'function') A.config.resolve = o.resolve; if (o.speed) person.setSpeed(o.speed); return { ok: true }; },

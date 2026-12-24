@@ -49,7 +49,7 @@
     return global.pdfjsLib.getDocument(params).promise;
   }
   async function loadDoc(bytes) {
-    try { return await PL().PDFDocument.load(u8(bytes).slice(0), { updateMetadata: false }); }
+    try { return await PL().PDFDocument.load(u8(bytes), { updateMetadata: false }); }
     catch (e) {
       if (/encrypt/i.test(String(e && e.message))) {
         var err = new Error('This PDF is locked with a password. Unlock it first (Bulk → Password-protect or unlock).');
@@ -107,7 +107,26 @@
   function winAnsiOk(t) { return /^[\x20-\x7e -ÿ–—‘’“”•…€\n]*$/.test(str(t)); }
   /* Fonts for generated pages: Plus Jakarta Sans and Lora from the font library (embedded through LE.pdf.embedFont, which
      unwraps WOFF and fixes the subsetter), standard PDF fonts when those cannot load. */
-  async function fontsFor(doc) {
+  /* says: every text that will be drawn (strings, lists or objects with them): a line with letters the font lacks (Hindi, the
+     rupee sign...) then has a stand-in (LE.pdfText). */
+  async function fontsFor(doc, says) {
+    var f = await baseFonts(doc);
+    if (says && LE.pdfText && LE.pdfText.stand) {
+      var words = wordsIn(says), faces = { sans: ['Plus Jakarta Sans', 400], bold: ['Plus Jakarta Sans', 700], serif: ['Lora', 700], mono: ['JetBrains Mono', 400] };
+      for (var k in faces) await LE.pdfText.stand(doc, f[k], { family: faces[k][0], weight: faces[k][1] }, words);
+    }
+    return f;
+  }
+  function wordsIn(o) {
+    var out = [], left = 20000;
+    (function walk(v, deep) {
+      if (typeof v === 'string') { if (v.length < 5000) out.push(v); }
+      else if (v && typeof v === 'object' && deep < 6 && !ArrayBuffer.isView(v) && !(v instanceof ArrayBuffer) && !(global.Blob && v instanceof Blob)) Object.keys(v).forEach(function (k) { if (left-- > 0) walk(v[k], deep + 1); });
+    })(o, 0);
+    return out;
+  }
+  function pick(font, text) { return LE.pdfText && LE.pdfText.pick ? LE.pdfText.pick(font, text) : font; }
+  async function baseFonts(doc) {
     if (doc.__leoFonts) return doc.__leoFonts;
     var f = {};
     var E = LE.pdf && LE.pdf.embedFont;
@@ -128,12 +147,13 @@
   }
   function safeFor(font, text) {
     text = str(text).replace(/\r?\n/g, ' ');
+    if (pick(font, text).le) return text;
     try { font.encodeText(text); return text; } catch (e) {}
     var out = '';
     for (var i = 0; i < text.length; i++) { var c = text.charAt(i); try { font.encodeText(c); out += c; } catch (e2) { out += '?'; } }
     return out;
   }
-  function widthOf(font, text, size) { try { return font.widthOfTextAtSize(safeFor(font, text), size); } catch (e) { return str(text).length * size * 0.5; } }
+  function widthOf(font, text, size) { try { var t = safeFor(font, text); return pick(font, t).widthOfTextAtSize(t, size); } catch (e) { return str(text).length * size * 0.5; } }
   function wrapLines(font, text, size, maxW) {
     var out = [];
     str(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (para) {
@@ -182,7 +202,9 @@
     var p = g.pt(vx, vyBaseline);
     var o = { x: p.x, y: p.y, size: size, font: font, color: color || rgb('#16131C'), rotate: PL().degrees(g.rot + (opts.angle || 0)) };
     if (opts.opacity != null) o.opacity = opts.opacity;
-    g.page.drawText(safeFor(font, text), o);
+    var said = safeFor(font, text), alt = pick(font, said);
+    if (alt.le) { LE.pdfText.draw(g.page, alt, said, { x: o.x, y: o.y, size: size, color: o.color, angle: g.rot + (opts.angle || 0), opacity: opts.opacity }); return; }
+    g.page.drawText(said, o);
   }
   function drawBox(g, vx, vy, w, h, opts) {
     var p = g.pt(vx, vy + h);
@@ -208,36 +230,7 @@
     return ref;
   }
   /* Bookmarks: nodes = [{ title, page: PDFPage, children: [...] }] */
-  function setOutline(doc, nodes) {
-    var lib = PL(), ctx = doc.context;
-    if (!nodes || !nodes.length) return 0;
-    var count = 0;
-    function build(list, parentRef) {
-      var refs = list.map(function () { return ctx.nextRef(); });
-      var visible = list.length;
-      list.forEach(function (n, i) {
-        count++;
-        var dict = ctx.obj({ Title: lib.PDFHexString.fromText(trimTo(n.title || 'Untitled', 200)), Parent: parentRef, Dest: [n.page.ref, 'Fit'] });
-        if (i > 0) dict.set(lib.PDFName.of('Prev'), refs[i - 1]);
-        if (i < list.length - 1) dict.set(lib.PDFName.of('Next'), refs[i + 1]);
-        if (n.children && n.children.length) {
-          var sub = build(n.children, refs[i]);
-          dict.set(lib.PDFName.of('First'), sub.first);
-          dict.set(lib.PDFName.of('Last'), sub.last);
-          dict.set(lib.PDFName.of('Count'), lib.PDFNumber.of(n.open === false ? -sub.visible : sub.visible));
-          if (n.open !== false) visible += sub.visible;
-        }
-        ctx.assign(refs[i], dict);
-      });
-      return { first: refs[0], last: refs[refs.length - 1], visible: visible };
-    }
-    var root = ctx.nextRef();
-    var top = build(nodes, root);
-    ctx.assign(root, ctx.obj({ Type: 'Outlines', First: top.first, Last: top.last, Count: lib.PDFNumber.of(top.visible) }));
-    doc.catalog.set(lib.PDFName.of('Outlines'), root);
-    doc.catalog.set(lib.PDFName.of('PageMode'), lib.PDFName.of('UseOutlines'));
-    return count;
-  }
+  function setOutline(doc, nodes) { return LE.pdfCopy.setOutline(doc, nodes, 200); }
   async function readOutline(pdf) {
     var items = [];
     try { items = (await pdf.getOutline()) || []; } catch (e) { return []; }
@@ -552,7 +545,7 @@
     /* pdf.js reads the tooltip (TU) from the widget only; forms often keep it on the parent field */
     if (out.some(function (f) { return !f.tooltip; })) {
       try {
-        var lib = PL(), doc = await lib.PDFDocument.load(u8(bytes).slice(0), { updateMetadata: false });
+        var lib = PL(), doc = await lib.PDFDocument.load(u8(bytes), { updateMetadata: false });
         var tips = {};
         doc.getForm().getFields().forEach(function (fl) {
           var tu = fl.acroField.dict.lookup(lib.PDFName.of('TU'));
@@ -1112,7 +1105,7 @@
     if (!result) result = await compare(ba, bb, opts);
     var docA = await loadDoc(ba), docB = await loadDoc(bb);
     var out = await lib.PDFDocument.create();
-    var F = await fontsFor(out);
+    var F = await fontsFor(out, [result, opts]);
     var hashA = await sha256(ba), hashB = await sha256(bb);
     var W = 595.28, H = 841.89, M = 48;
     /* which page pairs to show */
@@ -1132,18 +1125,24 @@
     var summaryPages = 1 + Math.max(0, Math.ceil((lines.length - perFirst) / perNext));
     var sp = [];
     for (var s = 0; s < summaryPages; s++) sp.push(out.addPage([W, H]));
-    var targetA = {}, targetB = {};
+    var targetA = {}, targetB = {}, slots = [], at = 0;
+    pairs.forEach(function (pr) {
+      if (pr[0] != null) slots.push({ src: docA, index: pr[0] });
+      if (pr[1] != null) slots.push({ src: docB, index: pr[1] });
+    });
+    var car = LE.pdfCopy.carrier(out, slots);   /* shared fonts and pictures are stored once, not once per page */
+    await car.prepare();
     for (var q = 0; q < pairs.length; q++) {
       var pr = pairs[q];
       if (pr[0] != null) {
-        var cpA = (await out.copyPages(docA, [pr[0]]))[0];
-        out.addPage(cpA);
+        var cpA = car.page(at++);
+        car.own(cpA);
         targetA[pr[0]] = cpA;
         markPage(cpA, result.changes, 'a', pr[0], F, 'Old version · page ' + (pr[0] + 1) + ' of ' + result.a.pages);
       }
       if (pr[1] != null) {
-        var cpB = (await out.copyPages(docB, [pr[1]]))[0];
-        out.addPage(cpB);
+        var cpB = car.page(at++);
+        car.own(cpB);
         targetB[pr[1]] = cpB;
         markPage(cpB, result.changes, 'b', pr[1], F, 'New version · page ' + (pr[1] + 1) + ' of ' + result.b.pages);
       }
@@ -1249,7 +1248,7 @@
             bates: { prefix, start, digits, position }, title, skip (pages from the start that get nothing), labels: per-page info } */
   async function stampChrome(doc, cfg) {
     cfg = cfg || {};
-    var F = await fontsFor(doc);
+    var F = await fontsFor(doc, cfg);
     var pages = doc.getPages();
     var skip = clamp(num(cfg.skip, 0) | 0, 0, pages.length);
     var nums = cfg.numbers, bates = cfg.bates;
@@ -1341,7 +1340,7 @@
     if (!items.some(function (it) { return it.kind !== 'divider'; })) throw new Error('Add at least one PDF or image to the pack.');
     var paper = PAPER[plan.paper] || PAPER.a4;
     var out = await lib.PDFDocument.create();
-    var F = await fontsFor(out);
+    var F = await fontsFor(out, plan);
     var ink = rgb('#16131C'), muted = rgb('#5E5967');
     var report = { toc: [], warnings: [], outline: 0 };
     var hasCover = !!(plan.cover && (plan.cover.title || plan.cover.subtitle || plan.cover.logo));
@@ -1612,8 +1611,8 @@
     await ready();
     var lib = PL();
     var doc = await loadDoc(await toBytes(input));
-    var F = await fontsFor(doc);
     var s = stampSpec(spec);
+    var F = await fontsFor(doc, s);
     var pages = doc.getPages();
     var which = opts.pages || 'all';
     var list = which === 'first' ? [0] : which === 'last' ? [pages.length - 1] : Array.isArray(which) ? which.filter(function (i) { return i >= 0 && i < pages.length; }) : pages.map(function (p, i) { return i; });
@@ -1639,8 +1638,7 @@
       }
       var cx = x + (w - tw) / 2;
       var ty = y + size * (s.sub ? 1.05 : 1.12);
-      var p = g.pt(cx, ty);
-      page.drawText(safeFor(F.bold, s.text), { x: p.x, y: p.y, size: size, font: F.bold, color: color, opacity: 0.92, rotate: lib.degrees(g.rot) });
+      drawText(g, s.text, cx, ty, size, F.bold, color, { opacity: 0.92 });
       if (s.sub) drawText(g, s.sub, x + (w - subW) / 2, y + h - size * 0.38, subSize, F.sans, color, { opacity: 0.92 });
     });
     return withReport(await doc.save(), { pages: list.map(function (i) { return i + 1; }), text: s.text, sub: s.sub });
@@ -1726,7 +1724,7 @@
     var append = opts.mode !== 'separate';
     var doc = append ? await loadDoc(bytes) : await lib.PDFDocument.create();
     var originals = append ? doc.getPages() : [];
-    var F = await fontsFor(doc);
+    var F = await fontsFor(doc, list);
     var W = 595.28, H = 841.89, M = 54, ink = rgb('#16131C'), muted = rgb('#5E5967');
     var page = doc.addPage([W, H]), g = geom(page), y = M + 20, summaryPages = 1;
     function newPage() { page = doc.addPage([W, H]); g = geom(page); y = M; summaryPages++; }
@@ -1830,7 +1828,7 @@
     return withReport(await out.save(), fp);
   }
   async function addReceiptPage(out, fp, opts) {
-    var F = await fontsFor(out);
+    var F = await fontsFor(out, [fp, opts]);
     var W = 595.28, H = 841.89, M = 56, ink = rgb('#16131C'), muted = rgb('#5E5967');
     var page = out.addPage([W, H]), g = geom(page), y = M + 18;
     drawText(g, 'Fingerprint receipt', M, y, 22, F.bold, ink);
@@ -2148,9 +2146,9 @@
       var list = files.slice();
       if (op === 'merge' && p.order === 'name') list.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
       if (op === 'merge') {
-        var out = await lib.PDFDocument.create();
-        for (var i = 0; i < list.length; i++) { var src = await loadDoc(list[i].bytes); (await out.copyPages(src, src.getPageIndices())).forEach(function (pg) { out.addPage(pg); }); }
-        out.setProducer('JustEdit');
+        var parts = [];
+        for (var i = 0; i < list.length; i++) parts.push({ src: await loadDoc(list[i].bytes), name: baseName(list[i].name) });
+        var out = await LE.pdfCopy.combine(parts);
         return [{ name: (ctx.outName || baseName(list[0].name) + '-combined') + '.pdf', bytes: u8(await out.save()), detail: plural(list.length, 'file') + ' → ' + plural(out.getPageCount(), 'page') }];
       }
       var b = await bundle({
@@ -2174,13 +2172,11 @@
           var remove = [];
           for (var q = n - 1; q >= 0; q--) if (op === 'delete-pages' ? keep[q] : !keep[q]) remove.push(q);
           if (remove.length >= n) throw new Error(step.label + ' would leave “' + file.name + '” with no pages.');
-          remove.forEach(function (i) { doc.removePage(i); });
+          /* a new file of the pages that stay: taking a page out leaves its words in the file */
+          if (remove.length) doc = await LE.pdfCopy.subset(doc, doc.getPageIndices().filter(function (i) { return remove.indexOf(i) < 0; }));
           detail = plural(remove.length, 'page') + ' removed';
         } else if (op === 'reverse') {
-          var rev = await lib.PDFDocument.create();
-          var idx = doc.getPageIndices().reverse();
-          (await rev.copyPages(doc, idx)).forEach(function (pg) { rev.addPage(pg); });
-          doc = rev;
+          doc = await LE.pdfCopy.subset(doc, doc.getPageIndices().reverse());
           detail = plural(n, 'page') + ' reversed';
         } else if (op === 'page-numbers') {
           await stampChrome(doc, { numbers: { position: p.position, format: p.format, start: p.start, size: p.size }, skip: p.skipFirst ? 1 : 0 });
@@ -2436,6 +2432,7 @@
     var plain = single && S.pages.length === single.pageCount && !Object.keys(tools).length && !(vals && Object.keys(vals).length) && S.pages.every(function (r, i) {
       return r.docId === single.id && r.pageIndex === i && !((r.rotation || 0) % 360) && !(r.scene && r.scene.layers && r.scene.layers.some(function (l) { return l.visible !== false; }));
     });
+    if (plain && single.encrypted && PS.unlockFor) await PS.unlockFor('to do this');
     if (plain) return single.bytes();
     return PS.buildPdf({});
   }

@@ -312,4 +312,102 @@ cases['PDF pages have the paper size in points at 100%, and doc.print survives u
   h.assert.noErrors(page);
 };
 
+cases['a paper design downloads sharp text first; One picture gives the picture; a failure falls back to it; covered words stay out'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+  await h.need(page, ['makers', 'export', 'exportmore']);
+  await page.evaluate(async () => {
+    await LE.makers.ready(['voucher']);
+    await LEStudioMakers.open('voucher', { values: LE.makers.get('voucher').sample.values });
+    await new Promise((r) => setTimeout(r, 500));
+    await LEStudioMakers.make();
+    await new Promise((r) => setTimeout(r, 500));
+    LEStudio.S.exportOpts.format = 'pdf';
+    LEStudio.openPanel('export', { tab: 'image' });
+  });
+  const seg = (name) => page.locator('#sx-panel-body .sxe-pdftype').getByRole('button', { name, exact: true });
+  await seg('Sharp text').waitFor({ state: 'visible' });
+  const get = async () => { const d = await h.capture(page, () => page.locator('#sx-panel-body .sxe-actions [data-act="download"]').click(), 90000); return h.pdfRead(browser, base, d.buf); };
+  const sharp = await get();
+  h.assert(/Willow Day Spa/.test(sharp.text), 'sharp by default: ' + sharp.text.slice(0, 80));
+  await seg('One picture').click();
+  const pic = await get();
+  h.assert.equal(pic.text.trim(), '', 'the picture has no words');
+  h.assert.equal(pic.sizes[0].join('x'), sharp.sizes[0].join('x'), 'the same paper size');
+  await seg('Sharp text').click();
+  const r = await page.evaluate(async () => {
+    if (!LE.pdf) await LE.lazy('/assets/js/le-pdf.js'); await LE.pdf.ready();
+    const c = LEStudio, X = LEStudioExportMore, make = X.make;
+    const words = async (b) => { const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await b.arrayBuffer()), isEvalSupported: false }).promise; return (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(' '); };
+    const o = { format: 'pdf', pages: 'current', dryRun: true, name: 'x' };
+    X.make = () => Promise.reject(new Error('no'));
+    const fell = await c.exportImage(o);
+    X.make = make;
+    const d = c.scene.toJSON();
+    c.scene.add({ type: 'shape', id: 'cover', shape: 'rect', x: 0, y: 0, w: d.width, h: d.height, redact: { mode: 'solid', amount: 0, color: '#17131F' } });
+    const covered = await c.exportImage(o);
+    return { fell: fell && fell.size > 1000 && (await words(fell)) === '', covered: await words(covered) };
+  });
+  h.assert(r.fell, 'the picture is made when sharp text cannot be');
+  h.assert.equal(r.covered, '', 'nothing under a cover is in the file');
+  h.assert.noErrors(page);
+};
+
+cases['Send to print shop: sharp words on the artwork and every copy; boxes and page sizes as with pictures; added bleed has no dark edge'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+  await h.need(page, ['makers', 'export', 'exportmore', 'printshop']);
+  const r = await page.evaluate(async () => {
+    await LE.makers.ready(['ticket']);
+    await LEStudioMakers.open('ticket', { values: LE.makers.get('ticket').sample.values });
+    await new Promise((q) => setTimeout(q, 500));
+    await LEStudioMakers.make();
+    await new Promise((q) => setTimeout(q, 500));
+    if (!LE.pdf) await LE.lazy('/assets/js/le-pdf.js'); await LE.pdf.ready();
+    const c = LEStudio, X = LEStudioExportMore, own = X.pagePdf, dl = c.download, out = {};
+    localStorage.setItem('le-printshop', JSON.stringify({ up: 4, sheet: 'a4', addBleed: true }));
+    for (const mode of ['picture', 'sharp']) {
+      X.pagePdf = mode === 'sharp' ? own : () => Promise.reject(new Error('off'));
+      let got = null; c.download = (b) => { got = b; };
+      const s = LE.printShop.open(c);
+      s.querySelector('[data-lps-act="make"]').click();
+      for (let i = 0; i < 600 && !s.querySelector('[data-lps-act="download"]'); i++) await new Promise((q) => setTimeout(q, 100));
+      s.querySelector('[data-lps-act="download"]').click();
+      s.close();
+      const u = new Uint8Array(await got.arrayBuffer()), L = await PDFLib.PDFDocument.load(u.slice());
+      const pdf = await window.pdfjsLib.getDocument({ data: u, isEvalSupported: false }).promise, o = out[mode] = { boxes: L.getPages().map((p) => [p.getMediaBox(), p.getTrimBox(), p.getBleedBox()]), copies: [] };
+      for (let i = 2; i <= pdf.numPages; i++) o.copies.push((await (await pdf.getPage(i)).getTextContent()).items.filter((t) => /Winter Concert/.test(t.str) && !/ticket/i.test(t.str)).length);
+      const pg = await pdf.getPage(2), v = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height;
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise;
+      const b = L.getPages()[1].getBleedBox();
+      o.edge = [...cv.getContext('2d').getImageData(Math.round((b.x + b.width - 4) * 2), Math.round(v.height / 2), 1, 1).data].slice(0, 3);
+    }
+    c.download = dl; X.pagePdf = own;
+    return out;
+  });
+  h.assert.equal(JSON.stringify(r.sharp.boxes), JSON.stringify(r.picture.boxes), 'page, trim and bleed boxes');
+  h.assert.equal(r.picture.copies.join(), '0,0', 'pictures hold no words');
+  h.assert.equal(r.sharp.copies.join(), '1,4', 'one on the artwork page, four on the sheet');
+  for (const m of ['picture', 'sharp']) h.assert(Math.min(...r[m].edge) > 200, m + ': the added bleed has the paper colour ' + r[m].edge);
+  h.assert.noErrors(page);
+};
+
+cases['the print shop file is written in the worker, the same bytes as on the page; without a worker the page does it'] = async ({ browser, base, h }) => {
+  const page = await h.newDesign(browser, base, 'desktop', 'Instagram post');
+  await h.addLayers(page, [{ type: 'text', text: 'To the printer', font: 'Inter', size: 90, x: 60, y: 200, w: 900, h: 120, color: '#111111' }]);
+  await h.need(page, ['export', 'exportmore', 'printshop', 'pdfmake']);
+  const r = await page.evaluate(async () => {
+    const c = LEStudio, P = LE.printShop, cv = await c.hiddenRender(c.doc(), 1, { includeBackground: true });
+    const pg = await P.pageFromCanvas(cv, { trim: { w: 100, h: 100 }, bleed: 0, addBleed: 3, label: 'front' });
+    pg.sharp = await LEStudioExportMore.pagePdf(c, c.doc(), { w: 100, h: 100 });
+    const o = { name: 'Cards', pages: [pg], quantity: 50, sides: 1, nup: { up: 4, sheet: 'a3' }, specSheet: 'a4', date: '2026-01-02' };
+    const T = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return s.replace(/D:\d{14}Z?/g, ''); };
+    const a = await P.build(o), lib = !!window.PDFLib;
+    LE.pdfMake._end('dead');
+    const b = await P.build(o), w = await P.write(o);
+    return { lib, lib2: !!window.PDFLib, same: T(a.bytes) === T(b.bytes) && T(b.bytes) === T(w.bytes), kb: a.bytes.length, pages: [a.pages, b.pages], rep: JSON.stringify(a.report) === JSON.stringify(b.report) };
+  });
+  h.assert(!r.lib, 'the page did not load the library');
+  h.assert(r.lib2, 'without a worker it did');
+  h.assert(r.same && r.rep && r.kb > 5000 && r.pages[0] === 3 && r.pages[1] === 3, 'the same file: ' + JSON.stringify(r));
+};
+
 module.exports = cases;

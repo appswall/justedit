@@ -107,7 +107,7 @@
   "err.notFoundLead": "Alamat itu tidak ada di sini. Kembali ke beranda, buka studio, atau coba salah satu alat ini.",
   "offline.eyebrow": "Offline",
   "offline.title": "Halaman ini belum ada di perangkat ini",
-  "offline.lead": "Anda sedang offline dan halaman ini belum pernah dibuka di sini. Semua yang ada di bawah tersimpan di perangkat ini dan berfungsi tanpa koneksi.",
+  "offline.lead": "Anda sedang offline dan halaman ini tidak tersimpan di perangkat ini. Semua yang ada di bawah tersimpan di perangkat ini dan berfungsi tanpa koneksi.",
   "lang.label": "Bahasa",
   "lang.suggest": "Gunakan JustEdit dalam bahasa {lang}?",
   "lang.yes": "Ya, ganti",

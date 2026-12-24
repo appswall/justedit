@@ -52,23 +52,9 @@
   function phone(c) { try { return !!c.isPhone(); } catch (e) { return false; } }
   function num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
 
-  /* ---------- Auto: a first pass from the photo's own histogram ---------- */
-  function auto(c, id) {
-    var l = c.L(id), m = l && c.mem[l.src];
-    if (!m) return;
-    var small = LE.fit(m.canvas, 160), hst = LE.histogram(small), total = 0, sum = 0, sat = 0;
-    for (var i = 0; i < 256; i++) { var n = hst.r[i] + hst.g[i] + hst.b[i]; total += n; sum += n * i; }
-    var mean = sum / Math.max(1, total);
-    var data = small.getContext('2d').getImageData(0, 0, small.width, small.height).data;
-    for (var j = 0; j < data.length; j += 16) { var mx = Math.max(data[j], data[j + 1], data[j + 2]), mn = Math.min(data[j], data[j + 1], data[j + 2]); sat += mx ? (mx - mn) / mx : 0; }
-    sat /= Math.max(1, data.length / 16);
-    c.patch(id, { adjust: Object.assign({}, l.adjust || {}, {
-      exposure: Math.round(c.clamp((118 - mean) / 160, -0.5, 0.5) * 100) / 100,
-      contrast: 10, shadows: mean < 110 ? 14 : 6, highlights: mean > 150 ? -16 : -6,
-      vibrance: sat < 0.35 ? 18 : 8, sharpness: 12
-    }) });
-    c.toast('Auto-enhanced. Fine-tune with the sliders.');
-  }
+  /* ---------- Auto (le-auto.js, loaded with this panel) ---------- */
+  function auto(c, id) { if (LE.photoAuto) LE.photoAuto.run(c, id, { toggle: true }); }
+  function autoOn(c, id) { return !!(LE.photoAuto && LE.photoAuto.on(c, id)); }
   /* One tap nudges from the home: each is one undo step, within the slider's range. */
   function nudge(c, id, deltas) {
     var l = c.L(id);
@@ -207,17 +193,18 @@
     ['Colour', 'adjust.color', ['vibrance', 'tint', 'hue'], 'adjust.group.color'],
     ['Detail & texture', 'adjust.texture', ['sharpness', 'blur', 'grain', 'vignette'], 'adjust.group.texture']];
   function renderAdjust(c, host, img) {
-    var id = img.id, a = img.adjust || {}, sliders = [];
+    var id = img.id, a = img.adjust || {}, sliders = [], autoB = null;
     var quick = el('div', 'sx-quick ph-quick');
     quick.setAttribute('role', 'group');
     quick.setAttribute('aria-label', 'Quick fixes');
     [['wand', 'Auto', 'wand', function () { auto(c, id); }],
       ['crop', 'Crop', 'crop', function () { c.startCrop(id); }],
-      ['rotate', 'Rotate', 'rotate', function () { c.patch(id, { rotation: ((c.L(id).rotation || 0) + 90) % 360 }); }],
-      ['flip', 'Flip', 'flip', function () { c.patch(id, { flipX: !c.L(id).flipX }); }]].forEach(function (q) {
+      ['rotate', 'Turn right', 'rotate', function () { c.turn(id, 90); }],
+      ['flip', 'Flip', 'flip', function () { c.flip(id, true); }]].forEach(function (q) {
       var b = btnEl('sx-quick-btn', c.ic(q[2]) + '<span>' + q[1] + '</span>');
       b.setAttribute('data-le-help', 'adjust.' + q[0]);
       b.onclick = q[3];
+      if (q[0] === 'wand') { autoB = b; b.setAttribute('aria-pressed', String(autoOn(c, id))); }
       quick.appendChild(b);
     });
     host.appendChild(quick);
@@ -277,6 +264,7 @@
       if (!cur) return;
       var now = cur.adjust || {};
       sliders.forEach(function (x) { x.s.set(Math.round(num(now[x.key]) / x.mul)); });
+      if (autoB) autoB.setAttribute('aria-pressed', String(autoOn(c, id)));
     };
     /* The shell skips panel refreshes while a field has focus (a slider just dragged keeps it), so undo and redo are heard here. */
     var off = c.scene.on ? c.scene.on('change', function () { if (!host.isConnected) { if (off) off(); return; } if (ST.sync) ST.sync(); }) : null;
@@ -358,10 +346,15 @@
   function removeSub(l) { var cut = l && l.cutout; return cut ? (cut.enabled === false ? 'Original shown' : 'Removed') : l && l.removeBg ? 'Plain colour removed' : 'AI or a plain colour'; }
   /* Cropped by the person, not just trimmed to fill its box: a photo placed in a box of another shape already shows only the
      middle part (the cover crop), and that is not a crop anyone made. */
+  function cropKey(c) { return [c.x, c.y, c.w, c.h].map(function (n) { return Math.round(n * 1e4); }).join(' '); }
   function isCropped(l) {
     var cr = l && l.crop;
+    var C = window.LEStudio, st = C && C.S.project && C.S.project.meta && C.S.project.meta.studio, own = st && l && l.id === C.S.baseId && st.baseRegion;
     if (!cr || (cr.w >= 0.999 && cr.h >= 0.999)) return false;
-    var C = window.LEStudio, m = C && C.mem && l.src ? C.mem[l.src] : null, cv = m && m.canvas;
+    /* Crop gives the box the shape of the crop, so what a person cut is written down with the design (le-studio.js cropMade) */
+    if (own && (own.w < 0.999 || own.h < 0.999)) return true;
+    if (st && l && st.cropped && st.cropped[l.id].join(' ') === cropKey(cr)) return true;
+    var m = C && C.mem && l.src ? C.mem[l.src] : null, cv = m && m.canvas;
     if (!cv || !cv.width || !cv.height || !l.w || !l.h) return true;
     var A = cv.width / cv.height, T = l.w / l.h;
     var fw = A > T ? T / A : 1, fh = A > T ? 1 : A / T;
@@ -369,7 +362,8 @@
   }
   function cropSub(l) {
     var cropped = isCropped(l), turned = !!(l && l.rotation);
-    return cropped && turned ? 'Cropped and turned' : cropped ? 'Cropped' : turned ? 'Turned ' + Math.round(l.rotation) + '°' : 'Not cropped';
+    var way = turned ? { 90: 'Turned right', 180: 'Upside down', 270: 'Turned left' }[((l.rotation % 360) + 360) % 360] || 'Tilted ' + Math.round(l.rotation) + '°' : '';
+    return cropped && turned ? 'Cropped and turned' : cropped ? 'Cropped' : way || 'Not cropped';
   }
   function removeOn(l) { return !!(l && ((l.cutout && l.cutout.enabled !== false) || l.removeBg)); }
   /* The tools that act on the selection work on this photo: select it first (the home also edits a base photo nobody picked). */
@@ -428,9 +422,8 @@
       ['opacity', 'Transparency', 'opacity', 'Make the photo see-through', 'effects.opacity', function (b) { mine(c, id); c.cmd('opacity', b); }],
       ['hide', 'Hide parts', 'shield', 'Blur or cover faces, plates and details', 'redact.entry', function () { mine(c, id); c.cmd('redactStart'); }]
     ];
-    /* Colour grading is an Expert tool (desktop and tablet, like Retouch), and Details pairs with it there. On a phone both
-       stay in the photo's More menu, so the list stays even. */
-    if (!phone(c) && typeof c.mode === 'function') {
+    /* Colour grading is an Expert tool (like Retouch), and Details pairs with it so the list stays even. */
+    if (typeof c.mode === 'function') {
       list.splice(2, 0, ['grade', 'Colour grade', 'palette', 'Colour wheels for shadows, midtones and highlights (Expert)', 'photo.grade', xp('color-grading')]);
       list.push(['details', 'Details', 'metadata', 'Size, camera details and credit', 'apps.metadata', function () { mine(c, id); c.cmd('tool:metadata'); }]);
     }
@@ -551,11 +544,21 @@
     cards.remove.head.setAttribute('data-act', 'removeBg');
     cards.remove.head.classList.toggle('is-on', removeOn(img));
     cards.crop = card(c, row1, {
-      id: 'crop', title: 'Crop', icon: 'crop', half: true, action: true, help: 'edit.crop', sub: cropSub(img), onOpen: function () { c.startCrop(id); }, qLabel: 'Rotate and flip',
-      quick: [
-        { id: 'rotate', label: 'Rotate', icon: 'rotate', title: 'Rotate 90°', onClick: function () { var l = L(); c.patch(id, { rotation: ((l.rotation || 0) + 90) % 360 }); } },
-        { id: 'flip', label: 'Flip', icon: 'flip', title: 'Flip horizontally', pressed: !!img.flipX, onClick: function () { c.patch(id, { flipX: !L().flipX }); } }]
+      id: 'crop', title: 'Crop', icon: 'crop', half: true, action: true, help: 'edit.crop', sub: cropSub(img), onOpen: function () { c.startCrop(id); }
     });
+    /* Turning and mirroring: three buttons across the whole panel, so every name reads in full at 360 px. */
+    var turns = el('div', 'ph-turns');
+    turns.setAttribute('role', 'group');
+    turns.setAttribute('aria-label', 'Turn and flip');
+    [['turnL', 'Turn left', 'rotateL', function () { c.turn(id, -90); }], ['rotate', 'Turn right', 'rotate', function () { c.turn(id, 90); }],
+      ['flip', 'Flip', 'flip', function () { c.flip(id, true); }]].forEach(function (q) {
+      var b = btnEl('ph-act', c.ic(q[2]) + '<span>' + q[1] + '</span>');
+      b.setAttribute('data-id', q[0]);
+      if (q[0] === 'flip') { b.title = 'Flip left to right'; b.setAttribute('aria-pressed', String(c.flipped(img))); }
+      b.onclick = q[3];
+      turns.appendChild(b);
+    });
+    wrap.appendChild(turns);
 
     cards.crop.head.classList.toggle('is-on', isCropped(img));
 
@@ -572,7 +575,7 @@
       id: 'adjust', title: 'Adjust', icon: 'adjust', drill: true, help: 'edit.adjust', sub: n ? n + (n === 1 ? ' change' : ' changes') : 'Light, colour and detail',
       onOpen: go('adjust'), qLabel: 'Quick fixes',
       quick: [
-        { label: 'Auto', icon: 'wand', title: 'Auto-enhance', help: 'adjust.wand', onClick: function () { auto(c, id); } },
+        { id: 'auto', label: 'Auto', icon: 'wand', title: 'Auto-enhance', pressed: autoOn(c, id), help: 'adjust.wand', onClick: function () { auto(c, id); } },
         { label: 'Brighter', icon: 'ph-sun', title: 'A little brighter', help: 'adjust.brightness', onClick: function () { nudge(c, id, { brightness: 10 }); } },
         { label: 'Warmer', icon: 'ph-warm', title: 'A little warmer', help: 'adjust.warmth', onClick: function () { nudge(c, id, { warmth: 10 }); } },
         { label: 'Vivid', icon: 'ph-vivid', title: 'More vivid colour', help: 'adjust.vibrance', onClick: function () { nudge(c, id, { vibrance: 15 }); } }]
@@ -643,7 +646,7 @@
       });
     }
     if (selected && (P._cmds || {}).art) card(c, row2, { id: 'art', title: 'Make art', icon: 'sparkle', half: true, drill: true, help: 'apps.art', sub: img.art ? 'Applied. Edit again' : 'Sketch, painting, cartoon', onOpen: function () { mine(c, id); c.cmd('art'); } });
-    if (!phone(c) && typeof c.mode === 'function') {
+    if (typeof c.mode === 'function') {
       var xp = function (tool) { return function () { Promise.resolve(c.mode('expert')).then(function () { if (LE.expert && LE.expert.links) LE.expert.links({ tool: tool }); }); }; };
       cards.retouch = card(c, row2, {
         id: 'retouch', title: 'Retouch', icon: 'ph-heal', half: true, help: 'photo.retouch', sub: 'Heal, in Expert',
@@ -685,6 +688,7 @@
       if (!l) return;
       var k = adjustCount(l), pressed = function (b, on) { if (b) setAttr(b, 'aria-pressed', String(!!on)); };
       cards.adjust.sub(k ? k + (k === 1 ? ' change' : ' changes') : 'Light, colour and detail');
+      pressed(cards.adjust.quick.querySelector('[data-id=auto]'), autoOn(c, id));
       cards.filters.sub(list(filterNames(l), 'One-tap colour presets'));
       var r = recipeOf(l);
       cards.looks.sub(r ? 'Applied: ' + (r.name || r.id) : 'Several edits in one tap');
@@ -701,7 +705,7 @@
       var cutT = cards.remove.head.querySelector('b'), cutL = l.cutout ? 'Cut-out options' : 'Remove background';
       if (cutT.textContent !== cutL) cutT.textContent = cutL;
       pressed(cards.remove.quick.querySelector('[data-id=plain]'), l.removeBg);
-      pressed(cards.crop.quick.querySelector('[data-id=flip]'), l.flipX);
+      pressed(turns.querySelector('[data-id=flip]'), c.flipped(l));
       [].forEach.call(cards.filters.quick ? cards.filters.quick.children : [], function (b) { pressed(b, l.filter && l.filter.name === b.getAttribute('data-id')); });
       [].forEach.call(cards.looks.quick ? cards.looks.quick.children : [], function (b) { pressed(b, r && r.id === b.getAttribute('data-id')); });
     };
@@ -762,6 +766,7 @@
       if (!cur) return;
       if (t === 'adjust') { renderAdjust(c, host, cur); return; }
       if (t === 'effects') {
+        needModule('tools', host, tk, function () {
         if (P.effects && P.effects.render) P.effects.render(c, host, o);
         /* Opened from a tile for one effect (Shape, Blur background): that part opens and comes into view. */
         if (o.focus) {
@@ -769,6 +774,7 @@
           delete o.focus;
           if (f0) { if (f0.tagName === 'DETAILS') f0.open = true; setTimeout(function () { try { f0.scrollIntoView({ block: 'start', behavior: c.reduced && c.reduced() ? 'auto' : 'smooth' }); } catch (e) {} }, 80); }
         }
+        }, function () { failed(c, host, 'Effects', function () { show(t); }); });
         return;
       }
       if (t === 'plain') {

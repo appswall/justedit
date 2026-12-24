@@ -63,7 +63,7 @@ const cases = {};
 
 cases['pack manifest matches the files and the 40 MB decision is applied and guarded'] = async ({ h }) => {
   const disk = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/data/packs.json'), 'utf8'));
-  const now = build.packsJSON();   /* Compare against the same local files as the deployment build. */
+  const now = build.packsJSON(undefined, { tracked: true });   /* packs.json is committed without git-ignored models (docs/DOWNLOADS.md): fetched ones must not count */
   /* The decision must match exactly; sizes within 5% or 512 KB (code changes every day; a stale manifest near the line still fails on the decision). */
   ['basicFirstVisit', 'expertWithBasic'].forEach((k) => h.assert.equal(disk.decision[k], now.decision[k], 'packs.json decision "' + k + '" is out of date: run node scripts/build.js'));
   disk.packs.forEach((p) => {

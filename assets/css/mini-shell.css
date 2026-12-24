@@ -169,6 +169,19 @@
   .ms.is-kb.is-wizard .mw-steps, .ms.is-kb.is-wizard .mw-foot { display: none; }
 }
 @media (max-width: 979px) and (min-width: 600px) { .ms-lib-wiz { grid-template-columns: repeat(4, minmax(0, 1fr)); } .mpk-grid, .mpk-grid.is-photos { grid-template-columns: repeat(4, minmax(0, 1fr)); } .mpk-grid.is-icons { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* a phone on its side: the wizard fills the right column (mini-studio.css) and keeps its first field and Next on screen */
+@media (min-width: 560px) and (max-width: 979px) and (max-height: 500px) and (orientation: landscape) {
+  .ms.is-wizard { grid-template-columns: minmax(0, 52fr) minmax(0, 48fr); grid-template-areas: "top top" "centre tabs" "centre offer" "centre panel"; }
+  .ms-wizard { grid-column: 2; grid-row: 2 / -1; border-top: 0; border-right: 0; }
+  .mw-head { gap: 4px; padding: 0 2px 0 12px; } .mw-title { font-size: 14.5px; letter-spacing: -0.02em; } .mw-count { font-size: 10.5px; }
+  .mw-close { padding: 0 8px; font-size: 13px; }
+  .mw-steps { padding: 0 12px 6px; }
+  .mw-body { padding: 2px 12px 12px; } .mw-note { margin-bottom: 6px; font-size: 12.5px; line-height: 1.35; }
+  .mw-foot { padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px)); }
+  .ms-lib-wiz, .mpk-grid, .mpk-grid.is-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mw-body .ms-lib-wiz .ms-thumb { max-height: 72px; }   /* the top of each page: two rows of names in reach, none cut short */
+  .ms.is-kb.is-wizard .mw-head { display: none; }
+}
 @keyframes msd-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .msd, .msd-box { animation: none; }

@@ -1,6 +1,6 @@
 """Build the three large background-remover models from their verified sources (called by scripts/fetch-models.js).
 
-  python build_pro.py --src DIR_WITH_SOURCES --out assets/models/pro [--only birefnet-lite,birefnet,ben2] [--keep]
+  python build_pro.py --src DIR_WITH_SOURCES --out assets/models/pro [--only birefnet-lite,birefnet,ben2] [--keep] [--size 1024]
 
   birefnet-lite  BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth -> export at 1024 (DeformConv, opset 20) -> onnxslim -> fp16
   birefnet       BiRefNet-general-epoch_244.pth                 -> export at 1024 (DeformConv, opset 20) -> onnxslim -> fp16
@@ -8,6 +8,9 @@
 
 onnxslim settings: --size-threshold 1000000 (do not fold the large Swin attention masks into weights) and
 --skip-fusion-patterns FusionGemm (the backbone runs twice; Gemm fusion would duplicate its weights, +100 MB).
+--size exports the BiRefNet models at another input size (a multiple of 32) and names the file to match, e.g.
+--only birefnet-lite --size 512 gives birefnet-lite-512-fp16.onnx, the low-memory fallback for phones. Shapes are fixed
+in the graph, so each size is its own export. BEN2 is only available at 1024.
 Tool versions are pinned in requirements.txt. Build-time only; nothing here runs in the browser.
 """
 import argparse, os, shutil, subprocess, sys
@@ -28,8 +31,12 @@ def step(*cmd):
     subprocess.run(cmd, check=True)
 
 
-def build(name, src_dir, out_dir, keep):
+def build(name, src_dir, out_dir, keep, size=1024):
     src, variant, final = JOBS[name]
+    if size != 1024:
+        if variant is None:
+            raise SystemExit(name + ' is only available at 1024')
+        final = final.replace('-1024-', '-%d-' % size)
     src = os.path.join(src_dir, src)
     dst = os.path.join(out_dir, final)
     print(name, '->', dst, flush=True)
@@ -37,7 +44,7 @@ def build(name, src_dir, out_dir, keep):
         shutil.copyfile(src, dst)
         return dst
     raw, slim = dst + '.raw.onnx', dst + '.slim.onnx'
-    step(PY, os.path.join(HERE, 'export_birefnet.py'), '--variant', variant, '--weights', src, '--size', '1024', '--opset', '20', '--out', raw)
+    step(PY, os.path.join(HERE, 'export_birefnet.py'), '--variant', variant, '--weights', src, '--size', str(size), '--opset', '20', '--out', raw)
     step(SLIM, raw, slim, '--size-threshold', '1000000', '--skip-fusion-patterns', 'FusionGemm')
     step(PY, os.path.join(HERE, 'to_fp16.py'), slim, dst)
     if not keep:
@@ -52,10 +59,11 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--only', default=','.join(JOBS))
     ap.add_argument('--keep', action='store_true', help='keep the fp32 intermediates (raw and slimmed)')
+    ap.add_argument('--size', type=int, default=1024, help='input size for the BiRefNet models (default 1024)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     for name in [x for x in a.only.split(',') if x]:
-        build(name, a.src, a.out, a.keep)
+        build(name, a.src, a.out, a.keep, a.size)
 
 
 if __name__ == '__main__':

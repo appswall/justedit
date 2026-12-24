@@ -209,7 +209,7 @@ cases['Your brand recolours every style, keeps AA text, records the brand; thumb
 
   /* The picker: "Your brand" first; the switch redraws every thumbnail in the brand. */
   await page.evaluate((KIT) => { LE.project.brandKit = () => Promise.resolve(KIT); localStorage.setItem('le-makers-brand-all', '0'); localStorage.setItem('le-business-profile-asked', '{"any":1}'); }, KIT);
-  await page.evaluate(() => LEStudioMakers.open('loyaltycard'));
+  await page.evaluate(() => LEStudioMakers.open('loyaltycard', { mode: 'wizard' }));
   await page.waitForSelector('.mk-style[data-brand="1"]');
   const first = await page.evaluate(() => { const b = document.querySelector('.mk-stylebox .mk-style'); return b.getAttribute('data-brand'); });
   h.assert.equal(first, '1', '"Your brand" is the first style card');

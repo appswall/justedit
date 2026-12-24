@@ -48,6 +48,8 @@
 .pw-list li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: var(--r-md); background: var(--surface); border: var(--hair-w) solid var(--line); animation: tl-in 300ms var(--tl-ease) both; animation-delay: calc(var(--i, 0) * 25ms); }
 .pw-list code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 15px; word-break: break-all; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .pw-list li { animation: none; } }
+/* Phones: the password keeps the full width, the button goes below it. */
+@media (max-width: 559px) { .pw-out { flex-wrap: wrap; } .pw-out textarea { flex: 1 1 100%; } }
 </style>
 </head>
 <body class="tl-page" data-tl-cat="dev">
@@ -98,7 +100,7 @@
           <div class="pw-out">
             <label for="out" class="tl-sr">Your new password</label>
             <textarea id="out" rows="1" readonly spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-            <button type="button" class="tl-ibtn" id="regen" aria-label="Make a new one"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+            <button type="button" class="btn" id="regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>New password</button>
           </div>
           <div class="pw-strength">
             <div class="tl-segs" id="segs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -333,9 +335,9 @@ function bulk(n){
   for (let i = 0; i < n; i++) {
     const v = make().v, li = document.createElement('li'), c = document.createElement('code'), b = document.createElement('button');
     li.style.setProperty('--i', i);
-    c.textContent = v; b.type = 'button'; b.className = 'tl-ibtn'; b.setAttribute('aria-label', 'Copy password ' + (i + 1));
-    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
-    b.onclick = () => IT.copy(v); li.append(c, b); ul.append(li);
+    c.textContent = v; b.type = 'button'; b.className = 'btn btn-sm tl-copy'; b.setAttribute('aria-label', 'Copy password ' + (i + 1));
+    b.innerHTML = '<span class="tl-morph">Copy</span>';
+    b.onclick = () => LETool.copy(b, v); li.append(c, b); ul.append(li);
   }
   $('copyAll').classList.remove('hidden');
   LETool.announce(n + ' passwords listed');

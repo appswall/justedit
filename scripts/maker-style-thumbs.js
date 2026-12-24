@@ -1,7 +1,7 @@
 /* Draws the ready-made pictures of a maker's styles with the real maker (headless Chromium):
    assets/img/makers/styles/<maker>/<style>-<size>.webp, one for every style at every size, each style with its own
    sample (words and photo), 216 px wide, a few KB. It writes the STYLE_THUMBS map (maker -> [version, [size ids],
-   source hash, first style]) between the style-thumbs:start / style-thumbs:end marks in assets/js/le-studio-makers.js. The style
+   source hash, first look, 1 when two-sided]) between the style-thumbs:start / style-thumbs:end marks in assets/js/le-studio-makers.js. The style
    picker shows these at once instead of drawing every style, and the big preview shows the chosen one until its real
    drawing is ready (docs/MAKERS.md, "Style pictures").
 
@@ -23,6 +23,8 @@ const ONLY = (arg('only', '') || '').split(',').filter(Boolean);
 const ADD = (arg('add', '') || '').split(',').filter(Boolean);
 const QUALITY = Number(arg('quality', 0.66));
 const WIDTH = 216;
+/* Designs with a front and a back: a second picture of page 2, <style>-<size>-back.webp. */
+const TWO_SIDED = ['businesscard', 'loyaltycard'];
 
 (async () => {
   const { server, base } = await h.serve();
@@ -36,26 +38,26 @@ const WIDTH = 216;
     const map = await page.evaluate(() => window.LEStudioMakers.styleThumbs());
     const ids = Object.keys(map).concat(ADD.filter((id) => !map[id])).filter((id) => !ONLY.length || ONLY.indexOf(id) >= 0);
     for (const id of ids) {
-      const m = await page.evaluate((id) => window.LE.makers.ready([id]).then(() => { const m = window.LE.makers.get(id); return m && { styles: m.styles.map((s) => s.id), sizes: m.sizes.map((s) => ({ id: s.id, w: s.w, h: s.h })), deps: window.LE.makers.deps(id) }; }), id);
+      const m = await page.evaluate((id) => window.LE.makers.ready([id]).then(() => { const m = window.LE.makers.get(id); return m && { first: window.LEStudioMakers.firstLook(id), styles: m.styles.map((s) => s.id), sizes: m.sizes.map((s) => ({ id: s.id, w: s.w, h: s.h })), deps: window.LE.makers.deps(id) }; }), id);
       if (!m) { console.error('  no maker ' + id); delete map[id]; continue; }
       const dir = path.join(DEST, id), all = crypto.createHash('sha1');
       fs.mkdirSync(dir, { recursive: true });
       const keep = {};
       let failed = false;
       for (const st of m.styles) {
-        for (const sz of m.sizes) {
-          const out = await page.evaluate(async ([id, st, sz, edge, q]) => {
+        for (const [sz, side] of m.sizes.flatMap((sz) => (TWO_SIDED.indexOf(id) < 0 ? [[sz, 0]] : [[sz, 0], [sz, 1]]))) {
+          const out = await page.evaluate(async ([id, st, sz, edge, q, side]) => {
             try {
-              const cv = await window.LEStudioMakers.styleCanvas(id, st, sz, edge);
+              const cv = await window.LEStudioMakers.styleCanvas(id, st, sz, edge, side);
               const blob = await new Promise((res) => cv.toBlob(res, 'image/webp', q));
               const buf = new Uint8Array(await blob.arrayBuffer());
               let s = '';
               for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
               return { ok: true, b64: btoa(s) };
             } catch (e) { return { ok: false, err: String(e && e.message || e) }; }
-          }, [id, st, sz.id, Math.round(WIDTH * Math.max(sz.w, sz.h) / sz.w), QUALITY]);
+          }, [id, st, sz.id, Math.round(WIDTH * Math.max(sz.w, sz.h) / sz.w), QUALITY, side]);
           if (!out.ok) { console.error('  FAIL ' + id + ' ' + st + ' ' + sz.id + ': ' + out.err); failed = true; continue; }
-          const buf = Buffer.from(out.b64, 'base64'), name = st + '-' + sz.id + '.webp';
+          const buf = Buffer.from(out.b64, 'base64'), name = st + '-' + sz.id + (side ? '-back' : '') + '.webp';
           fs.writeFileSync(path.join(dir, name), buf);
           keep[name] = 1; all.update(name); all.update(buf);
           bytes += buf.length; files++; biggest = Math.max(biggest, buf.length);
@@ -64,7 +66,7 @@ const WIDTH = 216;
       /* A style or size that went away leaves no picture behind. */
       fs.readdirSync(dir).forEach((f) => { if (!keep[f]) fs.unlinkSync(path.join(dir, f)); });
       if (failed) { delete map[id]; continue; }   /* one missing picture: the maker draws its cards live */
-      map[id] = [all.digest('hex').slice(0, 8), m.sizes.map((s) => s.id), makerSrcHash(ROOT, id, m.deps), m.styles[0]];
+      map[id] = [all.digest('hex').slice(0, 8), m.sizes.map((s) => s.id), makerSrcHash(ROOT, id, m.deps), m.first].concat(TWO_SIDED.indexOf(id) < 0 ? [] : [1]);
     }
     const errs = page.errors.filter((e) => !/favicon/.test(e));
     if (errs.length) console.warn('Console: ' + errs.slice(0, 5).join(' | '));

@@ -42,6 +42,46 @@ function modelsList(o) {
     })
   };
 }
+/* The short list for agents: one line per tool. { tool } → that tool's files (id, size, licence, here or not). */
+const mbOf = (n) => Math.round(n / 1e5) / 10;
+function modelsShort(o) {
+  o = o || {};
+  const all = modelsList(o).models;
+  if (o.tool) {
+    const t = ALIASES[String(o.tool).toLowerCase()] || String(o.tool).toLowerCase();
+    const rows = all.filter((m) => m.tool === t);
+    if (!rows.length) throw new LEError('invalid', 'No models for "' + String(o.tool).slice(0, 40) + '". Tools: ' + Array.from(new Set(all.map((m) => m.tool))).join(', ') + '.');
+    if (rows.length > 40) return { ok: true, tool: t, note: rows[0].note, present: rows.filter((m) => m.present).map((m) => m.id), ids: rows.map((m) => m.id).join(' '), hint: 'Sizes and licences: models_pull { "ids": ["<id>"], "dry_run": true }.' };
+    return { ok: true, tool: t, note: rows[0].note, models: rows.map((m) => ({ id: m.id, mb: mbOf(m.bytes), licence: m.licence, present: m.present, verified: m.verified })) };
+  }
+  const by = new Map();
+  for (const m of all) { if (!by.has(m.tool)) by.set(m.tool, []); by.get(m.tool).push(m); }
+  const failed = all.filter((m) => m.verified === false).map((m) => m.id);
+  return {
+    ok: !failed.length,
+    tools: Array.from(by, ([tool, l]) => { const here = l.filter((m) => m.present); return { tool, ready: here.length > 0, present: here.length, files: l.length, mb: mbOf(l.reduce((n, m) => n + m.bytes, 0)), smallestMb: mbOf(Math.min(...l.map((m) => m.bytes))) }; }),
+    failed: failed.length ? failed : undefined,
+    hint: 'ready: at least one file is here. The files of one tool: models_list { "tool": "bgremove" }. Fetch: models_pull { "for": "bgremove", "smallest": true } (ask the person before a large download).'
+  };
+}
+/* The short health report: what is wrong and how to mend it, then the counts. rep: doctor()'s full report. */
+function doctorShort(rep) {
+  const home = os.homedir();
+  const tidy = (s) => String(s).split(home).join('~');
+  const warnings = (rep.warnings || []).slice(0, 12).map((w) => { const m = /^([\s\S]*?)\s*Fix: ([\s\S]*)$/.exec(tidy(w)); return m ? { message: m[1], fix: m[2] } : { message: tidy(w) }; });
+  const models = rep.models || [], ready = Array.from(new Set(models.filter((m) => m.present).map((m) => m.tool)));
+  const st = (x) => (x && !x.error ? { usedMb: mbOf(x.used || 0), maxMb: mbOf(x.max || 0), trusted: x.trusted !== false } : { error: x ? tidy(x.error) : 'unknown' });
+  const br = rep.environment.browser || {};
+  const servers = (rep.sessions || []).slice(0, 8).map((s) => ({ kind: s.kind, pid: s.pid, port: s.port, healthy: s.healthy, folder: s.root ? path.basename(s.root) : undefined }));
+  return {
+    ok: rep.ok,
+    summary: (rep.ok ? (warnings.length ? 'Ready, with ' + warnings.length + ' warning' + (warnings.length > 1 ? 's' : '') + '.' : 'Ready.') : 'Not ready: see warnings.') + ' ' + (br.found ? br.name : 'No browser') + ', ' + (servers.length ? servers.length + ' running server' + (servers.length > 1 ? 's' : '') : 'no other server running') + ', models here for ' + (ready.join(', ') || 'no tool') + '.',
+    warnings, browser: br.found ? { found: true, name: br.name } : { found: false }, servers,
+    models: { present: models.filter((m) => m.present).length, total: models.length, readyFor: ready },
+    stores: { models: st(rep.store), files: st(rep.assets) },
+    hint: 'Everything (paths, every model, debris, limits): doctor { "detail": true }.'
+  };
+}
 /* ids, or --for <tool>, → catalogue entries (unknown names are a usage error naming the choices). */
 function resolveModels(ids, forTool, o) {
   const s = store(o);
@@ -237,4 +277,4 @@ function resolveStudio(flag, env) {
   return v || 'local';
 }
 
-module.exports = { modelsList, resolveModels, pullPlan, modelsPull, modelsPrune, sessions, prune, doctor, resolveStudio, redactDeep, toolOf, RESEARCH_NOTE, TOOL_OF };
+module.exports = { modelsList, modelsShort, doctorShort, resolveModels, pullPlan, modelsPull, modelsPrune, sessions, prune, doctor, resolveStudio, redactDeep, toolOf, RESEARCH_NOTE, TOOL_OF };

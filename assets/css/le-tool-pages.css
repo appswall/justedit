@@ -242,8 +242,13 @@
 
 /* ---- Background remover ---- */
 .tw-rm { display: grid; gap: 16px; }
-.tw-drop { position: relative; display: grid; place-items: center; gap: 10px; min-height: 280px; padding: 32px 20px; border: 2px dashed var(--border); border-radius: 20px; background: var(--surface-2); text-align: center; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
-.tw-drop.is-over { border-color: var(--accent, #035fc5); background: var(--accent-softer, rgba(3, 105, 218, 0.06)); }
+.tw-drop { position: relative; display: grid; place-items: center; gap: 10px; min-height: 280px; padding: 32px 20px; border: 2px dashed var(--border); border-radius: 20px; background: var(--surface-2); text-align: center; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.tw-drop.is-over { border-color: var(--accent, #035fc5); border-style: solid; background: var(--accent-softer, rgba(3, 105, 218, 0.06)); }
+/* a file held over the zone: it lifts a little and a soft ring comes up (the ring fades; nothing else is repainted) */
+.tw-drop::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent, #035fc5) 16%, transparent), 0 26px 52px -22px color-mix(in srgb, var(--accent, #035fc5) 55%, transparent); transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.tw-drop.is-over::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .tw-drop.is-over { transform: translateY(-4px) scale(1.01); } }
+@media (prefers-reduced-motion: reduce) { .tw-drop, .tw-drop::after { transition: none; } }
 .tw-drop:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus-ring, #0369da); }
 .tw-drop-ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 14px rgba(0, 0, 0, 0.06); color: var(--accent, #035fc5); }
 .tw-drop-ic svg { width: 26px; height: 26px; }
@@ -278,13 +283,27 @@
 .tw-seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06); }
 .tw-seg button:active { transform: scale(0.98); }
 .tw-seg button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring, #0369da); }
-.tw-bgs { display: flex; flex-wrap: wrap; gap: 6px; }
-.tw-bgs button { position: relative; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
-.tw-bgs button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px var(--surface), 0 0 0 4px var(--accent, #035fc5); }
-.tw-bgs .is-none { background: repeating-conic-gradient(#d9d9d9 0% 25%, #fff 0% 50%) 0 0 / 10px 10px; }
-.tw-bgs .is-blur { background: linear-gradient(135deg, #b7c7d6, #e9d7c7); }
-.tw-bgs .is-custom { display: grid; place-items: center; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
-.tw-bgs .is-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tw-bgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px 4px; }
+.tw-bgs button { position: relative; display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 6px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; font-size: var(--text-xs, 0.75rem); font-weight: 600; line-height: 1.25; cursor: pointer; }
+.tw-bgs i { width: 44px; height: 44px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.tw-bgs button[aria-pressed="true"] i { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px var(--surface), 0 0 0 4px var(--accent, #035fc5); }
+.tw-bgs button:focus-visible { outline: 2px solid var(--focus-ring, #0369da); outline-offset: 0; }
+.tw-bgs .is-none i { background: repeating-conic-gradient(#d9d9d9 0% 25%, #fff 0% 50%) 0 0 / 10px 10px; }
+.tw-bgs .is-blur i { background: linear-gradient(135deg, #b7c7d6, #e9d7c7); }
+.tw-bgs .is-custom i { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.tw-bgs .is-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.tw-many { display: grid; gap: 12px; margin-top: 12px; padding: 16px; border-radius: 14px; background: var(--amber-50, #fff5e9); color: var(--amber-900, #462d02); }
+.tw-many[hidden] { display: none; }
+[data-theme="dark"] .tw-many { background: rgba(216, 156, 63, 0.14); color: var(--ink); }
+.tw-many p { margin: 0; font-size: var(--text-sm, 0.875rem); }
+.tw-many div { display: flex; flex-wrap: wrap; gap: 8px; }
+.tw-many .btn { min-height: 44px; }
+/* the two downloads, always in reach on a phone */
+.tw-bar { display: none; }
+@media (max-width: 767px) {
+  .tw-bar:not([hidden]) { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08); }
+  .tw-bar .btn { min-height: 48px; min-width: 0; padding: 0 8px; justify-content: center; }
+}
 .tw-models { display: grid; gap: 6px; }
 .tw-model { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease, transform 160ms var(--tw-ease); }
 .tw-model input { grid-row: span 2; width: 18px; height: 18px; margin: 0; accent-color: var(--accent, #035fc5); }
@@ -370,3 +389,23 @@
   .tw-file .btn { flex: 1 1 100%; }
   .tw-prog .btn { justify-self: stretch; }
 }
+
+/* ---- The Pattern maker (le-tool-pattern.js): the Gradient maker's layout, with colour sets, colour wells and small patterns ---- */
+.tw-pat .tw-pic { background-size: cover; background-position: center; }
+.tw-pat .tw-preset { text-decoration: none; color: inherit; }
+.tw-pat .tp-icons { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tp-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+.tp-set, .tp-well { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 5px 10px 5px 6px; border: 0; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); color: var(--ink); font: inherit; font-size: var(--text-sm, 0.875rem); font-weight: 600; text-align: left; cursor: pointer; }
+.tp-set[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.tp-set:focus-visible, .tp-well:focus-within { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus-ring, #0369da); }
+.tp-set > span:last-child, .tp-well > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-bars { flex: none; display: flex; width: 44px; height: 28px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
+.tp-bars i { flex: 1; }
+.tp-wells { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+.tp-well input { flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.tp-well input::-webkit-color-swatch-wrapper { padding: 0; }
+.tp-well input::-webkit-color-swatch { border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 8px; }
+.tp-well input::-moz-color-swatch { border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 8px; }
+/* Three downloads share the bar at the bottom of a phone. */
+@media (max-width: 480px) { .tw-pat .tp-long { display: none; } }
+@media (max-width: 360px) { .tw-pat .gs-dock .tw-actions .btn { padding: 0 9px; } .tw-pat .gs-dock [data-tw-css] { min-width: 92px; } }

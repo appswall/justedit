@@ -21,6 +21,63 @@ cases['image compressor: a JPG stays a smaller JPG of the same pixel size by def
   h.assert(/compressed\.jpg$/.test(r.name), 'named: ' + r.name);
   h.assert.noErrors(page);
 };
+cases['image compressor: a PNG really gets smaller, keeps soft edges, and never blocks the page'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/image-compressor/', 'small');
+  /* A drawn "screenshot": flat areas, text, a gradient and a soft see-through shadow, then a 12 megapixel one. */
+  const draw = (w, hh, stay) => page.evaluate(async ([w, hh, stay]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = hh; const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, hh);
+    const g = x.createLinearGradient(0, 0, w, hh / 3); g.addColorStop(0, '#0a62d6'); g.addColorStop(1, '#f2a65a'); x.fillStyle = g; x.fillRect(0, 0, w, hh / 3);
+    x.fillStyle = '#17131f'; x.font = '18px sans-serif'; for (let y = hh / 3 + 40; y < hh - 120; y += 26) x.fillText('Order number, name and address ' + y * 7919, 20 + y % 50, y);
+    x.clearRect(0, hh - 100, w, 100); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 30; x.fillStyle = '#d6336c'; x.beginPath(); x.arc(w / 2, hh - 50, 22, 0, 7); x.fill();
+    const b = await new Promise((r) => c.toBlob(r, 'image/png')); if (stay) { window.__big = b; return ''; }
+    return btoa(new Uint8Array(await b.arrayBuffer()).reduce((s, v) => s + String.fromCharCode(v), ''));
+  }, [w, hh, !!stay]).then((s) => Buffer.from(s, 'base64'));
+  const shot = await draw(900, 1200), sizes = {};
+  await page.setInputFiles('input[type=file]', { name: 'shot.png', mimeType: 'image/png', buffer: shot });
+  for (const q of ['90', '75', '55']) {
+    await page.click('#preset [data-v="' + q + '"]');
+    await page.waitForTimeout(400);
+    await page.waitForFunction(() => !document.getElementById('dl-all').disabled);
+    const r = await h.capture(page, () => page.click('#dl-all')), i = h.imageInfo(r.buf);
+    h.assert(i.type === 'png' && i.w === 900 && i.h === 1200, q + ': a PNG of the same size: ' + JSON.stringify(i));
+    sizes[q] = r.size;
+    if (q !== '75') continue;
+    const px = await page.evaluate(async (d) => {
+      const m = await createImageBitmap(await (await fetch('data:image/png;base64,' + d)).blob()), c = document.createElement('canvas'); c.width = m.width; c.height = m.height;
+      const x = c.getContext('2d'); x.drawImage(m, 0, 0); const at = (a, b) => [...x.getImageData(a, b, 1, 1).data], soft = new Set();
+      const row = x.getImageData(0, m.height - 50, m.width, 1).data; for (let k = 3; k < row.length; k += 4) soft.add(row[k]);
+      return { white: at(5, 700), clear: at(3, m.height - 3), soft: soft.size };
+    }, r.buf.toString('base64'));
+    h.assert(px.white.join() === '255,255,255,255' && px.clear[3] === 0 && px.soft > 6, 'white stays white, clear stays clear, the edge stays soft: ' + JSON.stringify(px));
+  }
+  h.assert(sizes[75] < shot.length * 0.6, 'at least 40% smaller at Balanced: ' + shot.length + ' to ' + sizes[75]);
+  h.assert(sizes[55] <= sizes[75] && sizes[75] <= sizes[90], 'each step is smaller: ' + JSON.stringify(sizes));
+  await page.click('#clear');
+  await draw(3000, 4000, true);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { window.__long = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(Math.round(e.duration)))).observe({ entryTypes: ['longtask'] }); });
+  /* Dropped from inside the page: the test tool's own copying of a large file would count as a long task. */
+  await page.evaluate(() => { const t = new DataTransfer(), i = document.querySelector('input[type=file]'); t.items.add(new File([window.__big], 'big.png', { type: 'image/png' })); i.files = t.files; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => !document.getElementById('dl-all').disabled, null, { timeout: 60000 });
+  const long = await page.evaluate(() => window.__long);
+  h.assert(Math.max(0, ...long) < 200, 'no task over 200 ms on the page for 12 megapixels: ' + long);
+  h.assert.noErrors(page);
+};
+cases['image compressor: a photo saved as PNG offers JPEG'] = async ({ browser, base, h }) => {
+  const page = await tool(browser, base, h, '/image-compressor/', 'small');
+  const png = await page.evaluate(async () => {
+    const m = await createImageBitmap(await (await fetch('../assets/photos/collage/arch-03.jpg')).blob()), c = document.createElement('canvas'); c.width = m.width; c.height = m.height; c.getContext('2d').drawImage(m, 0, 0);
+    const b = await new Promise((r) => c.toBlob(r, 'image/png')); return btoa(new Uint8Array(await b.arrayBuffer()).reduce((s, v) => s + String.fromCharCode(v), ''));
+  });
+  await page.setInputFiles('input[type=file]', { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await page.click('.tl-card-tip button');
+  await page.waitForFunction(() => !document.getElementById('dl-all').disabled);
+  h.assert(await h.noOverflow(page), 'no sideways scroll');
+  const r = await h.capture(page, () => page.click('#dl-all'));
+  h.assert(h.imageInfo(r.buf).type === 'jpeg' && /photo-compressed\.jpg$/.test(r.name), 'saved as JPEG: ' + r.name);
+  h.assert.noErrors(page);
+};
 cases['image compressor: JPEG output and a max width are honoured'] = async ({ browser, base, h }) => {
   const page = await tool(browser, base, h, '/image-compressor/');
   await page.setInputFiles('input[type=file]', h.PHOTO(1));

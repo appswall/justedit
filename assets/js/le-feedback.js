@@ -551,7 +551,7 @@
       if (a && a.priority === 'low') return f.apply(this, arguments).then(function (x) { x.leLow = 1; return x; });   /* a background fetch */
       r = f.apply(this, arguments); P = (done && cur && !cur.dead ? cur : who()) || (done && last && last.el.isConnected && now() - last.t0 < 2e4 ? last : null);
       if (P) {
-        if (done && r && r.then) r.then(function () { ok(P.el, done === 1 ? '' : done); }, function () {});
+        if (done && r && r.then) r.then(function (x) { if (x !== false) ok(P.el, done === 1 ? '' : done); }, function () {});   /* false: IT.copy was refused */
         else if (done) ok(P.el, done === 1 ? '' : done);
         else add(P, r, kind);
       }

@@ -1286,29 +1286,9 @@
     return { langs: [lang], script: best, share: total ? n / total : 0, weak: weak, lines: lines };
   }
   /* ---------- searchable PDF: invisible text layer, word by word ---------- */
-  /* Tesseract's "GlyphLessFont" (Apache-2.0, tesseract-ocr/tesseract src/api/pdf_ttf.h): a 572-byte TrueType font whose every glyph is blank,
-   * with CID = UTF-16 code unit and an identity ToUnicode map. Text drawn in render mode 3 selects, searches and copies as Unicode. */
-  var GLYPHLESS_TTF = 'AAEAAAAKAIAAAwAgT1MvMlbeyJQAAAEoAAAAYGNtYXAACgA0AAABkAAAAB5nbHlmFSJBJAAAAbgAAAAYaGVhZAt48WUAAACsAAAANmhoZWEMAgQCAAAA5AAAACRobXR4BAAAAAAAAYgAAAAIbG9jYQAMAAAAAAGwAAAABm1heHAABAAFAAABCAAAACBuYW1l8usW2gAAAdAAAABLcG9zdAABAAEAAAIcAAAAIAABAAAAAQAAsJRxEF8PPPUEBwgAAAAAAM+a/G4AAAAA1MOn8gAAAAAEAAgAAAAAEAACAAAAAAAAAAEAAAgA//8AAAQAAAAAAAQAAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAQAAQAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAwAAAZAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAR09PRwBAAAAAAAAB//8AAAABAAGAAAAAAAAAAAAAAAAAAAABAAAAAAAABAAAAAAAAAIAAQAAAAAAFAADAAAAAAAUAAYACgAAAAAAAAAAAAAAAAAMAAAAAQAAAAAEAAgAAAMAADEhESEEAPwACAAAAAADACoAAAADAAAABQAWAAAAAQAAAAAABQALABYAAwABBAkABQAWAAAAVgBlAHIAcwBpAG8AbgAgADEALgAwVmVyc2lvbiAxLjAAAAEAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAA=';
-  var TOUNICODE = '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo\n<<\n  /Registry (Adobe)\n  /Ordering (UCS)\n  /Supplement 0\n>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n1 beginbfrange\n<0000> <FFFF> <0000>\nendbfrange\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n';
-
-  function b64(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
-
-  function addGlyphlessFont(pdfDoc) {
-    var L = global.PDFLib, ctx = pdfDoc.context, N = L.PDFName, ttf = ctx.register(ctx.stream(b64(GLYPHLESS_TTF), { Length1: 572 }));
-    /* CIDToGIDMap: every CID -> glyph 1 (the blank glyph). 128 KB raw; stored uncompressed here and deflated by pdf-lib's save via useObjectStreams off + a Flate filter */
-    var map = new Uint8Array(131072); for (var i = 0; i < 65536; i++) { map[i * 2] = 0; map[i * 2 + 1] = 1; }
-    var mapStream = ctx.flateStream(map);
-    var toUni = ctx.register(ctx.flateStream(TOUNICODE));
-    var desc = ctx.register(ctx.obj({ Type: 'FontDescriptor', FontName: 'GlyphLessFont', Flags: 5, FontBBox: [0, 0, 500, 1000], ItalicAngle: 0, Ascent: 1000, Descent: -1, CapHeight: 1000, StemV: 80, FontFile2: ttf }));
-    var cid = ctx.register(ctx.obj({ Type: 'Font', Subtype: 'CIDFontType2', BaseFont: 'GlyphLessFont', CIDSystemInfo: { Registry: L.PDFString.of('Adobe'), Ordering: L.PDFString.of('Identity'), Supplement: 0 }, FontDescriptor: desc, CIDToGIDMap: ctx.register(mapStream), DW: 500 }));
-    return ctx.register(ctx.obj({ Type: 'Font', Subtype: 'Type0', BaseFont: 'GlyphLessFont', Encoding: 'Identity-H', DescendantFonts: [cid], ToUnicode: toUni }));
-  }
-
-  function hexOf(str) {
-    var out = '';
-    for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); out += (c < 4096 ? (c < 256 ? (c < 16 ? '000' : '00') : '0') : '') + c.toString(16); }
-    return out;
-  }
+  /* the blank font and its codes are shared with the saved text of le-pdf.js (le-pdf-text.js, which LE.pdf.ready() brings) */
+  function addGlyphlessFont(pdfDoc) { return LE.pdfText.glyphless(pdfDoc); }
+  function hexOf(str, doc) { return LE.pdfText.hexOf(str, doc); }
 
   /* Draw every OCR word of one page. `toPdf(px, py)` maps a pixel of the OCR image to PDF user space (pdf.js viewport.convertToPdfPoint).
      Text extractors (pdf.js among them) rebuild lines and spaces from positions, so the layer is drawn the way they read:
@@ -1357,7 +1337,7 @@
         else ops.push(PO.of('Tz', [num(Math.max(10, Math.min(1000, it.wPt / (n * 0.5 * size) * 100)), 2)]));
         ops.push(PO.of('Tc', [num(tc, 3)]));
         ops.push(L.setTextMatrix(+c.toFixed(5), +s.toFixed(5), +(-s).toFixed(5), +c.toFixed(5), +it.p0[0].toFixed(2), +it.p0[1].toFixed(2)));
-        ops.push(L.showText(L.PDFHexString.of(hexOf(it.text + (it.space ? ' ' : '')))));
+        ops.push(L.showText(L.PDFHexString.of(hexOf(it.text + (it.space ? ' ' : ''), page.doc))));
         wrote++;
       });
     });
@@ -1463,6 +1443,7 @@
   async function makeSearchable(pdfBytes, opts) {
     opts = opts || {};
     var L = global.PDFLib, pj = global.pdfjsLib;
+    if (!LE.pdfText && LE.pdf && LE.pdf.ready) await LE.pdf.ready();
     if (!L || !pj) throw new Error('makeSearchable needs pdf-lib and pdf.js on the page');
     var signal = opts.signal, dpi = opts.dpi || defaults().dpi, progress = opts.onProgress || function () {};
     var ids = langList(opts.langs || opts.lang || 'eng').slice(0, 3);
@@ -1754,6 +1735,8 @@
   function h(tag, cls, html, attrs) { var n = el(tag, cls, html); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
   function button(cls, html, onClick, attrs) { var b = h('button', cls, html, attrs); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; }
   function say(m, ms) { if (PS.say) PS.say(m, ms); }
+  /* Where the search is on this screen: a phone has no Ctrl key. */
+  function howToFind() { return PS.isPhone && PS.isPhone() ? 'To search it, tap More, then Find.' : global.matchMedia && global.matchMedia('(pointer: coarse)').matches ? 'To search it, tap Find.' : 'Search with Ctrl+F or the magnifier.'; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
@@ -1880,7 +1863,7 @@
       var doc = S.docs[id];
       if (!doc || !doc._pdfjs) return;
       ST.checking[id] = true;
-      OCR.status(doc._pdfjs, { maxPages: 500 }).then(function (st) { ST.status[id] = st; }, function () { ST.status[id] = { count: 0, pages: [], scans: [], text: [] }; })
+      Promise.resolve(doc.unlocking).then(function () { return OCR.status(doc._pdfjs, { maxPages: 500 }); }).then(function (st) { ST.status[id] = st; }, function () { ST.status[id] = { count: 0, pages: [], scans: [], text: [] }; })
         .then(function () { delete ST.checking[id]; refreshOffer(); render(); });
     });
     refreshOffer();
@@ -2081,7 +2064,7 @@
     } else jobs = sm.docs.map(function (x) { return { docId: x.docId, pages: x.pages }; });
     jobs = jobs.filter(function (j) { return j.pages.length && S.docs[j.docId]; });
     if (!jobs.length) { say(sm.checking ? 'Still checking the pages. Try again in a moment.' : 'Every page already has text you can search.'); return null; }
-    if (jobs.some(function (j) { return S.docs[j.docId].encrypted; })) { ST.last = { error: 'This PDF is locked with a password. Unlock it first (Bulk, then Password-protect or unlock).' }; render(); return null; }
+    if (jobs.some(function (j) { return S.docs[j.docId].encrypted; }) && !await PS.unlockFor('to make it searchable', jobs)) return null;
     ST.busy = true; ST.last = null; ST.preview = []; ST.hl = null; ST.picker = false;
     if (PS.refreshOverlays) PS.refreshOverlays();
     if (ST.offer) ST.offer.hidden = true;
@@ -2123,7 +2106,7 @@
       ST.last.refs = S.pages.map(function (ref, k) { return preview.some(function (v) { return v.uid === ref.uid; }) ? k + 1 : 0; }).filter(Boolean);
       ST.preview = preview; ST.hl = null; ST.pvAll = false;
       ST.dismissed[docIdsInUse().join('|')] = true;
-      say(rep.pages ? plural(rep.pages, 'page') + ' made searchable. Search with Ctrl+F or the magnifier.' : 'Nothing needed reading.', 4200);
+      say(rep.pages ? plural(rep.pages, 'page') + ' made searchable. ' + howToFind() : 'Nothing needed reading.', 4200);
       return ST.last;
     } catch (e) {
       ST.last = isAbort(e) ? { stopped: true } : { error: e && e.message ? e.message : 'The text could not be read.', code: e && e.code };
@@ -2603,7 +2586,7 @@
       if (r.pages) lines.push(plural(r.words, 'word') + ' found' + (r.uncertain ? ', ' + r.uncertain + ' of them uncertain' : '') + '.');
       if (r.pages) lines.push('Read as ' + langsLabel(L.langs) + (L.detected ? ' (detected)' : '') + ' with ' + tierLabel(L.choice || L.tier || 'balanced', L.langs) + '.');
       if (r.fallback) lines.push(tierLabel(r.fallback.from, L.langs) + ' did not finish, so ' + (r.fallback.to === 'fast' ? 'Quick' : tierLabel(r.fallback.to, L.langs)) + ' was used.');
-      lines.push('Search with Ctrl+F or the magnifier. Save PDF keeps the text. Undo puts the original back.');
+      lines.push(howToFind() + ' Save PDF keeps the text. Undo puts the original back.');
       lines.forEach(function (t) { box.appendChild(h('p', 'por-result-line', esc(t))); });
       /* change the words: Edit text opens on the first page read, in its Make text editable job */
       var first = previewRows()[0];

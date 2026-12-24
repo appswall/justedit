@@ -49,9 +49,11 @@
       '<div class="bench-main"><div class="bench-stagewrap"><div class="bench-stage" tabindex="0"><canvas aria-hidden="true"></canvas>' +
         '<div class="bench-busy" role="status" aria-live="polite" hidden><p></p><div class="bench-bar"><i></i></div><button type="button" class="btn btn-ghost btn-sm" data-act="stop">' + ic('x') + '<span>Stop</span></button></div></div>' +
         '<div class="bench-view" role="toolbar" aria-label="View"><span class="bench-tools"></span><span class="bench-sp"></span>' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-act="compare" aria-pressed="false">' + ic('compare') + '<span>Before and after</span></button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="compare" aria-pressed="false" aria-label="Compare before and after">' + ic('compare') + '<span class="bench-cmp-l">Before and after</span><span class="bench-cmp-s">Compare</span></button>' +
           '<span class="bench-zoom" role="group" aria-label="Zoom"><button type="button" data-z="fit" aria-pressed="true">Fit</button><button type="button" data-z="1" aria-pressed="false">100%</button><button type="button" data-z="3" aria-pressed="false">300%</button></span></div></div>' +
       '<aside class="bench-side"><div class="bench-grip" aria-hidden="true"></div><p class="bench-status" aria-live="polite"></p><div class="bench-ask" role="alertdialog" aria-label="Question" hidden></div><div class="bench-body"></div><p class="bench-priv">' + esc(o.sub || '') + '</p></aside></div>';   /* the line under the title, where a phone has no room for it */
+    /* a message left from the studio ("Photo added", Undo) is about what is now underneath, and lay on the sheet's grip */
+    try { window.dispatchEvent(new CustomEvent('le-note', { detail: 'bench' })); } catch (e) {}
     document.body.appendChild(root);
     document.body.classList.add('bench-open');   /* studio-bench.css: the studio's message bar shows above the workspace */
     document.documentElement.style.overflow = 'hidden';

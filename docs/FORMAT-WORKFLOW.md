@@ -2,7 +2,7 @@
 
 Files with the older names still open: a `.leworkflow` file and `"format": "localeditor-workflow"` are read exactly like `.jerecipe` and `"justedit-recipe"`. New files are written with the new name and id. A file you edit in place keeps the id it has.
 
-Status: **version 1.1**, 12 November 2026. Implemented in `assets/js/le-engine.js` (`LE.recipes.validate`). Tested in `tests/recipes.test.js`.
+Status: **version 1.1**, 12 November 2026. Implemented in `assets/js/le-engine.js` (`LE.recipes.validate`); the built-in recipes are `assets/js/le-recipes-builtin.js`. Tested in `tests/recipes.test.js`.
 **Version 2.0** (13 November 2026) adds Expert looks: see "Version 2.0: Expert looks" below. Implemented in `assets/js/le-recipes-v2.js`, tested in `tests/recipes-v2.test.js`. Everything on this page up to that section describes 1.x and is unchanged.
 
 A recipe is a named, ordered list of image edits plus a default strength. It is **data only**: no script, no HTML, no URLs that are fetched, no expressions. An importer checks every field against the fixed lists below and either accepts the file, drops a harmless unknown field with a warning, or rejects the whole file with a plain-language error. Nothing in a recipe is ever evaluated.

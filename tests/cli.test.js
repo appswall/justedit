@@ -673,6 +673,135 @@ cases['render --format pdf: every page by default, a clickable area for each ele
   h.assert(png.code === 0 && png.json.files.length === 1 && fs.existsSync(path.join(dir, 'd.png')) && !fs.existsSync(path.join(dir, 'd-1.png')), 'PNG: page 0 only');
 };
 
+/* The part of two pictures that differs clearly (per cent of the pixels), at 1000 px on the long side. */
+async function pictureDiff(browser, a, b) {
+  const ctx = await browser.newContext();
+  try {
+    const page = await ctx.newPage();
+    return await page.evaluate(async (list) => {
+      const px = []; let w = 0, hh = 0;
+      for (const u of list) {
+        const im = new Image(); im.src = u; await im.decode();
+        if (!w) { const k = 1000 / Math.max(im.width, im.height); w = Math.round(im.width * k); hh = Math.round(im.height * k); }
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, hh); px.push(x.getImageData(0, 0, w, hh).data);
+      }
+      let n = 0; for (let i = 0; i < px[0].length; i += 4) if (Math.max(Math.abs(px[0][i] - px[1][i]), Math.abs(px[0][i + 1] - px[1][i + 1]), Math.abs(px[0][i + 2] - px[1][i + 2])) > 48) n++;
+      return n / (w * hh) * 100;
+    }, [a, b].map((f) => 'data:image/' + (/png$/.test(f) ? 'png' : 'jpeg') + ';base64,' + fs.readFileSync(f).toString('base64')));
+  } finally { await ctx.close(); }
+}
+cases['render to PDF: the paper size of the page, words that can be read and look as on the page; Hindi, emoji and covered words are pictures, named in warnings'] = async ({ browser, h }) => {
+  const dir = workdir('pdftext');
+  const ok = async (a) => { const r = await run(a.concat(['--json', '--no-server']), { cwd: dir }); h.assert(r.code === 0, a.join(' ') + ': ' + r.stdout.replace(/\s+/g, ' ').slice(0, 400) + r.stderr.slice(0, 200)); return r.json; };
+  const T = (id, y, o) => Object.assign({ id, type: 'text', size: 90, color: '#17131F', x: 200, y, w: 2000, h: 130 }, o);
+  fs.writeFileSync(path.join(dir, 'm.jedesign.json'), JSON.stringify({ format: 'justedit-design', version: 1, name: 'Menu', pages: [
+    { id: 'a', width: 2480, height: 3508, print: { paper: 'a4', w: 210, h: 297, dpi: 300 }, background: '#FFFDF8', layers: [
+      T('title', 200, { text: 'AVATAR To Go', font: 'Playfair Display', weight: 700, size: 220, h: 300 }), T('dish', 600, { text: 'Paneer tikka 240', font: 'Inter', weight: 400 }),
+      T('faux', 800, { text: 'Bold by hand', font: 'Anton', weight: 700 }), T('para', 1000, { text: 'First line\nSecond line', font: 'Lora', weight: 400, paraSpacing: 60, h: 400 }),
+      T('hindi', 1500, { text: 'दीवाली की शुभकामनाएँ', font: 'Noto Sans Devanagari' }), T('emo', 1700, { text: 'Party \ud83c\udf89', font: 'Inter' }), T('ar', 1900, { text: 'مرحبا بكم', font: 'Noto Sans Arabic' })
+    ] },
+    { id: 'b', width: 1000, height: 500, background: '#ffffff', layers: [T('secret', 100, { text: 'PIN 4711', x: 50, w: 800, font: 'Inter' }), { id: 'cover', type: 'shape', shape: 'rect', redact: { mode: 'solid' }, x: 40, y: 90, w: 820, h: 150 }] }
+  ] }));
+  const r = await ok(['render', 'm.jedesign.json', '-o', 'm.pdf']), f = r.files[0];
+  h.assert(f.paper === '210 x 297 mm' && f.papers[1] === '265 x 132 mm' && f.text === 'selectable' && f.pages === 2, JSON.stringify(f));
+  h.assert.equal(r.warnings.filter((w) => w.kind === 'pdf-picture').map((w) => w.layer || 'page ' + w.page).join(), 'hindi,emo,ar,page 1', 'what became a picture');
+  const size = await pdfAnnots(browser, fs.readFileSync(path.join(dir, 'm.pdf')));
+  h.assert(Math.abs(size[0].w - 595.3) < 1 && Math.abs(size[0].h - 841.9) < 1, 'A4 in points: ' + size[0].w + ' x ' + size[0].h);
+  const words = JSON.stringify(await ok(['pdf', 'text', 'm.pdf']));
+  h.assert(/AVATAR To Go/.test(words) && /Paneer tikka 240/.test(words) && /Bold by hand/.test(words), 'the words can be read: ' + words.slice(0, 500));
+  h.assert(!/4711/.test(words), 'the covered words are not in the file');
+  await ok(['render', 'm.jedesign.json', '-o', 'm.png']);
+  const im = await ok(['pdf', 'to-images', 'm.pdf', '--format', 'png', '--pages', '1', '--dpi', '150', '-o', 'pics']);
+  const d = await pictureDiff(browser, path.join(dir, 'm.png'), path.resolve(dir, im.files[0].file));
+  h.assert(d < 1, 'the PDF looks like the page: ' + d.toFixed(2) + '% differs');
+  const pic = await ok(['render', 'm.jedesign.json', '--page', 'a', '--pdf', 'picture', '-o', 'p.pdf']);
+  h.assert(pic.files[0].text === 'picture' && pic.files[0].paper === '210 x 297 mm' && !/Paneer/.test(JSON.stringify(await ok(['pdf', 'text', 'p.pdf']))), 'as pictures: ' + JSON.stringify(pic.files[0]));
+  const no = await run(['render', 'm.jedesign.json', '--pdf', 'words', '-o', 'n.pdf', '--json', '--no-server'], { cwd: dir });
+  h.assert(no.code !== 0 && !fs.existsSync(path.join(dir, 'n.pdf')) && /pdf is "text"/.test(no.json.message), no.stdout.slice(0, 200));
+};
+
+cases['page.turn turns a page and its layers; words with fit "shrink" are fitted to their box again after update and text.replace'] = async ({ h }) => {
+  const dir = workdir('turn'), f = path.join(dir, 't.jedesign.json'), j = (ops) => run(['apply', 't.jedesign.json', JSON.stringify(ops), '--json', '--no-server'], { cwd: dir });
+  const doc = () => JSON.parse(fs.readFileSync(f, 'utf8')), L = (id) => doc().pages[0].layers.find((l) => l.id === id);
+  await run(['new', 't.jedesign.json', '--size', 'a5', '--no-server'], { cwd: dir });
+  let r = await j([{ op: 'add', layer: { id: 'box', type: 'shape', shape: 'rect', fill: '#000000', x: 100, y: 200, w: 300, h: 50 } }, { op: 'add', layer: { id: 'head', type: 'text', text: 'Sale', font: 'Inter', size: 200, x: 100, y: 600, w: 900, h: 260, fit: 'shrink' } }]);
+  h.assert(r.code === 0, r.stdout);
+  const full = L('head').size;
+  r = await j([{ op: 'update', id: 'head', set: { text: 'The great big summer sale starts on Saturday' } }]);
+  const small = L('head');
+  h.assert(r.code === 0 && small.size < full * 0.7 && small.h === 260 && !(r.json.newProblems || []).length, 'smaller, in the same box: ' + JSON.stringify(small));
+  r = await j([{ op: 'text.replace', find: 'The great big summer sale starts on Saturday', replace: 'Sale' }]);
+  h.assert(r.code === 0 && L('head').size === full, 'and full size again: ' + L('head').size + ' of ' + full);
+  r = await j([{ op: 'page.turn' }]);
+  const pg = doc().pages[0], b = L('box');
+  h.assert(r.code === 0 && pg.width === 2480 && pg.height === 1748 && pg.print.w === 210 && b.rotation === 90 && Math.abs(b.x + b.w / 2 - (2480 - 225)) < 0.1 && Math.abs(b.y + b.h / 2 - 250) < 0.1, JSON.stringify([pg.width, pg.height, pg.print, b]));
+  r = await j([{ op: 'page.turn', by: 'left' }, { op: 'page.turn', by: 45 }]);
+  h.assert(r.code === 1 && r.json.errors.length === 1 && r.json.errors[0].path === '/ops/1/by', r.stdout.slice(0, 300));
+};
+
+cases['render --format gif | mp4, --sizes and --max-bytes: real files with the facts in the report, and the design is not changed'] = async ({ h }) => {
+  const dir = workdir('film'), f = path.join(dir, 'f.jedesign.json'), j = (a) => run(a.concat(['--json', '--no-server']), { cwd: dir }), at = (n) => fs.readFileSync(path.join(dir, n));
+  await j(['new', 'f.jedesign.json', '--size', '1080x1350', '--background', '#14213D']);
+  let r = await j(['apply', 'f.jedesign.json', JSON.stringify([{ op: 'add', layer: { id: 'head', type: 'text', text: 'Opening night', size: 150, x: 'center', y: 300, w: '80%', color: '#ffffff' } }, { op: 'add', layer: { id: 'dot', type: 'shape', shape: 'ellipse', fill: '#E0B354', x: 400, y: 800, w: 280, h: 280 } }])]);
+  h.assert(r.code === 0, r.stdout);
+  r = await j(['render', 'f.jedesign.json', '-o', 'a.gif']);
+  const ex = JSON.parse((/(\{"op":"update".*?\}\}\})/.exec(r.json.message) || [])[1] || 'null');
+  h.assert(r.code === 1 && ex && !fs.existsSync(path.join(dir, 'a.gif')), 'nothing moves: the error has an operation: ' + r.stdout);
+  r = await j(['apply', 'f.jedesign.json', JSON.stringify([ex, { op: 'page.update', set: { anim: { length: 3 } } }])]);
+  h.assert(r.code === 0 && JSON.parse(at('f.jedesign.json')).pages[0].anim.length === 3, 'and that operation works: ' + r.stdout);
+  const before = at('f.jedesign.json').toString();
+  r = await j(['render', 'f.jedesign.json', '-o', 'a.gif', '--size', 'small', '--once']);
+  const g = at('a.gif'), gf = r.json.files[0];
+  h.assert(r.code === 0 && g.slice(0, 6).toString() === 'GIF89a' && g.readUInt16LE(6) === gf.width && g.readUInt16LE(8) === gf.height && gf.height === 320 && gf.length === 3 && gf.frames > 3 && gf.bytes === g.length, JSON.stringify(gf));
+  h.assert(g.indexOf('NETSCAPE2.0') < 0, '--once: no loop block');
+  r = await j(['render', 'f.jedesign.json', '-o', 'a.mp4', '--size', 'small']);
+  if (r.code === 0) h.assert(at('a.mp4').slice(4, 8).toString() === 'ftyp' && r.json.files[0].width === 480 && r.json.files[0].length === 3, JSON.stringify(r.json));
+  else h.assert(r.json.code === 'mp4-unavailable' && /"gif"/.test(r.json.message) && !fs.existsSync(path.join(dir, 'a.mp4')), r.stdout);
+  r = await j(['render', 'f.jedesign.json', '-o', 's.png', '--sizes', 'ig-post,ig-story,1200x628']);
+  h.assert.equal(r.json.files.map((x) => path.basename(x.file)).join(), 's-1080x1080.png,s-1080x1920.png,s-1200x628.png', r.stdout);
+  r.json.files.forEach((x) => { const i = h.imageInfo(fs.readFileSync(x.file)); h.assert(i.w === x.width && i.h === x.height && path.basename(x.file).includes(i.w + 'x' + i.h), JSON.stringify([x, i])); });
+  r = await j(['render', 'f.jedesign.json', '-o', 'v.mp4', '--sizes', 'ig-story']);
+  if (r.code === 0) h.assert(path.basename(r.json.files[0].file) === 'v-' + r.json.files[0].width + 'x' + r.json.files[0].height + '.mp4' && (r.json.files[0].width === 1080 || /film-size/.test(r.stdout)), 'a film has the size in its name: ' + r.stdout);
+  r = await j(['render', 'f.jedesign.json', '--max-bytes', '20KB', '-o', 'm.jpg']);
+  h.assert(r.code === 0 && at('m.jpg').length <= 20000 && at('m.jpg')[0] === 0xFF && r.json.files[0].quality > 0, r.stdout);
+  r = await j(['render', 'f.jedesign.json', '--max-bytes', '1000', '-o', 'n.jpg']);
+  h.assert(r.code === 1 && /maxBytes 1000 is too small.*ask for maxBytes \d+/.test(r.json.message) && !fs.existsSync(path.join(dir, 'n.jpg')), r.stdout);
+  h.assert.equal(at('f.jedesign.json').toString(), before, 'the design file is the same');
+};
+
+cases['did you mean: makers, sizes, papers, stock ids; everyday words find makers and fonts; an ending nobody can draw is refused'] = async ({ h }) => {
+  const dir = workdir('names'), j = (a) => run(a.concat(['--json', '--no-server']), { cwd: dir });
+  let r = await j(['make', 'business-card', '-o', 'b.jedesign.json']);
+  h.assert(r.code === 1 && r.json.errors[0].path === '/maker' && /Did you mean "businesscard"\?/.test(r.json.message), r.stdout);
+  r = await j(['make', 'menu', '-o', 'm.jedesign.json', '--placeholders', '--size', 'letterr']);
+  h.assert(r.code === 0 && r.json.warnings.some((w) => w.path === '/size' && /Did you mean .letter./.test(w.message)), 'an unknown size is named: ' + JSON.stringify(r.json.warnings));
+  r = await j(['new', 'a.jedesign.json', '--size', 'a5']);
+  const pg = () => JSON.parse(fs.readFileSync(path.join(dir, 'a.jedesign.json'), 'utf8')).pages[0];
+  h.assert(r.code === 0 && pg().width === 1748 && pg().height === 2480 && pg().print.w === 148 && pg().print.h === 210, JSON.stringify(pg()));
+  r = await j(['apply', 'a.jedesign.json', '[{"op":"page.resize","size":"legal"}]']);
+  h.assert(r.code === 0 && pg().width === 2550 && pg().height === 4200 && pg().print.paper === 'legal', JSON.stringify(pg()));
+  r = await j(['new', 'x.jedesign.json', '--size', 'instagram-portrat']);
+  h.assert(r.code === 1 && /Did you mean "instagram-portrait"/.test(r.json.message), r.stdout);
+  r = await j(['apply', 'a.jedesign.json', '[{"op":"add","layer":{"type":"image","src":"stock:pets-0011"}}]']);
+  h.assert(r.code === 1 && /Did you mean "stock:pets-011"/.test(r.json.message), r.stdout);
+  for (const cmd of [['render', 'a.jedesign.json', '-o', 'b.docx'], ['apply', 'a.jedesign.json', '[]', '--render', 'b.docx']]) {
+    r = await j(cmd);
+    h.assert(r.code === 2 && /can draw png, .* not docx\./.test(r.json.message) && !fs.existsSync(path.join(dir, 'b.docx')), cmd[0] + ' refuses: ' + r.stdout);
+  }
+  for (const [q, id] of [['visiting card', 'businesscard'], ['business card', 'businesscard'], ['price list', 'menu'], ['bill', 'receipt']]) { r = await j(['catalog', 'makers', q]); h.assert.equal(r.json.items[0] && r.json.items[0].id, id, q); }
+  for (const [q, f] of [['hindi', 'Noto Sans Devanagari'], ['urdu', 'Noto Sans Arabic'], ['bangla', 'Noto Sans Bengali']]) { r = await j(['catalog', 'fonts', q]); h.assert(r.json.items.some((x) => x.family === f), q + ' finds ' + f); }
+  r = await j(['catalog', 'photos', 'indian sweets']);
+  h.assert(!/wedding cake/.test(r.json.items[0].alt), 'a word itself counts more than its likeness: ' + r.json.items[0].alt);
+};
+
+cases['a pattern background is in the first picture a new engine draws'] = async ({ browser, h }) => {
+  const dir = workdir('pattern');
+  fs.writeFileSync(path.join(dir, 'p.jedesign.json'), JSON.stringify({ format: 'justedit-design', version: 1, name: 'P', pages: [{ width: 400, height: 400, background: { type: 'pattern', id: 'dots', fg: '#000000', bg: '#ffffff', scale: 1 }, layers: [] }] }));
+  fs.writeFileSync(path.join(dir, 'w.jedesign.json'), JSON.stringify({ format: 'justedit-design', version: 1, name: 'W', pages: [{ width: 400, height: 400, background: '#ffffff', layers: [] }] }));
+  for (const k of ['p', 'w']) { const r = await run(['render', k + '.jedesign.json', '-o', k + '.png', '--json', '--no-server'], { cwd: dir }); h.assert(r.code === 0, r.stderr); }
+  h.assert(await pictureDiff(browser, path.join(dir, 'p.png'), path.join(dir, 'w.png')) > 1, 'the dots are drawn');
+};
+
 cases['apply and check: "rect" with radius rounds, ignored keys warn with the key meant, a fitted text height follows new text'] = async ({ browser, h }) => {
   const dir = workdir('keys');
   await run(['new', 'k.jedesign.json', '--size', '800x600', '--no-server'], { cwd: dir });
@@ -804,6 +933,13 @@ cases['speed: cold apply, warm render through one engine (reported, not asserted
   console.log('       speed: cold CLI apply ' + a.ms + ' ms (in-engine ' + a.json.ms + ' ms); cold CLI render ' + r.ms + ' ms (in-engine ' + r.json.ms + ' ms)');
 };
 
+cases['templates: taking a signature away takes its line too, and nothing else'] = async ({ h }) => {
+  const TF = require(path.join(ROOT, 'assets', 'js', 'le-template-fill.js'));
+  const t = (id, text) => ({ id, type: 'text', text });
+  const design = { pages: [{ layers: [t('sig-1', 'A. Lindqvist'), { id: 'sig-1-line', type: 'shape' }, t('sig-1-name', 'Programme Director'), t('sig-2', 'R. Chen'), { id: 'sig-2-line', type: 'shape' }, { id: 'rule', type: 'shape' }] }] };
+  const out = TF.fill(design, TF.plan(design, { 'sig-1': '' }));
+  h.assert.equal(out.pages[0].layers.map((l) => l.id).join(), 'sig-1-name,sig-2,sig-2-line,rule');
+};
 cases['pdf: merge, compress, split, fill, sign, protect / unlock (password never on the command line); bulk makes one design per CSV row; page.sizes'] = async ({ h }) => {
   const dir = workdir('pdf');
   const S = path.join(ROOT, 'assets', 'samples', 'pdf');
@@ -849,7 +985,7 @@ cases['pdf: merge, compress, split, fill, sign, protect / unlock (password never
   h.assert(r.files.length === 3 && r.files[2].height === 1920, JSON.stringify(r.files));
 };
 
-cases['batch: a recipe, effects and a watermark on many photos; qr.add and shape.generate in a file; text re-flows on a wide copy; OCR report per page'] = async ({ h }) => {
+cases['batch: a recipe, effects and a watermark on many photos; qr.add and shape.generate in a file; a headline stays large on a wide copy; OCR report per page'] = async ({ h }) => {
   const dir = workdir('batch');
   fs.mkdirSync(path.join(dir, 'shots'));
   ['travel-01.jpg', 'travel-02.jpg', 'people-02.jpg'].forEach((f) => fs.copyFileSync(path.join(ROOT, 'assets', 'photos', 'collage', f), path.join(dir, 'shots', f)));
@@ -874,7 +1010,8 @@ cases['batch: a recipe, effects and a watermark on many photos; qr.add and shape
   r = await ok(['apply', 'p.jedesign.json', '[{"op":"page.sizes","sizes":["1280x720"]}]']);
   const doc = JSON.parse(fs.readFileSync(path.join(dir, 'p.jedesign.json'), 'utf8'));
   const head = doc.pages[1].layers.find((l) => l.id === 'head-2');
-  h.assert(head && head.w > 900 * 1.1 && head.size > 120 * 0.8, 'text re-flows wider and keeps more of its size: ' + JSON.stringify(head && { w: head.w, size: head.size }));
+  /* the shared Resize rule (le-resize.js): the type stays large (plain scaling gives 80), no more lines than before, on the page */
+  h.assert(head && head.size > 120 * 0.8 && head.w / head.size > 900 / 120 - 0.01 && head.x >= 0 && head.x + head.w <= 1280, 'the headline stays large and takes no more lines: ' + JSON.stringify(head && { w: head.w, size: head.size }));
   r = await ok(['render', 'p.jedesign.json', '--page', 'all', '-o', 'p.png']);
   h.assert.equal(r.files.length, 2, 'both pages draw');
   /* OCR: per-page totals unless --full-report */

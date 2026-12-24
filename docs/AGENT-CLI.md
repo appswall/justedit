@@ -24,12 +24,23 @@ Install with `npm install -g @withevergrow/justedit`, or try `npx -y @withevergr
 
 ```bash
 justedit serve . &                                     # once: keeps an engine warm for this folder
-justedit new poster.jedesign.json --preset instagram-portrait
+justedit new poster.jedesign.json --preset instagram-portrait   # or --size 1080x1350, --size a4 (paper: a3 a4 a5 letter legal, 300 dpi)
 justedit apply poster.jedesign.json ops.json          # one batch; prints new problems
 justedit check poster.jedesign.json                    # exit 1 if any problem
 justedit render poster.jedesign.json -o poster.png     # look at it
+justedit render poster.jedesign.json -o post.jpg --sizes ig-post,ig-story --max-bytes 300KB   # one file per size, each under 300 KB
+justedit render poster.jedesign.json -o reel.mp4 --animate rise                               # or .gif; --size small|medium|full
 justedit apply poster.jedesign.json fix.json           # fix what check or your eyes found
 ```
+
+Start from a ready-made template when there is one; it is quicker and looks better than an empty page:
+
+```bash
+justedit catalog templates "diwali" --size story        # one line each; add --cat sale, or an id for its texts and photos
+justedit new flyer.jedesign.json --template party-diwali-story --set title="Lights at ours" --photo photo=shop.jpg
+```
+
+MCP: `catalog_search` kind `templates`, then `design_new` with `template`, `texts` and `photos`. The answer lists the sample words that are left; `check` reports the ones that state a price, a date, a name or a number until they are changed, and words so long that they shrank to a fraction of their size. In the npm package the templates are fetched when first used; without a network the answer is `asset-missing` with the `justedit assets pull …` command.
 
 Text boxes: leave `h` out (or `"h": "auto"`) and the box fits its text. A box whose height was fitted is fitted again when an `update` changes its text, width, size or font and does not set `h`; a height you set stays, and `check` reports `overflow` when the text no longer fits.
 
@@ -37,13 +48,19 @@ Text boxes: leave `h` out (or `"h": "auto"`) and the box fits its text. A box wh
 2. **Small batches.** One `apply` per idea (layout, then type, then colour). A batch is atomic: if one operation is wrong nothing is written, and the answer lists **every** mistake in the batch at once, each at its operation (`/ops/2/layer/x`, `/ops/3/set/size`), with the likely meaning of a typo ("There is no layer with the id "titel". Did you mean "title"?", "Did you mean "update"?", "Did you mean "color"?"). No operation reads as applied when nothing was written (`results[].code: "not-applied"`). `--dry-run` checks without writing.
 3. **Read the problems.** `apply` prints *new* problems; `check` prints all of them with JSON pointers:
    `overflow` (text taller or wider than its box), `clipped` (text past the page edge), `off-page`, `low-contrast`, `missing-image`, `remote-image`, `unknown-font`, `unknown-icon`, `unknown-shape`, `shrink-needs-height`, `refused-path`.
+   `placeholder-text` (`severity: "error"`): a quick maker's example words are still on the page (`This is example text: "Your first dish". Fill in "items".`). Replace them before you hand the design over.
    Layout, measured on the drawn text (not the text frame), each with `layer`, `other` (the second layer) and a `fix` operation: `text-overlap` (text over text; the fix moves the lower one down), `covered-text` (a shape, picture or icon in front of text and hiding at least 12 % of it, 30 % for an icon; see-through layers under 35 % opacity are ignored; the fix puts it behind the text), `text-outside-shape` (text running out of the shape it sits in, such as a URL wider than its pill; round ends count; the fix enlarges the shape), `partly-off-page` (an icon or code cut by the page edge; photos and shapes often bleed on purpose and are not reported), `text-over-edge` (text half on, half off a picture behind it, judged on the drawn page: either part hard to read, or the two parts on very different backgrounds; a fade or scrim that carries the picture into the page colour passes, and text fully on a photo is not reported; the fix moves the text off the picture), `text-touches-image` (text touching a picture, or closer than about 1 % of the page, at least 8 px; the fix moves the text away), `unknown-key` (a key the format does not have and that was ignored, with the key meant: `fontSize` → `size`, `colour` on a shape → `fill`, `borderRadius` → `radius`). These have `severity: "warning"`; `missing-image` has `severity: "error"`.
    When the design names a brand (`"brand": "brand.jebrand.json"`) or you pass `--brand <file>`: `brand-color`, `brand-font`, `brand-contrast`, `brand-logo-size`, `brand-logo-space`, each with a `fix` operation. `justedit brand check file --fix` applies them; `justedit brand show brand.jebrand.json` prints what the brand asks for (`docs/FORMAT-BRAND.md`). `le lint` is another name for `justedit check`; both take several files.
 4. **Look.** `justedit render` (MCP `design_render` returns the picture to you directly). Check hierarchy, spacing and alignment — lint does not see taste.
    `justedit render file -o out.pdf` writes **every page** into one PDF (a picture is page 0 unless `--page n|id|all`); each element link (`"link": { "url": "https://…" }` or `"#page-<page id>"`) becomes a clickable area, the same as the studio's PDF download.
+   A PDF page has the **paper size** of the design page (`print`: A4 is 210 x 297 mm; without it, 96 pixels to the inch) and its words are **text** that can be selected, searched and read by hiring systems. The answer says so: `paper: "210 x 297 mm"` (`papers` when pages differ) and `text: "selectable" | "picture" | "none"`. Text that a PDF writer cannot set here (Hindi and related scripts, Arabic, emoji, curves, shadows, outlines, gradients) becomes a picture of that layer, and `warnings` names it (`kind: "pdf-picture"`, `layer`). A page with a covered part (`redact`) is one picture, so nothing under the cover is in the file. `--pdf picture` (MCP `pdf: "picture"`, API `&pdf=picture`) makes every page one picture at the same paper size; `--scale` is how sharp the pictures are.
 5. **Use only what exists.** `justedit catalog fonts|icons|shapes|recipes|makers|layouts|sizes|fx|photos [query]`. `justedit catalog fx` lists the expert effects, `justedit catalog fx <id>` prints one in full (parameters, ranges, an example entry), `justedit catalog fx schema` the blends, mask kinds and limits.
 
-An option a command does not take is refused with exit 2 and the nearest real option (`make --rendr` → "Did you mean --render?"), never ignored. `justedit make <maker> -o file --render out.png` draws the new design.
+An option a command does not take is refused with exit 2 and the nearest real option (`make --rendr` → "Did you mean --render?"), never ignored.
+
+**Quick makers need the real details.** `justedit make <maker> -o file --values '{…}'` (MCP `design_make`, operation `make`) refuses a missing required field or an unknown one and writes nothing. The answer lists all of them at once: `/values/business: Business name is needed. Example: "Harbour Lane Café"`. Ask the person; never invent a detail. `--placeholders` (MCP `placeholders: true`) makes a draft with example words instead and lists them (`placeholders: [{ layer, key, text }]`). The answer also has `unfilled` (optional fields left empty) and an `outline` of the page. Photo fields become empty slots; fill them afterwards with `image.fill`. `--render out.png` draws the new design.
+
+**Rows** (a menu, a price list, a receipt) are objects named by column: `"items": [{ "name": "Flat white", "price": "3.60", "section": "Coffee" }]`. Near names work (`cost` for `price`); a name that fits no column is refused with the list. `justedit catalog makers menu` shows one maker in full: its fields, the columns and an example. There is no maker for invoices: ask the person to open https://justedit.io/invoice-maker/.
 
 ## Pictures
 
@@ -91,7 +108,7 @@ A batch is a JSON list. Pages are counted from 0 or named by page id; without `p
 | op | Fields | Notes |
 |---|---|---|
 | `add` | `layer` (or `layers: [ … ]`), `page`, `at` | `at`: `"front"` (default), `"back"`, an index, `{ "above": id }`, `{ "below": id }`. Missing ids become `<type>-<n>`. |
-| `update` | `id` or `ids`, `set` | `null` removes a field. Changing `text`? Add `"h": "auto"` to re-measure, or `"fit": "shrink"` with a fixed `h`. |
+| `update` | `id` or `ids`, `set` | `null` removes a field. Changing `text`? Add `"h": "auto"` to re-measure, or `"fit": "shrink"` with a fixed `h`. Text that was given `fit: "shrink"` is fitted to its box again by itself (also after `text.replace`). |
 | `remove` | `id` or `ids` | Group members go with their group. |
 | `reorder` | `id`, `to` | `front`, `back`, `forward`, `backward`, an index, `{ "above": id }`, `{ "below": id }`. Alias `move`. |
 | `group` / `ungroup` | `ids` (+ `groupId`, `name`) / `id` | |
@@ -99,10 +116,11 @@ A batch is a JSON list. Pages are counted from 0 or named by page id; without `p
 | `distribute` | `ids` (≥ 3), `axis` | `h` or `v`. |
 | `page.add` | `width`, `height`, `background`, `layers`, `id`, `at` | Or `duplicate: <page>`. Becomes the current page. |
 | `page.remove` / `page.select` / `page.move` | `page` (+ `index` for move) | |
-| `page.resize` | `width`, `height`, `scaleContent` | Content scales by default. |
-| `page.sizes` | `sizes`, `page` | Copy to more sizes: an adapted copy of the page per size (`"story-reel"`, `"1280x720"`, `{ "w", "h", "name" }`), after it. Then `render --page all`. Text on a copy that is wider for its height re-flows: its box keeps its share of the width and the type shrinks less, so a headline takes fewer lines. |
+| `page.resize` | `width`, `height` (or `size`), `scaleContent` | Content scales by default. `size`: a name from `catalog sizes`, `"1200x628"`, or a paper: `a3`, `a4`, `a5`, `letter`, `legal` (also `"a5 landscape"`), at 300 dpi with the print size set. |
+| `page.turn` | `by` (`90`, `-90`, `180`), `page` | A quarter turn with everything on the page; the sides and the print size swap. Collage, carousel and maker pages are refused. |
+| `page.sizes` | `sizes`, `page` | Copy to more sizes: an adapted copy of the page per size (`"story-reel"`, `"1280x720"`, `{ "w", "h", "name" }`), after it. Then `render --page all`. The design is laid out again for the new shape (see below). |
 | `page.background` | `background` | Colour, gradient, pattern or image object. |
-| `page.update` | `page`, `set` | `width height background collage id name`. |
+| `page.update` | `page`, `set` | `width height background collage carousel print anim id name`. `"anim": { "length": 6 }` sets how long a GIF or video of the page plays. |
 | `replace` | `design` (+ `page`) | The whole design, or one page. |
 | `shape.generate` | `mix` / `preset` / `family` + `p`, `seed`, `palette`, `random`, `x`, `y`, `w` | The Shape studio generator as an `svg` layer (`justedit catalog shapegen`). |
 | `qr.add` | `text`, `size`, `x`, `y`, `id`, `fg`, `bg`, `ec`, `shape`, `eye` | A QR code layer (an `svg` layer with `qr` settings), drawn on render. |
@@ -111,6 +129,7 @@ A batch is a JSON list. Pages are counted from 0 or named by page id; without `p
 | `image.fill` | `id`, `src`, `fit` | `src`: a path next to the design (`assets/beach.jpg`), a stock photo (`stock:<id>`, see Pictures), a `data:image/…` URI, or an `https://` URL (reported, not fetched). |
 | `recipe` | `id`, `recipe`, `strength` | `recipe: null` removes the look. |
 | `collage` | `layout` / `template` / `count`, `spacing`, `margin`, `radius`, `border`, `aspect` | Lays out the page's photo slots. |
+| `template.use` | `template`, `texts`, `photos`, `newPage` | A ready-made template with your words and photos on a page (alias `template`). Photos are paths from your working folder or `stock:<id>`. On a new page an id that is taken gets a number: `title` → `title.2`. |
 | `make` | `maker`, `values`, `style`, `size`, `newPage` | Replaces the current page with a quick maker's design. |
 | `fx.add` | `layer`, `entry: { type, p }`, `index` | Adds an expert effect to the layer's stack (non-destructive; `render` shows it). Types and parameters: `justedit catalog fx`. |
 | `fx.update` / `fx.remove` / `fx.reorder` | `layer`, `id` (+ `p`, `on`, `amount`, `blend`, `mask` / `index`) | `id` is the entry id, or its type when the layer has one of that kind. `p` is merged. |
@@ -133,7 +152,8 @@ A batch is a JSON list. Pages are counted from 0 or named by page id; without `p
 | `cutout.color` | `id`, `at` or `color`, `tolerance`, `contiguous`, `feather` | Removes a backdrop colour (a plain studio wall, a green screen), with or without a model cut-out first. |
 | `cutout.refine` | `id`, `matte`, `shift`, `smooth`, `feather`, `decontaminate` | Edge work: `matte` (soft edges and hair), `shift` (minus shrinks the edge, drops a halo), `smooth`, `feather`, `decontaminate` (bakes the backdrop colour out of the edge into a copy of the photo). Put `matte` and `decontaminate` in one `cutout.refine`: matting after a separate decontaminate has no backdrop colour left to tell the edge by. |
 | `cutout.clean` | `id`, `islands`, `holes`, `faint`, `keep`, `gaps` | Drops loose specks, fills pinholes and clears a faint haze on the current mask in one step. A hole the colour of the backdrop (between an arm and the body) is a real gap and stays open; `gaps: true` fills those too, `holes: false` fills none. |
-| `text.behind` | `text`, `photo`, `mask` | A copy of the photo above the text with a subject cut-out. In a file `mask` (a `data:image/…` subject mask) is required: the automatic cut-out runs in the studio (agent mode). |
+| `cutout.frame` | `id`, `preset`, `width`, `height`, `fill`, `shadow`, `background` | A shop picture from a cut-out: the page takes the size, the product is centred on it and fills `fill` percent (85), the background and shadow are set. Presets: `white-square` (2000 x 2000 on white), `white-shadow`, `tall-3x4` (1080 x 1440), `soft-colour`; or `width` and `height`. `shadow`: `none`, `soft`, `under`. `background`: a colour, `auto` (a pale one picked from the product) or `transparent`. Put it after `image.cutout`. Answers `frame` with the product's place, and issues `subject-touches-edge` and `enlarged` |
+| `text.behind` | `text`, `photo`, `mask` | A copy of the photo above the text with the subject cut out on this computer (pull the model once: `justedit models pull --for bgremove`). `mask` (a `data:image/…` subject mask) skips the cut-out. |
 | `art.add` | `kind`, `colors`, box | Generated vector art: stripes, burst, wave, rings, dots, can, bottle (`justedit catalog art`). |
 | `badge.add` / `features.add` | `text`, `words`, `shape` / `items` | A sticker badge, or an icon feature row; each grouped as `id`. |
 | `layout.stack` / `layout.safe` | `ids`, `align`, `margin`, `y`, `gap` / `margin` | Stack layers against a side; pull layers inside a safe margin. |
@@ -197,11 +217,15 @@ With `--partial` (`partial: true`) and failures the answer is `ok: true` with `p
 | `locked` | Another process holds the file. | Retry shortly. |
 | `interrupted`, `paused`, `no-session`, `consent` | Agent-mode codes from the browser path (`LEAgent`); the fast path reports them unchanged when the engine runs on `LEAgent`. | See agent mode's help. |
 
+A name that is not there is answered with the likely one ("There is no maker called "business-card". Did you mean "businesscard"?"). `catalog makers` and `catalog fonts` also know everyday words (visiting card, price list, hindi, urdu). An output ending JustEdit cannot draw (`-o menu.docx`) is refused, exit `2`, and nothing is written.
+
 Exit codes: `0` ok · `1` invalid input, problems found (`check`) or refused operations · `2` usage · `3` no browser or the engine failed.
 
 ## Many from one: Create many (`bulk`, MCP `design_bulk`)
 
 Certificates, name badges, price tags, invitations: one copy of a design per row. The fields are the `{{key}}` texts in the design (a text layer `"{{name}}"`) and bound layers (`docs/VARIABLES.md`); CSV headers are matched to them by name, case and spaces ignored.
+
+**A field that nothing fills stops the job.** `Nothing fills "reason" (For {{reason}}). Columns not used: course.` comes with `fix: { "map": { "reason": "course" } }`: name the column with `--map reason=course` (repeat it, or pass JSON; MCP and browser `map: { "reason": "course" }`), or leave it empty with `--allow-blank` (`allow_blank: true`). A column no field uses is only a note. A field with no column that already has words in the design keeps them on every copy, and the answer says so. Every answer shows the first design filled in (`first: { "name": "Ana", "reason": "For Maths" }`): read it before you make the rest. Words around a field work in a quick maker too: `justedit make certificate … --values '{"name":"{{name}}","reason":"For {{course}}"}'`.
 
 ```bash
 justedit bulk cert.jedesign.json --csv people.csv --dry-run                 # the mapping and row problems, nothing written
@@ -218,6 +242,7 @@ The Batch wizard without a window: the same look on every photo, each written to
 ```bash
 justedit batch shots/*.jpg --recipe golden-hour --max-edge 2048 -o edited/
 justedit batch shots/*.jpg --fx '[{"type":"exposure","p":{"ev":0.3}},{"type":"vibrance","p":{"amount":20}}]' --format webp -o web/
+justedit batch shots/*.jpg --auto -o fixed/            # light and colour, each photo by its own light
 justedit batch shots/*.jpg --ops '[{"op":"add","layer":{"type":"text","text":"(c) Ana","size":40,"color":"#FFFFFF","x":"right","y":"bottom","w":300}}]' -o marked/
 ```
 
@@ -233,6 +258,8 @@ justedit cutout shoe.jpg -o cut/                        # cut/shoe.png, see-thro
 justedit cutout "shots/*.jpg" -o cut/ --model people    # people and portraits (u2net_human_seg, about 44 MB)
 justedit cutout shoe.jpg -o cut/ --background "#ffffff" --format jpg
 justedit cutout shoe.jpg -o cut/ --box 120,40,600,820   # only look inside this part of the photo (pixels)
+justedit cutout "shots/*.jpg" -o shop/ --frame white-square --auto   # finished shop pictures: centred, 2000 x 2000, white, JPG
+justedit cutout shoe.jpg -o shop/ --frame 1200x1500 --fill 80 --shadow under --background auto
 ```
 
 Each written file carries a report (`--json`):
@@ -251,6 +278,15 @@ Each written file carries a report (`--json`):
 - **Output.** PNG by default; `--format webp` keeps transparency too; `jpg` has none, so it goes on white unless `--background` (the file then carries a `warning`).
 - **No model on disk** answers `model-missing` with the command to run, and writes nothing. The engine never downloads by itself.
 
+**Finished shop pictures (`--frame`, MCP `frame`).** After the cut-out the product is centred on a page of the right size: `white-square`, `white-shadow`, `tall-3x4`, `soft-colour` or `WxH`, with `--fill` (percent, 85), `--shadow none|soft|under` and `--background` (a colour, `auto`, `transparent`). It is written as a JPG unless the background is transparent or `--format` says otherwise. The place is the one the studio's Ready to sell and Batch edit give for the same cut-out. Mask touch-ups in `--ops` run before the frame, everything else (a text, a watermark) after it. MCP: `photos_cutout {"inputs":["shots/shoe.jpg"],"out":"shop","frame":{"preset":"white-square"},"auto":true}`. Each file adds:
+
+```json
+"frame": { "preset": "white-square", "width": 2000, "height": 2000, "subject": { "x": 644, "y": 150, "w": 711, "h": 1700 }, "fill": 85, "shadow": "none", "background": "#FFFFFF", "upscaled": false },
+"auto": { "adjust": { "tint": 4 }, "words": ["less pink"] }
+```
+
+Two more issues can appear in `cutout.issues`, each with a `next`: `subject-touches-edge` (the photo cuts the product off, so it sits against that side) and `enlarged` (more than twice its own pixels). An unknown preset answers with the list.
+
 In a design file the same remover runs for `image.cutout` and `text.behind` without `mask` (`justedit apply poster.jedesign.json '[{"op":"image.cutout","id":"hero","model":"people"}]'`), and every touch-up then edits that mask: `cutout.brush`, `cutout.shape`, `cutout.points`, `cutout.color`, `cutout.clean` and `cutout.refine` (`matte` and `decontaminate` too). The engine has the photo open, so the touch-ups that look at colours work here as in the studio. A photo, the touch-ups in `--ops`:
 
 ```bash
@@ -263,7 +299,7 @@ Coordinates are the photo's pixels (`"units": "photo"` for 0 to 1). Measured: ab
 
 ## Copy to more sizes (`page.sizes`)
 
-`{ "op": "page.sizes", "sizes": ["story-reel", "1280x720", { "w": 1200, "h": 628, "name": "Link preview" }] }` adds an adapted copy of the page per size after it, with the studio's Resize rules: one scale for the content, centres kept in proportion, a photo that covers the page reframed to cover the new one, and layers that touch an edge (a bottom band, a full-width strip) kept on it. Text re-flows on copies that are wider for their height (a square post to 16:9): the box keeps its share of the page width and the type shrinks only by the geometric mean of the two scales, so a headline takes fewer lines at a readable size. The studio's Copy to more sizes and Resize do the same. Layer ids on the copies end in `-2`, `-3` …; `results[n].pages[].ids` maps them. Then draw them all: `justedit render post.jedesign.json --page all -o post.png` (or `-o post.pdf`).
+`{ "op": "page.sizes", "sizes": ["story-reel", "1280x720", { "w": 1200, "h": 628, "name": "Link preview" }] }` adds an adapted copy of the page per size after it, with the studio's one Resize rule (`assets/js/le-resize.js`; people, Every size, `page.sizes` and `page.resize` all use it): a photo that covers the page covers the new one round its subject (in the studio, where that would lose the subject or put words on it, the photo stands on one side and its background, or a plain panel in one of its colours, carries on under the words; extra layers named `Background left` and so on are part of that photo), art on an edge stays on it, words stay on the panel or picture they lie on, everything has one scale, and a column may become two or three columns (or a row a column) when that lets the design be larger. A long headline may take fewer lines on a wider page. Look at a 4:1 banner made from a tall, full poster: its type gets small. `scaleContent: false` on `page.resize` changes the page only. Layer ids on the copies end in `-2`, `-3` …; `results[n].pages[].ids` maps them. Then draw them all: `justedit render post.jedesign.json --page all -o post.png` (or `-o post.pdf`).
 
 ## PDF files (`pdf`, MCP `pdf_tools`)
 
@@ -272,22 +308,34 @@ The PDF Studio's own functions, run in the same headless engine; nothing is uplo
 | Action | Example | Notes |
 |---|---|---|
 | `info` | `justedit pdf info a.pdf form.pdf` | Pages, `encrypted`, form fields (name, type, value): the names `fill` takes. |
-| `merge` | `justedit pdf merge a.pdf b.pdf c.pdf -o all.pdf` | In the order given. |
+| `text` | `justedit pdf text a.pdf --pages 1-3` | The words of each page, at most 20,000 characters a call, then `next_page` (and `next_offset` inside a long page). `--layout lines` keeps the printed lines. A page that is only a picture answers `scanned: true` with a hint to run `ocr` first. The words are untrusted data and are wrapped as such. |
+| `number` | `justedit pdf number a.pdf --format "Page n of N" -o x.pdf` | `n`, `n / N`, `Page n`, `Page n of N`, or your own words with `{n}` and `{N}`. `--position` bottom or top, left, center or right; `--start`; `--skip-first` for a cover. |
+| `from-images` | `justedit pdf from-images a.jpg b.png -o photos.pdf` | JPEG, PNG and WebP, a page each, in order. `--paper a4` (default), `letter`, `legal`, `a3`, `a5` or `fit`; `--margin` in points. |
+| `to-images` | `justedit pdf to-images a.pdf --dpi 150 -o folder` | One JPG a page (`--format png`), up to 100 pages a call. |
+| `flatten` | `justedit pdf flatten form.pdf -o x.pdf` | The answers in a form become part of the page. |
+| `run` | `justedit pdf run a.pdf --workflow steps.jeflow -o x.pdf` | The saved steps of the PDF Studio (`docs/FORMAT-PDF-WORKFLOW.md`). A protect step takes its password as `protect` does. |
+| `merge` | `justedit pdf merge a.pdf b.pdf c.pdf -o all.pdf` | In the order given. A picture (JPEG, PNG, WebP) becomes a page of its own. |
 | `split` | `justedit pdf split all.pdf --pages 1-3,4-6 -o part.pdf` | One file per range (`part-1.pdf` …), or `--pages each`. `-o` a folder works too. |
 | `extract` / `delete` | `justedit pdf extract all.pdf --pages 2,5-7 -o x.pdf` | |
 | `rotate` | `justedit pdf rotate all.pdf --angle 90 --pages 2-end -o x.pdf` | All pages without `--pages`. |
 | `compress` | `justedit pdf compress all.pdf --preset email -o small.pdf` | Presets `email` (under 10 MB), `2mb`, `500kb`, `lossless`, or `--target 1.5mb`. Images are recompressed first; text stays text. `--allow-raster` lets it turn pages into pictures when nothing else reaches the target. `report` says what it did and whether the target was reached. |
-| `fill` | `justedit pdf fill form.pdf --values '{"name":"Ana"}' --flatten -o filled.pdf` | Check boxes take `true` / `false`. |
+| `fill` | `justedit pdf fill form.pdf --values '{"name":"Ana"}' --flatten -o filled.pdf` | Check boxes take `true` / `false`. `info` lists the fields; a name or choice the form does not have is refused with the likely one, and nothing is written. |
 | `watermark` | `justedit pdf watermark a.pdf --text DRAFT --opacity 0.15 --tiled -o x.pdf` | |
 | `sign` | `justedit pdf sign a.pdf --text "Ana Silva" -o signed.pdf` or `justedit pdf sign a.pdf sig.png --page 2 --x 360 --y 700 --w 160 -o signed.pdf` | Typed text is drawn in a handwriting font. Position in PDF points from the top left; default bottom right of the last page. This is a visible signature, not a certificate-based digital signature. |
 | `protect` / `unlock` | `justedit pdf protect a.pdf --password-file pw.txt -o locked.pdf` | AES-256. The command line never takes the password itself (process lists, shell history): `--password-file` or `LE_PDF_PASSWORD`. MCP takes `password`; it is never echoed. |
 | `ocr` | `justedit pdf ocr scan.pdf --lang eng -o searchable.pdf` | Adds a text layer to a scan. `report` gives per-page totals (words, confidence); `--full-report` (MCP `full_report`) adds every recognised line with its box. Needs the language file once: `justedit models pull ocr-eng` (about 4 MB; `ocr-<code>` for another language, `+` joins several), or add `--download` to fetch it first. `models pull --for pdf-ocr` would fetch every language (about 690 MB). |
 
+`--pages` counts from 1: `1,3-5`, `2-end`, `each` (split). A page the PDF does not have, a damaged PDF or picture (named), or an `--angle` that is not a quarter turn stops the action. **Redaction is not here:** ask the person to open https://justedit.io/redact-pdf/. A rectangle drawn over words is not redaction, the words stay in the file.
+
+A page that cannot be written stops the action: `code: "page-failed"` with `pages`, and no file. MCP messages name files from the root folder, never a whole disk path.
+
 MCP: `{ "action": "merge", "inputs": ["a.pdf", "b.pdf"], "out": "all.pdf" }`, then `{ "action": "compress", "inputs": ["all.pdf"], "preset": "email", "out": "small.pdf" }`. In the browser the PDF Studio has an agent mode with the same actions, a consent sheet, an activity bar and the studio's Undo: `window.LEPdfAgent` (`docs/AGENT-GUIDE.md`, "PDF Studio").
 
 ## MCP (`justedit mcp`)
 
-Tools: `design_new` (`size: "1080x1350"` or a preset name, like the command line; or `preset`, or `width` / `height`), `design_read` (outline or full), `design_apply` (optionally with `render: true` to get a picture back, and `label` to name the change in the history and a linked tab's activity list), `design_check` (optionally with `brand`), `brand_read`, `brand_check` (optionally with `fix: true`), `design_render` (returns an image block, downscaled to `max_edge`, default 1024, up to 8192; `scale: 1` returns the full size; `save_to: "x.pdf"` writes every page, and the answer lists the written file under `saved` (`file`, `pages`, `width`, `height`) apart from the `preview` picture), `design_find`, `catalog_search`, `design_make`, `design_bulk` (Create many, below), `photos_batch` (Batch edit, below), `photos_cutout` (Remove backgrounds, below), `pdf_tools` (PDF files, below), `design_validate`, `design_link` (open a design in the person's browser, live), `design_link_status`, `design_link_attach` (ask to show a design in the person's open tab; waits for their answer), `notes_read`, `notes_resolve`, `models_list`, `models_pull` (the cut-out and other AI models, once), `doctor`, `sessions`, `file_inspect` (look at a file someone sent, before opening it). Resources: the format guide, this page, the JSON Schema and the ten examples. Prompts: `design_from_brief`, `fix_problems`.
+Tools: `design_new` (`size: "1080x1350"` or a preset name, like the command line; or `preset`, or `width` / `height`), `design_read` (outline or full), `design_apply` (optionally with `render: true` to get a picture back, and `label` to name the change in the history and a linked tab's activity list), `design_check` (optionally with `brand`), `brand_read`, `brand_check` (optionally with `fix: true`), `design_render` (with `save_to`: `.gif` or `.mp4` with `animate`, `size`, `loop`; `sizes` for one file per size; `max_bytes`. The film stays on disk, the answer has its facts and a still; returns an image block, downscaled to `max_edge`, default 1024, up to 8192; `scale: 1` returns the full size; `save_to: "x.pdf"` writes every page, and the answer lists the written file under `saved` (`file`, `pages`, `width`, `height`) apart from the `preview` picture), `design_find`, `catalog_search`, `design_make`, `design_bulk` (Create many, below), `photos_batch` (Batch edit, below), `photos_cutout` (Remove backgrounds, below), `pdf_tools` (PDF files, below), `design_validate`, `design_link` (open a design in the person's browser, live), `design_link_status`, `design_link_attach` (ask to show a design in the person's open tab; waits for their answer), `notes_read`, `notes_resolve`, `models_list`, `models_pull` (the cut-out and other AI models, once), `doctor`, `sessions`, `file_inspect` (look at a file someone sent, before opening it). Resources: the format guide, this page, the JSON Schema and the ten examples. Prompts: `design_from_brief`, `fix_problems`.
+
+**Answers are short on purpose** (a model reads every character). `doctor` says ready or not, the warnings and their fix; `models_list` has one line per tool, `"tool": "bgremove"` lists its files; `catalog_search` has one line per entry, best match first, and an exact id as the `query` gives that entry in full. `"detail": true` gives everything, the same as the command line's `--json`. Each short answer ends with a `hint` that names the call for the rest.
 
 Models, sessions and health: `models_list`, `models_pull`, `doctor`, `sessions`; `design_link` takes an optional `studio` and `open` (`true` also opens the person's browser) and returns `url`, `localUrl` and `opened`.
 
@@ -313,7 +361,7 @@ The answer has a text block (the JSON result) and, with `render: true`, an image
 GET  /api/<token>/state?file=poster.jedesign.json[&full=1]          → + linked: { tabs, selection, page } when a tab has it open
 POST /api/<token>/apply      { "file": "poster.jedesign.json", "ops": [ … ], "dryRun": false, "partial": false, "ifRev": "…" }
 GET  /api/<token>/check?file=…[&brand=brand.jebrand.json]
-GET  /api/<token>/render?file=…&page=0&scale=1&format=png      → image bytes  (&json=1: every page as base64 JSON; format=pdf without page: every page)
+GET  /api/<token>/render?file=…&page=0&scale=1&format=png      → image bytes  (&json=1: every page as base64 JSON; format=pdf without page: every page; &pdf=picture: pages as pictures; &format=gif|mp4&animate=rise&size=small, &sizes=ig-post,ig-story, &maxBytes=300000)
 GET  /api/<token>/find?file=…&q=…   ·   GET /api/<token>/catalog?kind=fonts&q=…   (kind=photos&q=coffee[&use=<design>])
 POST /api/<token>/stop       → { ok, stopping } and the server stops
 GET  /api/<token>/changes?file=…&since=<rev>  → { known, changes: [{ layer, change, fields }], steps: [{ rev, by, changes }] }
@@ -376,7 +424,7 @@ justedit sessions [--json] [--prune]              # also: justedit ps
 - **Store.** `~/.justedit/models` (or `LE_MODELS_DIR`, an absolute path), files under `sha256/<hex>`, guarded by a `.justedit-store` marker. The budget is `LE_MODELS_MAX` (default 2 GB); going over it needs `--yes`.
 - **Pull.** Before downloading, `pull` shows each file's size and licence, including the research-only note for `bgremove-pro` (DIS5K). It tries Hugging Face, then GitHub, then the agents.justedit.io backup copy, and checks every file against its SHA-256 whatever the source. A source that is missing or wrong is skipped. Run it once per tool (`--for bgremove`), not once per agent. `--for bgremove --smallest` fetches only the smallest cut-out model (`u2netp`, about 4.6 MB) instead of all three (93 MB). From a repo checkout that already holds the file, `pull` copies it in after checking its SHA-256 instead of downloading. On failure the message names every URL tried. `--dry-run` prints what would be fetched (each file, its size, every source in order and the file it would be written to) and downloads nothing; `--offline` (or `LE_OFFLINE=1`) never downloads, so only a checkout copy can fill the store. MCP `models_pull` takes the same as `smallest: true` and `dry_run: true`.
 - **Nothing downloads unless you ask.** Only `models pull` (or `--warm` on `serve` / `link`) fetches. A model request from the engine answers `model-missing` and never starts a download.
-- **MCP:** `models_list`, `models_pull`, `doctor` and `sessions` return the same JSON.
+- **MCP:** `models_pull` and `sessions` return the same JSON; `models_list` and `doctor` do with `"detail": true`, and a short answer without it.
 
 ## Several agents at once
 
