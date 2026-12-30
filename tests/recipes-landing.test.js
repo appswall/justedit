@@ -97,7 +97,7 @@ cases['every recipe the landing names is a built-in recipe, and the cards say wh
   const named = [...html.matchAll(/href="studio\/#([a-z0-9-]+)"/g)].map((m) => m[1]);
   named.forEach((id) => h.assert(ids.indexOf(id) >= 0, id + ' is not a built-in recipe'));
   const shown = await page.evaluate(() => window.LE.recipes.builtins.length);
-  h.assert(html.includes('JustEdit has ' + shown + ' free recipes'), 'the answer counts the recipes there are (' + shown + ')');
+  h.assert(html.includes('Kanva has ' + shown + ' free recipes'), 'the answer counts the recipes there are (' + shown + ')');
   h.assert.noErrors(page);
 };
 
@@ -152,7 +152,7 @@ cases['landing sections are generated from the recipe data and every picture is 
   const missing = files.filter((f) => !credited.has(f));
   h.assert(!missing.length, 'not credited in credits.json: ' + missing.join(', '));
   credits.filter((c) => files.indexOf(c.file) >= 0).forEach((c) => {
-    if (/\/sig-/.test(c.file)) h.assert(/^(Pexels|Pixabay) \(.+\)$|^JustEdit stock library/.test(c.source) && c.origin, c.file + ' names its source');
+    if (/\/sig-/.test(c.file)) h.assert(/^(Pexels|Pixabay) \(.+\)$|^Kanva stock library/.test(c.source) && c.origin, c.file + ' names its source');
     else h.assert(/^Pexels \(.+\)$/.test(c.source) && /^https:\/\/www\.pexels\.com\/(photo|video)\//.test(c.origin), c.file + ' names its Pexels source');
   });
   h.assert(!credits.some((c) => /recipes-hero/.test(c.file) && /KoolShooters/.test(c.source)), 'the old film is no longer credited');

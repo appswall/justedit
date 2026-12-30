@@ -133,7 +133,7 @@ const openLink = (look, text) => `<a class="rl-open" href="studio/#${look.metada
 
 /* ---------- Answer (GEO) ---------- */
 function answerHTML(d) {
-  return `<p class="rl-answer" id="what-is-a-recipe"><strong>A photo recipe is a saved list of edits</strong>, such as warmth, contrast, colour tone and grain, with one strength slider. JustEdit has ${d.count} free recipes: bold looks, moods and sets for weddings, holidays, travel, work, parties and family. Pick one, preview it on your own photo and download the result. It all runs in your browser; your photos are never uploaded.</p>`;
+  return `<p class="rl-answer" id="what-is-a-recipe"><strong>A photo recipe is a saved list of edits</strong>, such as warmth, contrast, colour tone and grain, with one strength slider. Kanva has ${d.count} free recipes: bold looks, moods and sets for weddings, holidays, travel, work, parties and family. Pick one, preview it on your own photo and download the result. It all runs in your browser; your photos are never uploaded.</p>`;
 }
 
 /* ---------- Hero panel ---------- */
@@ -178,7 +178,7 @@ function signatureHTML(d, cr) {
   return `<div class="rl-sig-grid">
 ${cards}
       </div>
-      <p class="rl-credit-line">Photos: JustEdit’s own stock library${sites.length ? ' and ' + sites.join(', ') : ''} (sources in the image credits). After: the recipe at its default strength, made by the app’s own editor.</p>`;
+      <p class="rl-credit-line">Photos: Kanva’s own stock library${sites.length ? ' and ' + sites.join(', ') : ''} (sources in the image credits). After: the recipe at its default strength, made by the app’s own editor.</p>`;
 }
 
 /* ---------- Moods ---------- */
@@ -272,7 +272,7 @@ ${rest.map((l, j) => `          <article class="rl-card rl-rv" data-recipe="${l.
 const FAQ = [
   ['What is a photo recipe?', 'A photo recipe is a named list of edits, such as exposure, warmth, contrast, colour tone, grain and vignette, with one strength slider that scales them all. It is saved as a small .jerecipe file. A recipe is plain data: it can never run code.'],
   ['Are the recipes free?', 'Yes. Every recipe on this page is free to use and share, with no account, no sign-up and no watermark on what you download.'],
-  ['Are my photos uploaded when I use a recipe?', 'No. The preview and the download are made in your browser, on your own device. JustEdit has no server that receives your photos, and once the site is installed it works offline.'],
+  ['Are my photos uploaded when I use a recipe?', 'No. The preview and the download are made in your browser, on your own device. Kanva has no server that receives your photos, and once the site is installed it works offline.'],
   ['Can I change a recipe or make my own?', 'Yes. In the recipe studio you can switch any step off, set its own strength, change the order of the steps and save the result as your own recipe on this device. In the Design Studio you can also save your own edit as a recipe.'],
   ['Can I apply one recipe to a whole folder of photos?', 'Yes. Batch editing applies a recipe to many photos at once and exports them together, so a set of photos from one day keeps the same look.'],
   ['How do I share a recipe with someone?', 'Share it as a .jerecipe file or as a link. The link keeps the recipe in the part of the address after the # sign, which browsers never send to a server, so opening it uploads nothing.'],
@@ -298,13 +298,13 @@ function ldJSON(d) {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'CollectionPage', '@id': URL, url: URL, name: 'Free photo recipes: one-tap looks for your photos', description: 'Free photo recipes, from warm gold and teal and orange to black and white and film, plus looks for weddings, holidays, travel, work, parties and family. Applied on your device.', inLanguage: 'en',
-        isPartOf: { '@type': 'WebSite', name: 'JustEdit', url: SITE }, breadcrumb: { '@id': URL + '#breadcrumb' }, mainEntity: { '@id': URL + '#looks' },
+        isPartOf: { '@type': 'WebSite', name: 'Kanva', url: SITE }, breadcrumb: { '@id': URL + '#breadcrumb' }, mainEntity: { '@id': URL + '#looks' },
         primaryImageOfPage: { '@type': 'ImageObject', url: SITE + 'assets/photos/pages/og/recipes.jpg', width: 1200, height: 630 },
         about: { '@type': 'Thing', name: 'Photo editing presets' } },
       { '@type': 'BreadcrumbList', '@id': URL + '#breadcrumb', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE }, { '@type': 'ListItem', position: 2, name: 'Recipes', item: URL }] },
       { '@type': 'ItemList', '@id': URL + '#looks', name: 'Photo recipes', numberOfItems: items.length,
         itemListElement: items.map((x, i) => ({ '@type': 'ListItem', position: i + 1, url: URL + 'studio/#' + x.w.metadata.id, name: x.w.metadata.name, description: x.w.metadata.description, image: x.image })) },
-      { '@type': 'HowTo', '@id': URL + '#how', name: 'How to apply a photo recipe', description: 'Apply a JustEdit recipe to your own photo in the browser, without uploading it.', totalTime: 'PT1M', tool: [{ '@type': 'HowToTool', name: 'A web browser' }],
+      { '@type': 'HowTo', '@id': URL + '#how', name: 'How to apply a photo recipe', description: 'Apply a Kanva recipe to your own photo in the browser, without uploading it.', totalTime: 'PT1M', tool: [{ '@type': 'HowToTool', name: 'A web browser' }],
         step: [
           { '@type': 'HowToStep', position: 1, name: 'Pick a look', text: 'Choose a recipe on this page and open it in the recipe studio.', url: URL + '#signature' },
           { '@type': 'HowToStep', position: 2, name: 'Use your photo', text: 'Press "Use your photo" and pick a picture from your device. The preview shows the recipe on it, before and after.', url: URL + 'studio/' },

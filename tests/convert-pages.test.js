@@ -33,7 +33,7 @@ cases['new page: loads clean with title, description, canonical, social tags, JS
       faq: document.querySelectorAll('.cvf-faq details').length, internal: [...document.querySelectorAll('main a[href]')].length,
     };
   });
-  h.assert(/\| JustEdit$/.test(info.title) && info.title.length <= 75, 'title ' + info.title.length + ': ' + info.title);
+  h.assert(/\| Kanva$/.test(info.title) && info.title.length <= 75, 'title ' + info.title.length + ': ' + info.title);
   h.assert(info.desc.length >= 70 && info.desc.length <= 170, 'description length ' + info.desc.length);
   h.assert.equal(info.canon, 'https://justedit.io/convert-pdf/', 'canonical');
   h.assert.equal(info.ogUrl, 'https://justedit.io/convert-pdf/', 'og:url');

@@ -142,7 +142,7 @@ test('home folder: the old one only when it is the only one', () => {
     dirs.forEach((x) => fs.mkdirSync(path.join(h, x)));
     return spawnSync(process.execPath, ['-p', 'require(' + JSON.stringify(path.join(CLI, 'lib', 'home.js')) + ').oldNote(require("path").join(require("os").homedir(), ' + JSON.stringify(d) + ', "run"))'], { env: Object.assign({}, process.env, { HOME: h, USERPROFILE: h }), encoding: 'utf8' }).stdout.trim();
   };
-  assert.match(note(['.localeditor'], '.localeditor'), /earlier version of JustEdit.*A new install uses ~\/\.justedit/);
+  assert.match(note(['.localeditor'], '.localeditor'), /earlier version of Kanva.*A new install uses ~\/\.justedit/);
   assert.strictEqual(note([], '.justedit'), '');
   assert.strictEqual(note(['.localeditor'], 'elsewhere'), '');
 });

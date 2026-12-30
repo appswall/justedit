@@ -649,15 +649,15 @@ def build_font(fam, weight, params, outpath_ttf, inst=None, lock=None):
         'familyName': family_legacy,
         'styleName': style_legacy,
     }, **extra_names, **{k: v for k, v in {
-        'copyright': '© 2026 JustEdit. All rights reserved.',
-        'uniqueFontIdentifier': '%s;%s;JustEdit' % (VERSION, psname),
+        'copyright': '© 2026 Kanva. All rights reserved.',
+        'uniqueFontIdentifier': '%s;%s;Kanva' % (VERSION, psname),
         'fullName': family + ' ' + style,
         'version': 'Version ' + VERSION,
         'psName': psname,
-        'manufacturer': 'JustEdit',
-        'designer': 'JustEdit typefoundry (parametric)',
+        'manufacturer': 'Kanva',
+        'designer': 'Kanva typefoundry (parametric)',
         'description': fam.get('description', ''),
-        'licenseDescription': 'Bundled for use within JustEdit designs and exports. All rights reserved pending the owner’s licence decision. See LICENSE.',
+        'licenseDescription': 'Bundled for use within Kanva designs and exports. All rights reserved pending the owner’s licence decision. See LICENSE.',
     }.items()}))
     bold = style in ('Bold', 'Bold Italic') or (inst or {}).get('wclass') == 700
     italic = bool((inst or {}).get('italic'))

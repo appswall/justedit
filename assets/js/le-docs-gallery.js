@@ -1,4 +1,4 @@
-/* JustEdit documents: the design gallery (PS.docs3.designs), loaded on demand by le-docs-studio.js.
+/* Kanva documents: the design gallery (PS.docs3.designs), loaded on demand by le-docs-studio.js.
    One row of plain filters, then the designs drawn in the person's own data: "Best for you" first, then Modern, then the
    rest. The design in use is always in sight and marked. A tap tries a design next to the one in use (two pages side by
    side on a laptop; on a phone a full page that is swiped from design to design); the main button names it ("Use Tiles"). */

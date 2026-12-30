@@ -1,5 +1,5 @@
 {
-  "note": "Scene photos of the Mockup generator (docs/MOCKUPS.md). Every scene was generated for JustEdit and then processed by scripts/gen-media/mockup-process.py (the blank surface found, masked and painted out). Devices are generic: no logos or brand marks.",
+  "note": "Scene photos of the Mockup generator (docs/MOCKUPS.md). Every scene was generated for Kanva and then processed by scripts/gen-media/mockup-process.py (the blank surface found, masked and painted out). Devices are generic: no logos or brand marks.",
   "source": "OpenAI gpt-image-2",
   "date": "2026-11-27 and 2026-11-28",
   "prompts": "scripts/gen-media/mockup-scenes.json",

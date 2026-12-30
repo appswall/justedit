@@ -58,7 +58,7 @@ cases['every agent has a setup block, a ready prompt and its documentation link'
   h.assert(/^openclaw mcp add justedit --command npx --arg -y --arg @withevergrow\/justedit --arg mcp --arg --root --arg \S+$/.test(npm('openclaw')), npm('openclaw'));
   h.assert(/"type": "stdio"/.test(npm('cursor')), 'Cursor wants type stdio');
   h.assert(/^mcp_servers:\n  justedit:/.test(npm('hermes')), 'Hermes YAML');
-  h.assert(/^name: JustEdit\nversion: 0\.0\.1\nschema: v1\nmcpServers:\n  - name: justedit\n    type: stdio/.test(npm('continue')), 'Continue block');
+  h.assert(/^name: Kanva\nversion: 0\.0\.1\nschema: v1\nmcpServers:\n  - name: justedit\n    type: stdio/.test(npm('continue')), 'Continue block');
   h.assert(/no MCP setting of its own/.test(SETUP.get('t3code').intro), 'T3 Code says plainly where MCP comes from');
   h.assert.equal(SETUP.get('cli').route, 'cli');
 };

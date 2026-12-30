@@ -1,4 +1,4 @@
-/* JustEdit PDF text that saves as it was typed. le-pdf.js loads this with the writer (LE.pdf.ready()); nothing runs before it is asked.
+/* Kanva PDF text that saves as it was typed. le-pdf.js loads this with the writer (LE.pdf.ready()); nothing runs before it is asked.
    pdf-lib writes the letters a font has, one after the other. It cannot join or stack letters (Hindi, Tamil, Bengali, Arabic...),
    it has no colour emoji, and a letter the font lacks becomes an empty box or stops the save. The plan for a text:
 

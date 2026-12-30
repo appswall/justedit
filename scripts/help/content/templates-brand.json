@@ -141,7 +141,7 @@
         },
         {
           "title": "Photos in templates",
-          "text": "The pictures in templates come from the free photo library built into JustEdit. To use your own photo instead, click the photo on the page and choose **Replace** in the bar above the page. See [Add photos to a design](help:add-photos-to-a-design)."
+          "text": "The pictures in templates come from the free photo library built into Kanva. To use your own photo instead, click the photo on the page and choose **Replace** in the bar above the page. See [Add photos to a design](help:add-photos-to-a-design)."
         },
         {
           "title": "Make it match your brand",
@@ -783,7 +783,7 @@
       "sections": [
         {
           "title": "Views: All, Recent, Favourites and more",
-          "text": "Under the menus, a row of chips changes what the list shows: **All**, **Recent** (fonts you used lately), **Favourites**, **In this design** (the fonts this design already uses), **Saved on this device** and **JustEdit originals**. Scroll the row sideways to see them all.",
+          "text": "Under the menus, a row of chips changes what the list shows: **All**, **Recent** (fonts you used lately), **Favourites**, **In this design** (the fonts this design already uses), **Saved on this device** and **Kanva originals**. Scroll the row sideways to see them all.",
           "shot": {
             "name": "font-views",
             "alt": "The row of view chips is ringed, with Favourites chosen. One font, Playfair Display with a filled star, is listed.",
@@ -791,11 +791,11 @@
           }
         },
         {
-          "title": "JustEdit originals",
-          "text": "The **JustEdit originals** chip shows the typefaces made for JustEdit. A second row of chips sorts them by the job they do: **All**, **Attention**, **Trust**, **Positive feeling**, **Tension**, **Display & poster** and **Brand & retro**. See [JustEdit original fonts](help:justedit-original-fonts).",
+          "title": "Kanva originals",
+          "text": "The **Kanva originals** chip shows the typefaces made for Kanva. A second row of chips sorts them by the job they do: **All**, **Attention**, **Trust**, **Positive feeling**, **Tension**, **Display & poster** and **Brand & retro**. See [Kanva original fonts](help:justedit-original-fonts).",
           "shot": {
             "name": "font-originals",
-            "alt": "The JustEdit originals view. The row of job chips is ringed: All, Attention, Trust, Positive feeling and Tension. Spotlit, Hearthbook and Spikemark are listed.",
+            "alt": "The Kanva originals view. The row of job chips is ringed: All, Attention, Trust, Positive feeling and Tension. Spotlit, Hearthbook and Spikemark are listed.",
             "caption": "Originals, sorted by job."
           }
         },
@@ -809,14 +809,14 @@
         },
         {
           "title": "Fonts for other languages",
-          "text": "Choose a script in the **Language** menu, such as Hindi (Devanagari), to see only fonts that cover it. If a font lacks a letter you typed, JustEdit draws that letter with a matching font and tells you once."
+          "text": "Choose a script in the **Language** menu, such as Hindi (Devanagari), to see only fonts that cover it. If a font lacks a letter you typed, Kanva draws that letter with a matching font and tells you once."
         },
         {
           "title": "Save fonts for offline use",
-          "text": "A font downloads the first time you use it, and the fonts of a saved design are kept on this device. To keep more, open the **Saved on this device** chip. It offers **Save** for **This design**, **JustEdit originals**, **Essentials** (popular fonts), a menu of languages, and **Everything**, each with its size.",
+          "text": "A font downloads the first time you use it, and the fonts of a saved design are kept on this device. To keep more, open the **Saved on this device** chip. It offers **Save** for **This design**, **Kanva originals**, **Essentials** (popular fonts), a menu of languages, and **Everything**, each with its size.",
           "shot": {
             "name": "font-save",
-            "alt": "The Saved on this device view with the save list ringed: This design, JustEdit originals, Essentials, a language menu and Everything, each with a Save button and its size.",
+            "alt": "The Saved on this device view with the save list ringed: This design, Kanva originals, Essentials, a language menu and Everything, each with a Save button and its size.",
             "caption": "Save a set of fonts for no connection."
           },
           "note": "Fonts are stored on this device. Nothing about your text is sent anywhere."
@@ -830,7 +830,7 @@
       "faq": [
         {
           "q": "Can I use my own font file?",
-          "a": "Not from the font list. It lists the fonts that come with JustEdit."
+          "a": "Not from the font list. It lists the fonts that come with Kanva."
         },
         {
           "q": "Do I need a connection?",
@@ -847,8 +847,8 @@
     },
     {
       "slug": "justedit-original-fonts",
-      "title": "Try the JustEdit original fonts",
-      "summary": "Type your own words in the original typefaces made for JustEdit, see which job each is good for, and open one in the studio with a single click.",
+      "title": "Try the Kanva original fonts",
+      "summary": "Type your own words in the original typefaces made for Kanva, see which job each is good for, and open one in the studio with a single click.",
       "time": "2 min",
       "keywords": [
         "justedit original fonts",
@@ -870,7 +870,7 @@
           "text": "Choose **Open the original fonts page** above. At the top is a box labelled **Try your own text** and a row of groups: **Attention**, **Trust**, **Positive feeling**, **Tension** and **Display and poster**.",
           "shot": {
             "name": "originals-top",
-            "alt": "The JustEdit originals page with a heading, a Try your own text box, and the group buttons Attention, Trust, Positive feeling, Tension and Display and poster.",
+            "alt": "The Kanva originals page with a heading, a Try your own text box, and the group buttons Attention, Trust, Positive feeling, Tension and Display and poster.",
             "caption": "The page at the top."
           }
         },
@@ -936,7 +936,7 @@
         },
         {
           "title": "Use the fonts in everything",
-          "text": "The originals are in the studio's font list under the **JustEdit originals** chip, so you can use them on any design, in a template or a PDF."
+          "text": "The originals are in the studio's font list under the **Kanva originals** chip, so you can use them on any design, in a template or a PDF."
         }
       ],
       "tips": [
@@ -945,7 +945,7 @@
       "faq": [
         {
           "q": "Are the fonts free?",
-          "a": "Yes. They are made for JustEdit and free to use in your designs."
+          "a": "Yes. They are made for Kanva and free to use in your designs."
         },
         {
           "q": "Does my text leave my device?",
@@ -1097,7 +1097,7 @@
     {
       "slug": "stock-photos",
       "title": "Find free stock photos and add them to a design",
-      "summary": "Search the free photo collection built into JustEdit, look at a photo's licence and size, and add it to your page. You can also connect other free libraries with a key of your own.",
+      "summary": "Search the free photo collection built into Kanva, look at a photo's licence and size, and add it to your page. You can also connect other free libraries with a key of your own.",
       "time": "4 min",
       "keywords": [
         "stock photos",
@@ -1135,19 +1135,19 @@
         },
         {
           "title": "Look at the sources and topics",
-          "text": "The full panel has a search box, **Open media gallery**, a row of sources (**All**, **JustEdit**, **Openverse**, and ones you can add) and a row of topics.",
+          "text": "The full panel has a search box, **Open media gallery**, a row of sources (**All**, **Kanva**, **Openverse**, and ones you can add) and a row of topics.",
           "shot": {
             "name": "stock-panel",
-            "alt": "The Free photos panel. The JustEdit and Openverse source buttons are ringed. Topic buttons Featured and Business portraits are below.",
+            "alt": "The Free photos panel. The Kanva and Openverse source buttons are ringed. Topic buttons Featured and Business portraits are below.",
             "caption": "Sources, then topics."
           }
         },
         {
           "title": "Search",
-          "text": "Type a word, such as **coffee**, and press `Enter`. The panel says how many photos matched, here **18 photos in the JustEdit collection for coffee**.",
+          "text": "Type a word, such as **coffee**, and press `Enter`. The panel says how many photos matched, here **18 photos in the Kanva collection for coffee**.",
           "shot": {
             "name": "stock-search",
-            "alt": "The word coffee in the search box, which is ringed. Below, a line says 18 photos in the JustEdit collection for coffee, and photos of coffee are listed.",
+            "alt": "The word coffee in the search box, which is ringed. Below, a line says 18 photos in the Kanva collection for coffee, and photos of coffee are listed.",
             "caption": "Eighteen coffee photos."
           }
         },
@@ -1209,7 +1209,7 @@
         },
         {
           "title": "Choose your online libraries",
-          "text": "The first window explains what is sent. **Continue** opens the list of libraries: the built-in JustEdit collection, Openverse, Pixabay, Pexels and Unsplash. Each card says how many photos it has, how fast it is and what licence applies.",
+          "text": "The first window explains what is sent. **Continue** opens the list of libraries: the built-in Kanva collection, Openverse, Pixabay, Pexels and Unsplash. Each card says how many photos it has, how fast it is and what licence applies.",
           "shot": {
             "name": "stock-setup",
             "alt": "The Find more free photos online window with an Openverse switch and Not now and Continue buttons.",
@@ -1221,7 +1221,7 @@
           "text": "Pixabay, Pexels and Unsplash need a free personal key that you create on their own site. Choose a library, then **What do I get?** and follow the steps in the window: it links to the right page and tells you which line to copy. Paste the key in the box and choose **Check key**. The key is stored only on this device.",
           "shot": {
             "name": "stock-libraries",
-            "alt": "The Add more libraries window listing JustEdit collection, Openverse and Pixabay with what each offers. Skip for now is at the bottom.",
+            "alt": "The Add more libraries window listing Kanva collection, Openverse and Pixabay with what each offers. Skip for now is at the bottom.",
             "caption": "Each library says what it gives you."
           },
           "note": "Keep your keys private. Do not share them or paste them anywhere except this box."
@@ -1229,13 +1229,13 @@
       ],
       "tips": [
         "Try the suggestion words under the search box, such as **coffee**, **office** and **wedding**.",
-        "The JustEdit collection works without a connection and needs no credit.",
+        "The Kanva collection works without a connection and needs no credit.",
         "A photo you add stays in your design. It is saved with it on this device."
       ],
       "faq": [
         {
           "q": "Do I need to credit the photographer?",
-          "a": "Not for the JustEdit collection. Other libraries show their licence in the viewer, and some ask for a credit."
+          "a": "Not for the Kanva collection. Other libraries show their licence in the viewer, and some ask for a credit."
         },
         {
           "q": "Does searching send my design anywhere?",

@@ -1,4 +1,4 @@
-"""JustEdit display originals (November 2026): poster and display faces in the genres the owner's
+"""Kanva display originals (November 2026): poster and display faces in the genres the owner's
 reference sheets show (justedit-media/font-references-2026-11-18/1-6: condensed grotesks, fat faces,
 wedge serifs, inflated, stencil, 3D, inline, wide techno, blackletter-inspired, drip, mono, hand-drawn).
 The sheets were studied for GENRE only; REFS below records which sheet showed each genre.

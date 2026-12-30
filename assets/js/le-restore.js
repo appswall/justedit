@@ -1,4 +1,4 @@
-/* JustEdit: back up everything, and restore a backup (docs/LOADING.md). Loaded on first use by le-pwa-more.js: the Storage
+/* Kanva: back up everything, and restore a backup (docs/LOADING.md). Loaded on first use by le-pwa-more.js: the Storage
    sheet, Your designs, "Open a backup" in the Design Studio, LEPwa.saveBackup() and LEPwa.restore(file).
 
    A backup is one zip:
@@ -61,7 +61,7 @@
       out.push({ name: text(await part(file, at + 30, nameEnd)), method: 0, packed: packed, size: packed, local: at, raw: null, cut: start + packed > file.size });
       at = start + packed;
     }
-    if (!out.length) throw fail('This file is not a JustEdit backup.', 'not-zip');
+    if (!out.length) throw fail('This file is not a Kanva backup.', 'not-zip');
     return { entries: out, cut: true };
   }
   /* One file of the zip. Ours are stored, so this is a slice of the backup and nothing is copied; a backup that was zipped
@@ -298,7 +298,7 @@
     try {
       plan = await read(file);
       if (plan.pack && opts.pack) return opts.pack();
-      if (!plan.designs.length && !plan.recipes.length && !plan.brand && !plan.details) throw fail('This file is not a JustEdit backup.');
+      if (!plan.designs.length && !plan.recipes.length && !plan.brand && !plan.details) throw fail('This file is not a Kanva backup.');
       await LE.project.list();
       if (LE.project.storage() === 'memory') throw fail('This browser is not keeping files right now, so a backup cannot be restored here. Private windows and blocked site data do that.');
       kit = await LE.project.brandKit();

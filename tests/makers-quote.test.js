@@ -190,7 +190,7 @@ cases['the crafted quote looks fit short and long words in every size, keep ever
   h.assert.equal(r.first.slice(5).join(), FEATURED.map((x) => x + ':featured').join(), 'the crafted looks follow, in order');
   h.assert.equal(r.groups.luxury, 10, 'ten luxury looks');
   h.assert(r.layers <= 140, 'a made design stays light: at most ' + r.layers + ' layers');
-  /* Sample photos: from our own stock library (CC0 or made for JustEdit), varied. */
+  /* Sample photos: from our own stock library (CC0 or made for Kanva), varied. */
   const stock = JSON.parse(fs.readFileSync(path.join(h.ROOT, 'assets/data/stock-local.json'), 'utf8')).images;
   const by = {};
   stock.forEach((im) => { (by[im.cat] = by[im.cat] || []).push(im); });

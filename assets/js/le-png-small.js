@@ -1,4 +1,4 @@
-/* JustEdit: smaller PNG files (docs/SITE.md "Smaller PNGs"). Browsers ignore quality when they save a PNG, so the page writes
+/* Kanva: smaller PNG files (docs/SITE.md "Smaller PNGs"). Browsers ignore quality when they save a PNG, so the page writes
    its own: up to 256 colours with their opacity, in a worker (le-png-small-worker.js), started with the first PNG.
      LE.pngSmall.ok                      false where the browser lacks CompressionStream or OffscreenCanvas
      LE.pngSmall.plan(quality 10..100)   -> { colors, dither }: 85 and up 256 with light dithering, 75 is 128, 55 is 64

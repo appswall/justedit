@@ -1,4 +1,4 @@
-/* JustEdit: takes the password off a PDF, and puts it back on, away from the page's thread. Started by le-pdf-studio.js when a
+/* Kanva: takes the password off a PDF, and puts it back on, away from the page's thread. Started by le-pdf-studio.js when a
    protected PDF is open, and ended after each job, so what a big file needs for the moment is given back at once.
    The work is LE.pdfBulk's own (le-pdf-bulk.js: encryptionInfo, unlock, protect) with its encryption library; the page does the
    same through that file where a worker cannot start. A password is only in the message that uses it.

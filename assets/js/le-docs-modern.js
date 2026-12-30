@@ -1,4 +1,4 @@
-/* JustEdit documents: the Modern designs (LE.docsModern), loaded on demand by le-docs-render.js with the premium ones.
+/* Kanva documents: the Modern designs (LE.docsModern), loaded on demand by le-docs-render.js with the premium ones.
    The other designs change the header and the colours of one page plan. Each design here has a page plan of its own: where
    the amount, the names, the lines and the payment code sit. A plan is { geo, page, header, foot }:
      geo(ctx)          the columns of the page, what is kept free at the foot

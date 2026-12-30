@@ -1,6 +1,6 @@
-# Install JustEdit for everyone with Chrome or Edge policy
+# Install Kanva for everyone with Chrome or Edge policy
 
-JustEdit is a web app (a progressive web app). Managed Chrome and Edge install web apps silently with the policy
+Kanva is a web app (a progressive web app). Managed Chrome and Edge install web apps silently with the policy
 **`WebAppInstallForceList`**. Do not use `ExtensionInstallForcelist`: that policy installs browser extensions, and a web
 app is not an extension.
 
@@ -31,7 +31,7 @@ Or one studio only (each has its own manifest, `id` and scope; see the app's ins
  {"url": "https://justedit.io/pdf-studio/?app=pdf", "default_launch_container": "window"}]
 ```
 
-If you host JustEdit yourself, use your own address. The URL must not redirect to a different origin.
+If you host Kanva yourself, use your own address. The URL must not redirect to a different origin.
 
 ## Google Chrome
 

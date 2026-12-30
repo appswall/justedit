@@ -91,7 +91,7 @@ cases['worker precaches the app shell and leaves on-demand downloads out'] = asy
   /* About 616 files in Nov 2026 after the redesign (design kit, tool system, shared footer, theme fonts); the offline
      app suite is still about 8 MB transferred. This is a sanity bound, not a budget. */
   /* 26 November 2026: 727 after the hub scenes, the footer scene, the site fonts and the Terms page; perf-budget guards the bytes. */
-  /* 1 December 2026: 813 after the JustEdit rebrand, the Expert design tools, the done card, backup, i18n and export extras. */
+  /* 1 December 2026: 813 after the Kanva rebrand, the Expert design tools, the done card, backup, i18n and export extras. */
   /* 15 December 2026: 1187 after 258 small ready-made preview pictures (assets/img/previews, 1.9 MB) replaced tiles drawn on the device. */
   /* 24 December 2026: 1314 after the 52 small pattern pictures (assets/img/previews), and parts of the studios split into files that load when used. */
   h.assert(list.length > 60 && list.length < 1400, 'precache size looks wrong: ' + list.length);

@@ -1,4 +1,4 @@
-/* JustEdit: quick makers in the studio (gallery, forms, live preview, edit details, ?make= links). */
+/* Kanva: quick makers in the studio (gallery, forms, live preview, edit details, ?make= links). */
 (function () {
   'use strict';
   var LE = window.LE;

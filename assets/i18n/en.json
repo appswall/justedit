@@ -1,5 +1,5 @@
 {
-  "brand.home": "JustEdit by Evergrow, home",
+  "brand.home": "Kanva by Evergrow, home",
   "nav.photo": "Design",
   "nav.pdf": "PDF",
   "nav.convert": "Convert",
@@ -109,7 +109,7 @@
   "offline.title": "This page is not on this device yet",
   "offline.lead": "You are offline, and this page is not saved on this device. Everything below is saved and works without a connection.",
   "lang.label": "Language",
-  "lang.suggest": "Use JustEdit in {lang}?",
+  "lang.suggest": "Use Kanva in {lang}?",
   "lang.yes": "Yes, switch",
   "lang.no": "No thanks",
   "help.title": "How do I do that?",

@@ -161,7 +161,7 @@ function createStore(opts) {
       if (!create) { s.missing = true; s.trusted = true; return s; }
       try { fs.mkdirSync(root, { recursive: true, mode: 0o700 }); } catch (e) { s.problems.push('Could not create the model store: ' + e.code); return s; }
       st = lstatOrNull(root);
-      try { fs.writeFileSync(path.join(root, MARKER), 'JustEdit model store. Files in sha256/ are named by their SHA-256.\n', { flag: 'wx', mode: 0o600 }); } catch (e) { if (e.code !== 'EEXIST') { s.problems.push('Could not write the store marker: ' + e.code); return s; } }
+      try { fs.writeFileSync(path.join(root, MARKER), 'Kanva model store. Files in sha256/ are named by their SHA-256.\n', { flag: 'wx', mode: 0o600 }); } catch (e) { if (e.code !== 'EEXIST') { s.problems.push('Could not write the store marker: ' + e.code); return s; } }
     }
     if (!st || st.isSymbolicLink() || !st.isDirectory()) { s.problems.push('The model store is not a plain folder (a link or a file).'); return s; }
     if (![MARKER, OLD_MARKER].some((m) => { const mk = lstatOrNull(path.join(root, m)); return mk && mk.isFile(); })) {
@@ -169,7 +169,7 @@ function createStore(opts) {
       try { names = fs.readdirSync(root); } catch (e) { /* unreadable */ }
       if (names.length) { s.problems.push('The folder ' + root + ' has other files and no ' + MARKER + ' marker, so it is not used as a model store.'); return s; }
       if (!create) { s.trusted = true; s.missing = true; return s; }
-      try { fs.writeFileSync(path.join(root, MARKER), 'JustEdit model store.\n', { flag: 'wx', mode: 0o600 }); } catch (e) { s.problems.push('Could not write the store marker: ' + e.code); return s; }
+      try { fs.writeFileSync(path.join(root, MARKER), 'Kanva model store.\n', { flag: 'wx', mode: 0o600 }); } catch (e) { s.problems.push('Could not write the store marker: ' + e.code); return s; }
     }
     s.marker = true;
     for (const d of [root, dir]) {

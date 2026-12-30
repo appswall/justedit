@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 290" width="320" height="290">
   <!-- The night bird of the footer scene: a flying owl in the cut-outs' cartoon style (chunky round shapes, soft
-       gradient shading, a darker outline in the fill's own hue, white highlights, blush). Drawn by hand for JustEdit.
+       gradient shading, a darker outline in the fill's own hue, white highlights, blush). Drawn by hand for Kanva.
        scripts/gen-media/footer-owl.js renders it: owl.webp (still, for reduced motion) and owl.gif (the wings flap; it
        turns #wl and #wr about their shoulders and moves #owl up and down). -->
   <defs>

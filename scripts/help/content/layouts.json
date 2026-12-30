@@ -1184,7 +1184,7 @@
         },
         {
           "title": "Choose the video type and the end tag",
-          "text": "Under **Video**, choose **MP4** or **WEBM** if your browser offers both. A line shows the size of the video, which follows the shape of your design. The switch **\"Made with JustEdit\" end tag** adds a small label on the last frame. It is off unless you turn it on.",
+          "text": "Under **Video**, choose **MP4** or **WEBM** if your browser offers both. A line shows the size of the video, which follows the shape of your design. The switch **\"Made with Kanva\" end tag** adds a small label on the last frame. It is off unless you turn it on.",
           "shot": {
             "name": "replay-end-tag",
             "alt": "The end tag switch, set to off, and the Make the replay button are ringed.",

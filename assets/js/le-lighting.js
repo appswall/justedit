@@ -1,4 +1,4 @@
-/* JustEdit lighting director: reads a photo and plans its light.  window.LE.lighting  (docs/LIGHTING.md)
+/* Kanva lighting director: reads a photo and plans its light.  window.LE.lighting  (docs/LIGHTING.md)
  *
  *   maps(canvas, { onProgress, signal })  -> a scene map and a depth map made on this device (LE.maps), ready for LE.fx.apply
  *   analyse(canvas, maps)                 -> what is in the photo and how it is lit: a share, light level and colour for each area,

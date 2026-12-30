@@ -360,7 +360,7 @@ cases['manifest colours and icon files match the identity'] = async ({ h }) => {
   (man.shortcuts || []).forEach((s) => (s.icons || []).forEach((i) => { h.assert(fs.existsSync(path.join(ROOT, i.src)), 'shortcut icon exists: ' + i.src); h.assert.equal(png(i.src)[0], 96, i.src + ' is 96px'); }));
   ['icon.svg', 'maskable.svg'].forEach((f) => {
     const s = fs.readFileSync(path.join(ROOT, 'assets', 'icons', f), 'utf8');
-    /* JustEdit: the ink tile and the warm dot around the j (scripts/logo/apply-logo.js) */
+    /* Kanva: the ink tile and the warm dot around the j (scripts/logo/apply-logo.js) */
     h.assert(/#14162B/i.test(s) && /#C21E58|#B0114F/i.test(s) && /class="je-j"/.test(s), f + ' carries the ink tile, the j and the warm dot');
     h.assert(!/#13215A|#E2B15A|#5b5bf7|#8b5cf6|M176 140v196|M100 110Q100 92 118 92L190 92/i.test(s), f + ' has no old colours or the old mark');
   });

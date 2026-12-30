@@ -3,7 +3,7 @@
    for the editorial poster templates (a blank newspaper held up, a gift passed across a table, a festive desk).
    Merged into scripts/stock-plan.json. Run: node scripts/stock-plan-stationery.js   (idempotent)
    Then: node scripts/gen-stock.mjs gen --openai-only --cats stationery,scenes --openai-max-calls 60 --openai-stop 4.90
-   Every image is AI-generated for JustEdit with OpenAI GPT Image (gpt-image-2, medium quality). No real brands, logos,
+   Every image is AI-generated for Kanva with OpenAI GPT Image (gpt-image-2, medium quality). No real brands, logos,
    text, landmarks or recognisable people are requested; papers, boxes and newspapers are blank so the templates' own type
    sits on top. */
 'use strict';

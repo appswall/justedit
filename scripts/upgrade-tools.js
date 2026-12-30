@@ -67,7 +67,7 @@ const TOOLS = [
   ['dev', 'uuid-generator'],
 ];
 
-console.log('Retired. The JustEdit design system is assets/css/app.css. This script no longer edits pages.');
+console.log('Retired. The Kanva design system is assets/css/app.css. This script no longer edits pages.');
 process.exit(0);
 
 let updatedCount = 0;

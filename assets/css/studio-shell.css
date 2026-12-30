@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the shell (WP1 of docs/research/UI-REDESIGN-SPEC-2026-11.md, §5, §6.13, §6.16, §8, §10).
+/* Kanva Design Studio: the shell (WP1 of docs/research/UI-REDESIGN-SPEC-2026-11.md, §5, §6.13, §6.16, §8, §10).
    Header (logo = app menu, title + status, Undo/Redo, Simple | Expert, Share, Download), the rail of eight in three groups
    with Layers pinned, the selection toolbar and mini bar, the app menu, and the phone tab bar, header and toolbar.
    Skeleton sizes are set here (ids win over the skins), so every skin and theme shares one skeleton; colours are tokens. */

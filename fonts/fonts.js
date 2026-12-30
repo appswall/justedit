@@ -1,4 +1,4 @@
-/* JustEdit originals specimen page: lazy font loading, "Try your own text", weight switch,
+/* Kanva originals specimen page: lazy font loading, "Try your own text", weight switch,
    and "Use in the studio" links (a template link: the design rides in the URL fragment). */
 (function () {
   'use strict';
@@ -19,7 +19,7 @@
     var ink = card.getAttribute('data-tone') === 'ink';
     var design = {
       format: 'justedit-design', version: 1,
-      name: card.getAttribute('data-family') + ' — JustEdit originals',
+      name: card.getAttribute('data-family') + ' — Kanva originals',
       pages: [{
         width: 1080, height: 1080, background: ink ? '#141318' : '#F6F1E7',
         layers: [{

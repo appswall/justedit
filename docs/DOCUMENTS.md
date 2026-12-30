@@ -322,7 +322,7 @@ address line, place, PIN and state code read from the address and state fields, 
 the shared document discount, assessable value, GST rate, IGST or CGST + SGST, item total; shipping as its own line
 with SAC 996812 unless set); `ValDtls` (sums, round-off, invoice value = the document total); `RefDtls` with the
 original invoice for credit notes; `PayDtls` when an account number or IFSC is in the payment text. The IRN and the
-signed QR come from the portal, never from JustEdit; the "IRN" field on the form is where the person types it.
+signed QR come from the portal, never from Kanva; the "IRN" field on the form is where the person types it.
 
 **Checks (what "passes" means).** `checkCii` / `checkUbl` parse the XML, check the root namespace, the element order
 of every aggregate this file writes against the XSD sequences (CII D16B, UBL 2.1), the mandatory business terms and

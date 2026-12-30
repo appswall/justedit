@@ -1,4 +1,4 @@
-# Contributing to JustEdit
+# Contributing to Kanva
 
 Use Node.js 24. Start the preview with `node scripts/serve.js`.
 

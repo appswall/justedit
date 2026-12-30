@@ -1,4 +1,4 @@
-/* JustEdit documents, part 2 of 3: LE.docsRender. 90 designs (with le-docs-designs.js and le-docs-modern.js), one layout engine, two painters.
+/* Kanva documents, part 2 of 3: LE.docsRender. 90 designs (with le-docs-designs.js and le-docs-modern.js), one layout engine, two painters.
    A design is data (fonts, colours, header, table and totals styles). The layout engine flows a document onto A4 or
    US Letter pages as a display list (rectangles, lines, text runs, images) measured with the real font files
    (fontkit, the same metrics pdf-lib writes), so the SVG preview and the PDF match line for line.
@@ -2119,7 +2119,7 @@
   function build(doc, des, fonts, opts, media) {
       var ctx = new Ctx(doc, des, fonts, opts), used = 0;
       ctx.media = media;
-      if (fonts.cjk === 'missing') ctx.warnings.push({ id: 'cjk', text: (ctx.lang === 'ja' ? 'Japanese' : 'Chinese') + ' text needs a font that is not on this copy of JustEdit, so labels are in English and other ' + (ctx.lang === 'ja' ? 'Japanese' : 'Chinese') + ' text may not show.' });
+      if (fonts.cjk === 'missing') ctx.warnings.push({ id: 'cjk', text: (ctx.lang === 'ja' ? 'Japanese' : 'Chinese') + ' text needs a font that is not on this copy of Kanva, so labels are in English and other ' + (ctx.lang === 'ja' ? 'Japanese' : 'Chinese') + ' text may not show.' });
       if (fonts.lost) ctx.warnings.push({ id: 'letters', text: 'Some letters are in no font on this device, so they show as boxes. Connect to the internet once and open this again to get the font.' });
       if (fonts.std) ctx.warnings.push({ id: 'fonts', text: 'The design’s fonts did not load, so a standard font is used.' });
       ctx.newPage();
@@ -2314,7 +2314,7 @@
             pdf.setAuthor(String((doc.seller && doc.seller.name) || ''));
             pdf.setSubject(t + (doc.buyer && doc.buyer.name ? ' for ' + doc.buyer.name : ''));
             pdf.setKeywords([t, doc.country, doc.currency].filter(Boolean));
-            pdf.setCreator('JustEdit'); pdf.setProducer('JustEdit documents (pdf-lib)');
+            pdf.setCreator('Kanva'); pdf.setProducer('Kanva documents (pdf-lib)');
             pdf.setCreationDate(new Date()); pdf.setModificationDate(new Date());
             pdf.setLanguage((D.COUNTRIES[doc.country] || {}).locale || 'en');
           } catch (e) {}

@@ -653,7 +653,7 @@
         },
         {
           "title": "About colour",
-          "text": "The file is RGB. JustEdit cannot make true CMYK, so the spec page asks the shop to convert it with the press profile. Bright screen colours that print cannot reach are named on the spec page."
+          "text": "The file is RGB. Kanva cannot make true CMYK, so the spec page asks the shop to convert it with the press profile. Bright screen colours that print cannot reach are named on the spec page."
         }
       ],
       "tips": [
@@ -1367,11 +1367,11 @@
             "**Agent mode...**: let an AI agent drive the editor.",
             "**Camera RAW licence**: the licence of the RAW engine.",
             "**Recipe library**: ready-made looks and edits.",
-            "**Go to PDF Studio** and **JustEdit home**."
+            "**Go to PDF Studio** and **Kanva home**."
           ],
           "shot": {
             "name": "menu-help",
-            "alt": "The Help tab with Keyboard shortcuts, Privacy proof, Agent mode, Camera RAW licence, Recipe library, Go to PDF Studio and JustEdit home.",
+            "alt": "The Help tab with Keyboard shortcuts, Privacy proof, Agent mode, Camera RAW licence, Recipe library, Go to PDF Studio and Kanva home.",
             "caption": "The Help tab."
           }
         },

@@ -1,6 +1,6 @@
-# JustEdit MCP server: client setup
+# Kanva MCP server: client setup
 
-`justedit mcp` is a Model Context Protocol server on stdio. It gives an agent tools to create, change, check and look at JustEdit designs (`.jedesign.json`), using the real editor in a headless Chrome, Edge or Chromium. It only reads and writes files under the folder it is started in (or `--root`), and the engine cannot reach the network.
+`justedit mcp` is a Model Context Protocol server on stdio. It gives an agent tools to create, change, check and look at Kanva designs (`.jedesign.json`), using the real editor in a headless Chrome, Edge or Chromium. It only reads and writes files under the folder it is started in (or `--root`), and the engine cannot reach the network.
 
 Needs: Node 20+, and Chrome, Edge, Chromium or Brave (or set `LE_BROWSER` to the browser's path). Check with `npx @withevergrow/justedit doctor` (published package) or `node tools/le-cli/bin/justedit.js doctor` (checkout).
 

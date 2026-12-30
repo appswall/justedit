@@ -1,4 +1,4 @@
-/* JustEdit: the cut-out kit's mask work, off the page's thread. Started by le-cutout-kit.js (live(), "Precise tools", agent
+/* Kanva: the cut-out kit's mask work, off the page's thread. Started by le-cutout-kit.js (live(), "Precise tools", agent
  * touch-ups) the first time a touch-up runs where OffscreenCanvas can encode; elsewhere the kit does the same work on the page.
  *
  * Everything that used to hold the page for seconds on a phone happens here: reading the photo's and the mask's pixels at up to

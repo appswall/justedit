@@ -1,4 +1,4 @@
-"""JustEdit originals, display set 2 (November 2026).
+"""Kanva originals, display set 2 (November 2026).
 
 Genres chosen from the owner's second reference set (justedit-media/font-references-2026-11-18/set2/9-11.webp,
 about 27 commercial display faces). The sheets were studied for GENRE only: proportions, contrast, terminals,

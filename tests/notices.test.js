@@ -32,7 +32,7 @@ async function offlineNotice(page) {
   await page.evaluate(() => {
     localStorage.removeItem('le-pwa');
     const C = window.LEPwa._core;
-    C.showNotice('offline', { icon: C.ICON.ready, title: 'JustEdit now works offline', text: '21 MB of app files are saved on this device.', actions: [{ label: 'Manage storage', run: function () { window.__ran = (window.__ran || 0) + 1; } }], dismiss: function () { window.__dismissed = true; }, ms: 8000 });
+    C.showNotice('offline', { icon: C.ICON.ready, title: 'Kanva now works offline', text: '21 MB of app files are saved on this device.', actions: [{ label: 'Manage storage', run: function () { window.__ran = (window.__ran || 0) + 1; } }], dismiss: function () { window.__dismissed = true; }, ms: 8000 });
   });
   await page.waitForSelector('.lp-notice-offline.show');
   await page.waitForTimeout(400);
@@ -97,9 +97,9 @@ cases['every notice kind (update, install, out of space) reads at AA, one filled
   for (const mode of ['light', 'dark']) {
     const page = await openWith(browser, base, h, { skin: 'aqua', mode });
     for (const kind of [
-      { id: 'update', o: { title: 'A new version of JustEdit is ready', text: 'It takes a second.', actions: [{ label: 'Update now', primary: true }, { label: 'Later' }] } },
-      { id: 'install', o: { title: 'Keep JustEdit one tap away', text: 'Install it to open like an app and work offline.', actions: [{ label: 'Install', primary: true }, { label: 'Not now' }] } },
-      { id: 'quota', o: { title: 'Space for JustEdit is running low', text: 'Free up space now so your next save does not fail.', actions: [{ label: 'Free up space', primary: true }, { label: 'See what is stored' }] } }
+      { id: 'update', o: { title: 'A new version of Kanva is ready', text: 'It takes a second.', actions: [{ label: 'Update now', primary: true }, { label: 'Later' }] } },
+      { id: 'install', o: { title: 'Keep Kanva one tap away', text: 'Install it to open like an app and work offline.', actions: [{ label: 'Install', primary: true }, { label: 'Not now' }] } },
+      { id: 'quota', o: { title: 'Space for Kanva is running low', text: 'Free up space now so your next save does not fail.', actions: [{ label: 'Free up space', primary: true }, { label: 'See what is stored' }] } }
     ]) {
       await page.evaluate((k) => { const C = window.LEPwa._core; C.hideNotice(null, true); k.o.actions.forEach((a) => { a.run = () => {}; }); k.o.icon = C.ICON.spark; C.showNotice(k.id, k.o); }, kind);
       await page.waitForSelector('.lp-notice-' + kind.id + '.show');
@@ -158,7 +158,7 @@ cases['offline notice: compact quiet action, close, Escape, action runs, sized l
 
 cases['auto-dismiss waits while the pointer rests on it, then closes'] = async ({ browser, base, h }) => {
   const page = await openWith(browser, base, h, { skin: 'aqua', mode: 'light' });
-  await page.evaluate(() => { const C = window.LEPwa._core; C.showNotice('offline', { icon: C.ICON.ready, title: 'JustEdit now works offline', text: 'Saved.', actions: [], ms: 1200 }); });
+  await page.evaluate(() => { const C = window.LEPwa._core; C.showNotice('offline', { icon: C.ICON.ready, title: 'Kanva now works offline', text: 'Saved.', actions: [], ms: 1200 }); });
   await page.waitForSelector('.lp-notice.show');
   await page.hover('.lp-notice-tx');
   await page.waitForTimeout(1900);
@@ -170,7 +170,7 @@ cases['auto-dismiss waits while the pointer rests on it, then closes'] = async (
   await page.waitForSelector('.lp-notice');
   await page.waitForFunction(() => !document.querySelector('.lp-notice'), null, { timeout: 3000 });
   /* A notice without ms (update ready) stays. */
-  await page.evaluate(() => { const C = window.LEPwa._core; C.showNotice('update', { title: 'A new version of JustEdit is ready', actions: [{ label: 'Update now', primary: true, run: () => {} }] }); });
+  await page.evaluate(() => { const C = window.LEPwa._core; C.showNotice('update', { title: 'A new version of Kanva is ready', actions: [{ label: 'Update now', primary: true, run: () => {} }] }); });
   await page.waitForTimeout(2500);
   h.assert(await page.$('.lp-notice-update.show'), 'update notice waits for the person');
 };
@@ -198,7 +198,7 @@ cases['reduced motion: the notice fades only, never moves'] = async ({ browser, 
   const page = await openWith(browser, base, h, { skin: 'aqua', mode: 'light', reduced: true });
   const t = await page.evaluate(() => {
     const C = window.LEPwa._core;
-    const el = C.showNotice('offline', { icon: C.ICON.ready, title: 'JustEdit now works offline' });
+    const el = C.showNotice('offline', { icon: C.ICON.ready, title: 'Kanva now works offline' });
     return getComputedStyle(el).transform;
   });
   h.assert(t === 'none', 'no transform before it shows: ' + t);

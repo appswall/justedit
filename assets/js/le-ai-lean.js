@@ -1,4 +1,4 @@
-/* JustEdit: starts an AI model with less memory. Loaded by the workers that run onnxruntime-web (importScripts), never on
+/* Kanva: starts an AI model with less memory. Loaded by the workers that run onnxruntime-web (importScripts), never on
  * a page. docs/AI-MEMORY.md has the measurements.
  *
  * Why: onnxruntime-web copies a model into its WebAssembly memory to read it, keeps a second, parsed copy of every weight

@@ -57,7 +57,7 @@ def sheet(fam, i):
                      for x in fam['instances'])
     big = fam['sample']
     return ('<!doctype html><meta charset="utf-8"><style>%s\n%s</style><div class="sheet" style="background:%s;color:%s">'
-            '<div class="meta"><span>%s</span><span style="color:%s">JustEdit originals · %s</span></div>'
+            '<div class="meta"><span>%s</span><span style="color:%s">Kanva originals · %s</span></div>'
             '<div class="big" style="font-family:\'%s\';color:%s">%s</div>'
             '<div class="row" style="font-family:\'%s\'">ABCDEFGHIJKLMNOPQRSTUVWXYZ</div>'
             '<div class="row" style="font-family:\'%s\'">abcdefghijklmnopqrstuvwxyz</div>'

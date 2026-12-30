@@ -1,4 +1,4 @@
-/* JustEdit: quick makers (registry, validation, layout helpers and the build pipeline).
+/* Kanva: quick makers (registry, validation, layout helpers and the build pipeline).
    A maker is a small guided form that produces a finished, fully editable design: plain scene documents
    (text, photo slots, shapes, svg), never a flat picture. Pure: no studio dependency. See docs/MAKERS.md. */
 (function (global) {

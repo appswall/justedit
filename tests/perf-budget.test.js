@@ -48,7 +48,7 @@ cases['studio start, no clicks: no maker code, no fonts for the makers row, scri
   const row = await page.evaluate(() => [...document.querySelectorAll('.mk-start .mk-card')].map((b) => [b.getAttribute('data-maker'), b.textContent.trim(), b.querySelector('.mk-thumb img').getAttribute('src')]));
   h.assert.equal(row.length, 6, 'six maker cards');
   h.assert(row.every((r) => r[1] && /assets\/img\/makers\/[\w-]+\.webp\?v=/.test(r[2])), 'cards have names and ready-made pictures: ' + JSON.stringify(row.slice(0, 2)));
-  /* No phantom "Untitled design" before anything is made: the header says JustEdit; the privacy status stays. */
+  /* No phantom "Untitled design" before anything is made: the header says Kanva; the privacy status stays. */
   const head = await page.evaluate(() => ({ name: getComputedStyle(document.querySelector('#sx-head .sx-name')).display, app: document.querySelector('#sx-head .sx-home-t').offsetWidth > 0, status: document.querySelector('#sx-save').offsetWidth > 0 }));
   h.assert(head.name === 'none' && head.app && head.status, 'start-screen header: ' + JSON.stringify(head));
   /* Nothing on the way to the first screen holds the page for long. */

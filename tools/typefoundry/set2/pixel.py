@@ -204,12 +204,12 @@ def build_pixel(fam, style_name, wclass, style, ttf, grow=0.42):
     family = fam['name']
     ps = (family + '-' + style_name).replace(' ', '')
     fb.setupNameTable({
-        'copyright': '© 2026 JustEdit. All rights reserved.',
+        'copyright': '© 2026 Kanva. All rights reserved.',
         'familyName': family, 'styleName': style_name,
-        'uniqueFontIdentifier': '1.000;%s;JustEdit' % ps, 'fullName': family + ' ' + style_name,
-        'version': 'Version 1.000', 'psName': ps, 'manufacturer': 'JustEdit',
-        'designer': 'JustEdit typefoundry (pixel grid, drawn by hand)', 'description': fam.get('description', ''),
-        'licenseDescription': 'Bundled for use within JustEdit designs and exports. All rights reserved pending the owner’s licence decision. See LICENSE.',
+        'uniqueFontIdentifier': '1.000;%s;Kanva' % ps, 'fullName': family + ' ' + style_name,
+        'version': 'Version 1.000', 'psName': ps, 'manufacturer': 'Kanva',
+        'designer': 'Kanva typefoundry (pixel grid, drawn by hand)', 'description': fam.get('description', ''),
+        'licenseDescription': 'Bundled for use within Kanva designs and exports. All rights reserved pending the owner’s licence decision. See LICENSE.',
     })
     bold = style_name == 'Bold'
     fs = (1 << 7) | ((1 << 5) if bold else (1 << 6))

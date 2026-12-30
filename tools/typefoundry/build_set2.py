@@ -1,4 +1,4 @@
-"""Build the second display set of JustEdit originals (families_set2.py).
+"""Build the second display set of Kanva originals (families_set2.py).
 
   python tools/typefoundry/build_set2.py [--only slug,slug] [--jobs N] [--ttf-dir DIR] [--no-manifest]
 
@@ -26,18 +26,18 @@ from families_set2 import SET2, slug, params  # noqa: E402
 
 OUT = os.path.join(ROOT, 'assets', 'fonts', 'originals')
 SET_ID = 'display-2'
-LICENSE = """JustEdit Originals: {name}
-Copyright (c) 2026 JustEdit. All rights reserved.
+LICENSE = """Kanva Originals: {name}
+Copyright (c) 2026 Kanva. All rights reserved.
 
-This typeface is original work made with the JustEdit type tools (tools/typefoundry, set 2:
+This typeface is original work made with the Kanva type tools (tools/typefoundry, set 2:
 constructed outlines or hand-drawn pixel bitmaps). No outlines were copied, traced or measured from
 any existing font.
 
-It is bundled for use within JustEdit: you may use it in designs you make with
-JustEdit and in the files you export from it (images, PDFs and prints), for
+It is bundled for use within Kanva: you may use it in designs you make with
+Kanva and in the files you export from it (images, PDFs and prints), for
 personal and commercial work, without attribution.
 
-Redistributing the font files themselves, or using them outside JustEdit, is not
+Redistributing the font files themselves, or using them outside Kanva, is not
 permitted while the owner decides on a public licence (for example the SIL Open Font
 License 1.1).
 """
@@ -87,7 +87,7 @@ def family_json(fam, results):
     p0 = params(fam, fam['instances'][0])
     return dict(
         family=fam['name'], slug=s, source='justedit', version='1.000', set=SET_ID,
-        intent='poster', collection='JustEdit originals', genre=fam['genre'], ref=fam['ref'],
+        intent='poster', collection='Kanva originals', genre=fam['genre'], ref=fam['ref'],
         feel=fam['feel'], tags=fam['tags'], categories=fam['categories'],
         description=fam['description'], sample=fam['sample'], uses=fam['uses'], concept=fam['concept'],
         category=fam['category'], weights=sorted(set(i['wclass'] for i in fam['instances'])),

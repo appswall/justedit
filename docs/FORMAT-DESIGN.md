@@ -1,6 +1,6 @@
-# JustEdit design files (`.jedesign.json`) — format 1
+# Kanva design files (`.jedesign.json`) — format 1
 
-One design as one plain JSON file. Every page and layer opens as editable in the JustEdit studio (`/studio/` → File → Open design file). An AI agent (Claude Code, Cursor, Codex, …) or a person can write it with an ordinary text editor; the studio writes the same format back (File → Save as design file).
+One design as one plain JSON file. Every page and layer opens as editable in the Kanva studio (`/studio/` → File → Open design file). An AI agent (Claude Code, Cursor, Codex, …) or a person can write it with an ordinary text editor; the studio writes the same format back (File → Save as design file).
 
 - JSON Schema: `schema/design-1.json` (`https://justedit.io/schema/design-1.json`).
 - Ten worked examples: `examples/designs/*.jedesign.json`.
@@ -47,7 +47,7 @@ One design as one plain JSON file. Every page and layer opens as editable in the
 |---|---|---|---|
 | `$schema` | string | no | Ignored by the reader; helps editors. |
 | `format` | `"justedit-design"` | yes | The older `"localeditor-design"` is accepted too. A file you edit in place keeps the id it has; the studio and `justedit new` write `justedit-design`. |
-| `version` | `1` | yes | A higher number is refused with "needs a newer JustEdit". |
+| `version` | `1` | yes | A higher number is refused with "needs a newer Kanva". |
 | `name` | string ≤ 160 | no | Default "Imported design". |
 | `variables` | array ≤ 50 | no | Template variables, see below. |
 | `remix` | `{ name, by }` | no | Credit for a shared template; plain text (≤ 160 / ≤ 80), `<` and `>` removed. |
@@ -576,7 +576,7 @@ Warnings (the file still opens): `unknown-key`, `default-size`, `unknown-shape`,
 | `clipped` | A text box runs past the edge of the page. |
 | `off-page` | A layer is completely outside the page. |
 | `missing-image` | A photo's asset is not available. The command line keeps a relative path it cannot find in the file as written (it shows once the image is there) and reports it with `severity: "error"`. |
-| `unknown-font` | A font family that does not ship with JustEdit. |
+| `unknown-font` | A font family that does not ship with Kanva. |
 | `low-contrast` | Text colour against a solid page colour, a text highlight, or a solid rectangle fully behind it, under 3:1 (size ≥ 24) or 4.5:1. Over photos and gradients only with a renderer: `LE.design.lintRendered` (in the studio it uses the studio's renderer) draws each page once at low resolution without its text and judges the contrast reached over 80 % of the text box (20th percentile); plain `lint` accepts the same as an `opts.sample(pageIndex, box, layer) → [[r, g, b], …]` hook and otherwise skips them. |
 
 ## Fonts that ship

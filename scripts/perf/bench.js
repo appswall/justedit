@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit speed benchmark: load cost and interaction smoothness of the studios, on throttled CPU and network.
+/* Kanva speed benchmark: load cost and interaction smoothness of the studios, on throttled CPU and network.
 
    Usage (from the repo root; Playwright's Chromium is in node_modules):
 

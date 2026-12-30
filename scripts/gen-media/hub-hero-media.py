@@ -2,7 +2,7 @@
 
 python scripts/gen-media/hub-hero-media.py <cut-dir>
 
-<cut-dir> holds the cut-outs made with JustEdit's own remover (scripts/gen-media/cut.js, model u2net_human_seg-int8):
+<cut-dir> holds the cut-outs made with Kanva's own remover (scripts/gen-media/cut.js, model u2net_human_seg-int8):
   couple-d.png  rcp-wedding-02.webp cut, then defringe.py --islands 0.02 --erode 1
   biz.png       rcp-corporate-02.webp cut
 Sources are the recipe photos already in the repo (Pexels, credited in assets/photos/pages/credits.json).
@@ -44,7 +44,7 @@ def card(name, src, fy=0.5):
     save(im, name, 400, q=74)
 
 
-# Fan cards beside the before/after: recipe covers as JustEdit renders them.
+# Fan cards beside the before/after: recipe covers as Kanva renders them.
 card('card-party', 'rcp-party-02-after.webp', 0.3)
 card('card-lake', 'rcp-travel-02-after.webp', 0.6)
 card('card-wedding', 'rcp-wedding-03-after.webp', 0.2)

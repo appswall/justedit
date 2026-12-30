@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Cut-out people for the job-role banners and the maker designs (scripts/design-templates/role-banners.js, maker-cutouts.js):
-   real photos from Pixabay (Pixabay Content License), cut out once with JustEdit's own high-quality remover (the "Best
+   real photos from Pixabay (Pixabay Content License), cut out once with Kanva's own high-quality remover (the "Best
    for people" model, BEN2 with soft hair edges: the same model and matte an agent asks for with
    `image.cutout { model: "ben2", matte: true }`), cropped to the person and stored as transparent WebP in the stock library
    (category people-photo, ids people-photo-40 and up, tag "cutout"). Templates name them by id (L.S('people-photo-41')).
@@ -148,7 +148,7 @@ async function main() {
         const [w, hh] = r.stdout.trim().split(/\s+/).map(Number);
         const row = { id, cat: CAT, file: 'assets/photos/stock/' + CAT + '/' + id + '.webp', thumb: 'assets/photos/stock/' + CAT + '/' + id + '-t.webp', w, h: hh,
           alt: p.alt, tags: p.tags.concat(['cutout', 'people']), model: 'photo/pixabay',
-          credit: { source: 'Pixabay', url: h.pageURL, author: h.user, license: 'Pixabay Content License', licenseUrl: 'https://pixabay.com/service/license-summary/', pixabayId: h.id, edit: 'Background removed with JustEdit (BEN2), cropped' } };
+          credit: { source: 'Pixabay', url: h.pageURL, author: h.user, license: 'Pixabay Content License', licenseUrl: 'https://pixabay.com/service/license-summary/', pixabayId: h.id, edit: 'Background removed with Kanva (BEN2), cropped' } };
         const i = man.images.findIndex((m) => m.id === id);
         if (i >= 0 && man.images[i].picker) row.picker = man.images[i].picker;
         if (i >= 0) man.images[i] = row; else man.images.push(row);

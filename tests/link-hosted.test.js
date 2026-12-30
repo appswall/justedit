@@ -166,7 +166,7 @@ cases['squatter on la with the wrong /health id never sees the token'] = async (
     h.assert(seen.length >= 1, 'the health check reached the squatter');
     h.assert(seen.every((x) => x.indexOf(tok) < 0), 'the token never reached the squatter: ' + seen.join(' | '));
     h.assert(page.reqs.every((u) => u.indexOf(tok) < 0), 'no request carries the token');
-    h.assert(/not the JustEdit/.test(await page.textContent('#le-link-notice')), 'error shown');
+    h.assert(/not the Kanva/.test(await page.textContent('#le-link-notice')), 'error shown');
     await page.context().close();
   } finally { sq.close(); }
 };

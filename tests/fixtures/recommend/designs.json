@@ -1,5 +1,5 @@
 {
-  "about": "Representative designs for the suggestions engine (le-recommend.js, tests/recommend.test.js). expect: a top-10 suggestion is on-topic when its name, tags or category contain one of these words (whole words, plural or not). avoid: none of the top 10 may contain these. Written for JustEdit.",
+  "about": "Representative designs for the suggestions engine (le-recommend.js, tests/recommend.test.js). expect: a top-10 suggestion is on-topic when its name, tags or category contain one of these words (whole words, plural or not). avoid: none of the top 10 may contain these. Written for Kanva.",
   "designs": [
     { "id": "birthday", "bg": "#FFF4E6", "texts": [["Mia is turning 7!", 120, "#E8590C", "Fredoka", 700], ["Join us for cake, games and balloons. Saturday 3pm", 40, "#5C3D2E"]], "shapes": [["blob", "#FFB703"]],
       "expect": ["birthday", "cake", "balloon", "gift", "present", "party", "confetti", "candle", "celebrate", "celebration", "game", "toy", "star", "cupcake", "seven", "kid", "child", "happy", "fun", "popper", "hat"], "avoid": ["christmas", "santa", "snowman", "halloween", "pumpkin"] },

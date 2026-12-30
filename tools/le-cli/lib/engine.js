@@ -1,5 +1,5 @@
 'use strict';
-/* The engine host: a headless Chromium running the real JustEdit studio, kept warm, spoken to over the
+/* The engine host: a headless Chromium running the real Kanva studio, kept warm, spoken to over the
    Chrome DevTools Protocol. One page per open design. The page is sealed: every request that does not go to our own
    127.0.0.1 origin is refused (Fetch interception, plus a dead proxy for anything that slips past it), unless the
    caller allowed that host. The browser and its throwaway profile are removed on close, on exit and on signals. */

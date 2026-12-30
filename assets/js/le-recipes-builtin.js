@@ -1,4 +1,4 @@
-/* JustEdit: the built-in recipes, as data (docs/FORMAT-WORKFLOW.md). Moved out of le-engine.js so that a page that shows no
+/* Kanva: the built-in recipes, as data (docs/FORMAT-WORKFLOW.md). Moved out of le-engine.js so that a page that shows no
    recipe does not download and check them. Fills LE.recipes.builtins; load it after le-engine.js and before
    le-recipes-packs.js (the occasions, which follow these in every list). */
 (function () {

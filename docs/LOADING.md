@@ -238,7 +238,7 @@ Design records keep their own thumbnail too (an older build lists it from there;
 A card older than its record (saved by an older build) is put right, when idle, once the design is opened. `remove(id)` clears
 unused photos when idle, or before it resolves with `{ gc: true }` (the storage manager). If `le-project-cards` cannot be
 opened, lists make every card from the records (slow, but complete). No open waits forever: blocked gives up after 4 s with
-"JustEdit is open in another tab…", anything else after 8 s; every list shows that with Try again.
+"Kanva is open in another tab…", anything else after 8 s; every list shows that with Try again.
 
 Stores written before the cards (or by an older tab) need no step: each list compares the record keys with its cards (keys
 only, cheap); a record with no card is read once, its card is made in memory and the list returns, and the cards are written
@@ -355,7 +355,7 @@ The studio start screen draws everything it shows without the code behind it:
 - **Template row**: starts at the first idle moment (it waited a further 1.2 s), with six skeleton cards the size of the real
   ones, so nothing moves when they arrive.
 - **The studio starts in the start screen's layout** (`studio/index.html`: `.sx.is-start.sx-no-design`): no rail, no editing
-  actions, no "Untitled design" (the header says JustEdit until a design exists), and the canvas does not draw
+  actions, no "Untitled design" (the header says Kanva until a design exists), and the canvas does not draw
   (`Scene.pause`). The rail and toolbar are measured once, when a design opens (`fitRail` / `fitToolbar` skip while
   `.is-start`), not at boot.
 - **A returning visit starts in the editor's layout**: a tiny inline script in `studio/index.html` drops `is-start` before the
@@ -850,7 +850,7 @@ an entry exists.
 | A version installs | The parts of the pages open now join `keep` (`lightInstall`), then the version downloads the shared files and the kept parts, without the files that wait (below). `/studio/` gives `keep: ['design']`; the home page gives the shared files only |
 | A file or page of a part that is not kept is asked for (a cache miss in `app()`), or the page loaded one before the worker was in charge (`le-keep`) | The part joins `keep`, the rest of it downloads in the background (three at a time, no progress chip), and open pages are told (`le-light`, which `LE.downloads` copies into its mirror) |
 | A later version installs | It downloads the kept parts, so what was used once stays offline |
-| "Keep everything offline", "Download now: Basic editor", or installing the whole JustEdit | The entry is removed: the device keeps everything, like any other |
+| "Keep everything offline", "Download now: Basic editor", or installing the whole Kanva | The entry is removed: the device keeps everything, like any other |
 
 **What waits on a phone even inside the Design Studio**: the Expert workspace (`assets/js/expert/**`, `assets/css/expert.css`;
 `LIGHT_LATER` in `scripts/build.js`, `PARTS.later` in the worker, `parts.design.later` in `packs.json`). The first time one

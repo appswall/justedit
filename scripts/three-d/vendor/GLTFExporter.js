@@ -743,7 +743,7 @@ class GLTFWriter {
 
 		if ( cache.attributesNormalized.has( normal ) ) return false;
 
-		// JustEdit build: quantized (int8 normalized) normals are already unit length within their precision.
+		// Kanva build: quantized (int8 normalized) normals are already unit length within their precision.
 		if ( normal.normalized === true ) return true;
 
 		const v = new Vector3();

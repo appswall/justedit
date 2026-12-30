@@ -14,7 +14,7 @@ module.exports = {
     await p.getByPlaceholder('Search free photos').waitFor({ timeout: 15000 });
     await t.pause(2500);
     await p.mouse.move(1100, 760);
-    await t.shot('stock-panel', { ring: [p.getByRole('button', { name: 'JustEdit', exact: true }), p.getByRole('button', { name: /Openverse/ })] });
+    await t.shot('stock-panel', { ring: [p.getByRole('button', { name: 'Kanva', exact: true }), p.getByRole('button', { name: /Openverse/ })] });
     await t.type(p.getByPlaceholder('Search free photos'), 'coffee');
     await p.keyboard.press('Enter');
     await t.pause(2500);

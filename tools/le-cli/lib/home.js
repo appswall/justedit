@@ -14,6 +14,6 @@ function home() {
 function oldNote(...dirs) {
   const old = path.join(os.homedir(), '.localeditor');
   if (!dirs.some((d) => d && (path.resolve(d) + path.sep).startsWith(old + path.sep)) || home() !== old) return '';
-  return '~/.localeditor is the folder of an earlier version of JustEdit; it is kept so downloaded files stay in use. A new install uses ~/.justedit.';
+  return '~/.localeditor is the folder of an earlier version of Kanva; it is kept so downloaded files stay in use. A new install uses ~/.justedit.';
 }
 module.exports = { home, oldNote };

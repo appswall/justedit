@@ -6801,7 +6801,7 @@
   "Adjust X post": "Изменить пост X",
   "3 slides": "3 слайда",
   "WEBM": "WEBM",
-  "“Made with JustEdit” end tag": "Конечная метка «Сделано в JustEdit»",
+  "“Made with Kanva” end tag": "Конечная метка «Сделано в Kanva»",
   "Length value, tap to type": "Значение длительности, нажмите, чтобы ввести",
   "Hold the final frame value, tap to type": "Значение удержания последнего кадра, нажмите, чтобы ввести",
   "Advanced": "Дополнительно"

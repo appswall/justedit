@@ -95,7 +95,7 @@ def fix_tables(ttf, family, style, wclass, italic, slant=0.0, width_class=5):
     else:
         fam1 = (family + ' ' + style.replace('Italic', '').strip()).strip()
         sub2 = 'Italic' if italic else 'Regular'
-    for nid, val in ((1, fam1), (2, sub2), (3, '1.000;%s;JustEdit' % ps), (4, full), (6, ps)):
+    for nid, val in ((1, fam1), (2, sub2), (3, '1.000;%s;Kanva' % ps), (4, full), (6, ps)):
         name.setName(val, nid, 3, 1, 0x409)
     if not ribbi:
         for nid, val in ((16, family), (17, style)):

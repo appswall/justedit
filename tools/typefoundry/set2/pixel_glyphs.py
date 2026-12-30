@@ -1,4 +1,4 @@
-"""Hand-drawn bitmaps for the set-2 pixel monospace (drawn for JustEdit, cell by cell).
+"""Hand-drawn bitmaps for the set-2 pixel monospace (drawn for Kanva, cell by cell).
 
 Each glyph is nine rows of five cells, top to bottom: rows 0-6 sit on the cap height (row 6 rests on the
 baseline), rows 7-8 are the descender. '#' = ink. Lowercase x-height is five rows (rows 2-6).

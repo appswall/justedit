@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit: builds assets/data/illustrations/ from the downloaded source packs. Never runs anything it reads: the
+/* Kanva: builds assets/data/illustrations/ from the downloaded source packs. Never runs anything it reads: the
    source SVGs are parsed as text and rewritten (docs/licenses/illustrations.md says where each pack comes from).
 
      node tools/illustrations/build.js <downloads-dir>

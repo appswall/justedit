@@ -1,4 +1,4 @@
-/* JustEdit studio: Gradient Studio. Background → Gradient opens on "Gradients & generators": Styles in tabs (Best: the
+/* Kanva studio: Gradient Studio. Background → Gradient opens on "Gradients & generators": Styles in tabs (Best: the
    premium featured looks first; Grainy: 47 grainy looks with their shape filter, mesh, blurred blobs, aurora, liquid
    swirl, chroma stripes, glow on dark, linear, radial, conic; then a tab for each of the 20 families of the 134 earlier
    styles, the luxe ones first), the Waves & shapes generators (le-studio-generators.js), and the classic gradients. The editor: shape, a dropdown of 100 palettes plus the brand kit, colours you can add, remove, reorder or take

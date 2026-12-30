@@ -121,7 +121,7 @@ cases['without a recorder the replay is a zip of frames; the panel previews and 
   h.assert(files[0].name === 'frame-0001.jpg' && dims(files[0].data).type === 'jpeg', 'jpeg frames');
   await page.evaluate(() => { const o = window.LEStudio.lsGet('le-studio-replay', {}); window.LEStudio.lsSet('le-studio-replay', Object.assign(o, { length: 6, hold: 0.5 })); });
   await h.openPanel(page, 'export', { tab: 'replay' });
-  h.assert(!(await page.isChecked('#sx-panel-body .sx-toggle:has-text("Made with JustEdit") input')), 'end tag off by default');
+  h.assert(!(await page.isChecked('#sx-panel-body .sx-toggle:has-text("Made with Kanva") input')), 'end tag off by default');
   await page.click('#sx-panel-body .sxe-make');
   await page.waitForSelector('#sx-panel-body video.sxe-video', { timeout: 30000 });
   h.assert(await h.noOverflow(page), 'no sideways scroll');

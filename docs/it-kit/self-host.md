@@ -1,6 +1,6 @@
-# Host JustEdit on your intranet
+# Host Kanva on your intranet
 
-JustEdit is a folder of static files: HTML, CSS, JavaScript, WebAssembly, fonts, images and model files. There is no
+Kanva is a folder of static files: HTML, CSS, JavaScript, WebAssembly, fonts, images and model files. There is no
 database, no server code and nothing to configure at run time. Any web server that can send files over HTTPS can host it.
 
 ## 1. Get the files

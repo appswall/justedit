@@ -1,4 +1,4 @@
-/* JustEdit: the phone's Back key closes what is open instead of leaving the page (PDF Studio, the printable makers; the Design
+/* Kanva: the phone's Back key closes what is open instead of leaving the page (PDF Studio, the printable makers; the Design
    Studio has its own in le-studio.js, and this file stays out of its way).
 
      var off = LE.back.add({

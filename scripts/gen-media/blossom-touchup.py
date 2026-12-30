@@ -1,6 +1,6 @@
 # Final touches on the blossom cut-outs for the closing section of the /photo/, /pdf/ and /tools/ tops.
 #
-# The cut itself is JustEdit's own "Plain colour" remover (the engine step "background", as the studio runs it),
+# The cut itself is Kanva's own "Plain colour" remover (the engine step "background", as the studio runs it),
 # applied once per sky shade sampled from the empty middle of the render (scripts/gen-media/blossom-cut.js writes
 # .benchtmp/cut/blossom-day-plain.png). The remover leaves what a person would then fix by hand with the brush and eraser:
 #   1. faint specks of sky and half-clear petal interiors   -> firm up the alpha (a soft threshold)

@@ -1,4 +1,4 @@
-/* JustEdit: the patterns that are drawn from maths rather than from icons, as repeating tiles. Two kinds, both made of
+/* Kanva: the patterns that are drawn from maths rather than from icons, as repeating tiles. Two kinds, both made of
    parts the product already had:
      { kind: 'pattern', id, fg, bg, scale }                 the geometric patterns (LE.assets.patterns(), le-assets.js): dots,
                                                             stripes, gingham… the same spec as a page background's pattern

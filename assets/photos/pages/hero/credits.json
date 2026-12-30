@@ -11,7 +11,7 @@
     "assets/img/home/people-08.webp",
     "assets/photos/landing/mesh-cutout.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "photo-editor": {
    "files": [
@@ -25,7 +25,7 @@
     "assets/photos/pages/hub/hero/photo-look-mono.webp",
     "assets/photos/pages/hub/hero/photo-look-warm.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "collage-maker": {
    "files": [
@@ -41,7 +41,7 @@
     "assets/photos/pages/hub/hero/card-party.webp",
     "assets/photos/pages/hub/hero/card-wedding.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "upscale-image": {
    "files": [
@@ -53,7 +53,7 @@
     "assets/photos/pages/fam/peek-sizes.webp",
     "assets/photos/pages/hub/hero/card-lake.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "photo-enhancer": {
    "files": [
@@ -66,7 +66,7 @@
     "assets/photos/pages/hub/hero/photo-before.webp",
     "assets/photos/pages/hub/hero/photo-look-warm.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "object-remover": {
    "files": [
@@ -78,7 +78,7 @@
     "assets/photos/landing/mesh-close.webp",
     "assets/photos/pages/still/object-remover.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "compress-pdf": {
    "files": [
@@ -91,7 +91,7 @@
     "assets/photos/landing/mesh-pdf.webp",
     "assets/photos/pages/fam/peek-office.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "compress-pdf-to-100kb": {
    "files": [
@@ -104,7 +104,7 @@
     "assets/photos/pages/fam/peek-office.webp",
     "assets/photos/pages/fam/peek-privacy.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "pdf-editor": {
    "files": [
@@ -118,7 +118,7 @@
     "assets/photos/pages/fam/peek-brand.webp",
     "assets/photos/pages/fam/peek-doc.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "edit-pdf-text": {
    "files": [
@@ -131,7 +131,7 @@
     "assets/photos/pages/fam/peek-class.webp",
     "assets/photos/pages/fam/peek-text.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "pdf-to-word": {
    "files": [
@@ -144,7 +144,7 @@
     "assets/photos/landing/gg-pdf.webp",
     "assets/photos/pages/fam/peek-convert.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "word-to-pdf": {
    "files": [
@@ -158,7 +158,7 @@
     "assets/photos/pages/fam/peek-convert.webp",
     "assets/photos/pages/fam/peek-invoice.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "resume-maker": {
    "files": [
@@ -172,7 +172,7 @@
     "assets/photos/pages/resume/design-horizon-cv-720.webp",
     "assets/photos/pages/resume/design-meridian-cv-720.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "invoice-maker": {
    "files": [
@@ -185,7 +185,7 @@
     "assets/photos/landing/mesh-makers.webp",
     "assets/photos/pages/hub/hub-business.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "qr-code-maker": {
    "files": [
@@ -198,7 +198,7 @@
     "assets/photos/landing/mesh-close.webp",
     "assets/photos/pages/hub/hub-social.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "design-templates": {
    "files": [
@@ -213,7 +213,7 @@
     "assets/photos/landing/jumper.webp",
     "assets/photos/landing/mesh-hero.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "invitation-maker": {
    "files": [
@@ -228,7 +228,7 @@
     "assets/photos/landing/gg-image.webp",
     "assets/photos/landing/roses.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "gradient-maker": {
    "files": [
@@ -242,7 +242,7 @@
     "assets/photos/landing/mesh-studio.webp",
     "assets/photos/pages/fam/peek-background.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   },
   "pattern-maker": {
    "files": [
@@ -254,7 +254,7 @@
     "assets/js/le-pattern-tiles.js",
     "assets/photos/pages/hub/hub-sellers.webp"
    ],
-   "license": "As the sources (see their credits files); composition is JustEdit's own"
+   "license": "As the sources (see their credits files); composition is Kanva's own"
   }
  }
 }

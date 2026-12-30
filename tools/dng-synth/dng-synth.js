@@ -1,4 +1,4 @@
-/* DNG synthesiser (JustEdit research tool, MIT-style: our own code, public TIFF/DNG/JPEG specifications only).
+/* DNG synthesiser (Kanva research tool, MIT-style: our own code, public TIFF/DNG/JPEG specifications only).
  *
  * Builds valid DNG files from a known linear image so a decoder can be measured against the truth:
  * mosaics a linear-sRGB image through a made-up camera (ColorMatrix / ForwardMatrix), adds optional sensor noise,
@@ -371,7 +371,7 @@
     var wl = o.white == null ? (linear ? (fmtFloat ? 1 : 65535) : (1 << bits) - 1) : o.white;
     var dngE = [
       { tag: 50706, type: 1, vals: [1, 4, 0, 0] }, { tag: 50707, type: 1, vals: [1, 1, 0, 0] },
-      { tag: 50708, type: 2, vals: Array.from(o.model || 'JustEdit Synthetic Camera') }, { tag: 50717, type: 4, vals: [wl] }
+      { tag: 50708, type: 2, vals: Array.from(o.model || 'Kanva Synthetic Camera') }, { tag: 50717, type: 4, vals: [wl] }
     ];
     if (!linear) {
       var pat = PATTERNS[o.pattern || 'RGGB'];
@@ -411,7 +411,7 @@
       var po = w.bytes(o.preview);
       previewE = [{ tag: 254, type: 4, vals: [1] }, { tag: 256, type: 4, vals: [o.previewWidth || 0] }, { tag: 257, type: 4, vals: [o.previewHeight || 0] }, { tag: 259, type: 3, vals: [7] }, { tag: 262, type: 3, vals: [6] }, { tag: 513, type: 4, vals: [po] }, { tag: 514, type: 4, vals: [o.preview.length] }];
     }
-    var ifd0E = [{ tag: 271, type: 2, vals: Array.from(o.make || 'JustEdit') }, { tag: 272, type: 2, vals: Array.from(o.model || 'Synthetic Camera') }, { tag: 274, type: 3, vals: [o.orientation || 1] }];
+    var ifd0E = [{ tag: 271, type: 2, vals: Array.from(o.make || 'Kanva') }, { tag: 272, type: 2, vals: Array.from(o.model || 'Synthetic Camera') }, { tag: 274, type: 3, vals: [o.orientation || 1] }];
     var exifOff = writeIFD(w, exifE);
     ifd0E.push({ tag: 34665, type: 4, vals: [exifOff] });
     ifd0E = ifd0E.concat(dngE, colorE);

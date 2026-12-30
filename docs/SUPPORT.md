@@ -74,7 +74,7 @@ Browser: `wasm`, `wasm-simd`, `worker`, `offscreen-canvas` (2D in OffscreenCanva
 
 Device: `canvas-max-area` (32 MP or more), `touch`, `pointer-fine`, `device-memory-4gb`, `cpu-cores` (4 or more).
 
-Site: `secure-context`, `wasm-threads` (false unless the page is cross-origin isolated; JustEdit does not send COOP/COEP, see the background-remover research), `standalone`, `in-app-browser`*, `online`*.
+Site: `secure-context`, `wasm-threads` (false unless the page is cross-origin isolated; Kanva does not send COOP/COEP, see the background-remover research), `standalone`, `in-app-browser`*, `online`*.
 
 \* No feature test exists; answered from the platform (`inferred`). A `false` from an inferred capability still allows "Try anyway".
 

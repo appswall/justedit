@@ -19,7 +19,7 @@ This document is exact. If you are an AI agent writing recipes, follow it litera
     "id": "golden-hour",
     "name": "Golden Hour",
     "description": "Sunset warmth, held highlights and a quiet vignette.",
-    "author": "JustEdit",
+    "author": "Kanva",
     "category": "portrait",
     "difficulty": "beginner",
     "tags": ["warm", "golden", "sunset"],
@@ -51,7 +51,7 @@ The smallest valid file:
 | Field | Required | Type | Rules |
 |---|---|---|---|
 | `format` | yes | string | `"justedit-recipe"`; the older `"localeditor-workflow"` is accepted too. |
-| `version` | yes | string (or number) | `"1.0"` or `"1.1"`; any `"1.x"` is read. A major version above 1 is refused ("needs a newer JustEdit"). The number `1` is read as `"1.0"`. |
+| `version` | yes | string (or number) | `"1.0"` or `"1.1"`; any `"1.x"` is read. A major version above 1 is refused ("needs a newer Kanva"). The number `1` is read as `"1.0"`. |
 | `metadata` | no | object | See below. |
 | `compatibility` | no | object | `mobileSupported` (boolean, default `true`). `minimumEditorVersion` is recomputed on import. |
 | `parameters` | no | array | Exactly one useful entry: the strength slider. Only `parameters[0].default` is read: a number **0–100** (default 75). Everything else is rewritten to `{ id: "intensity", label: "Strength", type: "slider", min: 0, max: 100 }`. |
@@ -157,9 +157,9 @@ Every recipe has one strength slider (0–100). At strength *s*, each numeric pa
 ## Versioning
 
 - **1.0**: the original operations.
-- **1.1** adds `fade`, `clarity` and `split-tone`, the matching `adjust` keys, and widens `temperature`/`tint` to ±100 and `grain` to 0–100. A file is written as `"1.1"` only when it uses one of the new operations or keys; otherwise it stays `"1.0"` so older JustEdit builds can open it.
-- **2.0** adds the `fx` list (Expert looks) and makes `steps` optional. It is read where `le-recipes-v2.js` is loaded (the recipes page and the studio's Recipes module); a build without it answers "needs a newer JustEdit", as 1.x readers always did for a higher major version. A file is written as `"2.0"` only when it has `fx`.
-- Every `1.x` file is read by this importer. A 1.x file from the future that uses an operation this build does not know is refused with "… is not a JustEdit edit".
+- **1.1** adds `fade`, `clarity` and `split-tone`, the matching `adjust` keys, and widens `temperature`/`tint` to ±100 and `grain` to 0–100. A file is written as `"1.1"` only when it uses one of the new operations or keys; otherwise it stays `"1.0"` so older Kanva builds can open it.
+- **2.0** adds the `fx` list (Expert looks) and makes `steps` optional. It is read where `le-recipes-v2.js` is loaded (the recipes page and the studio's Recipes module); a build without it answers "needs a newer Kanva", as 1.x readers always did for a higher major version. A file is written as `"2.0"` only when it has `fx`.
+- Every `1.x` file is read by this importer. A 1.x file from the future that uses an operation this build does not know is refused with "… is not a Kanva edit".
 - Files are normalised on import: fields are written back in the order shown in the example, so exporting an imported recipe produces the same text.
 
 ## What importers reject
@@ -194,11 +194,11 @@ A 2.0 recipe carries an `fx` list: the same plain effect entries a photo layer h
 }
 ```
 
-The normalised file (what JustEdit writes) is `examples/recipes/warm-fade-look.jerecipe`.
+The normalised file (what Kanva writes) is `examples/recipes/warm-fade-look.jerecipe`.
 
 | Field | Rules |
 |---|---|
-| `version` | `"2.0"`; any `"2.x"` is read. A major version above 2 is refused ("needs a newer JustEdit"). |
+| `version` | `"2.0"`; any `"2.x"` is read. A major version above 2 is refused ("needs a newer Kanva"). |
 | `fx` | **1 to 32** entries, applied in order, after `steps`. |
 | `steps` | Optional in 2.0: 0 to 40 steps, with every 1.x rule. Written as `[]` when there are none. |
 | `metadata`, `parameters`, `export`, `compatibility` | As in 1.x. `compatibility.minimumEditorVersion` is written as `"2.0"`. |
@@ -216,7 +216,7 @@ An entry is `{ type, on, amount, blend, mask, p }`:
 **Validation, in two stages.**
 
 1. *Shape* (`LE.recipes.validate`, everywhere, before the recipe is stored, shown or shared). All 1.x rules hold for the whole file: size (2,000,000 characters), nesting, the forbidden keys, no markup or script in any string. For `fx`, out-of-shape values **reject the file**: a missing or unreadable `type`, `amount` outside 0 to 1, an unknown `blend` or mask kind, a number that is not a JSON number, a parameter name that is not a plain name, more than 48 keys in an object, more than 512 items in a list (4,096 in a list of numbers only), a string over 120 characters, nesting deeper than 5 inside `p`, or more than 200,000 characters of entries. Unknown entry fields are dropped with a warning.
-2. *Registry* (`LE.recipes2.resolve(workflow, LE.fx)`, in the studio, before anything is drawn). Each entry goes through `LE.fx.validate`: unknown parameters are dropped, values are clamped to their ranges, wrong types become the default. **An effect type this build does not know stays in the file, is reported ("… is not known to this JustEdit and was left out") and never reaches a layer.** The recipes page does stage 1 only and never draws a look.
+2. *Registry* (`LE.recipes2.resolve(workflow, LE.fx)`, in the studio, before anything is drawn). Each entry goes through `LE.fx.validate`: unknown parameters are dropped, values are clamped to their ranges, wrong types become the default. **An effect type this build does not know stays in the file, is reported ("… is not known to this Kanva and was left out") and never reaches a layer.** The recipes page does stage 1 only and never draws a look.
 
 **Assets.** A recipe carries no images and no script. The one exception is the one design files already have: a parameter of type `lut` may hold a small LUT as text, `data:text/plain;base64,…` (or `application/octet-stream`), at most 1,000,000 characters each and two per recipe. Any other `data:` value rejects the file; a data value on a parameter that is not a `lut` is left out with a note. On apply the text is stored as a data asset and its id put back.
 

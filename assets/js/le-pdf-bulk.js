@@ -1,4 +1,4 @@
-/* JustEdit: PDF Studio bulk tools (protect, mail-merge, split by text, watermarks, compress). See docs/ROADMAP.md D5, D7, D8, D12, D13.
+/* Kanva: PDF Studio bulk tools (protect, mail-merge, split by text, watermarks, compress). See docs/ROADMAP.md D5, D7, D8, D12, D13.
    Part 1 is LE.pdfBulk, pure byte-level functions that any page can reuse. Part 2 is the "Bulk & protect" area of the PDF Studio.
    Everything runs on this device. Passwords are never logged, stored or written to any summary. */
 (function (global) {
@@ -1324,7 +1324,7 @@
         report.watermarked++;
       }
       if (opts.title) doc.setTitle(fillText(opts.title, row, { mapping: mapping }));
-      doc.setProducer('JustEdit');
+      doc.setProducer('Kanva');
       doc.setModificationDate(new Date());
       var out = u8(await doc.save({ useObjectStreams: true }));
       doc = null;
@@ -1491,7 +1491,7 @@
       if (id) {
         doc.getInfoDict().set(lib.PDFName.of('JustEditCopyId'), lib.PDFString.of(id));
       }
-      doc.setProducer('JustEdit');
+      doc.setProducer('Kanva');
       doc.setModificationDate(new Date());
       var out = u8(await doc.save({ useObjectStreams: true }));
       var pw = crypt ? passwordFor(r, opts.password, opts) : '';
@@ -2144,7 +2144,7 @@
         await tick();
       }
     } finally { pdf.destroy(); }
-    out.setProducer('JustEdit');
+    out.setProducer('Kanva');
     return u8(await out.save({ useObjectStreams: true }));
   }
 
@@ -2688,7 +2688,7 @@
     s3.appendChild(ui.seg([['AES-256', 'AES-256 (recommended)'], ['AES-128', 'AES-128 (older apps)']], algo, function (v) { algo = v; }));
     s3.appendChild(note('These permissions are requests. Most apps honour them, some ignore them. The open password is the real protection: without it nobody can read the file.'));
 
-    var honest = h('div', 'pb-callout', '<strong>Keep the password safe.</strong> If it is lost, nobody can open the file again: not JustEdit, not anyone. Send it to the reader separately, for example by text message, not in the same email as the PDF.');
+    var honest = h('div', 'pb-callout', '<strong>Keep the password safe.</strong> If it is lost, nobody can open the file again: not Kanva, not anyone. Send it to the reader separately, for example by text message, not in the same email as the PDF.');
 
     ctx.main.appendChild(mseg);
     ctx.main.appendChild(s1);

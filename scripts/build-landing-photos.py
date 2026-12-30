@@ -3,7 +3,7 @@
 Usage:  python scripts/build-landing-photos.py <source folder>
 
 The source folder holds the Pixabay downloads (1280 px previews) named as in SOURCES below, plus the cut-outs made with
-JustEdit's own background remover (labs/bg-remove, u2net models) saved as <name>.png. Pixabay photos are free for
+Kanva's own background remover (labs/bg-remove, u2net models) saved as <name>.png. Pixabay photos are free for
 commercial use under the Pixabay Content License (https://pixabay.com/service/license-summary/); credits.json keeps
 the page of every one. Output goes to assets/photos/landing/, which stays out of the offline download (scripts/build.js
 ON_DEMAND covers assets/photos/).
@@ -169,7 +169,7 @@ def main():
                 sizes[name + '-blur.webp'] = save(tiny_blur(im), name + '-blur.webp', q=70)
         credits.append({'file': 'fluted-night.webp' if kind == 'src' else name + '.webp', 'source': 'Pixabay', 'page': 'https://pixabay.com/photos/id-%d/' % pid,
                         'license': 'Pixabay Content License',
-                        'edited': {'cut': 'cut out with JustEdit', 'bg': 'resized', 'src': 'tinted and set behind fluted glass'}[kind]})
+                        'edited': {'cut': 'cut out with Kanva', 'bg': 'resized', 'src': 'tinted and set behind fluted glass'}[kind]})
     night = fluted(open_src(src, 'bg-monstera'), tint=(10, 90, 110))
     sizes['fluted-night.webp'] = save(night, 'fluted-night.webp', q=64)
     sizes['fluted-night-blur.webp'] = save(tiny_blur(night), 'fluted-night-blur.webp', q=70)

@@ -1,4 +1,4 @@
-/* JustEdit background remover: inference worker (loaded by assets/js/le-bgremove.js, only when a cut-out is asked for).
+/* Kanva background remover: inference worker (loaded by assets/js/le-bgremove.js, only when a cut-out is asked for).
  *
  * Owns onnxruntime-web, the model session and every pixel-heavy step (resize, normalise, run, upscale the mask,
  * edge refinement, foreground decontamination, compose). The page only sends bytes and an ImageBitmap, so the UI

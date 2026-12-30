@@ -32,7 +32,7 @@ module.exports = {
     await p.evaluate(() => window.LEStudio.scene.select([]));
     await t.tap(p.locator('#sx-panel-body :is(button,[role=button],.pk-tile):visible:has-text("Colour")').last(), 12);
     await t.pause(550);
-    await t.tap(p.locator('#sx-panel-body button[aria-label="JustEdit #FEB38C"]:visible').first(), 14);
+    await t.tap(p.locator('#sx-panel-body button[aria-label="Kanva #FEB38C"]:visible').first(), 14);
     await t.pause(900);
     await p.mouse.move(1150, 730, { steps: 12 });
     await t.pause(1000);

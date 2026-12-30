@@ -1,4 +1,4 @@
-# Copy to .github/workflows/design-check.yml in a repository that keeps JustEdit designs.
+# Copy to .github/workflows/design-check.yml in a repository that keeps Kanva designs.
 # On every pull request it builds the designs the pull request changed, checks them (lint and brand),
 # uploads the pictures as an artifact and writes a job summary. It needs no secrets and no extra permissions.
 name: Design check

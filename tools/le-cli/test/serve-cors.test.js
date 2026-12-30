@@ -45,7 +45,7 @@ const { busyError } = require(path.join(LIB, 'engine'));
 const MODEL = crypto.randomBytes(4096);
 const ENTRY = { id: 'm1', key: 'assets/models/test/m1.onnx', sha256: crypto.createHash('sha256').update(MODEL).digest('hex'), bytes: MODEL.length, licence: 'MIT', sources: ['https://huggingface.co/x/m1.onnx'] };
 fs.mkdirSync(path.join(STORE, 'sha256'), { recursive: true });
-fs.writeFileSync(path.join(STORE, M.MARKER), 'JustEdit model store.\n');
+fs.writeFileSync(path.join(STORE, M.MARKER), 'Kanva model store.\n');
 const modelFile = path.join(STORE, 'sha256', ENTRY.sha256);
 fs.writeFileSync(modelFile, MODEL);
 const store = M.createStore({ root: STORE, siteRoot: null, catalogue: [ENTRY] });

@@ -7,7 +7,7 @@ Written by the lead architect, 12 November 2026. This is the contract every expe
 A second workspace in the Design Studio for studio-level editing: professional shadows and reflections, creative optical effects, RAW and HDR, relighting, liquify, frequency separation, skin retouching, colour grading and compositing. Two audiences, one feature set:
 
 - **Agents.** Every expert feature is a documented block of data an agent can write, check and correct. This is the main reason it exists.
-- **People** who switch the studio to Expert. The layout, names and shortcuts follow what professional editors already use (a develop panel with collapsible sections, a tool strip, layers with masks and blend modes, scopes), drawn in JustEdit's own design language. Familiar conventions, no copied artwork or trade dress.
+- **People** who switch the studio to Expert. The layout, names and shortcuts follow what professional editors already use (a develop panel with collapsible sections, a tool strip, layers with masks and blend modes, scopes), drawn in Kanva's own design language. Familiar conventions, no copied artwork or trade dress.
 
 The simple studio stays as it is. A design made in Expert opens and renders correctly in Simple, because both draw the same document.
 

@@ -1,4 +1,4 @@
-/* JustEdit: the Pattern studio, the page /pattern-maker/studio/. One of the studio family: it stands on the shared lab shell
+/* Kanva: the Pattern studio, the page /pattern-maker/studio/. One of the studio family: it stands on the shared lab shell
    (LE.lab, docs/STUDIO-LAB.md) and shares its page dress (gradient-studio.css, .gst-) with the Gradient studio. It brings the
    product's pattern makers together in one place; each kind is still drawn and edited by the code that owns it:
      icons and emoji   LE.patternMaker (le-pattern-maker.js) as part of this page (its `host` option), drawn by LE.motif
@@ -102,7 +102,7 @@
   host.innerHTML = '';
   host.classList.add('gst-page', 'pst-page');
   var top = el('header', 'gst-top');
-  top.innerHTML = '<a class="gst-brand" href="' + ROOT + '" aria-label="JustEdit home"><img src="' + ROOT + 'assets/icons/icon.svg" alt="" width="28" height="28"></a>' +
+  top.innerHTML = '<a class="gst-brand" href="' + ROOT + '" aria-label="Kanva home"><img src="' + ROOT + 'assets/icons/icon.svg" alt="" width="28" height="28"></a>' +
     '<nav class="gst-crumb" aria-label="Breadcrumb"><a href="../">Pattern maker</a><span aria-hidden="true">/</span><b class="gst-title">Pattern studio</b></nav>' +
     '<p class="gst-top-sub">Pick a pattern, make it yours, then download the tile or add it to a design.</p><span class="gst-grow"></span>';
   var acts = el('div', 'gst-top-acts');

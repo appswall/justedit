@@ -35,7 +35,7 @@ module.exports = {
     await t.pause(1000);
     await p.mouse.move(1100, 760); await t.pause(500);
     await t.shot('font-views', { ring: '#sx-panel-body .sf-views' });
-    await p.locator('#sx-panel-body .sf-views button', { hasText: 'JustEdit originals' }).click();
+    await p.locator('#sx-panel-body .sf-views button', { hasText: 'Kanva originals' }).click();
     await t.pause(1800);
     await p.mouse.move(1100, 760); await t.pause(500);
     await t.shot('font-originals', { ring: '#sx-panel-body .sf-intents' });

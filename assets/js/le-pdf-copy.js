@@ -1,4 +1,4 @@
-/* JustEdit PDF pages, copied well. le-pdf.js loads this with the writer (LE.pdf.ready()); nothing here touches the page.
+/* Kanva PDF pages, copied well. le-pdf.js loads this with the writer (LE.pdf.ready()); nothing here touches the page.
    pdf-lib's copyPages() copies everything a page points at, once per call. Called page by page it stores every shared font
    and picture once per page; and a link, a bookmark or a form field that points at a page you did not ask for brings that
    page along, words and all, where nobody sees it. This file copies pages the way a person expects:
@@ -634,8 +634,8 @@
     if (meta.subject) out.setSubject(meta.subject);
     if (meta.keywords) out.setKeywords([meta.keywords]);
     setLang(out, meta.lang);
-    out.setCreator('JustEdit');
-    out.setProducer('JustEdit');
+    out.setCreator('Kanva');
+    out.setProducer('Kanva');
     await sweep(out);
     return out;
   }

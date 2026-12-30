@@ -62,7 +62,7 @@ every design with the design's own colour and a pale yellow).
 ### With images
 
 The eight designs in **With images** put a picture from the site's own library (`assets/photos/stock/`, listed in
-`assets/data/stock-local.json`; made for JustEdit, no outside licence) behind a zone: the whole page (Marble, Linen:
+`assets/data/stock-local.json`; made for Kanva, no outside licence) behind a zone: the whole page (Marble, Linen:
 textures), the side column (Gallery, Monstera, Velvet) or the header band (Dusk, Spectrum, Skyline). Since 14 December
 2026 seven Creative designs draw one too and stay in their group: Paper (laid paper, page), Slate (slate stone), Mint
 (sage gradient) and Canvas (washi paper) in the side column, Horizon (teal waves), Terra (terracotta grain) and Cards
@@ -237,7 +237,7 @@ with a photo) on Overleaf before relying on it.
   the mark, the banner and the check name each part that is still the example person's (`sampleParts`), until the last one is
   replaced or cleared. Every download asks first while one is left. An older saved résumé is read by the same values.
 - Downloads: PDF, ATS copy (PDF), LaTeX (.tex or .zip with the photo), plain text, JSON Resume. Import: JSON Resume or a
-  JustEdit résumé (.json).
+  Kanva résumé (.json).
 
 ## Later
 

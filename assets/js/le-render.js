@@ -1,4 +1,4 @@
-/* JustEdit: pictures of a page for le-objects.js (docs/CANVAS-MEMORY.md): LE.Scene render, exportLayer and prepare, and the
+/* Kanva: pictures of a page for le-objects.js (docs/CANVAS-MEMORY.md): LE.Scene render, exportLayer and prepare, and the
    sticker outline of a cut-out. Loaded on first use. f is a copy of the scene with its own copy of the document, so an edit
    made while a picture is drawn is not half in it.
    A page is drawn one big photo at a time: the photo is made, drawn on the page's canvas, and its working canvas given back

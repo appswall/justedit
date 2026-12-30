@@ -294,7 +294,7 @@
     return chain;
   }
   /* Parses an open-format document (or a mini one) through LE.design.parse and pulls its assets into W. */
-  /* "src": "stock:<id>" in what an agent wrote: the photo that ships with JustEdit. A copy of the document with a local name
+  /* "src": "stock:<id>" in what an agent wrote: the photo that ships with Kanva. A copy of the document with a local name
      for each, and the files by that name; null when there is none. */
   function shippedPhotos(doc) {
     var refs = {}, n = 0;
@@ -643,7 +643,7 @@
      (Openverse, Iconify, Pixabay, Pexels, Unsplash), through the same module, cache and budgets. Only after the person
      turned "Search online libraries" on (Settings, or the question the panel asks once); an agent never turns it on.
      Nothing is fetched here but the search; a picture is fetched when it is used, after the person allows that host. */
-  /* catalog("photos", q, { orientation }): the photos that ship with JustEdit, searched on this device as the Photos panel does.
+  /* catalog("photos", q, { orientation }): the photos that ship with Kanva, searched on this device as the Photos panel does.
      Use one with "src": "stock:<id>". */
   function photoSearch(q, o) {
     return (LE.stockLocal ? Promise.resolve() : LE.lazy(HERE + 'le-stock-local.js')).then(function () { return LE.modules && LE.modules.need ? LE.modules.need('stockui') : null; }).then(function () {
@@ -1222,7 +1222,7 @@
       return fillKit();
     });
   }
-  /* "stock:<id>", "stock:<category>" or "stock:<category>#<n>" → the picture that ships with JustEdit, or null. */
+  /* "stock:<id>", "stock:<category>" or "stock:<category>#<n>" → the picture that ships with Kanva, or null. */
   function stockFile(ref) {
     return (LE.stockLocal ? Promise.resolve() : LE.lazy(HERE + 'le-stock-local.js')).then(function () { return LE.stockLocal.load(); }).then(function () {
       var id = ref.slice(6), im = LE.stockLocal.list().filter(function (x) { return x.id === id; })[0];

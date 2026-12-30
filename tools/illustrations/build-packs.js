@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit: builds the CocoMaterial, Flowbite Illustrations and Transhumans packs (Elements → Graphics) into
+/* Kanva: builds the CocoMaterial, Flowbite Illustrations and Transhumans packs (Elements → Graphics) into
    assets/data/illustrations/<pack>/ and adds them to the manifest as lazy packs.
 
      node tools/illustrations/build-packs.js <downloads-dir>

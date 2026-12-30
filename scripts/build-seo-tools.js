@@ -100,13 +100,13 @@ function head(p) {
   const app = { '@type': 'WebApplication', name: p.name, url, applicationCategory: 'MultimediaApplication', operatingSystem: 'Any (browser-based)', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, description: p.desc, featureList: p.features };
   const howto = { '@type': 'HowTo', name: p.howQ, totalTime: 'PT1M', step: p.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, name: s[0], text: s[1] })) };
   const faq = { '@type': 'FAQPage', mainEntity: p.faq.map((q) => ({ '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: strip(q[1]) } })) };
-  const crumbs = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'JustEdit', item: SITE }, { '@type': 'ListItem', position: 2, name: 'Image tools', item: SITE + '#image' }, { '@type': 'ListItem', position: 3, name: p.name, item: url }] };
+  const crumbs = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Kanva', item: SITE }, { '@type': 'ListItem', position: 2, name: 'Image tools', item: SITE + '#image' }, { '@type': 'ListItem', position: 3, name: p.name, item: url }] };
   return `<!doctype html>
 <html lang="en" data-root="../">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(p.title)} | JustEdit</title>
+<title>${esc(p.title)} | Kanva</title>
 <meta name="description" content="${esc(p.desc)}">
 <meta name="keywords" content="${esc(p.keywords.join(', '))}">
 <link rel="canonical" href="${url}">
@@ -119,7 +119,7 @@ ${MARK}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="JustEdit">
+<meta property="og:site_name" content="Kanva">
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(p.desc)}">
 <meta property="og:url" content="${url}">
@@ -137,7 +137,7 @@ ${JSON.stringify({ '@context': 'https://schema.org', '@graph': [app, howto, faq,
 <body class="tl-page" data-tl-cat="image">
 <a class="skip" href="#tool">Skip to tool</a>
 <header class="site-header"><div class="container">
-  <a class="logo" href="../"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>JustEdit</a>
+  <a class="logo" href="../"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>Kanva</a>
   <span class="nav-spacer"></span>
   <button class="btn btn-sm install-btn" type="button"> Install app</button>
   <a class="btn btn-sm" href="../#all-tools">All tools</a>
@@ -453,7 +453,7 @@ function sections(p) {
 </main>
 
 <footer class="site-footer"><div class="container">
-  <span>&copy; 2026 JustEdit · Works offline. Your bills, IDs, and photos never leave your device.</span>
+  <span>&copy; 2026 Kanva · Works offline. Your bills, IDs, and photos never leave your device.</span>
   <span><a href="../">All tools</a> · <a href="../about/">About &amp; privacy</a></span>
 </div></footer>
 <script src="../assets/js/app.js"></script>
@@ -469,7 +469,7 @@ function versus(rows, caption) {
   return `<div class="k-scroll">
       <table class="k-versus">
         <caption class="tl-sr">${esc(caption)}</caption>
-        <thead><tr><th scope="col"></th><th scope="col" class="is-us">JustEdit</th><th scope="col">Upload sites</th></tr></thead>
+        <thead><tr><th scope="col"></th><th scope="col" class="is-us">Kanva</th><th scope="col">Upload sites</th></tr></thead>
         <tbody>
           ${rows.map((r) => `<tr><th scope="row">${esc(r[0])}</th><td class="is-us"><span class="k-yes">${esc(r[1])}</span></td><td>${r[2].startsWith('!') ? `<span class="k-no">${esc(r[2].slice(1))}</span>` : esc(r[2])}</td></tr>`).join('\n          ')}
         </tbody>
@@ -511,7 +511,7 @@ for (const kb of [10, 20, 50, 100, 200]) {
     what: [`<strong>It tries the JPG quality from high to low until the file fits under ${kb} KB, and keeps the best one that fits.</strong> Eight quick tries find it. If even a low quality would look blocky, it makes the picture a little smaller in pixels instead, which looks better than heavy compression.`,
       `The limit is counted strictly: ${kb} KB means ${bytes} bytes. A file under that also passes forms that count 1 KB as 1,024 bytes.`,
       'When you pick an exact size such as 200 × 230, the photo is cropped from the centre to that shape and only the quality changes. Everything happens in this browser: no upload, no account, and it works offline.'],
-    side: versus([['Photos leave your device', 'No', '!Yes'], ['Limit counted in bytes', 'Yes, 1 KB = 1,000', 'Sometimes'], ['Exact pixel sizes', 'Yes', 'Sometimes'], ['Account or email', 'None', 'Often'], ['Works offline', 'Yes', '!No']], 'JustEdit compared with a typical upload site'),
+    side: versus([['Photos leave your device', 'No', '!Yes'], ['Limit counted in bytes', 'Yes, 1 KB = 1,000', 'Sometimes'], ['Exact pixel sizes', 'Yes', 'Sometimes'], ['Account or email', 'None', 'Often'], ['Works offline', 'Yes', '!No']], 'Kanva compared with a typical upload site'),
     faq: [[`Why does my file say ${Math.round(kb * 0.97 * 10) / 10} KB, not ${kb}?`, `It aims as close under ${kb} KB as it can. ${kb} KB is ${bytes} bytes here; a form that counts 1,024 bytes allows a little more, so the file passes either way.`],
       ['Will my photo look worse?', 'Only as much as the limit needs. It keeps the highest quality that fits. For very small limits it makes the picture smaller in pixels, which keeps faces and text cleaner than heavy compression.'],
       ['My form asks for 200 × 230 pixels. Can I do that?', 'Yes. Under Pixel size pick 200 × 230, or Custom for any other size. The photo is cropped from the centre to that shape. To choose the crop yourself, use the Image Cropper first.'],
@@ -584,7 +584,7 @@ for (const c of CONV) {
     what: [`<strong>${esc(c.why)}</strong> ${esc(c.keep)}`,
       `This converter opens each picture in your browser, draws it at its full size and saves it again as ${c.B}. The pixel size stays the same, and camera and location data are left out.`,
       'Nothing is uploaded: there is no account, no file limit beyond your device’s memory, and the page keeps working offline once it has loaded.'],
-    side: versus([['Files leave your device', 'No', '!Yes'], ['Many files at once', 'Yes', 'Often limited'], ['Account or email', 'None', 'Often'], ['Works offline', 'Yes', '!No']], 'JustEdit compared with a typical upload converter'),
+    side: versus([['Files leave your device', 'No', '!Yes'], ['Many files at once', 'Yes', 'Often limited'], ['Account or email', 'None', 'Often'], ['Works offline', 'Yes', '!No']], 'Kanva compared with a typical upload converter'),
     faq: [[`Is converting ${c.A} to ${c.B} free?`, 'Yes, with no sign-up, no watermark and no daily limit. The conversion runs in your browser, so your pictures are never uploaded.'],
       ['Does the size in pixels change?', 'No. The picture keeps its width and height. To make it smaller in pixels or in kilobytes, use the Image Resizer or Compress Image to 100 KB.'],
       [c.to === 'image/jpeg' ? 'What happens to transparent parts?' : 'Is transparency kept?', c.to === 'image/jpeg' ? 'JPG cannot store transparency, so clear parts are filled with white. Pick another fill colour in the settings.' : c.a === 'jpg' ? 'A JPG has no transparency to keep. To remove a background, use the background remover in the Design Studio.' : 'Yes. Clear parts stay clear.'],
@@ -658,7 +658,7 @@ PAGES.push({
 /* ---------- Checks and writing ---------- */
 function check(p) {
   const errs = [];
-  const t = p.title + ' | JustEdit';
+  const t = p.title + ' | Kanva';
   if (t.length > 75) errs.push(p.slug + ': title ' + t.length + ' chars > 75');
   if (p.desc.length < 70 || p.desc.length > 170) errs.push(p.slug + ': description ' + p.desc.length + ' chars (70–170)');
   if (p.faq.length < 2) errs.push(p.slug + ': at least two questions');

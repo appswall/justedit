@@ -1,4 +1,4 @@
-/* JustEdit maps: inference worker (assets/js/le-maps.js starts it; one worker per kind: 'depth', 'face', 'segments' or 'areas').
+/* Kanva maps: inference worker (assets/js/le-maps.js starts it; one worker per kind: 'depth', 'face', 'segments' or 'areas').
  * Promoted from labs/maps/maps-worker.js (X6); the lab's file now loads this one.
  *
  * Owns onnxruntime-web (the WASM build already shipped in assets/vendor/ort/, never a CDN) and every pixel-heavy step:

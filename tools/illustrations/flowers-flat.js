@@ -1,5 +1,5 @@
 'use strict';
-/* JustEdit: the original flat and retro flowers (Elements → Flowers). Drawn here as plain geometry, so there is nothing to license:
+/* Kanva: the original flat and retro flowers (Elements → Flowers). Drawn here as plain geometry, so there is nothing to license:
    they are ours. Each flower names its colours as roles (primary = petals, accent = the middle, leaf = stems and leaves, ink = outlines)
    in the same class="f1" / data-k / data-roles form that tools/illustrations/build.js writes, so Edit → Colours recolours them.
 

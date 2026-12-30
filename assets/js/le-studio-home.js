@@ -1,4 +1,4 @@
-/* JustEdit: the studio home (docs/research/UI-REDESIGN-SPEC-2026-11.md §9.1, WP5).
+/* Kanva: the studio home (docs/research/UI-REDESIGN-SPEC-2026-11.md §9.1, WP5).
    It replaces the old start screen and the "What are you making?" dialog. It is drawn into #sx-start by
    LEStudioPanels._start(ctx, host), which le-studio.js calls from showStart(). Nothing else of the studio changes.
 
@@ -1027,7 +1027,7 @@
   function srRun() {
     var q = ST.sq, title = ST.host.querySelector('#sh-sr-title');
     if (title) title.textContent = 'Results for “' + q + '”';
-    try { d.title = 'Results for “' + q + '” · JustEdit'; } catch (e) {}
+    try { d.title = 'Results for “' + q + '” · Kanva'; } catch (e) {}
     ensureIndex(ST.c);
     if (results()) { results().run(); return; }
     ST.sr = null;

@@ -1,4 +1,4 @@
-/* JustEdit: "Do more with this file", the next step after a tool page has made a file (docs/SITE.md "The next step").
+/* Kanva: "Do more with this file", the next step after a tool page has made a file (docs/SITE.md "The next step").
    Loaded only when a result is shown or a file arrives (?from=hub), by le-tool-ui.js (LETool) and le-tool-kit.js (LETW).
 
    LE.toolNext.row(files, opts)   -> a row of up to four labelled buttons for these files ([{ blob, name }] or Files), or null.

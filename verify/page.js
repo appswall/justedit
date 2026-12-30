@@ -1,5 +1,5 @@
 /* Verify page: works out the SHA-256 fingerprint of a dropped file on this device and compares it with the fingerprint in
-   the link (#sha256=…), from a JustEdit fingerprint receipt, or one pasted in. Nothing is uploaded or fetched. */
+   the link (#sha256=…), from a Kanva fingerprint receipt, or one pasted in. Nothing is uploaded or fetched. */
 (function () {
   'use strict';
   var IT = window.IT || {};

@@ -328,13 +328,13 @@
         },
         {
           "title": "E-invoice file for the IRP",
-          "text": "If your business must e-invoice, press **GST e-invoice JSON (for the IRP)** under **E-invoice files**. It builds the file on your device and lists anything to fix first (you can still choose **Download anyway**). Upload the file on the government portal yourself. JustEdit does not connect to the portal and does not make an IRN or its signed QR code. If you were given an IRN, type it in the **IRN (if you e-invoice on the IRP)** box under Details **More details**.",
+          "text": "If your business must e-invoice, press **GST e-invoice JSON (for the IRP)** under **E-invoice files**. It builds the file on your device and lists anything to fix first (you can still choose **Download anyway**). Upload the file on the government portal yourself. Kanva does not connect to the portal and does not make an IRN or its signed QR code. If you were given an IRN, type it in the **IRN (if you e-invoice on the IRP)** box under Details **More details**.",
           "shot": {
             "name": "gst-einvoice",
             "alt": "The E-invoice files section with the GST e-invoice JSON button ringed.",
             "caption": "The e-invoice file is made here and uploaded by you."
           },
-          "note": "Nothing is submitted, uploaded or registered by JustEdit."
+          "note": "Nothing is submitted, uploaded or registered by Kanva."
         },
         {
           "title": "The GST bill format",
@@ -878,7 +878,7 @@
         },
         {
           "title": "The landlord's PAN and the revenue stamp",
-          "text": "Many employers ask for the landlord's PAN when the rent is over 1,00,000 rupees a year, and the check tells you so. For cash rent above 5,000 rupees the receipt leaves an empty ruled box for a real revenue stamp. JustEdit never draws one.",
+          "text": "Many employers ask for the landlord's PAN when the rent is over 1,00,000 rupees a year, and the check tells you so. For cash rent above 5,000 rupees the receipt leaves an empty ruled box for a real revenue stamp. Kanva never draws one.",
           "shot": {
             "name": "rent-check",
             "alt": "The Check before you send list for a rent receipt, with ticks for business name, tenant, address, rent, the landlord's PAN and signature.",
@@ -1307,7 +1307,7 @@
         },
         {
           "title": "India: the rules it follows",
-          "text": "A GST credit note names the original invoice and its date (Rule 53 of the CGST Rules). It has its own number series (such as CN-2026-0001). The **E-invoice files** section can also make the GST e-invoice JSON for a credit note, which you upload on the portal yourself. JustEdit does not issue an IRN.",
+          "text": "A GST credit note names the original invoice and its date (Rule 53 of the CGST Rules). It has its own number series (such as CN-2026-0001). The **E-invoice files** section can also make the GST e-invoice JSON for a credit note, which you upload on the portal yourself. Kanva does not issue an IRN.",
           "note": "It makes the PDF only. Report the credit note in your returns as your accountant advises."
         },
         {

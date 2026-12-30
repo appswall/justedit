@@ -2548,7 +2548,7 @@ kbd {
   flex: none;
 }
 /* The wordmark: one shared component everywhere the name sits next to the mark (navbar, footer, studio header).
-   Markup: <span class="le-wordmark">justedit<span></span></span>. Playfair Display Black Italic (OFL), cut down to
+   Markup: <span class="le-wordmark">Kanva<span></span></span>. Playfair Display Black Italic (OFL), cut down to
    the letters of "justedit" and "Kanva" (assets/fonts/landing/playfair-wordmark.woff2, 3 KB), matching the j of the
    mark. The sans cut it replaced stays beside it (bricolage-wordmark.woff2, the same letters): to switch back, point the
    "LE Wordmark" faces (here, home.css, le-footer.css, scripts/screenshots.js, scripts/gen-media/scenes) at that file and

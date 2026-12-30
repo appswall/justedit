@@ -1,4 +1,4 @@
-/* JustEdit: the storage manager and the install chooser (docs/INSTALL.md, docs/LOADING.md). le-pwa.js loads this file on
+/* Kanva: the storage manager and the install chooser (docs/INSTALL.md, docs/LOADING.md). le-pwa.js loads this file on
    first use: Install app, Storage, ?install=, ?storage=1, #storage, or a call to one of the LEPwa functions below. The code
    is moved from le-pwa.js unchanged; what it shares with le-pwa.js comes from LEPwa._core. Install state, worker
    registration and update safety stay in le-pwa.js. */
@@ -18,7 +18,7 @@
 
   /* Each platform gets one short, illustrated recipe. */
   function helpFor(kind, name) {
-    var N = esc(name || 'JustEdit');
+    var N = esc(name || 'Kanva');
     var iPad = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var where = iPad ? 'at the top right of Safari' : 'in the toolbar at the bottom of Safari';
     var H = {
@@ -133,7 +133,7 @@
 
   function openInstallHelp(kind) {
     kind = kind || installKind();
-    if (kind === 'installed') { toast('JustEdit is already installed on this device.'); return null; }
+    if (kind === 'installed') { toast('Kanva is already installed on this device.'); return null; }
     if (kind === 'prompt') { install(); return null; }
     var info = helpFor(kind);
     var d = sheet('lp-install', info.title);
@@ -183,9 +183,9 @@
     if (installed.indexOf(pick) >= 0) pick = APP_IDS.filter(function (a) { return installed.indexOf(a) < 0; })[0] || pick;
     var kind = platform();
     var withPrompt = promptCapable();
-    var d = sheet('lp-install lp-choose', 'Install JustEdit');
+    var d = sheet('lp-install lp-choose', 'Install Kanva');
     chooser = d;
-    d.firstChild.innerHTML = headHTML('Install JustEdit', 'Pick one. You can add the others later. Nothing is uploaded.') +
+    d.firstChild.innerHTML = headHTML('Install Kanva', 'Pick one. You can add the others later. Nothing is uploaded.') +
       '<div class="lp-apps" role="radiogroup" aria-label="What to install">' + APP_IDS.map(function (id) {
         var a = APPS[id], has = installed.indexOf(id) >= 0;
         return '<label class="lp-app" data-lp-app="' + id + '"><input type="radio" name="lp-app" value="' + id + '"' + (id === pick ? ' checked' : '') + (has ? ' disabled' : '') + '>' +
@@ -309,7 +309,7 @@
   /* Files that arrived through the share address in an ordinary browser tab. */
   function askShared(files) {
     var names = files.slice(0, 3).map(function (f) { return '<b>' + esc(String(f.name || 'a file').slice(0, 80)) + '</b>'; }).join(', ') + (files.length > 3 ? ' and ' + (files.length - 3) + ' more' : '');
-    return confirmBox({ title: files.length === 1 ? 'Open this shared file?' : 'Open these shared files?', text: names + '. Open ' + (files.length === 1 ? 'it' : 'them') + ' only if you just shared ' + (files.length === 1 ? 'it' : 'them') + ' to JustEdit.', ok: files.length === 1 ? 'Open file' : 'Open files' });
+    return confirmBox({ title: files.length === 1 ? 'Open this shared file?' : 'Open these shared files?', text: names + '. Open ' + (files.length === 1 ? 'it' : 'them') + ' only if you just shared ' + (files.length === 1 ? 'it' : 'them') + ' to Kanva.', ok: files.length === 1 ? 'Open file' : 'Open files' });
   }
 
   /* ---------- Cache Storage names ---------- */
@@ -551,7 +551,7 @@
     }).catch(none);
   }
 
-  /* ---------- The report: every place JustEdit stores something ---------- */
+  /* ---------- The report: every place Kanva stores something ---------- */
   var COLORS = { gallery: '#3A9D7A', app: '#9E9E9E', fonts: '#4C6FD8', packs: '#7C5CD6', photos: '#D45D79', models: '#0E8A93', projects: '#3F67D9', pdfs: '#C2503F', versions: '#81A6FE', unused: '#D9822B', settings: '#5B8C9A', other: '#C7C7C7' };
   function report() {
     var est = navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(function () { return {}; }) : Promise.resolve({});
@@ -570,7 +570,7 @@
       });
       cats.push({
         id: 'app', name: 'App files', color: COLORS.app, bytes: sum(appItems, 'bytes'), count: sum(app.caches.map(function (c) { return c.list.length; })), unit: 'file',
-        about: 'The pages, code and icons that let JustEdit open with no connection. Cleared files download again next time you are online.',
+        about: 'The pages, code and icons that let Kanva open with no connection. Cleared files download again next time you are online.',
         items: appItems
       });
 
@@ -883,7 +883,7 @@
           used['r/' + id] = 1;
           files.push({ name: 'recipes/' + id + LE.files.KINDS.recipe.ext, data: enc.encode(JSON.stringify(r, null, 1)) });
         });
-        files.unshift({ name: 'README.txt', data: enc.encode('JustEdit backup, ' + new Date().toISOString() + '\n\nTo put it all back, open JustEdit, go to Storage and choose Restore a backup. Pick this .zip as it is.\n\n' + (rows.length - failed.length) + ' designs in designs/ (each .jepack also opens by itself in the Design Studio).\n' + recipes.length + ' recipes in recipes/ (each .jerecipe also opens by itself in Recipes).\n' + (opts.details ? 'settings/ holds your business details. Keep this file private.\n' : '')) });
+        files.unshift({ name: 'README.txt', data: enc.encode('Kanva backup, ' + new Date().toISOString() + '\n\nTo put it all back, open Kanva, go to Storage and choose Restore a backup. Pick this .zip as it is.\n\n' + (rows.length - failed.length) + ' designs in designs/ (each .jepack also opens by itself in the Design Studio).\n' + recipes.length + ' recipes in recipes/ (each .jerecipe also opens by itself in Recipes).\n' + (opts.details ? 'settings/ holds your business details. Keep this file private.\n' : '')) });
         return { blob: new Blob([LE.zip(files)], { type: 'application/zip' }), designs: rows.length - failed.length, recipes: recipes.length, extras: extra.length, failed: failed, partial: partial };
       });
     });
@@ -946,7 +946,7 @@
     if (openSheet && openSheet.open) { if (opts.free) openSheet._free(); return Promise.resolve(openSheet); }
     var d = sheet('lp-storage', 'Storage on this device');
     openSheet = d;
-    d.firstChild.innerHTML = headHTML('Storage on this device', 'Everything JustEdit keeps here, and how to tidy it.') + '<div class="lp-body" data-lp-body>' + LOADING + '</div>';
+    d.firstChild.innerHTML = headHTML('Storage on this device', 'Everything Kanva keeps here, and how to tidy it.') + '<div class="lp-body" data-lp-body>' + LOADING + '</div>';
     bindClose(d);
     d.addEventListener('close', function () {
       if (openSheet === d) openSheet = null;
@@ -982,13 +982,13 @@
     var mem = memory();
     body.innerHTML =
       '<section class="lp-summary">' +
-        '<div class="lp-total"><b>' + fmt(used) + '</b><span>' + (r.quota ? 'used of ' + fmt(r.quota) + ' this browser lets JustEdit use' + (pct >= 1 ? ' (' + pct + '%)' : '') : 'used on this device') + '</span></div>' +
+        '<div class="lp-total"><b>' + fmt(used) + '</b><span>' + (r.quota ? 'used of ' + fmt(r.quota) + ' this browser lets Kanva use' + (pct >= 1 ? ' (' + pct + '%)' : '') : 'used on this device') + '</span></div>' +
         '<div class="lp-bar" role="img" aria-label="' + esc(fmt(used) + ' used' + (r.quota ? ' of ' + fmt(r.quota) : '')) + '">' + bar + '</div>' +
         '<ul class="lp-legend">' + cats.filter(function (c) { return c.bytes > 0; }).map(function (c) { return '<li><i style="background:' + c.color + '"></i>' + esc(c.name) + '</li>'; }).join('') + (r.other ? '<li><i style="background:' + COLORS.other + '"></i>Browser overhead</li>' : '') + '</ul>' +
         '<div class="lp-free"><button type="button" class="lp-btn lp-primary lp-wide" data-lp-free>' + ICON.spark + 'Free up space</button><p>Safe cleanup. Your designs are never touched.</p></div>' +
       '</section>' +
       '<section class="lp-sec"><h3>What is stored</h3><div class="lp-cats">' + cats.map(catHTML).join('') + '</div></section>' +
-      '<section class="lp-sec"><h3>Limits</h3><p class="lp-sub">JustEdit keeps to these on its own. Defaults suit this ' + esc(tierName(mem.tier)) + '.</p><div class="lp-limits">' +
+      '<section class="lp-sec"><h3>Limits</h3><p class="lp-sub">Kanva keeps to these on its own. Defaults suit this ' + esc(tierName(mem.tier)) + '.</p><div class="lp-limits">' +
         limitRow('budgetMB', 'Space for downloads', 'Fonts, icon packs and collage photos. The least used go first.', [[100, '100 MB'], [250, '250 MB'], [500, '500 MB'], [800, '800 MB'], [1500, '1.5 GB'], [3000, '3 GB']], L.budgetMB, fmt(L.budgetMB * MB)) +
         limitRow('versions', 'Versions kept per design', 'Automatic snapshots. Named versions are always kept.', [[5, '5'], [10, '10'], [20, '20'], [30, '30'], [50, '50']], L.versions) +
         limitRow('packDays', 'Remove icon packs unused for', 'They download again if you pick them.', [[0, 'Never'], [14, '2 weeks'], [30, '1 month'], [60, '2 months'], [90, '3 months']], L.packDays) +
@@ -1045,7 +1045,7 @@
   function persistHTML(p) {
     if (p === null || p === undefined) return '<span class="lp-badge">' + ICON.shield + '</span><div><b>Protection is not available in this browser</b><small>Back up now and then to be safe.</small></div>';
     if (p) return '<span class="lp-badge lp-ok">' + ICON.shield + '</span><div><b>Your work is protected</b><small>This browser will not clear your designs on its own, even when the device runs low on space.</small></div>';
-    return '<span class="lp-badge lp-warn">' + ICON.shield + '</span><div><b>Not protected yet</b><small>If this device runs low on space, the browser may clear JustEdit’s data, including your designs. Ask it to keep them.</small></div><button type="button" class="lp-btn lp-btn-sm" data-lp-persist-ask>Protect my work</button>';
+    return '<span class="lp-badge lp-warn">' + ICON.shield + '</span><div><b>Not protected yet</b><small>If this device runs low on space, the browser may clear Kanva’s data, including your designs. Ask it to keep them.</small></div><button type="button" class="lp-btn lp-btn-sm" data-lp-persist-ask>Protect my work</button>';
   }
   function memoryHTML(m, r) {
     var rows = [];
@@ -1059,7 +1059,7 @@
   function installedText() {
     var l = installedApps();
     if (!l.length) return standalone() ? 'Yes' : 'No';
-    if (l.indexOf('suite') >= 0) return 'Yes, the whole JustEdit';
+    if (l.indexOf('suite') >= 0) return 'Yes, the whole Kanva';
     return l.map(function (a) { return a === 'design' ? 'Design Studio' : 'PDF Studio'; }).join(' and ') + (l.length === 1 ? ' only' : '');
   }
   function busyBtn(b, text) { b.disabled = true; b._label = b.innerHTML; b.textContent = text; }
@@ -1080,7 +1080,7 @@
         var id = b.getAttribute('data-lp-clear');
         if (id === 'app-old') { busyBtn(b, 'Removing…'); after(staleAppCaches().then(function (l) { return Promise.all(l.map(function (c) { return caches.delete(c.name); })).then(function () { return sum(l, 'bytes'); }); }), function (n) { return 'Freed ' + fmt(n); }); return; }
         var c = cats[id];
-        var warn = id === 'settings' ? 'Your theme, preferences, saved recipes and any API keys are reset. Designs are not affected.' : id === 'app' ? 'JustEdit will not open offline until it downloads its files again.' : id === 'pdfs' ? 'They are removed from this device for good' + (c.items.some(function (x) { return x.edited; }) ? ', with changes that were not downloaded yet.' : '.') + ' Files you downloaded stay where they are.' : 'They download again when you need them.';
+        var warn = id === 'settings' ? 'Your theme, preferences, saved recipes and any API keys are reset. Designs are not affected.' : id === 'app' ? 'Kanva will not open offline until it downloads its files again.' : id === 'pdfs' ? 'They are removed from this device for good' + (c.items.some(function (x) { return x.edited; }) ? ', with changes that were not downloaded yet.' : '.') + ' Files you downloaded stay where they are.' : 'They download again when you need them.';
         confirmBox({ title: id === 'settings' ? 'Reset all settings?' : 'Clear ' + c.name.toLowerCase() + '?', text: esc(warn) + (c.bytes ? ' Frees about <b>' + fmt(c.bytes) + '</b>.' : ''), ok: id === 'settings' ? 'Reset' : 'Clear', danger: id === 'settings' || id === 'pdfs' }).then(function (yes) {
           if (!yes) return;
           busyBtn(b, 'Clearing…');
@@ -1154,7 +1154,7 @@
       persist().then(function (ok) {
         var host = body.querySelector('[data-lp-persist]');
         host.innerHTML = persistHTML(ok);
-        if (!ok) host.insertAdjacentHTML('beforeend', '<p class="lp-sub lp-full">The browser said not yet. It usually agrees once JustEdit is installed or used often. Backups keep you safe meanwhile.</p>');
+        if (!ok) host.insertAdjacentHTML('beforeend', '<p class="lp-sub lp-full">The browser said not yet. It usually agrees once Kanva is installed or used often. Backups keep you safe meanwhile.</p>');
       });
     };
     [].forEach.call(body.querySelectorAll('[data-lp-backup]'), function (b) {
@@ -1208,13 +1208,13 @@
       ok: 'Continue', danger: true
     }).then(function (yes) {
       if (!yes) return false;
-      return confirmBox({ title: 'Last check', text: 'There is no undo. JustEdit will start fresh, like a first visit.', ok: 'Erase everything', danger: true, type: 'erase' });
+      return confirmBox({ title: 'Last check', text: 'There is no undo. Kanva will start fresh, like a first visit.', ok: 'Erase everything', danger: true, type: 'erase' });
     }).then(function (yes) {
       if (!yes) return;
       d._busy = true;
       d.querySelector('[data-lp-body]').innerHTML = '<div class="lp-loading">Erasing…</div>';
       eraseEverything().then(function () {
-        d.querySelector('[data-lp-body]').innerHTML = '<div class="lp-done">' + ICON.shield + '<b>Everything is erased</b><p>Nothing from JustEdit is left in this browser. Reloading…</p></div>';
+        d.querySelector('[data-lp-body]').innerHTML = '<div class="lp-done">' + ICON.shield + '<b>Everything is erased</b><p>Nothing from Kanva is left in this browser. Reloading…</p></div>';
       });
     });
   }

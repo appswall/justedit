@@ -270,7 +270,7 @@ const readPng = (page, buf) => page.evaluate(async (b64) => {
 
 cases['tool page: content types, looks and downloads (PNG sizes, SVG, PDF) with names from the content'] = async ({ browser, base, h }) => {
   const page = await tool(browser, base, h);
-  h.assert.equal(await page.title(), 'QR Code Generator with Logo and Colours | JustEdit');
+  h.assert.equal(await page.title(), 'QR Code Generator with Logo and Colours | Kanva');
   h.assert.equal(await page.locator('.qr-tabs button').count(), 14, 'fourteen content types');
   h.assert((await page.locator('.qr-presets .qr-preset').count()) >= 16, 'at least 16 looks as live thumbnails');
   h.assert(await page.evaluate(() => [...document.querySelectorAll('.qr-preset img')].every((i) => i.complete && i.naturalWidth > 0)), 'every thumbnail drew');

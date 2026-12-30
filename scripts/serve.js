@@ -8,7 +8,7 @@
      2. The offline worker (sw.js) only notices a new version when sw.js itself changes, which needs `node scripts/build.js`.
    This server sends `Cache-Control: no-store` on every response, and serves sw.js with its version set to the newest
    file time in the site. Saving any file therefore makes a new version: switch back to the tab (or reload) and the page offers
-   "A new version of JustEdit is ready"; "Update now" saves open work first, then reloads on the new files.
+   "A new version of Kanva is ready"; "Update now" saves open work first, then reloads on the new files.
    Projects, settings, downloaded fonts and AI models stay where they are: only the app's own file copies are replaced.
    Binds to 127.0.0.1 only. No dependencies. */
 'use strict';
@@ -90,6 +90,6 @@ http.createServer((req, res) => {
   const br = /^\/assets\/engine\/[\w-]+\.wasm$/.test(rel) ? { 'Content-Encoding': 'br' } : {};
   send(res, 200, Object.assign({ 'Content-Type': type, 'Content-Length': body.length }, br), req.method === 'HEAD' ? '' : body);
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`JustEdit preview: http://127.0.0.1:${PORT}/  (serving ${ROOT}, never cached)`);
+  console.log(`Kanva preview: http://127.0.0.1:${PORT}/  (serving ${ROOT}, never cached)`);
   console.log('After saving a change, switch back to the tab: it offers the new version. Your saved work is kept.');
 });

@@ -1,4 +1,4 @@
-/* JustEdit originals (wave 2F, F2): the twenty in-house typefaces in assets/fonts/originals/.
+/* Kanva originals (wave 2F, F2): the twenty in-house typefaces in assets/fonts/originals/.
    Font files are built by tools/typefoundry/build_all.py; this file checks what users get. */
 'use strict';
 const fs = require('fs');

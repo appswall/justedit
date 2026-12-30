@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>install scene</title>
-<!-- Scene for the "install" family still: a phone home screen with the installed JustEdit app icon (the real
+<!-- Scene for the "install" family still: a phone home screen with the installed Kanva app icon (the real
      assets/icons/icon-512.png). The other icons are plain shapes, no other brands. -->
 <style>
   html,body{margin:0;background:transparent;font-family:"Inter",system-ui,sans-serif}
@@ -23,7 +23,7 @@
 <div class="stage" id="scene"><div class="phone"><div class="scr">
   <div class="isl"></div><div class="time">9:41</div>
   <div class="grid" id="grid"></div>
-  <div class="toast"><img src="/assets/icons/icon-512.png" alt=""><div><b>JustEdit is installed</b>Opens offline, like any app on your phone.</div></div>
+  <div class="toast"><img src="/assets/icons/icon-512.png" alt=""><div><b>Kanva is installed</b>Opens offline, like any app on your phone.</div></div>
   <div class="dock" id="dock"></div>
 </div></div></div>
 <script>
@@ -34,7 +34,7 @@
     msg: '<path d="M4 5h16v11H8l-4 4z"/>', ph: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', set: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>' };
   var apps = [['Weather', 'sun', '#F2A93B'], ['Calendar', 'cal', '#E5534B'], ['Camera', 'cam', '#4B4A58'], ['Notes', 'note', '#E8B931'],
-    ['Maps', 'map', '#3BA67A'], ['JustEdit', 'le'], ['Music', 'mus', '#D94A8C'], ['Clock', 'clk', '#262433'],
+    ['Maps', 'map', '#3BA67A'], ['Kanva', 'le'], ['Music', 'mus', '#D94A8C'], ['Clock', 'clk', '#262433'],
     ['Settings', 'set', '#6E6B80'], ['Photos', 'cam', '#5B3DF5'], ['Files', 'note', '#2F7FD8'], ['Mail', 'msg', '#2B9BD6']];
   var g = document.getElementById('grid');
   apps.forEach(function (a) { var d = document.createElement('div'); d.className = 'ap' + (a[1] === 'le' ? ' le' : ''); d.innerHTML = '<div class="ic"' + (a[2] ? ' style="background:' + a[2] + '"' : '') + '>' + (a[1] === 'le' ? '' : '<svg viewBox="0 0 24 24">' + P[a[1]] + '</svg>') + '</div><span>' + a[0] + '</span>'; g.appendChild(d); });

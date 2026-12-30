@@ -1,5 +1,5 @@
-// JustEdit camera RAW module: a thin C interface over LibRaw (LGPL-2.1, see assets/vendor/licenses/libraw-LICENSE.LGPL.txt).
-// This file is JustEdit's own glue (MIT) and is linked with LibRaw into one WebAssembly file. It has no LibRaw code in it.
+// Kanva camera RAW module: a thin C interface over LibRaw (LGPL-2.1, see assets/vendor/licenses/libraw-LICENSE.LGPL.txt).
+// This file is Kanva's own glue (MIT) and is linked with LibRaw into one WebAssembly file. It has no LibRaw code in it.
 //
 // The JavaScript side (assets/vendor/raw-decoder/raw-decoder-worker.js) calls these functions; see assets/vendor/raw-decoder/README.md for the
 // message interface the rest of the editor depends on. Demosaic methods are only those inside LibRaw itself (no GPL demosaic packs).

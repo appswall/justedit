@@ -299,7 +299,7 @@ cases['Video tab: each size with its pixels, 48px rows; a recorder makes the sam
   await h.openPanel(page2, 'export', { tab: 'motion' });
   await page2.waitForSelector('.sxa-mt');
   const said = await page2.innerText('.sxa-mt');
-  h.assert(/This browser cannot make a video\. Choose GIF here, or open JustEdit in Chrome, Edge or Safari for MP4/.test(said) && !/MP4\n/.test(said.split('\n')[0]), said.slice(0, 300));
+  h.assert(/This browser cannot make a video\. Choose GIF here, or open Kanva in Chrome, Edge or Safari for MP4/.test(said) && !/MP4\n/.test(said.split('\n')[0]), said.slice(0, 300));
   h.assert.noErrors(page);
 };
 

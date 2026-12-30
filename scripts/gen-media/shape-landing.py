@@ -13,7 +13,7 @@ head = src[:src.index('<script type="application/ld+json">')]
 footer = src[src.index('<!-- BEGIN site footer -->'):src.index('<!-- END site footer -->') + len('<!-- END site footer -->')]
 esc = lambda s: html.escape(s, quote=True)
 
-TITLE = 'Free SVG Shape Generator: Squircles, Blobs, Bauhaus Tiles | JustEdit'
+TITLE = 'Free SVG Shape Generator: Squircles, Blobs, Bauhaus Tiles | Kanva'
 DESC = 'Make shapes for posters, flyers and posts: blobs, stars, squircles, Bauhaus tiles and more. Download SVG or PNG, or add them to a design. Free and offline.'
 head = re.sub(r'<title>.*?</title>', '<title>' + TITLE + '</title>', head)
 head = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="' + DESC + '">', head)
@@ -173,7 +173,7 @@ ld = {"@context": "https://schema.org", "@graph": [
     {"@type": "ItemList", "name": "Poster templates made with shapes", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": p['title'], "image": "https://justedit.io/" + p['img'], "url": "https://justedit.io/studio/?tool=templates&q=" + p['title'].replace(' ', '+')} for i, p in enumerate(posters)]},
     {"@type": "DefinedTermSet", "@id": "https://justedit.io/svg-shape-generator/#families", "name": "Shape styles of the SVG Shape Generator", "hasDefinedTerm": [{"@type": "DefinedTerm", "name": F[fid]['name'], "description": FAMILY_INFO[fid][0] + '. Origin: ' + FAMILY_INFO[fid][1] + '. Good for: ' + FAMILY_INFO[fid][2] + '.', "url": "https://justedit.io/svg-shape-generator/" + ('studio/?preset=' + F[fid]['preset'] if F[fid]['preset'] else 'studio/')} for fid in FAM_ORDER]},
     {"@type": "ItemList", "name": "Style mixes", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": M[mid]['name'], "description": M[mid]['note'], "url": "https://justedit.io/svg-shape-generator/studio/?mix=" + mid} for i, mid in enumerate(MIX_SHOW)]},
-    {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "JustEdit", "item": "https://justedit.io/"}, {"@type": "ListItem", "position": 2, "name": "Image tools", "item": "https://justedit.io/#image"}, {"@type": "ListItem", "position": 3, "name": "SVG Shape Generator", "item": "https://justedit.io/svg-shape-generator/"}]}]}
+    {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kanva", "item": "https://justedit.io/"}, {"@type": "ListItem", "position": 2, "name": "Image tools", "item": "https://justedit.io/#image"}, {"@type": "ListItem", "position": 3, "name": "SVG Shape Generator", "item": "https://justedit.io/svg-shape-generator/"}]}]}
 
 PLAY = '<svg class="sg-i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 4.5v15l12-7.5z"/></svg><svg class="sg-i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
 

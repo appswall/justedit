@@ -243,7 +243,7 @@ function cutFor(e) {
 }
 /* Descriptions of the family stills (from the media hub, which shot them from the real app). */
 const FAM_ALT = {
-  collage: 'JustEdit’s collage maker with four photos in a rounded grid',
+  collage: 'Kanva’s collage maker with four photos in a rounded grid',
   background: 'A photo blurred behind a cream title card, with the Background panel open',
   recipe: 'The Cinematic Portrait recipe: a before-and-after slider beside its steps',
   sizes: 'One brunch poster in three sizes: square post, portrait post and story',
@@ -252,8 +252,8 @@ const FAM_ALT = {
   brand: 'The Brand kit panel with three colours and three fonts beside a poster',
   doc: 'A services agreement in the PDF Studio with a drawn signature placed',
   convert: 'A Word report converted to PDF pages in Convert to PDF',
-  install: 'A phone home screen with the JustEdit app installed',
-  storage: 'The storage manager listing what JustEdit keeps on this device',
+  install: 'A phone home screen with the Kanva app installed',
+  storage: 'The storage manager listing what Kanva keeps on this device',
   code: 'A .jedesign.json file beside the design it renders',
   office: 'A contract in the PDF Studio with black redaction bars and a CONFIDENTIAL watermark',
   privacy: 'Photo privacy check showing where, when and what took the photo',
@@ -283,7 +283,7 @@ function ogFor(site, e) {
   const slug = e.url.replace(/\/$/, '');
   const rel = pick(['assets/photos/pages/og/' + slug + '.jpg', e.kind === 'feature' ? 'assets/photos/pages/og/fam-' + fam(e) + '.jpg' : null, 'assets/icons/og.jpg'].filter(Boolean));
   const [w, h] = imgSize(rel);
-  return { url: SITE + rel, w, h, alt: plain(e.title) + ': ' + e.tagline + '. JustEdit, in your browser.' };
+  return { url: SITE + rel, w, h, alt: plain(e.title) + ': ' + e.tagline + '. Kanva, in your browser.' };
 }
 
 /* The answer-first summary near the top: what it is, then what it costs and where files go. Quotable on its own. */
@@ -299,7 +299,7 @@ function answer(e) {
 /* ---------- Shared page parts ---------- */
 function head(site, e, ldGraph) {
   const url = SITE + e.url;
-  const title = plain(e.metaTitle) + ' | JustEdit';
+  const title = plain(e.metaTitle) + ' | Kanva';
   const og = ogFor(site, e);
   return `<!doctype html>
 <html lang="en" data-root="../">
@@ -316,9 +316,9 @@ ${MARK}
 <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="JustEdit">
+<meta name="apple-mobile-web-app-title" content="Kanva">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="JustEdit">
+<meta property="og:site_name" content="Kanva">
 <meta property="og:title" content="${esc(plain(e.metaTitle))}">
 <meta property="og:description" content="${esc(e.description)}">
 <meta property="og:url" content="${url}">
@@ -355,7 +355,7 @@ function footerHTML(site, rel) {
   const hubs = site.hubs.map((h) => `<a href="${rel}${h.url}">${esc(h.title)}</a>`).join('\n              ');
   return `<footer class="hp-foot pg-foot">
           <div class="hp-foot-top">
-            <a class="le-brand" href="${rel || './'}"><span class="le-mark" aria-hidden="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 512 512"><defs><linearGradient id="lepf-sb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D2040"/><stop offset="1" stop-color="#121427"/></linearGradient><linearGradient id="lepf-sc" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#FFF8EC"/><stop offset="1" stop-color="#EFE0C9"/></linearGradient><linearGradient id="lepf-sd" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#C21E58"/><stop offset="1" stop-color="#FF9A5E"/></linearGradient></defs><g class="je-ink"><path d="M256 0C51 0 0 51 0 256s51 256 256 256 256-51 256-256S461 0 256 0z" fill="url(#lepf-sb)"/></g><g class="je-cream" display="none"><path d="M256 0C51 0 0 51 0 256s51 256 256 256 256-51 256-256S461 0 256 0z" fill="url(#lepf-sc)"/></g><g class="je-glyph"><path class="je-j" d="M152.5 473 154.7 464.1Q172.5 464.1 187.5 451.5Q202.6 438.9 210.1 408.3L269.1 197.3Q271.8 187.1 270.9 182.9Q270 178.6 264.7 178.6Q258 178.6 252.3 185.1Q246.5 191.5 240.7 206.6L230.5 233.6H222.1L234.5 199Q243.8 173.3 262.7 163.4Q281.5 153.4 301.5 153.4Q324.1 153.4 334 162.9Q344 172.4 344.9 186.9Q345.8 201.3 341.8 215.4L303.7 354.2Q297.5 380.4 289.9 398.1Q282.4 415.8 272.4 428.2Q262.5 440.6 248.3 450.8Q234.5 460.6 211.9 466.8Q189.3 473 152.5 473Z" fill="#fff"/><path d="M285.9 90Q285.9 66.1 301.5 54.5Q317 43 340 43Q359.5 43 369.5 50.5Q379.5 58.1 379.5 73.1Q379.5 94 363.7 106.6Q348 119.2 325 119.2Q305.9 119.2 295.9 111.7Q285.9 104.2 285.9 90Z" fill="url(#lepf-sd)"/></g></svg></span><span class="le-wordmark">justedit<span></span></span></a>
+            <a class="le-brand" href="${rel || './'}"><span class="le-mark" aria-hidden="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 512 512"><defs><linearGradient id="lepf-sb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D2040"/><stop offset="1" stop-color="#121427"/></linearGradient><linearGradient id="lepf-sc" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#FFF8EC"/><stop offset="1" stop-color="#EFE0C9"/></linearGradient><linearGradient id="lepf-sd" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#C21E58"/><stop offset="1" stop-color="#FF9A5E"/></linearGradient></defs><g class="je-ink"><path d="M256 0C51 0 0 51 0 256s51 256 256 256 256-51 256-256S461 0 256 0z" fill="url(#lepf-sb)"/></g><g class="je-cream" display="none"><path d="M256 0C51 0 0 51 0 256s51 256 256 256 256-51 256-256S461 0 256 0z" fill="url(#lepf-sc)"/></g><g class="je-glyph"><path class="je-j" d="M152.5 473 154.7 464.1Q172.5 464.1 187.5 451.5Q202.6 438.9 210.1 408.3L269.1 197.3Q271.8 187.1 270.9 182.9Q270 178.6 264.7 178.6Q258 178.6 252.3 185.1Q246.5 191.5 240.7 206.6L230.5 233.6H222.1L234.5 199Q243.8 173.3 262.7 163.4Q281.5 153.4 301.5 153.4Q324.1 153.4 334 162.9Q344 172.4 344.9 186.9Q345.8 201.3 341.8 215.4L303.7 354.2Q297.5 380.4 289.9 398.1Q282.4 415.8 272.4 428.2Q262.5 440.6 248.3 450.8Q234.5 460.6 211.9 466.8Q189.3 473 152.5 473Z" fill="#fff"/><path d="M285.9 90Q285.9 66.1 301.5 54.5Q317 43 340 43Q359.5 43 369.5 50.5Q379.5 58.1 379.5 73.1Q379.5 94 363.7 106.6Q348 119.2 325 119.2Q305.9 119.2 295.9 111.7Q285.9 104.2 285.9 90Z" fill="url(#lepf-sd)"/></g></svg></span><span class="le-wordmark">Kanva<span></span></span></a>
             <nav aria-label="Footer">
               <a href="${rel}studio/">Design Studio</a>
               <a href="${rel}pdf-studio/">PDF Studio</a>
@@ -369,7 +369,7 @@ function footerHTML(site, rel) {
           <nav class="pg-foot-hubs" aria-label="Browse by need">
               ${hubs}
           </nav>
-          <p>&copy; ${new Date().getFullYear()} JustEdit. Works offline. Your bills, IDs, and photos never leave your device.</p>
+          <p>&copy; ${new Date().getFullYear()} Kanva. Works offline. Your bills, IDs, and photos never leave your device.</p>
         </footer>`;
 }
 
@@ -650,11 +650,11 @@ h.addEventListener('pointerleave',function(){tx=0;ty=0;if(!raf)raf=requestAnimat
 /* ---------- Showcase heroes (/photo/ and /pdf/) ----------
    The shared full-width hero (le-fullhero, assets/css/le-page-nav.css) with its fan modifier (le-fullhero--fan): a centred
    headline, a fanned row of cards showing real results (the middle one works: drag the photo, watch the scan turn into
-   text), then the summary and the buttons. No breadcrumb. The field behind it is drawn by JustEdit's own SVG Shape
+   text), then the summary and the buttons. No breadcrumb. The field behind it is drawn by Kanva's own SVG Shape
    Generator (scripts/gen-media/hub-hero-bg.js) and used as a mask, so it takes the theme's colour in light and dark.
    Cards and motion: assets/css/hub-hero.css and assets/js/le-hub-hero.js; the clip in the fan is attached by le-page-nav.js
    after first paint ([data-le-video]). Under reduced motion the fan is dealt already and no video loads.
-   Stills: assets/photos/pages/hub/hero/ (scripts/gen-media/hub-hero-media.py); cut-outs made with JustEdit's own remover. */
+   Stills: assets/photos/pages/hub/hero/ (scripts/gen-media/hub-hero-media.py); cut-outs made with Kanva's own remover. */
 /* ---------- Photo and PDF hubs: a working top (search, a drop zone with four quick jobs and samples), four micro demos,
    a bento of real work beside the studio's call, then a sticky bar of kinds over the listing. Markup here, styles in
    assets/css/hub-hero.css, behaviour in assets/js/le-hub-hero.js (search, kinds, the drop zone and its hand-off).
@@ -1036,7 +1036,7 @@ const ART = {
   convert: () => `<div class="pg-convert"><div class="pg-files"><span><b>DOCX</b>Worksheet</span><span><b>XLSX</b>Budget</span><span><b>PPTX</b>Slides</span></div><span class="pg-convert-arrow">${svg('arrow')}</span><div class="pg-pdfpage"><b>PDF</b><i></i><i class="m"></i><i></i><i class="s"></i></div></div>`,
   /* the other way: a PDF page into editable office files (PDF to Word, Excel, PowerPoint) */
   fromPdf: () => `<div class="pg-convert"><div class="pg-pdfpage"><b>PDF</b><i></i><i class="m"></i><i></i><i class="s"></i></div><span class="pg-convert-arrow">${svg('arrow')}</span><div class="pg-files"><span><b>DOCX</b>Report</span><span><b>XLSX</b>Tables</span><span><b>PPTX</b>Slides</span></div></div>`,
-  install: () => `<div class="pg-phone"><div class="pg-phone-screen"><span></span><span></span><span class="pg-app"><span class="le-mark"><svg aria-hidden="true" focusable="false" viewBox="0 0 512 512"><defs><clipPath id="lepa-tile"><path d="M256 0C51 0 0 51 0 256s51 256 256 256 256-51 256-256S461 0 256 0z"/></clipPath><radialGradient id="lepa-gb" cx=".96" cy=".98" r=".66"><stop offset="0" stop-color="#B0114F" stop-opacity=".55"/><stop offset="1" stop-color="#B0114F" stop-opacity="0"/></radialGradient><linearGradient id="lepa-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="lepa-cream" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#FFF9F0"/><stop offset="1" stop-color="#F1E3CF"/></linearGradient><radialGradient id="lepa-warm" cx=".96" cy=".98" r=".7"><stop offset="0" stop-color="#EF7A45" stop-opacity=".16"/><stop offset="1" stop-color="#EF7A45" stop-opacity="0"/></radialGradient><linearGradient id="lepa-drop" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#B0114F"/><stop offset=".45" stop-color="#EF8C57"/><stop offset="1" stop-color="#FEB38C"/></linearGradient></defs><g clip-path="url(#lepa-tile)"><g class="je-ink"><rect width="512" height="512" fill="#14162B"/><rect width="512" height="512" fill="url(#lepa-gb)"/><rect width="512" height="512" fill="url(#lepa-sheen)"/><rect x="40" y="40" width="432" height="432" rx="118" fill="none" stroke-width="7" stroke="rgba(255,255,255,.34)"/></g><g class="je-cream" display="none"><rect width="512" height="512" fill="url(#lepa-cream)"/><rect width="512" height="512" fill="url(#lepa-warm)"/><rect x="40" y="40" width="432" height="432" rx="118" fill="none" stroke-width="7" stroke="rgba(20,22,43,.28)"/></g></g><g class="je-glyph"><path class="je-j" d="M175.6 429.5 177.3 422.6Q191.1 422.6 202.9 412.8Q214.6 402.9 220.5 379.1L266.4 214.7Q268.5 206.7 267.8 203.5Q267.1 200.2 263 200.2Q257.8 200.2 253.3 205.2Q248.8 210.2 244.3 221.9L236.4 243H229.8L239.5 216.1Q246.7 196 261.4 188.3Q276.1 180.5 291.6 180.5Q309.2 180.5 317 187.9Q324.8 195.3 325.5 206.6Q326.2 217.8 323.1 228.8L293.4 336.9Q288.5 357.3 282.6 371.1Q276.8 384.9 269 394.6Q261.2 404.3 250.2 412.2Q239.5 419.8 221.9 424.7Q204.3 429.5 175.6 429.5Z" fill="#fff"/><path d="M279.5 131.1Q279.5 112.5 291.6 103.5Q303.7 94.5 321.7 94.5Q336.9 94.5 344.6 100.4Q352.4 106.2 352.4 118Q352.4 134.2 340.2 144.1Q327.9 153.9 309.9 153.9Q295.1 153.9 287.3 148Q279.5 142.2 279.5 131.1Z" fill="url(#lepa-drop)"/></g></svg></span><small>JustEdit</small></span><span></span><span></span><span></span><span></span><span></span></div></div><span class="hp-doc-chip pg-chip-off"><i></i>Works offline</span>`,
+  install: () => `<div class="pg-phone"><div class="pg-phone-screen"><span></span><span></span><span class="pg-app"><span class="le-mark"><svg aria-hidden="true" focusable="false" viewBox="0 0 512 512"><defs><clipPath id="lepa-tile"><path d="M256 0C51 0 0 51 0 256s51 256 256 256 256-51 256-256S461 0 256 0z"/></clipPath><radialGradient id="lepa-gb" cx=".96" cy=".98" r=".66"><stop offset="0" stop-color="#B0114F" stop-opacity=".55"/><stop offset="1" stop-color="#B0114F" stop-opacity="0"/></radialGradient><linearGradient id="lepa-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="lepa-cream" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#FFF9F0"/><stop offset="1" stop-color="#F1E3CF"/></linearGradient><radialGradient id="lepa-warm" cx=".96" cy=".98" r=".7"><stop offset="0" stop-color="#EF7A45" stop-opacity=".16"/><stop offset="1" stop-color="#EF7A45" stop-opacity="0"/></radialGradient><linearGradient id="lepa-drop" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#B0114F"/><stop offset=".45" stop-color="#EF8C57"/><stop offset="1" stop-color="#FEB38C"/></linearGradient></defs><g clip-path="url(#lepa-tile)"><g class="je-ink"><rect width="512" height="512" fill="#14162B"/><rect width="512" height="512" fill="url(#lepa-gb)"/><rect width="512" height="512" fill="url(#lepa-sheen)"/><rect x="40" y="40" width="432" height="432" rx="118" fill="none" stroke-width="7" stroke="rgba(255,255,255,.34)"/></g><g class="je-cream" display="none"><rect width="512" height="512" fill="url(#lepa-cream)"/><rect width="512" height="512" fill="url(#lepa-warm)"/><rect x="40" y="40" width="432" height="432" rx="118" fill="none" stroke-width="7" stroke="rgba(20,22,43,.28)"/></g></g><g class="je-glyph"><path class="je-j" d="M175.6 429.5 177.3 422.6Q191.1 422.6 202.9 412.8Q214.6 402.9 220.5 379.1L266.4 214.7Q268.5 206.7 267.8 203.5Q267.1 200.2 263 200.2Q257.8 200.2 253.3 205.2Q248.8 210.2 244.3 221.9L236.4 243H229.8L239.5 216.1Q246.7 196 261.4 188.3Q276.1 180.5 291.6 180.5Q309.2 180.5 317 187.9Q324.8 195.3 325.5 206.6Q326.2 217.8 323.1 228.8L293.4 336.9Q288.5 357.3 282.6 371.1Q276.8 384.9 269 394.6Q261.2 404.3 250.2 412.2Q239.5 419.8 221.9 424.7Q204.3 429.5 175.6 429.5Z" fill="#fff"/><path d="M279.5 131.1Q279.5 112.5 291.6 103.5Q303.7 94.5 321.7 94.5Q336.9 94.5 344.6 100.4Q352.4 106.2 352.4 118Q352.4 134.2 340.2 144.1Q327.9 153.9 309.9 153.9Q295.1 153.9 287.3 148Q279.5 142.2 279.5 131.1Z" fill="url(#lepa-drop)"/></g></svg></span><small>Kanva</small></span><span></span><span></span><span></span><span></span><span></span></div></div><span class="hp-doc-chip pg-chip-off"><i></i>Works offline</span>`,
   storage: () => `<div class="pg-store"><p class="pg-meta-h">Stored on this device</p><ul><li>${svg('collage')}<span>Saved designs</span><em>Clear</em></li><li>${svg('phone')}<span>App for offline use</span><em>Clear</em></li><li>${svg('text')}<span>Downloaded fonts</span><em>Clear</em></li><li>${svg('grid')}<span>Icons and graphics</span><em>Clear</em></li></ul></div>`,
   shop: () => `<div class="pg-shop">${IMG('still-01.webp', 560, 374)}<span class="pg-tag"><b>Morning set</b>Handmade ceramics</span><div class="pg-swatches pg-shop-sw"><i style="background:#2B2420"></i><i style="background:#C9A27A"></i><i style="background:#F4EFE8"></i><i style="background:#D07A45"></i></div></div>`,
   code: () => `<div class="pg-code"><pre><code>{ "page": { "w": 1080, "h": 1350 },
@@ -1057,7 +1057,7 @@ function hubPage(site, e) {
   const groups = e.directory ? directoryHTML(site, e) : e.sections.map((s, i) => hubGroup(site, e, s, i, seen)).join('\n        ');
   const graph = [
     { '@type': 'CollectionPage', '@id': SITE + e.url, name: e.title, url: SITE + e.url, description: e.description, inLanguage: 'en', dateModified: e.updated,
-      isPartOf: { '@type': 'WebSite', name: 'JustEdit', url: SITE },
+      isPartOf: { '@type': 'WebSite', name: 'Kanva', url: SITE },
       speakable: { '@type': 'SpeakableSpecification', cssSelector: ['#pg-title', '.pg-answer'] },
       mainEntity: { '@type': 'ItemList', numberOfItems: listed.length, itemListElement: listed.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.title, url: SITE + (site.hasPage(it) ? it.url : it.launch) })) } },
     crumbsLD(trail),
@@ -1225,7 +1225,7 @@ function directoryHTML(site, e, fams, scenes) {
             <h2 class="tl-fam-h"><span class="tl-fam-ic" aria-hidden="true">${svg(f.icon)}</span>${esc(f.title)} <small>${f.count} tools</small></h2>
             ${f.sections.map((s) => sec(f, s)).join('\n            ')}
           </div>`).join('\n          ')}
-          <section class="tl-more" data-dir-more aria-label="More from JustEdit" hidden></section>
+          <section class="tl-more" data-dir-more aria-label="More from Kanva" hidden></section>
         </section>`;
 }
 /* The sticky bar of kinds (app.js reads data-dir-cat), the same look as the photo and PDF hubs. */
@@ -1306,7 +1306,7 @@ function toolsPage(site, e) {
   const trail = [['Home', '../', SITE], [e.title, './', SITE + e.url]];
   const graph = [
     { '@type': 'CollectionPage', '@id': SITE + e.url, name: e.title, url: SITE + e.url, description: e.description, inLanguage: 'en', dateModified: e.updated,
-      isPartOf: { '@type': 'WebSite', name: 'JustEdit', url: SITE },
+      isPartOf: { '@type': 'WebSite', name: 'Kanva', url: SITE },
       speakable: { '@type': 'SpeakableSpecification', cssSelector: ['#pg-title', '.pg-answer'] },
       mainEntity: { '@type': 'ItemList', numberOfItems: listed.length, itemListElement: listed.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.title, url: SITE + (site.hasPage(it) ? it.url : it.launch) })) } },
     crumbsLD(trail),
@@ -1611,18 +1611,18 @@ function featurePage(site, e) {
   const parent = site.items(e.parents).find((p) => site.hasPage(p));
   const trail = [['Home', '../', SITE], [parent.title, '../' + parent.url, SITE + parent.url], [e.title, './', SITE + e.url]];
   const app = {
-    '@type': 'SoftwareApplication', '@id': SITE + e.url + '#app', name: plain(e.title) + ' | JustEdit', url: SITE + e.url, description: e.description,
+    '@type': 'SoftwareApplication', '@id': SITE + e.url + '#app', name: plain(e.title) + ' | Kanva', url: SITE + e.url, description: e.description,
     applicationCategory: e.parents.includes('pdf') ? 'BusinessApplication' : 'DesignApplication', operatingSystem: 'Any',
     browserRequirements: 'A current version of Chrome, Edge, Safari or Firefox', isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, featureList: e.does,
   };
   const page = {
     '@type': 'WebPage', '@id': SITE + e.url, url: SITE + e.url, name: plain(e.metaTitle), description: e.description, inLanguage: 'en', dateModified: e.updated,
-    isPartOf: { '@type': 'WebSite', name: 'JustEdit', url: SITE }, about: { '@id': SITE + e.url + '#app' },
+    isPartOf: { '@type': 'WebSite', name: 'Kanva', url: SITE }, about: { '@id': SITE + e.url + '#app' },
     speakable: { '@type': 'SpeakableSpecification', cssSelector: ['#pg-title', '.pg-answer'] },
   };
   const howto = {
-    '@type': 'HowTo', name: 'How to use ' + plain(e.title).replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase()) + ' in JustEdit', description: e.summary,
+    '@type': 'HowTo', name: 'How to use ' + plain(e.title).replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase()) + ' in Kanva', description: e.summary,
     tool: { '@type': 'HowToTool', name: 'A current web browser' },
     step: e.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, name: stepName(s), text: s, url: SITE + e.url + '#pg-step-' + (i + 1) })),
   };
@@ -1684,7 +1684,7 @@ function featurePage(site, e) {
 
 /* ---------- Comparison pages ("<competitor>-alternative/", site.json "comparisons") ----------
    An honest, dated page for people searching for an alternative to a named product: the answer first, a real screen recording
-   of the job in the hero, a comparison table, what JustEdit does (links to the pages that do it), when the other product is
+   of the job in the hero, a comparison table, what Kanva does (links to the pages that do it), when the other product is
    the better choice, how to switch, the privacy promise, questions, the other comparisons and a trademark note.
    Competitor facts are written conservatively from the competitor's own public pages, dated by "checked"; anything not
    confirmed is left out. Laid out by pages.css with compare.css (classes pg-alt-* and pg-cmp-*). */
@@ -1702,9 +1702,9 @@ function validateComparisons(site) {
     ['competitor', 'trademark', 'title', 'tagline', 'icon', 'parent', 'metaTitle', 'description', 'headline', 'answer', 'launch', 'launchLabel', 'clip', 'tableTitle', 'canTitle', 'switchTitle', 'privacy', 'checked'].forEach((k) => { if (!c[k]) errs.push(id + ': needs ' + k); });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(c.updated || '')) errs.push(id + ': needs "updated" (YYYY-MM-DD)');
     if (c.checked && !new RegExp('^(' + MONTHS.join('|') + ') \\d{4}$').test(c.checked)) errs.push(id + ': "checked" is a month and year, such as "November 2026"');
-    if ((c.metaTitle + ' | JustEdit').length > 75) errs.push(id + ': title is over 75 characters with the suffix');
+    if ((c.metaTitle + ' | Kanva').length > 75) errs.push(id + ': title is over 75 characters with the suffix');
     if (c.description && (c.description.length < 70 || c.description.length > 170)) errs.push(id + ': description must be 70 to 170 characters');
-    if (!Array.isArray(c.table) || c.table.length < 5 || c.table.some((r) => !Array.isArray(r) || r.length !== 3 || r.some((x) => !x))) errs.push(id + ': table needs 5 or more rows of [what, JustEdit, competitor]');
+    if (!Array.isArray(c.table) || c.table.length < 5 || c.table.some((r) => !Array.isArray(r) || r.length !== 3 || r.some((x) => !x))) errs.push(id + ': table needs 5 or more rows of [what, Kanva, competitor]');
     if (!Array.isArray(c.can) || c.can.length < 3) errs.push(id + ': "can" lists 3 or more entry ids');
     if (!Array.isArray(c.better) || c.better.length < 2) errs.push(id + ': "better" needs 2 or more honest reasons');
     if (!Array.isArray(c.switch) || c.switch.length !== 3) errs.push(id + ': "switch" needs exactly 3 steps');
@@ -1732,7 +1732,7 @@ function altClipHTML(c, clip) {
               </video>
               <script>(function(){var v=document.currentScript.previousElementSibling;if(v.getAttribute('data-m')&&matchMedia('(max-width: 600px)').matches){v.poster=v.getAttribute('data-mp');v.width=480;v.height=600;v.parentNode.classList.add('is-m')}})();</script>
               <button type="button" class="pg-vbtn" data-alt-vbtn aria-pressed="false" hidden><svg class="pg-i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><svg class="pg-i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Pause</span></button>
-              <figcaption class="pg-alt-cap">Recorded in JustEdit, ${esc(clip.where)}. No sound.</figcaption>
+              <figcaption class="pg-alt-cap">Recorded in Kanva, ${esc(clip.where)}. No sound.</figcaption>
             </figure>`;
 }
 /* Plays while on screen, pauses off screen; phones get the 480 x 600 cut. Reduced motion, Save-Data or no IntersectionObserver:
@@ -1840,7 +1840,7 @@ function altExpertHTML(site, c) {
           <ul class="pg-xp-grid">
             ${c.expert.map(([clip, id, title, line]) => { const e = site.get(id); const cl = altClip('alt-' + clip); return `<li class="pg-xp-item"><figure class="pg-xp-fig">${altVideo(cl, ALT_XP_ALT[clip], 'pg-xp-vid')}<button type="button" class="pg-lz-btn" data-lz-btn hidden aria-label="Play: ${esc(title)}">${PLAY_I}</button></figure><h3><a href="${hrefOf(site, e, '../')}">${esc(title)}</a></h3><p>${esc(line)}</p></li>`; }).join('\n            ')}
           </ul>
-          <p class="pg-alt-cap pg-xp-note">Recorded in JustEdit’s Expert mode (studio/?mode=expert) on a laptop. No sound. Photos: JustEdit campaign library (CC0).</p>
+          <p class="pg-alt-cap pg-xp-note">Recorded in Kanva’s Expert mode (studio/?mode=expert) on a laptop. No sound. Photos: Kanva campaign library (CC0).</p>
         </section>`;
 }
 function altShowcaseHTML(site, c) {
@@ -1904,7 +1904,7 @@ function altLooksHTML(site, c) {
                 <li><b>Cut-outs</b> with soft edges for hair, on any colour, gradient or photo</li>
               </ul>
               <p class="pg-lk-cta"><a class="btn btn-ghost" href="../batch-edit/">Recipes and batch editing</a> <a class="btn btn-ghost" href="../recipes/">See every recipe</a></p>
-              <p class="pg-alt-cap">Photo: JustEdit campaign library (CC0). Looks rendered by the app’s own effect engine.</p>
+              <p class="pg-alt-cap">Photo: Kanva campaign library (CC0). Looks rendered by the app’s own effect engine.</p>
             </div>
             <ul class="pg-lk" aria-label="One photo in nine looks">
               ${tiles.join('\n              ')}
@@ -1927,14 +1927,14 @@ function comparePage(site, c) {
   const date = c.updated;
   const them = esc(c.competitor);
   const app = {
-    '@type': 'SoftwareApplication', '@id': url + '#app', name: 'JustEdit', url: SITE, description: c.answer,
+    '@type': 'SoftwareApplication', '@id': url + '#app', name: 'Kanva', url: SITE, description: c.answer,
     applicationCategory: c.parent === 'pdf' ? 'BusinessApplication' : 'DesignApplication', operatingSystem: 'Any (web browser)',
     browserRequirements: 'A current version of Chrome, Edge, Safari or Firefox', isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, featureList: c.table.map((r) => r[0] + ': ' + r[1]),
   };
   const page = {
     '@type': 'WebPage', '@id': url, url, name: plain(c.metaTitle), description: c.description, inLanguage: 'en', dateModified: date,
-    isPartOf: { '@type': 'WebSite', name: 'JustEdit', url: SITE }, about: { '@id': url + '#app' },
+    isPartOf: { '@type': 'WebSite', name: 'Kanva', url: SITE }, about: { '@id': url + '#app' },
     speakable: { '@type': 'SpeakableSpecification', cssSelector: ['#pg-title', '.pg-answer'] },
   };
   const howto = {
@@ -1961,10 +1961,10 @@ function comparePage(site, c) {
           ${sectionHead('pg-cmp-title', 'Compared', c.tableTitle, `Updated <time datetime="${date}">${esc(c.checked)}</time>. What each one offers, side by side.`)}
           <div class="k-card pg-cmp-card">
             <table class="pg-cmp-table">
-              <caption class="sr-only">JustEdit and ${them} compared, checked ${esc(c.checked)}</caption>
-              <thead><tr><th scope="col">What matters</th><th scope="col" class="pg-cmp-us">JustEdit</th><th scope="col">${them}</th></tr></thead>
+              <caption class="sr-only">Kanva and ${them} compared, checked ${esc(c.checked)}</caption>
+              <thead><tr><th scope="col">What matters</th><th scope="col" class="pg-cmp-us">Kanva</th><th scope="col">${them}</th></tr></thead>
               <tbody>
-              ${c.table.map((r) => `<tr><th scope="row">${esc(r[0])}</th><td class="pg-cmp-us" data-l="JustEdit">${esc(r[1])}</td><td data-l="${them}">${esc(r[2])}</td></tr>`).join('\n              ')}
+              ${c.table.map((r) => `<tr><th scope="row">${esc(r[0])}</th><td class="pg-cmp-us" data-l="Kanva">${esc(r[1])}</td><td data-l="${them}">${esc(r[2])}</td></tr>`).join('\n              ')}
               </tbody>
             </table>
             <p class="pg-cmp-note">Checked in ${esc(c.checked)} against ${them}’s own public pages, which change often: check them before you decide. Prices are left out because they differ by country and change.</p>
@@ -1977,7 +1977,7 @@ function comparePage(site, c) {
           </ul>
         </section>`;
   const better = `<section class="pg-sec pg-alt-better" aria-labelledby="pg-better-title">
-          ${sectionHead('pg-better-title', 'Fair to say', 'When is ' + c.competitor + ' the better choice?', 'JustEdit is not for everyone. ' + them + ' is the better pick if:')}
+          ${sectionHead('pg-better-title', 'Fair to say', 'When is ' + c.competitor + ' the better choice?', 'Kanva is not for everyone. ' + them + ' is the better pick if:')}
           <ul class="k-grid pg-bal pg-does-list" data-n="${c.better.length}" style="--k-min:250px">
             ${c.better.map((d, i) => `<li class="k-card"><span class="${icn(i)}" aria-hidden="true">${svg('info')}</span><p>${esc(d)}</p></li>`).join('\n            ')}
           </ul>
@@ -2081,7 +2081,7 @@ function redirectPage(e) {
   const shown = esc(e.redirect.replace(/^https:\/\//, '').replace(/\/$/, ''));
   return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">\n' +
-    '<title>' + esc(plain(e.title)) + ' has moved | JustEdit</title>\n' +
+    '<title>' + esc(plain(e.title)) + ' has moved | Kanva</title>\n' +
     '<meta name="description" content="' + esc(plain(e.title)) + ' now lives at ' + shown + '. This page sends you there; if nothing happens, use the link on this page.">\n' + MARK + '\n' +
     '<meta name="robots" content="noindex">\n<link rel="canonical" href="' + to + '">\n' +
     '<meta http-equiv="refresh" content="0; url=' + to + '">\n' +

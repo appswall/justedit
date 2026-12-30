@@ -1,7 +1,7 @@
 /* Campaign posters (round 5): the image plan for the "Campaign posters" templates, merged into scripts/stock-plan.json.
    Run: node scripts/stock-plan-campaign.js            (idempotent: replaces the campaign-* categories and images)
    Then: node scripts/gen-stock.mjs gen --openai-only --cats <campaign cats> --openai-max-calls 120 --openai-stop 9.00
-   Every image is AI-generated for JustEdit with OpenAI GPT Image (gpt-image-2, medium quality). No real brands, logos,
+   Every image is AI-generated for Kanva with OpenAI GPT Image (gpt-image-2, medium quality). No real brands, logos,
    text or recognisable people are requested; packaging is blank so the templates' own type sits on top. */
 'use strict';
 const fs = require('fs');

@@ -163,7 +163,7 @@ cases['watermark changes the chosen corner only; tile covers the photo'] = async
     const c = document.createElement('canvas'); c.width = 800; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#204060'; x.fillRect(0, 0, 800, 600);
     const key = T.put('flat.png', await new Promise((res) => c.toBlob(res, 'image/png')));
     const src = await T.pixels(T.store.get(key).blob);
-    const one = async (pos) => { const res = await T.run({ keys: [key], ops: [{ op: 'watermark', text: 'JustEdit', pos, size: 0.06, opacity: 0.9, color: '#ffffff' }], output: { mode: 'copies', suffix: '-' + pos } }); return T.pixels(T.store.get(res.outputs[0]).blob); };
+    const one = async (pos) => { const res = await T.run({ keys: [key], ops: [{ op: 'watermark', text: 'Kanva', pos, size: 0.06, opacity: 0.9, color: '#ffffff' }], output: { mode: 'copies', suffix: '-' + pos } }); return T.pixels(T.store.get(res.outputs[0]).blob); };
     const br = await one('br'), tl = await one('tl'), tile = await one('tile');
     const q = (p) => ({ tl: T.diff(src, p, 0, 0, 0.5, 0.3), tr: T.diff(src, p, 0.5, 0, 1, 0.3), bl: T.diff(src, p, 0, 0.7, 0.5, 1), br: T.diff(src, p, 0.5, 0.7, 1, 1) });
     return { br: q(br), tl: q(tl), tile: q(tile) };

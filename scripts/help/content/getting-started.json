@@ -1,7 +1,7 @@
 {
   "area": "getting-started",
   "title": "Getting started",
-  "blurb": "Find your way around, install JustEdit, use it offline, check what it stores, and see for yourself that nothing is uploaded.",
+  "blurb": "Find your way around, install Kanva, use it offline, check what it stores, and see for yourself that nothing is uploaded.",
   "icon": "device",
   "hue": "util",
   "order": 2,
@@ -9,7 +9,7 @@
   "articles": [
     {
       "slug": "find-your-way",
-      "title": "Find your way around JustEdit",
+      "title": "Find your way around Kanva",
       "summary": "The home page, the search for any tool, the menu on the right with every app listed by category, and the Tools page.",
       "time": "3 min",
       "featured": true,
@@ -24,7 +24,7 @@
         {
           "title": "Start on the home page",
           "text": "The home page has two big buttons, **Edit a photo or design** and **Edit a PDF**. The bar at the top has **Photo**, **PDF**, **Convert**, **Tools** and **Recipes**, then **Search tools**, an appearance button, the menu button and **Open studio**. The two controls ringed in the picture are the search and the menu.",
-          "shot": { "name": "find-home", "alt": "The JustEdit home page. In the top bar the Search tools box and the menu button are ringed.", "caption": "The Search tools box and the menu button are the two quickest ways to anything." }
+          "shot": { "name": "find-home", "alt": "The Kanva home page. In the top bar the Search tools box and the menu button are ringed.", "caption": "The Search tools box and the menu button are the two quickest ways to anything." }
         },
         {
           "title": "Search for a tool",
@@ -84,8 +84,8 @@
     },
     {
       "slug": "install-justedit",
-      "title": "Install JustEdit as an app",
-      "summary": "Put JustEdit on your home screen or desktop and pick which parts to keep: everything, the Design Studio only, or the PDF Studio only.",
+      "title": "Install Kanva as an app",
+      "summary": "Put Kanva on your home screen or desktop and pick which parts to keep: everything, the Design Studio only, or the PDF Studio only.",
       "time": "2 min",
       "keywords": ["install", "add to home screen", "app", "Design Studio", "PDF Studio", "pwa", "desktop app", "dock"],
       "launch": { "href": "install/", "label": "Open the install page" },
@@ -97,17 +97,17 @@
         },
         {
           "title": "Or use the menu",
-          "text": "On any page, open the menu and choose **Install app** near the bottom. It says Works offline beside it. Once JustEdit is installed in this browser, this entry is hidden.",
+          "text": "On any page, open the menu and choose **Install app** near the bottom. It says Works offline beside it. Once Kanva is installed in this browser, this entry is hidden.",
           "shot": { "name": "install-menu", "alt": "The menu open with the Install app and Storage on this device rows ringed at the bottom.", "caption": "Install app is in the menu on every page." }
         },
         {
           "title": "Pick what to install",
           "text": "The sheet offers three choices, each with its size on your device and the name it gets on your home screen. Choose one, then choose **Install**. You can add the others later.",
-          "shot": { "name": "install-choose", "alt": "The Install JustEdit sheet with three choices: Everything, Design Studio only and PDF Studio only, each with a size and a home screen name.", "caption": "Three choices. Everything is recommended." }
+          "shot": { "name": "install-choose", "alt": "The Install Kanva sheet with three choices: Everything, Design Studio only and PDF Studio only, each with a size and a home screen name.", "caption": "Three choices. Everything is recommended." }
         },
         {
           "title": "Confirm in your browser",
-          "text": "Your browser then asks you to confirm, in its own words and its own window. Accept it and JustEdit opens like any other app, from your home screen, dock or Start menu. If the browser does not show its prompt, the sheet shows the steps for your browser instead."
+          "text": "Your browser then asks you to confirm, in its own words and its own window. Accept it and Kanva opens like any other app, from your home screen, dock or Start menu. If the browser does not show its prompt, the sheet shows the steps for your browser instead."
         }
       ],
       "sections": [
@@ -115,7 +115,7 @@
           "title": "The three apps and their names",
           "text": "The names are what appears under the icon on your device.",
           "bullets": [
-            "**JustEdit**: the whole suite, with the Design Studio, the PDF Studio and every tool. Recommended.",
+            "**Kanva**: the whole suite, with the Design Studio, the PDF Studio and every tool. Recommended.",
             "**Design Studio**: the Design Studio only. Photos, layouts, collages and text. It opens straight into the Design Studio.",
             "**PDF Studio**: the PDF Studio only. Sign, fill, organise and protect PDFs. It opens straight into the PDF Studio."
           ],
@@ -129,21 +129,21 @@
           "title": "Steps in words for each browser",
           "text": "The browser's own install button cannot be shown here, so these are the steps in words, as the install sheet gives them.",
           "bullets": [
-            "**Chrome or Edge on a computer:** click the install icon at the right end of the address bar. No icon? Open the browser menu and choose Install JustEdit (Chrome: Cast, save and share, then Install page as app. Edge: Apps, then Install this site as an app).",
+            "**Chrome or Edge on a computer:** click the install icon at the right end of the address bar. No icon? Open the browser menu and choose Install Kanva (Chrome: Cast, save and share, then Install page as app. Edge: Apps, then Install this site as an app).",
             "**Chrome or Samsung Internet on Android:** open the browser menu, then choose Install app or Add to Home screen.",
             "**Safari on iPhone or iPad:** tap Share, then Add to Home Screen, then Add. This needs iOS 16.4 or later.",
             "**Safari on a Mac:** in the menu bar choose File, then Add to Dock. This needs macOS Sonoma (Safari 17) or later.",
-            "**Firefox on a computer:** it cannot install web apps. JustEdit still works offline in the tab after your first visit.",
+            "**Firefox on a computer:** it cannot install web apps. Kanva still works offline in the tab after your first visit.",
             "**Inside another app's viewer (such as a social app):** choose Open in browser first, then install from there."
           ]
         },
         {
           "title": "Remove it again",
-          "text": "Remove JustEdit the way you remove any app on your device, or from your browser's apps page. Your saved designs live in the browser, so use **Back up everything** in [the storage manager](help:storage-manager) first if you want to keep them."
+          "text": "Remove Kanva the way you remove any app on your device, or from your browser's apps page. Your saved designs live in the browser, so use **Back up everything** in [the storage manager](help:storage-manager) first if you want to keep them."
         }
       ],
       "tips": [
-        "Installing is optional. JustEdit works in a normal browser tab too.",
+        "Installing is optional. Kanva works in a normal browser tab too.",
         "Installing does not create an account or send anything about you.",
         "Never clear your browser's site data to fix a problem. That would delete your saved designs."
       ],
@@ -163,8 +163,8 @@
       "launch": { "href": "storage-manager/?downloads=1", "label": "Open Downloads for offline use" },
       "steps": [
         {
-          "title": "Open JustEdit once while you are online",
-          "text": "Visit the pages you want to use. JustEdit keeps a copy of its files on your device so it can open without a connection. Installing it ([Install JustEdit](help:install-justedit)) is the surest way."
+          "title": "Open Kanva once while you are online",
+          "text": "Visit the pages you want to use. Kanva keeps a copy of its files on your device so it can open without a connection. Installing it ([Install Kanva](help:install-justedit)) is the surest way."
         },
         {
           "title": "Look at what is kept",
@@ -223,8 +223,8 @@
     },
     {
       "slug": "storage-manager",
-      "title": "See and free up what JustEdit stores",
-      "summary": "A list of everything JustEdit keeps on your device, with sizes and clear buttons. Free up space safely, set limits, back up your designs or erase everything.",
+      "title": "See and free up what Kanva stores",
+      "summary": "A list of everything Kanva keeps on your device, with sizes and clear buttons. Free up space safely, set limits, back up your designs or erase everything.",
       "time": "4 min",
       "keywords": ["storage", "free up space", "clear cache", "backup", "erase", "delete data", "disk space", "protect my work"],
       "launch": { "href": "storage-manager/?storage=1", "label": "Open Storage on this device" },
@@ -235,7 +235,7 @@
         },
         {
           "title": "Read the total",
-          "text": "At the top you see how much JustEdit is using, out of what your browser lets it use, with a coloured bar. The colours match the rows below, such as Fonts, Icon and graphic packs, Your designs and Version history.",
+          "text": "At the top you see how much Kanva is using, out of what your browser lets it use, with a coloured bar. The colours match the rows below, such as Fonts, Icon and graphic packs, Your designs and Version history.",
           "shot": { "name": "storage-open", "alt": "The Storage on this device sheet showing 3.2 MB used and a coloured bar, with the Free up space button ringed and a What is stored list below.", "caption": "The total, the bar and the Free up space button." }
         },
         {
@@ -255,7 +255,7 @@
         },
         {
           "title": "Limits",
-          "text": "Under **Limits**, JustEdit keeps to these on its own. You can change them.",
+          "text": "Under **Limits**, Kanva keeps to these on its own. You can change them.",
           "bullets": [
             "**Space for downloads**: how much room fonts, icon packs and collage photos may take. The least used go first.",
             "**Versions kept per design**: how many automatic snapshots to keep. Named versions are always kept.",
@@ -267,13 +267,13 @@
         },
         {
           "title": "Keep my work safe",
-          "text": "Browsers can clear a site's data when the device runs low on space. **Protect my work** asks your browser to keep JustEdit's data, including your designs. **Back up everything** saves one .zip with every design, saved recipe and your brand kit, and your business details if you tick them. **Restore a backup** puts it all back, here or on another device, without replacing the designs you have. **Erase everything on this device** removes all of it from this browser and cannot be undone.",
+          "text": "Browsers can clear a site's data when the device runs low on space. **Protect my work** asks your browser to keep Kanva's data, including your designs. **Back up everything** saves one .zip with every design, saved recipe and your brand kit, and your business details if you tick them. **Restore a backup** puts it all back, here or on another device, without replacing the designs you have. **Erase everything on this device** removes all of it from this browser and cannot be undone.",
           "shot": { "name": "storage-safe", "alt": "The Keep my work safe part with Not protected yet, a Protect my work button, and Back up everything and Erase everything on this device buttons. The first two are ringed.", "caption": "Protect my work and Back up everything are ringed." },
           "tip": "Back up before you erase anything."
         },
         {
           "title": "This device",
-          "text": "At the bottom, **This device** shows the device memory, how much this page is using, and whether JustEdit is installed. **What works on this device** opens the [device check](help:device-check)."
+          "text": "At the bottom, **This device** shows the device memory, how much this page is using, and whether Kanva is installed. **What works on this device** opens the [device check](help:device-check)."
         },
         {
           "title": "Downloads for offline use",
@@ -441,7 +441,7 @@
         },
         {
           "title": "Read the summary",
-          "text": "Under **This device and browser** you see your browser, memory, processor, storage, whether JustEdit is installed, the screen type and the largest image it can handle. Below it are three counts: how many run well, how many have limits and how many are not available. A count for **Experimental** shows when there are any.",
+          "text": "Under **This device and browser** you see your browser, memory, processor, storage, whether Kanva is installed, the screen type and the largest image it can handle. Below it are three counts: how many run well, how many have limits and how many are not available. A count for **Experimental** shows when there are any.",
           "shot": { "name": "device-summary", "alt": "The This device and browser table, three counts reading 44 run well, 2 with limits and 2 not available, and the start of the Design Studio list.", "caption": "Your device, then the counts." }
         },
         {
@@ -457,7 +457,7 @@
         },
         {
           "title": "Features that need the app installed",
-          "text": "A few things, such as receiving photos from other apps and opening files from the file manager, only work once JustEdit is installed. See [Install JustEdit](help:install-justedit)."
+          "text": "A few things, such as receiving photos from other apps and opening files from the file manager, only work once Kanva is installed. See [Install Kanva](help:install-justedit)."
         },
         {
           "title": "When something is not available",
@@ -476,7 +476,7 @@
     },
     {
       "slug": "kit-for-it-teams",
-      "title": "Approve JustEdit for your organisation (kit for IT teams)",
+      "title": "Approve Kanva for your organisation (kit for IT teams)",
       "summary": "A download for whoever approves software: the domains it contacts, its security headers, how to install it for everyone with Chrome or Edge policy, and how to host it yourself.",
       "time": "5 min",
       "keywords": ["IT", "administrator", "firewall", "domains", "allowlist", "policy", "force install", "self-host", "intranet", "security headers"],
@@ -506,7 +506,7 @@
       "sections": [
         {
           "title": "What it is and where it runs",
-          "text": "JustEdit is a static web app. It has no account, no server-side processing and no upload address. The browser opens, edits and saves every file on the device. The page lists no analytics, advertising, tracking pixels, fonts from other sites, error reporting or telemetry."
+          "text": "Kanva is a static web app. It has no account, no server-side processing and no upload address. The browser opens, edits and saves every file on the device. The page lists no analytics, advertising, tracking pixels, fonts from other sites, error reporting or telemetry."
         },
         {
           "title": "Host it on your intranet",

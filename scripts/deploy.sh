@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy JustEdit to S3 behind CloudFront.
+# Deploy Kanva to S3 behind CloudFront.
 #
 #   scripts/deploy.sh [--target site|agents] --bucket my-bucket --distribution E123ABC [--profile name] [--apply] [--delete] [--full] [--skip-build] [--models]
 #

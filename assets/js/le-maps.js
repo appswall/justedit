@@ -84,7 +84,7 @@
         figures: { path: 'assets/models/maps/scene_figures.onnx', bytes: 11298281, sha256: '191f168a8dfe389463d650df7728a3fbfae43fad309b3c27da4ac037b9648bd2',
           sources: [{ host: 'huggingface', url: 'https://huggingface.co/withevergrow/justedit-models/resolve/3ef10bc6b7321db893b737ae3dde1d4f1d44baa3/maps/scene_figures.onnx' }, { host: 'site', url: 'assets/models/maps/scene_figures.onnx' }] } },
       spec: {},
-      about: { model: 'EfficientViT-Seg B2 trained on ADE20K, its 150 classes summed into nine areas, and RTMDet-Ins small trained on COCO for each person by itself, 8-bit stored weights (made by JustEdit)', licence: 'Apache-2.0 (code and weights)', source: 'github.com/mit-han-lab/efficientvit, github.com/open-mmlab/mmdetection', notes: 'About 512 x 512 pixels in, an eighth of that out, then snapped to the photo. Very blurred backgrounds are named less surely.' } }
+      about: { model: 'EfficientViT-Seg B2 trained on ADE20K, its 150 classes summed into nine areas, and RTMDet-Ins small trained on COCO for each person by itself, 8-bit stored weights (made by Kanva)', licence: 'Apache-2.0 (code and weights)', source: 'github.com/mit-han-lab/efficientvit, github.com/open-mmlab/mmdetection', notes: 'About 512 x 512 pixels in, an eighth of that out, then snapped to the photo. Very blurred backgrounds are named less surely.' } }
   ];
   var QUALITY = ['', 'Good', 'Better', 'Best'];
   MODELS.forEach(function (m) {

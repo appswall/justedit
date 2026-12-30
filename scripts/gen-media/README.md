@@ -11,7 +11,7 @@ Helpers that make the redesign's pictures and clips. Run from the repo root. Scr
 | `px-search.py queries.json out.json` | Pixabay search: `{name: query}` to preview URLs plus an id map (`out-ids.json`). Names starting `f-` ask for wide photos, `v-` for tall ones. |
 | `px-sheet.py out.json dir` | Numbered contact sheets of the candidates. |
 | `px-fetch.py pick.json dir` | Download chosen photos: `{name: largeImageURL}`. |
-| `cut.js jobs.json outdir` | JustEdit's own background remover, headless, against `http://localhost:8790/labs/bg-remove/`. Jobs: `{name: {src, model, maxSide}}`, `src` relative to the repo root. |
+| `cut.js jobs.json outdir` | Kanva's own background remover, headless, against `http://localhost:8790/labs/bg-remove/`. Jobs: `{name: {src, model, maxSide}}`, `src` relative to the repo root. |
 | `cutsheet.py dir out.jpg` | Trim cut-outs (in place) and show them on teal/violet grounds to spot halos. |
 | `webp.py in out.webp --max N --q Q [--trim] [--crop x,y,w,h]` | Resize and encode WebP (alpha kept). |
 | `credit.py file source origin licence edits [--for id]` | Add or replace an entry in `assets/photos/pages/credits.json`. |

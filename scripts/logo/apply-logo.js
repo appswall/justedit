@@ -1,5 +1,5 @@
 'use strict';
-/* The JustEdit mark (the j and its dot: docs/logo-options/20-justedit*.svg, made by docs/logo-options/build-justedit.js)
+/* The Kanva mark (the j and its dot: docs/logo-options/20-justedit*.svg, made by docs/logo-options/build-justedit.js)
  * as the site's icon files and inline marks. Run: node scripts/logo/apply-logo.js, then node scripts/screenshots.js
  * --icons-only for the PNGs and og.jpg, python scripts/logo/shrink-icons.py to bring the PNGs to 256 colours, and the
  * usual build for the generated pages.
@@ -11,7 +11,7 @@
  *   assets/icons/maskable.svg    full-bleed tile, glyph at 0.8 inside the safe zone
  *   assets/icons/icon-tinted.svg flat black and white small cut, for OS tinting
  *   assets/icons/mark-mono.svg   the glyph alone in currentColor
- * Inline marks: every <svg> in the source files that still draws an older mark (the JustEdit L, either cut) is
+ * Inline marks: every <svg> in the source files that still draws an older mark (the Kanva L, either cut) is
  * replaced. Each place gets its own id prefix, so two marks on one page never share a gradient id (a hidden first copy
  * would blank the second). */
 const fs = require('fs');
@@ -21,7 +21,7 @@ const SRC = path.join(ROOT, 'docs', 'logo-options');
 const J = require(path.join(SRC, 'build-justedit.js'));
 const MAIN = J.full();
 const SMALL = J.small();
-const OLD_MARKS = ['M176 140v196a40 40 0 0 0 40 40h156', 'M100 110Q100 92 118 92L190 92', 'M136 130Q136 112 154 112L206 112'];   /* the JustEdit L cuts */
+const OLD_MARKS = ['M176 140v196a40 40 0 0 0 40 40h156', 'M100 110Q100 92 118 92L190 92', 'M136 130Q136 112 154 112L206 112'];   /* the Kanva L cuts */
 const NEW_MARK = 'class="je-glyph"';                                                                                                 /* so a rerun refreshes */
 
 function prefixIds(svg, p) {
@@ -46,13 +46,13 @@ function icons() {
   /* maskable: square full-bleed ink tile (no clip, no frame: launchers crop to their own shape), glyph at 0.8 */
   const defs = LIGHT.slice(LIGHT.indexOf('<defs>'), LIGHT.indexOf('</defs>') + 7);
   const glyph = LIGHT.slice(LIGHT.indexOf('<g class="je-glyph">'), LIGHT.lastIndexOf('</svg>'));
-  w('maskable.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>JustEdit</title>' + defs +
+  w('maskable.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Kanva</title>' + defs +
     '<rect width="512" height="512" fill="' + J.INK + '"/><rect width="512" height="512" fill="url(#gb)"/><rect width="512" height="512" fill="url(#sheen)"/>' +
     '<g transform="translate(256 256) scale(0.8) translate(-256 -256)">' + glyph + '</g></svg>');
   /* tinted and mono: the small cut's shapes, flat */
   const dot = '<path d="' + J.DOT_SMALL + '"/>';
-  w('icon-tinted.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>JustEdit</title><path d="' + J.TILE + '" fill="#000"/><path d="' + J.J_SMALL + '" fill="#fff"/><g fill="#fff" fill-opacity="0.7">' + dot + '</g></svg>');
-  w('mark-mono.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>JustEdit</title><g fill="currentColor"><path d="' + J.J_SMALL + '"/>' + dot + '</g></svg>');
+  w('icon-tinted.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Kanva</title><path d="' + J.TILE + '" fill="#000"/><path d="' + J.J_SMALL + '" fill="#fff"/><g fill="#fff" fill-opacity="0.7">' + dot + '</g></svg>');
+  w('mark-mono.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Kanva</title><g fill="currentColor"><path d="' + J.J_SMALL + '"/>' + dot + '</g></svg>');
 }
 
 /* ---------- inline marks ---------- */

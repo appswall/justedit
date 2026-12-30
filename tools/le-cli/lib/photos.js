@@ -1,5 +1,5 @@
 'use strict';
-/* The stock photos that ship with JustEdit (assets/photos/stock, manifest assets/data/stock-local.json), searched offline
+/* The stock photos that ship with Kanva (assets/photos/stock, manifest assets/data/stock-local.json), searched offline
    for agents. A design names a picture by a path relative to itself, so a photo is used by copying it next to the design
    (assets/stock/<id>.webp): use(id, design) does that and answers the src to write. */
 const fs = require('fs');
@@ -46,7 +46,7 @@ function search(query, o) {
   const cats = {};
   M.images.forEach((i) => { cats[i.cat] = (cats[i.cat] || 0) + 1; });
   const hint = 'Use one: write "src": "stock:<id>" in an operation (apply, MCP design_apply, the API); the photo is copied to <design folder>/assets/stock/<id>.webp and the file keeps that relative path. Or: justedit catalog photos <id> --use <design>.';
-  if (!M.images.length) return { ok: true, items: [], total: 0, categories: [], hint: 'This copy of JustEdit has no stock photos (assets/data/stock-local.json is empty or missing).' };
+  if (!M.images.length) return { ok: true, items: [], total: 0, categories: [], hint: 'This copy of Kanva has no stock photos (assets/data/stock-local.json is empty or missing).' };
   const exact = M.images.find((i) => i.id === q);
   if (exact) return { ok: true, items: [item(exact, M.site)], total: 1, hint };
   let words = q.split(/[\s,]+/).filter((w) => w && !M.stop.has(w));

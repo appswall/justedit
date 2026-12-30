@@ -111,9 +111,9 @@ const head = ({ title, desc, url, rootRel, extra = '' }) => `<!doctype html>
 <link rel="apple-touch-icon" href="${rootRel}assets/icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="JustEdit">
+<meta name="apple-mobile-web-app-title" content="Kanva">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="JustEdit">
+<meta property="og:site_name" content="Kanva">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}">
@@ -129,7 +129,7 @@ ${extra}
 `;
 
 const foot = (rootRel) => `<footer class="site-footer"><div class="container">
-  <span>© ${new Date().getFullYear()} JustEdit · Works offline. Your bills, IDs, and photos never leave your device.</span>
+  <span>© ${new Date().getFullYear()} Kanva · Works offline. Your bills, IDs, and photos never leave your device.</span>
   <span><a href="${rootRel}">All tools</a> · <a href="${rootRel}about/">About &amp; privacy</a> · <a href="${rootRel}llms.txt">llms.txt</a></span>
 </div></footer>
 <script src="${rootRel}assets/js/app.js"></script>
@@ -142,8 +142,8 @@ const card = (t, rootRel) => `<a class="tool-card cat-${t.cat}" href="${rootRel}
 const FAQ = [
   ['Are these tools really free?', 'Yes. All 30 tools are completely free with no sign-up, no watermarks on your output, no daily limits and no ads in the workflow.'],
   ['Are my files uploaded to a server?', 'No. Every tool runs entirely inside your browser using JavaScript, Canvas, Web Crypto, pdf-lib and pdf.js. Your images, PDFs and text never leave your device.'],
-  ['Can I use the tools offline?', 'Yes. JustEdit is a Progressive Web App. After your first visit, every tool is cached on your device and keeps working without an internet connection.'],
-  ['How do I install JustEdit on my phone?', 'On Android (Chrome, Edge, Samsung Internet) tap "Install app" or use the browser menu → "Install app". On iPhone or iPad open the site in Safari, tap Share → "Add to Home Screen". It then opens full-screen like a native app.'],
+  ['Can I use the tools offline?', 'Yes. Kanva is a Progressive Web App. After your first visit, every tool is cached on your device and keeps working without an internet connection.'],
+  ['How do I install Kanva on my phone?', 'On Android (Chrome, Edge, Samsung Internet) tap "Install app" or use the browser menu → "Install app". On iPhone or iPad open the site in Safari, tap Share → "Add to Home Screen". It then opens full-screen like a native app.'],
   ['Which browsers are supported?', 'Any modern browser: Chrome, Edge, Safari, Firefox, Samsung Internet and Opera on desktop, Android and iOS.'],
   ['Is there a file size limit?', 'There is no artificial limit. Because processing happens on your device, the practical limit depends on your device memory: usually hundreds of MB on desktop and tens of MB on phones.'],
 ];
@@ -151,14 +151,14 @@ const FAQ = [
 function buildIndex() {
   const existing = fs.existsSync(path.join(ROOT, 'index.html')) ? fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') : '';
   if (existing.includes('le-built')) {
-    console.log('Keeping the JustEdit homepage.');
+    console.log('Keeping the Kanva homepage.');
     return;
   }
   const ld = {
     '@context': 'https://schema.org', '@graph': [
-      { '@type': 'WebSite', name: 'JustEdit', url: SITE, description: '30 free, private, offline-capable browser tools for images, PDFs, text and developers.', inLanguage: 'en' },
-      { '@type': 'Organization', name: 'JustEdit', url: SITE, logo: SITE + 'assets/icons/icon-512.png' },
-      { '@type': 'ItemList', name: 'JustEdit | all tools', numberOfItems: TOOLS.length, itemListElement: TOOLS.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.name, url: SITE + t.slug + '/' })) },
+      { '@type': 'WebSite', name: 'Kanva', url: SITE, description: '30 free, private, offline-capable browser tools for images, PDFs, text and developers.', inLanguage: 'en' },
+      { '@type': 'Organization', name: 'Kanva', url: SITE, logo: SITE + 'assets/icons/icon-512.png' },
+      { '@type': 'ItemList', name: 'Kanva | all tools', numberOfItems: TOOLS.length, itemListElement: TOOLS.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.name, url: SITE + t.slug + '/' })) },
       { '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
     ],
   };
@@ -170,7 +170,7 @@ function buildIndex() {
   </section>`).join('\n');
 
   const html = head({
-    title: '30 Free Image, PDF & Text Tools (Offline) | JustEdit',
+    title: '30 Free Image, PDF & Text Tools (Offline) | Kanva',
     desc: '30 free online tools to compress images, merge PDFs, convert JPG to PDF, make QR codes and more. Private: no uploads, works offline, installs on any phone.',
     url: SITE, rootRel: '',
     extra: `<script type="application/ld+json">${JSON.stringify(ld)}</script>
@@ -204,7 +204,7 @@ function buildIndex() {
     <span class="hero-float-icon hero-float-4" aria-hidden="true">🎨</span>
     <span class="eyebrow">✨ 30 Free Tools · 100% In Your Browser</span>
     <h1>Every everyday tool,<br><span class="gradient-text">instant, private &amp; offline.</span></h1>
-    <p class="lead">JustEdit has a free Design Studio and PDF Studio with ${TOOLS.length} single-step tools, and it runs entirely in your browser. Your files are edited on this device and never uploaded.</p>
+    <p class="lead">Kanva has a free Design Studio and PDF Studio with ${TOOLS.length} single-step tools, and it runs entirely in your browser. Your files are edited on this device and never uploaded.</p>
     <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       <label for="q" class="skip">Search tools</label><input id="q" class="input" type="search" placeholder="Search tools: compress, pdf, qr code, diff…" autocomplete="off"></div>
     <nav class="chips" aria-label="Categories">${CATS.map((c) => `<a class="chip" href="#${c.id}">${c.emoji} ${c.name.replace(' & everyday utilities', '')}</a>`).join('')}</nav>
@@ -222,11 +222,11 @@ function buildIndex() {
   </div>
 
   <section class="card install-cta" aria-labelledby="h-install">
-    <div><h2 id="h-install" style="margin-bottom:6px">🚀 Install it. Use it offline.</h2><p class="muted" style="margin:0;font-size:1.02rem">Add JustEdit to your home screen. All 30 tools work on a flight, in the subway, anywhere without Wi-Fi.</p></div>
+    <div><h2 id="h-install" style="margin-bottom:6px">🚀 Install it. Use it offline.</h2><p class="muted" style="margin:0;font-size:1.02rem">Add Kanva to your home screen. All 30 tools work on a flight, in the subway, anywhere without Wi-Fi.</p></div>
     <div class="row"><button class="btn btn-primary" type="button" data-le-install>Install app</button><a class="btn" href="about/#install">How to install</a></div>
   </section>
 
-  <section class="why" aria-label="Why JustEdit">
+  <section class="why" aria-label="Why Kanva">
     <div class="card"><div class="wi">${svg('key')}</div><h3>🔒 Private by design</h3><p>Processing happens with Web APIs on your device. Nothing is uploaded, logged or stored on a server.</p></div>
     <div class="card"><div class="wi">${svg('compress')}</div><h3>⚡ Instant results</h3><p>No queues and no waiting for uploads. Results appear as fast as your device can compute.</p></div>
     <div class="card"><div class="wi">${svg('layers')}</div><h3>📴 Works offline</h3><p>A service worker caches every tool, so once loaded they keep running seamlessly with no internet connection.</p></div>
@@ -254,14 +254,14 @@ function buildAbout() {
   if (fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('le-built')) { console.log('Keeping the privacy page.'); return; }
   fs.mkdirSync(path.join(ROOT, 'about'), { recursive: true });
   const html = head({
-    title: 'Privacy | JustEdit',
-    desc: 'JustEdit edits images, PDFs, and text in the browser. Files are not uploaded.',
+    title: 'Privacy | Kanva',
+    desc: 'Kanva edits images, PDFs, and text in the browser. Files are not uploaded.',
     url: SITE + 'about/',
     rootRel: '../'
   }) + `
 <main id="main" class="container" style="max-width:860px">
   <section class="hero"><span class="eyebrow">Privacy</span><h1>The file stays on this device</h1>
-  <p class="lead">JustEdit is a set of ${TOOLS.length} utilities that run inside the browser. Nothing is uploaded.</p></section>
+  <p class="lead">Kanva is a set of ${TOOLS.length} utilities that run inside the browser. Nothing is uploaded.</p></section>
   <div class="content">
     <section class="card"><h2>Privacy</h2><p>Image edits use the canvas. PDFs use pdf-lib and pdf.js. Hashes and passwords use the Web Crypto API. There is no account, and the pages do not send the file to a server. After the app is installed, the tools that have already loaded keep working without a connection.</p></section>
     <section class="card" id="install"><h2>Install</h2>
@@ -277,7 +277,7 @@ function buildAbout() {
 
   const missing = TOOLS.filter((t) => ['image-compressor', 'merge-pdf', 'jpg-to-pdf', 'qr-code-generator', 'word-counter', 'pdf-to-jpg'].includes(t.slug));
   const notFound = head({
-    title: 'Page not found | JustEdit',
+    title: 'Page not found | Kanva',
     desc: 'This page does not exist. Browse private browser tools for images, PDFs and text.',
     url: SITE + '404.html',
     rootRel: '/'
@@ -314,8 +314,8 @@ function manifestJSON() {
   const icon192 = [{ src: 'assets/icons/icon-192.png', sizes: '192x192', type: 'image/png' }];
   return {
     id: '/',
-    name: 'JustEdit',
-    short_name: 'JustEdit',
+    name: 'Kanva',
+    short_name: 'Kanva',
     description: 'Design Studio, PDF Studio and everyday tools. Everything stays on your device and works offline.',
     lang: 'en',
     dir: 'ltr',
@@ -362,15 +362,15 @@ function manifestJSON() {
 }
 
 /* ---------- Three installable apps from one site (docs/INSTALL.md) ----------
-   "JustEdit" is the whole suite (manifest.webmanifest above, unchanged). "JustEdit Design Studio" and "JustEdit PDF Studio"
+   "Kanva" is the whole suite (manifest.webmanifest above, unchanged). "Kanva Design Studio" and "Kanva PDF Studio"
    are the two studios on their own: own id, scope and start page, the same icon set, and only the files they open.
    Pages keep linking the suite manifest; le-pwa.js switches the link when the person picks a single studio.
    start_url carries ?app=<id> so a window can tell which app it is (display-mode alone cannot). Ids never change. */
 const APP_MANIFEST_FILES = { suite: 'manifest.webmanifest', design: 'manifest-design.webmanifest', pdf: 'manifest-pdf.webmanifest' };
 const APPS = {
   design: {
-    id: '/studio/', name: 'JustEdit Design Studio', short_name: 'Design Studio', scope: './studio/', start_url: './studio/?app=design',
-    description: 'The JustEdit Design Studio on its own: photos, layouts, collages and text. Everything stays on your device and works offline.',
+    id: '/studio/', name: 'Kanva Design Studio', short_name: 'Design Studio', scope: './studio/', start_url: './studio/?app=design',
+    description: 'The Kanva Design Studio on its own: photos, layouts, collages and text. Everything stays on your device and works offline.',
     categories: ['photo', 'graphics', 'design'],
     shortcuts: [
       { name: 'New design', short_name: 'New', description: 'Start a new design', url: './studio/?app=design', icon: 'studio' },
@@ -384,8 +384,8 @@ const APPS = {
     share_target: { action: './studio/?share-target=1&app=design', accept: ['image/*'].concat(ownExts(['pack', 'recipe'])) },
   },
   pdf: {
-    id: '/pdf-studio/', name: 'JustEdit PDF Studio', short_name: 'PDF Studio', scope: './pdf-studio/', start_url: './pdf-studio/?app=pdf',
-    description: 'The JustEdit PDF Studio on its own: sign, fill, organise, protect and clean PDFs. Files stay on your device and it works offline.',
+    id: '/pdf-studio/', name: 'Kanva PDF Studio', short_name: 'PDF Studio', scope: './pdf-studio/', start_url: './pdf-studio/?app=pdf',
+    description: 'The Kanva PDF Studio on its own: sign, fill, organise, protect and clean PDFs. Files stay on your device and it works offline.',
     categories: ['productivity', 'business', 'utilities'],
     shortcuts: [
       { name: 'Open a PDF', short_name: 'Open', description: 'Edit, sign and fill a PDF', url: './pdf-studio/?app=pdf', icon: 'pdf' },
@@ -450,9 +450,9 @@ function buildMeta() {
   fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod><priority>${u === '' ? '1.0' : ['about/', 'terms/', 'licenses/'].includes(u) ? '0.5' : '0.8'}</priority></url>`).join('\n')}\n</urlset>\n`);
   fs.writeFileSync(path.join(ROOT, 'robots.txt'), `User-agent: *\nAllow: /\n\n# AI / answer engines are welcome\nUser-agent: GPTBot\nAllow: /\nUser-agent: OAI-SearchBot\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 
-  const llms = `# JustEdit
+  const llms = `# Kanva
 
-> JustEdit has a Design Studio (with an Expert mode for colour grading, RAW and HDR, retouching, relighting and over 110 effects), a PDF Studio, 39 quick makers and ${TOOLS.length} browser tools for images, PDFs, text and everyday tasks. Editing runs on the device. Files are not uploaded, no account is required, and the site can be installed for offline use.
+> Kanva has a Design Studio (with an Expert mode for colour grading, RAW and HDR, retouching, relighting and over 110 effects), a PDF Studio, 39 quick makers and ${TOOLS.length} browser tools for images, PDFs, text and everyday tasks. Editing runs on the device. Files are not uploaded, no account is required, and the site can be installed for offline use.
 
 Key facts:
 - Open source (MIT): maintained by Evergrow (https://withevergrow.com/) and based on the design agents Evergrow uses to make the media for its own blogs, with many more resources and features added for the public. Source: https://github.com/withevergrow/justedit
@@ -527,7 +527,7 @@ A free, in-browser seamless pattern maker as a full-screen app, made for phones 
 ## Optional
 
 - [Privacy policy](${SITE}about/): what the app does with data, how the tools work and how to install them.
-- [Terms of Use](${SITE}terms/): the terms for using JustEdit.
+- [Terms of Use](${SITE}terms/): the terms for using Kanva.
 - [Help centre](${SITE}help/): step-by-step guides with screen recordings and pictures for every feature.
 - [Sitemap](${SITE}sitemap.xml)
 `;
@@ -544,7 +544,7 @@ function buildOffline() {
   ];
   const links = [['', 'Home', 'drawer.home'], ['convert-to-pdf/', 'Convert to PDF', 'drawer.convertToPdf'], ['convert-pdf/', 'Convert PDF to anything', 'drawer.convertPdf'], ['image-compressor/', 'Compress a photo'], ['merge-pdf/', 'Merge PDF'], ['help/', 'Help and guides', 'drawer.help']];
   const html = head({
-    title: 'Offline | JustEdit',
+    title: 'Offline | Kanva',
     desc: 'You are offline. Everything saved on this device keeps working.',
     url: SITE + 'offline.html',
     rootRel: '/'
@@ -1901,7 +1901,7 @@ function swSource(opts = {}) {
   const files = opts.files || precacheList();
   const expert = opts.expert || expertOnDemand(), parts = opts.parts || workerParts();
   const sums = workerSums(files, expert.concat(...Object.values(parts.parts || {})), opts);
-  return `/* JustEdit service worker, version ${version}. Generated by scripts/build.js; edit the generator, not this file. */\n` +
+  return `/* Kanva service worker, version ${version}. Generated by scripts/build.js; edit the generator, not this file. */\n` +
     fs.readFileSync(path.join(ROOT, 'assets/js/le-ai-engine.js'), 'utf8').trim() + '\n' +
     `(${swMain.toString()})(${JSON.stringify(version)}, ${JSON.stringify(files)}, ${JSON.stringify(opts.critical || CRITICAL)}, ${JSON.stringify(expert)}, ${JSON.stringify(parts)}, ${JSON.stringify(sums)});\n`;
 }

@@ -16,7 +16,7 @@ const { APPS } = require(path.join(ROOT, 'assets', 'js', 'le-mini.js'));
 /* title: under 60 characters. desc: under 160. makes: what it makes, two or three sentences. steps: three. faq: four or five. */
 const COPY = {
   calendar: {
-    title: 'Calendar Maker: Free Printable Calendars | JustEdit',
+    title: 'Calendar Maker: Free Printable Calendars | Kanva',
     desc: 'Make a monthly, yearly or photo calendar and print it. Pick a template, add your dates and photos, then print or download a PDF. Free and private.',
     makes: 'Make a calendar for the wall, the desk or the fridge: one month to a page, a whole year on one sheet, or a photo calendar with your own pictures. Mark birthdays, holidays and school dates, choose the day the week starts on, and print on A4, US Letter or A3.',
     steps: [['Pick a template', 'Start from a monthly, yearly or photo calendar on the left.'], ['Make it yours', 'Set the year, add your own dates, change the colour and the font.'], ['Print or download', 'Print at the exact paper size, or download a PDF or pictures.']],
@@ -29,7 +29,7 @@ const COPY = {
     ]
   },
   worksheet: {
-    title: 'Worksheet Maker: Maths and Handwriting | JustEdit',
+    title: 'Worksheet Maker: Maths and Handwriting | Kanva',
     desc: 'Make maths, handwriting and practice worksheets with answer keys. Choose the kind of sums, get fresh numbers in one click, and print. Free and private.',
     makes: 'Make practice sheets for class or home: addition, subtraction, times tables and division, handwriting lines and tracing, with an answer key on its own page. One button gives a fresh set of numbers, so every pupil or every day can have a different sheet.',
     steps: [['Pick a template', 'Start from a ready-made maths or handwriting sheet on the left.'], ['Set the level', 'Choose the kind of questions, how many, and how hard they are.'], ['Print with answers', 'Print the sheets and the answer key, or download a PDF.']],
@@ -42,7 +42,7 @@ const COPY = {
     ]
   },
   questionpaper: {
-    title: 'Question Paper Maker: Exam and Test Papers | JustEdit',
+    title: 'Question Paper Maker: Exam and Test Papers | Kanva',
     desc: 'Make exam and test papers with sections, marks and an answer key. Type your questions, the pages and totals sort themselves out. Free and private.',
     makes: 'Set a question paper in the usual school format: the school name, the exam, the time and the total marks at the top, then sections of questions with marks beside each one. Long papers run on to new pages by themselves, page numbers are added, and the answer key prints separately.',
     steps: [['Pick a format', 'Start from a unit test, a term exam or a quiz on the left.'], ['Type your questions', 'Add sections and questions, with marks and choices for each.'], ['Print the paper', 'Print the paper and the answer key, or download a PDF.']],
@@ -55,7 +55,7 @@ const COPY = {
     ]
   },
   timetable: {
-    title: 'Timetable Maker: Class and Exam Timetables | JustEdit',
+    title: 'Timetable Maker: Class and Exam Timetables | Kanva',
     desc: 'Make a class timetable, weekly schedule or exam date sheet and print it. Set the days and periods, fill in the subjects, done. Free and private.',
     makes: 'Make a timetable that is easy to read from the back of the room: a class timetable with periods and breaks, a weekly routine for home, or an exam date sheet. Each subject can have its own colour, and there is a look that saves ink.',
     steps: [['Pick a template', 'Start from a school week, a study plan or an exam date sheet.'], ['Fill it in', 'Set the days and the periods, then type the subjects and teachers.'], ['Print or share', 'Print it for the wall, or download a picture to send to parents.']],
@@ -68,7 +68,7 @@ const COPY = {
     ]
   },
   flashcards: {
-    title: 'Flashcard Maker: Print and Cut Flashcards | JustEdit',
+    title: 'Flashcard Maker: Print and Cut Flashcards | Kanva',
     desc: 'Make printable flashcards with a front and a back. Type your words, print, cut along the lines. Good for vocabulary and revision. Free and private.',
     makes: 'Make flashcards to print and cut out: a word on the front and its meaning on the back, a question and its answer, a letter and a picture. The backs are laid out so they line up when you print on both sides of the paper.',
     steps: [['Pick a template', 'Start from vocabulary cards, question cards or alphabet cards.'], ['Type your cards', 'Add a front and a back for each card. Paste a list to go faster.'], ['Print and cut', 'Print on both sides, then cut along the lines.']],
@@ -81,7 +81,7 @@ const COPY = {
     ]
   },
   puzzle: {
-    title: 'Word Search Maker and Puzzle Generator | JustEdit',
+    title: 'Word Search Maker and Puzzle Generator | Kanva',
     desc: 'Make word searches, crosswords, sudoku and mazes with solutions. Type your words or pick a level, then print. Free, private and made on your device.',
     makes: 'Make puzzles for a lesson, a party or a quiet afternoon: a word search from your own word list, a crossword from words and clues, sudoku at three levels, and mazes. Every puzzle comes with its solution on a separate page.',
     steps: [['Pick a puzzle', 'Start from a word search, a crossword, a sudoku or a maze.'], ['Add your words', 'Type the words and clues, or pick a size and a level.'], ['Print with the solution', 'Print the puzzle and its solution, or download a PDF.']],
@@ -94,7 +94,7 @@ const COPY = {
     ]
   },
   bingo: {
-    title: 'Bingo Card Maker: Printable Bingo Cards | JustEdit',
+    title: 'Bingo Card Maker: Printable Bingo Cards | Kanva',
     desc: 'Make printable bingo cards from your own words or numbers. Every player gets a different card, with a call sheet. Free, private and made on your device.',
     makes: 'Make a set of bingo cards for a class, a party or a family evening. Type your own words, or use numbers for tambola and housie. Every card is different, and a call sheet is added so you can keep track of what has been called.',
     steps: [['Pick a template', 'Start from word bingo, number bingo or a classroom set.'], ['Type your words', 'One word on each line, and say how many players there are.'], ['Print the cards', 'Print the cards and the call sheet, then cut them out.']],
@@ -107,7 +107,7 @@ const COPY = {
     ]
   },
   planner: {
-    title: 'Planner Maker: Daily and Weekly Planners | JustEdit',
+    title: 'Planner Maker: Daily and Weekly Planners | Kanva',
     desc: 'Make daily, weekly and habit planners to print. Choose a layout, set the sections you use, and print as many pages as you need. Free and private.',
     makes: 'Make planner pages that suit the way you work: a day with hours and a to-do list, a week on one page, a habit tracker, a meal plan or a study plan. Choose the sections you use and leave out the ones you do not.',
     steps: [['Pick a layout', 'Start from a daily, weekly, habit or meal planner on the left.'], ['Choose your sections', 'Set the headings, the hours, the habits and the colour.'], ['Print your pages', 'Print one page or a whole month, or download a PDF.']],
@@ -120,7 +120,7 @@ const COPY = {
     ]
   },
   reportcard: {
-    title: 'Report Card Maker: Printable Report Cards | JustEdit',
+    title: 'Report Card Maker: Printable Report Cards | Kanva',
     desc: 'Make report cards with subjects, grades, attendance and remarks. Marks are totalled for you. Print or download a PDF. Free, and nothing is uploaded.',
     makes: 'Make a clear report card for each pupil: the school and the term at the top, subjects with marks and grades, attendance, a remark from the teacher and a place to sign. Totals and percentages are worked out for you.',
     steps: [['Pick a template', 'Start from a primary, secondary or progress report design.'], ['Enter the results', 'Type the pupil’s name, the subjects, the marks and a remark.'], ['Print and sign', 'Print the card, or download a PDF to send home.']],
@@ -149,7 +149,7 @@ function page(app) {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'WebApplication', name: app.name, url, applicationCategory: 'EducationalApplication', operatingSystem: 'Any (browser-based)', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, description: c.desc },
-      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'JustEdit', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: app.name, item: url }] },
+      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Kanva', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: app.name, item: url }] },
       { '@type': 'FAQPage', mainEntity: c.faq.map((f) => ({ '@type': 'Question', name: f[0], acceptedAnswer: { '@type': 'Answer', text: f[1] } })) }
     ]
   };
@@ -168,7 +168,7 @@ function page(app) {
 <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icons/icon-192.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="JustEdit">
+<meta property="og:site_name" content="Kanva">
 <meta property="og:title" content="${esc(app.name + ': ' + app.line)}">
 <meta property="og:description" content="${esc(c.desc)}">
 <meta property="og:url" content="${url}">
@@ -207,7 +207,7 @@ ${c.faq.map((f) => '<div><h3>' + esc(f[0]) + '</h3><p>' + esc(f[1]) + '</p></div
 </div>
 <div class="ms-about-foot">
 <p>${PRIVACY}</p>
-<a href="../">JustEdit home</a>
+<a href="../">Kanva home</a>
 ${others}
 </div>
 </div>

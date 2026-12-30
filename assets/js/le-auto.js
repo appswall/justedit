@@ -1,4 +1,4 @@
-/* JustEdit: Auto, the one-tap fix for a photo's light and colour. One copy for everybody: Edit photo, AI tools, Batch edit
+/* Kanva: Auto, the one-tap fix for a photo's light and colour. One copy for everybody: Edit photo, AI tools, Batch edit
  * and the agents. No page, no panel and no other file is needed.
  *
  *   LE.photoAuto.measure(picture)  picture: { data, width, height } (ImageData; a small copy, 160 px, is plenty)

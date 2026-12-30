@@ -1,4 +1,4 @@
-"""The twenty JustEdit originals: parameter sets that follow the brief in
+"""The twenty Kanva originals: parameter sets that follow the brief in
 docs/research/typeface-psychology.md (four intents x five concepts).
 
 Each family has Regular parameters and Bold overrides. Anything not listed falls back to

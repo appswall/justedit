@@ -1,4 +1,4 @@
-/* JustEdit documents: draws a laid-out page (le-docs-render.js) as a picture (LE.docsPaint), for the design gallery and the
+/* Kanva documents: draws a laid-out page (le-docs-render.js) as a picture (LE.docsPaint), for the design gallery and the
    pictures in the guided form. The same file is the worker that does the drawing.
    Why not SVG: each font that arrives makes the browser style and lay out all the live text of the page again, over a second
    once fifty designs were on screen. Why a worker: a font added there never touches the page at all, and the page's thread

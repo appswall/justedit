@@ -1,5 +1,5 @@
 'use strict';
-/* The stock gallery (le-studio-stock.js): the JustEdit collection first and offline, connected libraries only on a search,
+/* The stock gallery (le-studio-stock.js): the Kanva collection first and offline, connected libraries only on a search,
    the wide overlay, the lightbox with edit-before-insert, one-step inserts, the connect guides and their Verify button.
    The manifest is mocked (120 entries over the committed sample photos) and every online host is mocked. */
 const CORS = {
@@ -94,12 +94,12 @@ async function lightboxFirst(page, scope) {
 
 const cases = {};
 
-cases['the JustEdit collection comes first, pages in, and makes no third-party request'] = async ({ browser, base, h }) => {
+cases['the Kanva collection comes first, pages in, and makes no third-party request'] = async ({ browser, base, h }) => {
   const { page, st } = await setup(browser, base, h, 'desktop', { keys: { pexels: 'PEXKEY-aaaa5678' } });
   await openInline(page, h);
   h.assert.equal(await tiles(page, '.lsg.is-inline'), 48, 'first page of the collection');
   const chips = await page.$$eval('.lsg-srcs .lsg-chip', (b) => b.map((x) => x.dataset.src));
-  h.assert.equal(chips.slice(0, 2).join(), 'all,justedit', 'JustEdit first');
+  h.assert.equal(chips.slice(0, 2).join(), 'all,justedit', 'Kanva first');
   h.assert(chips.includes('pexels') && chips.includes('unsplash'), 'online libraries listed');
   await openWide(page);
   await page.locator('.lsg-ov .lsg-sentinel').scrollIntoViewIfNeeded();
@@ -148,7 +148,7 @@ cases['lightbox: keyboard navigation, details, then edit and add as one undo ste
   await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(() => /^1 of/.test(document.querySelector('.lsg-lb-pos').textContent));
   h.assert(/No credit needed/.test(await page.textContent('.lsg-attr')), 'credit line');
-  h.assert(/JustEdit library/.test(await page.textContent('.lsg-dls')), 'licence row');
+  h.assert(/Kanva library/.test(await page.textContent('.lsg-dls')), 'licence row');
   await page.click('.lsg-lb-tabs [data-tab="edit"]');
   await page.click('.lsg-aspects button:has-text("Square")');
   await page.waitForSelector('.lsg-crop:not([hidden])');
@@ -602,7 +602,7 @@ cases['Add and edit: one click from the gallery to Edit photo with every tool; c
   h.assert(/^remove,crop,erase,enhance,adjust,filters,looks,effects/.test(cards), 'the cards: ' + cards);
   /* The credit, and the full size on offer. */
   await page.waitForSelector('#sx-panel-body .ph-src .ph-src-full', { timeout: 8000 });
-  h.assert(/JustEdit collection/.test(await page.textContent('#sx-panel-body .ph-src')), 'the credit line');
+  h.assert(/Kanva collection/.test(await page.textContent('#sx-panel-body .ph-src')), 'the credit line');
   await page.click('#sx-panel-body .ph-src-full');
   await page.waitForFunction((id) => { const c = window.LEStudio, x = c.L(id); return c.mem[x.src] && c.mem[x.src].canvas.width === 960; }, l.id, { timeout: 10000 });
   const up = await page.evaluate((id) => { const c = window.LEStudio, x = c.L(id); return { crop: x.crop, flipX: x.flipX, src: x.src, source: c.S.project.assets[x.src].source }; }, l.id);

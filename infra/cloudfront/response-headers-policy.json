@@ -1,6 +1,6 @@
 {
   "Name": "justedit-security-headers",
-  "Comment": "JustEdit: CSP, HSTS, Permissions-Policy. No COOP/COEP on purpose. See docs/DEPLOY.md before changing.",
+  "Comment": "Kanva: CSP, HSTS, Permissions-Policy. No COOP/COEP on purpose. See docs/DEPLOY.md before changing.",
   "SecurityHeadersConfig": {
     "ContentSecurityPolicy": {
       "Override": true,

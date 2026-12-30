@@ -1,4 +1,4 @@
-/* Install JustEdit: the Install page, the menu's Install app row, and the choice sheet. */
+/* Install Kanva: the Install page, the menu's Install app row, and the choice sheet. */
 'use strict';
 module.exports = {
   kind: 'shots',

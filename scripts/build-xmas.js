@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit: the "Christmas & winter" element collection (Elements panel, le-studio-xmas.js).
+/* Kanva: the "Christmas & winter" element collection (Elements panel, le-studio-xmas.js).
    Writes assets/data/xmas/elements.json (every element's SVG, fetched on demand) and assets/data/xmas/index.json
    (names and search tags only, for search outside the season). Run: node scripts/build-xmas.js
 

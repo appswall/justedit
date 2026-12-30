@@ -1,4 +1,4 @@
-/* JustEdit studio: the phone's object toolbar (deferred module "objrail", loaded by le-studio-lazy.js on the first selection
+/* Kanva studio: the phone's object toolbar (deferred module "objrail", loaded by le-studio-lazy.js on the first selection
    on a phone). A slim labelled bar while something is selected: a row across the top of the canvas, just under the header,
    when the phone is upright (width is what limits the page there, and the left edge is the system's back swipe), and a
    column on the left edge when it is on its side (height is short there). Either way the common object

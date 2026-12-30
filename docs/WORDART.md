@@ -78,7 +78,7 @@ Vanilla ES2018 in one IIFE, no dependencies, no network requests other than this
 - `env.image(key)`: the picture for an `image` control (an `HTMLImageElement` or canvas), already loaded, or `null`: draw a neutral gradient then.
 - `env.W`: the helpers (also `LE.wordart`).
 - Fonts must be loaded before drawing: `return W.font('Anton', 400).then(function () { ... draw ... })`. `W.font` also fetches the slices the spec's words need and a library face for any script the family lacks, and `W.css` lists that face, so other scripts draw.
-- **Any font.** A style that draws letters takes any family in the font library and the JustEdit originals. Resolve the spec's family with `W.face(spec.font, OWN, 'Default', 'heavy')`: families in the style's own table keep their tuned settings, any other gets the weight asked for ('heavy', 'bold', 'regular', 'light' or a number) from the library's list of its weights, and a family the library does not know falls back to the default. Never test `OWN[spec.font]` to decide whether a font is allowed.
+- **Any font.** A style that draws letters takes any family in the font library and the Kanva originals. Resolve the spec's family with `W.face(spec.font, OWN, 'Default', 'heavy')`: families in the style's own table keep their tuned settings, any other gets the weight asked for ('heavy', 'bold', 'regular', 'light' or a number) from the library's list of its weights, and a family the library does not know falls back to the default. Never test `OWN[spec.font]` to decide whether a font is allowed.
 - Budgets on a mid laptop: fast preview at 600 px under 700 ms (aim for under 150 ms so sliders feel live); 900 px under 2.5 s; 2400 px under 9 s. Reuse work between frames where it is cheap to cache (key the cache on the inputs).
 - Any text must draw without an error: empty, one letter, 200 characters, several lines, accents, symbols, other scripts. Wrap or shrink long text; never let it leave the canvas.
 
@@ -130,7 +130,7 @@ The tool starts its own server on a free port, so several can run at the same ti
 
 ## Words in a shape: every shape
 
-The shape picker (`LE.lab.shapePicker`, grouped, with search) offers every shape JustEdit has, gathered when it opens:
+The shape picker (`LE.lab.shapePicker`, grouped, with search) offers every shape Kanva has, gathered when it opens:
 
 | Group | Source |
 |---|---|

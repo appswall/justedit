@@ -1,4 +1,4 @@
-# typefoundry: the JustEdit originals generator
+# typefoundry: the Kanva originals generator
 
 Build-time only. Nothing in this folder is loaded by the site; it produces the font files in
 `assets/fonts/originals/`, the manifest `assets/data/fonts-originals.json`, the compact list inside

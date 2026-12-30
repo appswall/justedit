@@ -1,11 +1,11 @@
 /* ---------- Powered by Evergrow (withevergrow.com) and the sponsor spot ----------
    Two pieces, one look: Evergrow's own typefaces (Evergrow Editorial for headlines, Plus Jakarta Sans for the rest) on
-   JustEdit's surfaces. Plain cards, hairlines, one solid button, and the homepage's own artwork behind them (see
+   Kanva's surfaces. Plain cards, hairlines, one solid button, and the homepage's own artwork behind them (see
    Backgrounds). They follow the light and dark themes and every skin through the site's tokens.
      .eg-slim   the slim bar under the homepage's hero: one row, the whole bar is one link
      .eg-strip  the two cards after the privacy section: Evergrow, and the sponsor spot with its email address
    Reusable: link this file and copy either block from index.html (image paths are relative to the page).
-   Everything here is served by JustEdit itself; nothing loads from Evergrow, OpenAI, Google or anyone else. */
+   Everything here is served by Kanva itself; nothing loads from Evergrow, OpenAI, Google or anyone else. */
 @font-face { font-family: "Evergrow Editorial"; src: url("../fonts/evergrow-editorial/EvergrowEditorial-Regular.woff2") format("woff2"); font-weight: 400 500; font-style: normal; font-display: swap; }
 
 .eg-slim, .eg-strip { --eg-serif: "Evergrow Editorial", "Instrument Serif", Georgia, serif; --eg-sans: "Plus Jakarta Sans", var(--font, system-ui), sans-serif; --eg-btn: #14352A; --eg-btn-ink: #FBF8F1; --eg-panel: #F4EFE4; --eg-panel-card: #FFFFFF; --eg-panel-line: rgba(22, 20, 15, 0.1); --eg-panel-ink: #16140F; --eg-panel-muted: #5F584C; font-family: var(--eg-sans); letter-spacing: 0; }

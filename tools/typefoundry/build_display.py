@@ -1,4 +1,4 @@
-"""Build the JustEdit display originals (families_display.py).
+"""Build the Kanva display originals (families_display.py).
 
   py -3.13 tools/typefoundry/build_display.py [--only slug,slug] [--ttf-dir DIR] [--jobs N] [--sheets DIR] [--no-manifest]
 

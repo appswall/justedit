@@ -43,7 +43,7 @@
       path: 'assets/models/pro/birefnet-lite-512-fp16.onnx', bytes: 0, downloadMB: 0, size: 512, memoryMB: 700, bufferMB: 64,
       sha256: 'cdf6689a59cfe42c384887a7ae024676c77862fb1c3290cfdeea857f65ad69a8',
       sources: [{ host: 'huggingface', url: 'https://huggingface.co/withevergrow/justedit-models/resolve/396bdcc89cc0a042aa5de6f044860bfeee1f415f/pro/birefnet-lite-512-fp16.onnx' }, { host: 'site', url: 'assets/models/pro/birefnet-lite-512-fp16.onnx' }],
-      about: { model: 'BiRefNet lite (Swin-T backbone), 512 px input, half precision; exported by JustEdit', licence: 'MIT (code and weights)', source: 'github.com/ZhengPeng7/BiRefNet', notes: 'The low-memory fallback of the larger cut-out options. Needs a graphics card (WebGPU).' }
+      about: { model: 'BiRefNet lite (Swin-T backbone), 512 px input, half precision; exported by Kanva', licence: 'MIT (code and weights)', source: 'github.com/ZhengPeng7/BiRefNet', notes: 'The low-memory fallback of the larger cut-out options. Needs a graphics card (WebGPU).' }
     },
     {
       id: 'birefnet', label: 'Best detail', level: 'best', rank: 10, quality: 3,

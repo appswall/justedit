@@ -1,5 +1,5 @@
-name: JustEdit design check
-description: Builds the JustEdit designs a pull request changed, checks them (lint and brand), uploads the pictures as an artifact and writes a job summary. No secrets, nothing uploaded elsewhere.
+name: Kanva design check
+description: Builds the Kanva designs a pull request changed, checks them (lint and brand), uploads the pictures as an artifact and writes a job summary. No secrets, nothing uploaded elsewhere.
 branding:
   icon: image
   color: purple

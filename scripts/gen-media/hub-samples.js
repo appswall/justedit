@@ -13,8 +13,8 @@ const A4 = [595.28, 841.89];
 async function make(name, title, pages) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(title + ' (sample)');
-  pdf.setAuthor('JustEdit sample');
-  pdf.setProducer('JustEdit');
+  pdf.setAuthor('Kanva sample');
+  pdf.setProducer('Kanva');
   pdf.setCreator('scripts/gen-media/hub-samples.js');
   const reg = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);

@@ -1,5 +1,5 @@
 'use strict';
-/* JustEdit: drawing kit for the design graphics (Elements → Graphics: banners, badges, frames, garlands, shop, school ...).
+/* Kanva: drawing kit for the design graphics (Elements → Graphics: banners, badges, frames, garlands, shop, school ...).
    Every graphic is drawn here as plain geometry, with no outside source. A set file (sets/*.js) exports
      { pack: { id, title, group, tags }, items: [{ id, title, tags, svg }] }
    where svg is a complete <svg viewBox="..."> string. tools/illustrations/build-graphics.js sanitises it with the same

@@ -106,7 +106,7 @@
         {
           "title": "Keep or remove one person or thing",
           "text": [
-            "Click **Pick objects**. Before a cut-out it is under **Or do it yourself**; after one it is under **Fix edges**. JustEdit looks for the people and things in the photo and draws a dashed outline round each one, with its name.",
+            "Click **Pick objects**. Before a cut-out it is under **Or do it yourself**; after one it is under **Fix edges**. Kanva looks for the people and things in the photo and draws a dashed outline round each one, with its name.",
             "Tap one, then press **Keep** to have it in the cut-out or **Remove** to take it out. If the thing you mean has no outline, draw a box round it, then press **Keep** or **Remove**. **Undo** takes back the last step. Press **Done** when you have finished.",
             "On a phone the buttons sit under the photo, and two fingers zoom in and move the photo."
           ]
@@ -667,7 +667,7 @@
         },
         {
           "title": "A photo as the background",
-          "text": "Choose **Photo** to fill the page with a picture. The panel offers a JustEdit collection grouped by theme, such as **Luxury**, **Paper & marble**, **Abstract** and **Botanical**. You can also use a photo of your own.",
+          "text": "Choose **Photo** to fill the page with a picture. The panel offers a Kanva collection grouped by theme, such as **Luxury**, **Paper & marble**, **Abstract** and **Botanical**. You can also use a photo of your own.",
           "shot": {
             "name": "bg-photo",
             "alt": "The Photo background choices: Fill the page with a photo, and a grid of backdrop pictures under the Luxury theme.",

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit: registers the Watercolour flowers (Elements → Flowers → Watercolour) in assets/data/illustrations/index.json and writes their rows
+/* Kanva: registers the Watercolour flowers (Elements → Flowers → Watercolour) in assets/data/illustrations/index.json and writes their rows
    into docs/licenses/flowers.md.
 
      node tools/illustrations/build-watercolour.js
@@ -45,7 +45,7 @@ src.forEach((s) => {
   records.push(s);
 });
 
-const PACK = { id: 'flowers-watercolour', title: 'Watercolour flowers', author: 'Botanical artists (named on each flower), cut out from Cleveland Museum of Art Open Access scans; eucalyptus painted by JustEdit', licence: 'CC0-1.0', source: 'https://www.clevelandart.org/open-access', credit: 'Watercolour flowers cut out from botanical prints and paintings in the Cleveland Museum of Art Open Access collection (CC0). The eucalyptus sprigs are original watercolours made for JustEdit (CC0).', group: 'flowers' };
+const PACK = { id: 'flowers-watercolour', title: 'Watercolour flowers', author: 'Botanical artists (named on each flower), cut out from Cleveland Museum of Art Open Access scans; eucalyptus painted by Kanva', licence: 'CC0-1.0', source: 'https://www.clevelandart.org/open-access', credit: 'Watercolour flowers cut out from botanical prints and paintings in the Cleveland Museum of Art Open Access collection (CC0). The eucalyptus sprigs are original watercolours made for Kanva (CC0).', group: 'flowers' };
 const idxFile = path.join(OUT, 'index.json');
 const m = JSON.parse(fs.readFileSync(idxFile, 'utf8'));
 m.items = m.items.filter((i) => i.pack !== PACK.id).concat(items);
@@ -64,8 +64,8 @@ md = md.replace(/\n+$/, '\n') + '\n## Watercolour flowers\n\n' +
   'Every picture is cut out from a scan in the Cleveland Museum of Art Open Access collection (https://www.clevelandart.org/open-access). The museum releases the images of its public-domain works under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). ' +
   'The licence of each item was read from the museum\'s own API (https://openaccess-api.clevelandart.org, field `share_license_status` = "CC0") before its scan was downloaded, and the works are hand-coloured engravings and drawings of 1790 to 1840 by artists who died long ago, so the artwork is in the public domain as well. ' +
   'Copies of the same prints on Wikimedia Commons were looked at first and not used where the Commons page also carries a CC BY tag from its uploader. Items under any other licence, and anything unclear, were left out. No credit is needed; the artist and museum record are kept here.\n\n' +
-  'Peonies: five are cut out from Cleveland scans (the tree peony print of c. 1820 and four folios of a 1608 Florilegium). No usable CC0 or public-domain eucalyptus painting was found in the Cleveland, Met, Rijksmuseum or Smithsonian open collections, so the four eucalyptus rows (artist JustEdit) are original watercolour-style paintings made by `tools/illustrations/make-eucalyptus.py` from nothing, with no scan or other picture used, and dedicated to the public domain under CC0 1.0 by JustEdit.\n\n' +
-  'The picture in the editor is a cut-out (background removed, cropped, resized, saved as WebP); the colours are those of the scan. The rows by "JustEdit, assembled from the plates below" (wreaths, garlands and corner sprays) are made for JustEdit by arranging several cut-out plates; the Museum page column lists every plate used (all CC0, so the result is CC0 too).\n\n' +
+  'Peonies: five are cut out from Cleveland scans (the tree peony print of c. 1820 and four folios of a 1608 Florilegium). No usable CC0 or public-domain eucalyptus painting was found in the Cleveland, Met, Rijksmuseum or Smithsonian open collections, so the four eucalyptus rows (artist Kanva) are original watercolour-style paintings made by `tools/illustrations/make-eucalyptus.py` from nothing, with no scan or other picture used, and dedicated to the public domain under CC0 1.0 by Kanva.\n\n' +
+  'The picture in the editor is a cut-out (background removed, cropped, resized, saved as WebP); the colours are those of the scan. The rows by "Kanva, assembled from the plates below" (wreaths, garlands and corner sprays) are made for Kanva by arranging several cut-out plates; the Museum page column lists every plate used (all CC0, so the result is CC0 too).\n\n' +
   '| Flower id | Title | Type | Artist | Date | Licence | Museum page | Scan used |\n|---|---|---|---|---|---|---|---|\n' + rows.join('\n') + '\n';
 fs.writeFileSync(mdFile, md);
 const total = items.reduce((a, i) => a + i.bytes, 0);

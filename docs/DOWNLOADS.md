@@ -252,7 +252,7 @@ One PDF a local print shop accepts as is:
    the sheets it needs at N-up, a paper suggestion by kind (cards 350 gsm, invitations 300–350 gsm, tents 300 gsm
    scored, stickers, flyers, posters, letters), fold lines for table tents and folded cards, a resolution check for
    each page and each photo (≥ 280 dpi sharp, ≥ 200 good for cards and invitations, below that "soft"), and the colour
-   note: the file is RGB (sRGB), JustEdit cannot make true CMYK, please convert with the press profile; bright
+   note: the file is RGB (sRGB), Kanva cannot make true CMYK, please convert with the press profile; bright
    screen colours that CMYK cannot reach (approximate FOGRA39-like test: electric blues and cyans, bright greens,
    violets, neon oranges, pure screen reds) are named with swatches when over 1 % of the design. A thumbnail of
    page 1 with its trim line.

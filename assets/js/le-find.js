@@ -10,7 +10,7 @@
    'feature'; "pins" are shortcuts shown above the results ("gradient": Open Gradient maker).
    Three things come before that order: a conversion is read with its direction ("excel to pdf" is never PDF to Excel); a
    "direct" answer is a link that is not an app page (kind 'action': Your designs, Change language); and "notyet" is one
-   honest line for a job JustEdit does not do, with the nearest help (result.note).
+   honest line for a job Kanva does not do, with the nearest help (result.note).
    window.LEFind = { load(base), index(data), search(index, query, opts) }; in Node, module.exports is the same object. */
 (function (root, factory) {
   var api = factory();

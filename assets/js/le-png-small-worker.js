@@ -1,4 +1,4 @@
-/* JustEdit: the PNG writer behind LE.pngSmall (le-png-small.js), in a worker.
+/* Kanva: the PNG writer behind LE.pngSmall (le-png-small.js), in a worker.
    In:  { id, blob, maxW, colors (2 to 256), dither, jpegQ }
    Out: { id, blob, w, h, colors, exact, photo, jpeg } or { id, error }
    A picture with few enough colours is written with exactly those. Otherwise the colours are reduced: a histogram of

@@ -60,7 +60,7 @@ const OUT = path.join(__dirname, 'scanned.pdf');
     }
     const p3 = doc.addPage([595.28, 841.89]), font = await doc.embedFont(L.StandardFonts.Helvetica);
     ['Notes typed on a computer', 'This page already has real text, so it is not read again.', 'It mentions the budget review in April.'].forEach((t, i) => p3.drawText(t, { x: 60, y: 760 - i * 28, size: i ? 13 : 20, font }));
-    doc.setTitle('Scanned fixture'); doc.setCreator('JustEdit tests'); doc.setProducer('JustEdit tests');
+    doc.setTitle('Scanned fixture'); doc.setCreator('Kanva tests'); doc.setProducer('Kanva tests');
     const bytes = await doc.save({ useObjectStreams: false });
     let s = ''; for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
     return btoa(s);

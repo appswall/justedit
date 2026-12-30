@@ -1,4 +1,4 @@
-/* JustEdit: the drawing code of the scene lighting effects (le-fx-lighting.js explains them), loaded on first use. */
+/* Kanva: the drawing code of the scene lighting effects (le-fx-lighting.js explains them), loaded on first use. */
 (function (global) {
   'use strict';
   var LE = global.LE, FX = LE && LE.fx;

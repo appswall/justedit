@@ -599,7 +599,7 @@
         },
         {
           "q": "Does the QR code do anything?",
-          "a": "It holds the code text. It is a way to scan the voucher code, nothing more. Nothing is stored or checked by JustEdit."
+          "a": "It holds the code text. It is a way to scan the voucher code, nothing more. Nothing is stored or checked by Kanva."
         }
       ],
       "related": [
@@ -713,7 +713,7 @@
         },
         {
           "q": "Can the QR code check tickets in?",
-          "a": "The code only holds the number you gave it. JustEdit does not run a ticket check-in, so the scanning is up to you."
+          "a": "The code only holds the number you gave it. Kanva does not run a ticket check-in, so the scanning is up to you."
         }
       ],
       "related": [

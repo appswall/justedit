@@ -1,4 +1,4 @@
-/* JustEdit: the site's search window (Search in the header, "/" and Ctrl+K on every page outside the studios). app.js loads
+/* Kanva: the site's search window (Search in the header, "/" and Ctrl+K on every page outside the studios). app.js loads
    this file and le-site-search.css; the catalogue and its forgiving search are le-find.js and assets/data/apps.json. */
 (function () {
   'use strict';
@@ -188,7 +188,7 @@
          its name instead of saying it twice. */
       var pins = (r.pins || []).filter(function (p) { if (apps[0] && apps[0].href === p.href) { apps[0].name = p.name; return false; } return true; });
       if (pins.length) html += '<ul class="sx-pins">' + pins.map(function (p) { return '<li class="sx-row sx-pin' + (p.id === 'photos' ? ' sx-pin-photos' : p.id === 'pattern' ? ' sx-pin-pattern' : '') + '"><a href="' + base() + escapeHtml(p.href) + '" data-kind="pin"><i class="sx-pin-art" aria-hidden="true"></i><b>' + escapeHtml(p.name) + '</b><span>' + escapeHtml(p.desc) + '</span></a></li>'; }).join('') + '</ul>';
-      /* A job JustEdit does not do: said plainly, with the nearest help as a button. */
+      /* A job Kanva does not do: said plainly, with the nearest help as a button. */
       if (r.note) html += '<div class="sx-note-no"><p>' + escapeHtml(r.note.say) + '</p><a class="btn btn-sm" href="' + base() + escapeHtml(r.note.href) + '" data-kind="note">' + escapeHtml(r.note.name) + '</a></div>';
       else if (r.close) html += '<p class="sx-close">No exact match. These come closest.</p>';
       if (apps.length) html += '<ul class="sx-lead">' + sxCard(apps[0], 'sx-hero') + '</ul>';

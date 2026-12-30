@@ -71,7 +71,7 @@ cases['the manifest is valid and every file exists, matches its size and is sani
   Object.keys(LAZY).forEach((k) => h.assert.equal(lazyItems.filter((i) => i.pack === k).length, LAZY[k], 'lazy pack size: ' + k));
   h.assert(total <= TOTAL_MAX, 'the SVG set is ' + total + ' bytes, over the ' + TOTAL_MAX / 1048576 + ' MB budget');
   h.assert(m.items.some((i) => i.group === 'flowers') && m.items.some((i) => i.group === 'scenes') && m.items.some((i) => i.group === 'doodles') && m.items.some((i) => i.group === 'shapes'), 'scenes, doodles and shapes are all there');
-  /* the design graphics drawn for JustEdit (tools/illustrations/graphics): every set is there and has a real number of pictures */
+  /* the design graphics drawn for Kanva (tools/illustrations/graphics): every set is there and has a real number of pictures */
   const gfx = m.packs.filter((p) => /^gfx-/.test(p.id));
   h.assert(gfx.length >= 10, 'design graphic packs: ' + gfx.map((p) => p.id));
   gfx.forEach((p) => h.assert(p.count >= 30 && p.count === m.items.filter((i) => i.pack === p.id).length, 'pack count matches its items: ' + p.id));

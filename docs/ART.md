@@ -1,6 +1,6 @@
 # Photo to art
 
-Turns a photo into a sketch, a painting or another hand-made style. Everything is worked out on the device: no upload, no model, no download. All of it is JustEdit's own code, written from the published methods named below.
+Turns a photo into a sketch, a painting or another hand-made style. Everything is worked out on the device: no upload, no model, no download. All of it is Kanva's own code, written from the published methods named below.
 
 ## Files
 

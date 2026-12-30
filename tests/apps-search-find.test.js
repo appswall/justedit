@@ -38,7 +38,7 @@ cases['the size pages collapse into the main tool'] = async ({ h }) => {
 cases['help guides are guides with clean titles and their area as the label'] = async ({ h }) => {
   const guides = DATA.guides.filter((g) => /^help\//.test(g[1]));
   h.assert(guides.length > 100, 'every help guide is listed: ' + guides.length);
-  h.assert(!guides.some((g) => /\|/.test(g[0]) || /Help$/.test(g[0])), 'no "| JustEdit Help" in a title');
+  h.assert(!guides.some((g) => /\|/.test(g[0]) || /Help$/.test(g[0])), 'no "| Kanva Help" in a title');
   h.assert(guides.every((g) => g[5]), 'every guide has an area');
   h.assert(!DATA.cats.some((c) => c.items.some((t) => /^help\//.test(t[1]))), 'no help page sits in an app category');
   const r = find('make my pdf smaller', 30);
@@ -200,7 +200,7 @@ cases['header search: main tool first, sizes folded, a Guides group with a pictu
 };
 
 /* ---------- The first card for what people type (as the header search shows it: guides and "Browse by need" pages of their own
-   come after the apps), and one honest line for the jobs JustEdit does not do ---------- */
+   come after the apps), and one honest line for the jobs Kanva does not do ---------- */
 const FIRST = {
   'convert-to-pdf/': ['excel to pdf', 'ppt to pdf', 'powerpoint to pdf', 'convert excel to pdf', 'excel into pdf', 'text to pdf', 'convert my excel file into a pdf'],
   'word-to-pdf/': ['word to pdf', 'doc to pdf', 'save word as pdf'],

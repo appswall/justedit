@@ -116,7 +116,7 @@ cases['a backup from the released version, opened from the Design Studio, restor
   await fill(a);
   /* What backup() wrote before le-restore.js: designs/, recipes/ and a note, no list pictures and no settings/. */
   const b64 = await a.evaluate(async () => {
-    const enc = new TextEncoder(), files = [{ name: 'README.txt', data: enc.encode('JustEdit backup') }];
+    const enc = new TextEncoder(), files = [{ name: 'README.txt', data: enc.encode('Kanva backup') }];
     for (const r of await LE.project.list()) files.push({ name: 'designs/' + r.name.toLowerCase().replace(/ /g, '-') + '.jepack', data: new Uint8Array(await (await LE.project.exportFile(await LE.project.open(r.id))).arrayBuffer()) });
     await LE.modules.need('recipelist');
     const wf = JSON.parse(JSON.stringify(LE.recipes.builtins[0])); wf.metadata.id = 'my-warm-look'; wf.metadata.name = 'My warm look';

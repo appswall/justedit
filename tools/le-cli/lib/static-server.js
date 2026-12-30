@@ -1,5 +1,5 @@
 'use strict';
-/* A small static server for the JustEdit site, bound to 127.0.0.1 only.
+/* A small static server for the Kanva site, bound to 127.0.0.1 only.
    - Every request must carry Host 127.0.0.1:<port> or localhost:<port> (DNS-rebinding protection);
      a request with an Origin header must come from that same origin.
    - Optional path prefix (a random per-run token): only /<token>/… is served.
@@ -23,7 +23,7 @@ function siteRoot() {
   const candidates = [path.join(pkg, 'site'), path.resolve(pkg, '..', '..')];
   if (process.env.LE_SITE_ROOT) candidates.unshift(path.resolve(process.env.LE_SITE_ROOT));
   for (const c of candidates) if (fs.existsSync(path.join(c, 'studio', 'index.html')) && fs.existsSync(path.join(c, 'assets', 'js', 'le-design.js'))) return c;
-  const err = new Error('The JustEdit app files were not found (looked in ' + candidates.join(', ') + ').');
+  const err = new Error('The Kanva app files were not found (looked in ' + candidates.join(', ') + ').');
   err.code = 'no-site';
   throw err;
 }

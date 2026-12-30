@@ -1,4 +1,4 @@
-/* JustEdit studio: the Effects panel (shadow, outline, highlight, curve, corners, frame shape, blend) and the pieces of a
+/* Kanva studio: the Effects panel (shadow, outline, highlight, curve, corners, frame shape, blend) and the pieces of a
    puzzle or tile frame. Moved from le-studio-panels.js unchanged, so phones hold less before the first edit (docs/LOADING.md):
    P.effects there hands over to P._effects here. Loads with the studio tools (le-studio-lazy.js "fxpanel"). */
 (function () {

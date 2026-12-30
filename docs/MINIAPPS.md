@@ -402,7 +402,7 @@ your own changes kept".
 ### The picture picker
 
 Every `image` control ("Choose a picture") and every picture element opens the same dialog. Tabs: Your photos (a file
-from the device, and the pictures chosen before), Samples (the sample photos and the JustEdit collection), Stock photos
+from the device, and the pictures chosen before), Samples (the sample photos and the Kanva collection), Stock photos
 (`LE.stock`: Openverse without a key; Pixabay, Pexels and Unsplash when the person has added a key in the Design Studio),
 Illustrations (`LE.illus`, the School set first), Icons (`withicons` Line), Stickers.
 

@@ -1,4 +1,4 @@
-/* JustEdit documents: the guided mode (PS.docs3.wizard), loaded on demand by le-docs-studio.js.
+/* Kanva documents: the guided mode (PS.docs3.wizard), loaded on demand by le-docs-studio.js.
    One question per screen, big tappable answers, smart defaults. The page is always in view with the part being filled lit
    up: whole beside the question on a desktop, a close-up above it on a phone (tap it for the full page). The document
    opens already looking finished (the business profile plus the previous document of this kind, or sample data), so

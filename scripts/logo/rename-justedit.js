@@ -1,9 +1,9 @@
 'use strict';
-/* The 2026 rename: LocalEditor is now JustEdit, at justedit.io. Rewrites the tracked text files (and any untracked
+/* The 2026 rename: LocalEditor is now Kanva, at justedit.io. Rewrites the tracked text files (and any untracked
  * ones passed on the command line) in place; safe to run again, so other branches can run it after they merge.
  *   Local<span>Editor</span>   ->  justedit<span></span>   the wordmark markup (app.css .le-wordmark: the span is the dot)
  *   localeditor.net (any host) ->  justedit.io
- *   LocalEditor                ->  JustEdit                 the name in prose, titles, metadata
+ *   LocalEditor                ->  Kanva                 the name in prose, titles, metadata
  * Left alone on purpose: lower-case "localeditor" identifiers (file formats such as "localeditor-design", the
  * IndexedDB and cache names, the npm package and MCP server name, storage keys). Saved designs, recipes and offline data
  * keep working because those never change. Generated files (sw.js, sitemap.xml, packs.json) come from the build.
@@ -20,7 +20,7 @@ function rename(t) {
   return t
     .replace(/Local<span>Editor<\/span>/g, 'justedit<span></span>')
     .replace(/localeditor\.net/gi, 'justedit.io')
-    .replace(/LocalEditor/g, 'JustEdit');
+    .replace(/LocalEditor/g, 'Kanva');
 }
 
 if (require.main === module) {

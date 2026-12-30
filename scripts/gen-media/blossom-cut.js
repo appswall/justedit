@@ -1,4 +1,4 @@
-// Cut the blossom branches out of the generated sky render with JustEdit's own "Plain colour" remover: the engine
+// Cut the blossom branches out of the generated sky render with Kanva's own "Plain colour" remover: the engine
 // step "background" (what the studio runs), applied once per sky shade sampled from the empty middle of the picture.
 // Then run scripts/gen-media/blossom-touchup.py for the hand-made final touches.
 //   CUT_BASE=http://127.0.0.1:<port> node scripts/gen-media/blossom-cut.js     (a server on the repo root: node scripts/serve.js <port>)

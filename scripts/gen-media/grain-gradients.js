@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Grainy gradient backdrops for the website, drawn with JustEdit's own gradient engine (assets/js/le-gradients.js,
+/* Grainy gradient backdrops for the website, drawn with Kanva's own gradient engine (assets/js/le-gradients.js,
    the studio's Gradient Studio shapes: blobs, stripes, glow, aurora) and its film grain.
 
      node scripts/gen-media/grain-gradients.js          writes assets/photos/landing/gg-*.webp

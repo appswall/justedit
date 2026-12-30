@@ -55,12 +55,12 @@ function files() {
   const hostsOf = (ids) => [].concat(...D.domains.filter((d) => ids.includes(d.id)).map((d) => d.hosts.filter((h) => !/ /.test(h))));
   const optional = D.domains.slice(1).map((d) => d.id);
 
-  const readme = `# JustEdit: kit for IT teams
+  const readme = `# Kanva: kit for IT teams
 
-Version ${D.updated}. Everything in this kit describes how JustEdit is built, so your organisation can decide whether
+Version ${D.updated}. Everything in this kit describes how Kanva is built, so your organisation can decide whether
 to allow it. It is not a certification or a compliance statement.
 
-## What JustEdit is
+## What Kanva is
 
 ${D.what}
 
@@ -87,7 +87,7 @@ ${D.never}
 See it live: https://justedit.io/privacy-proof/ · This kit online: https://justedit.io/it-teams/
 `;
 
-  const domains = `# Domains JustEdit can contact
+  const domains = `# Domains Kanva can contact
 
 | Domains | Feature | When | If you block it |
 |---|---|---|---|
@@ -156,9 +156,9 @@ ${D.disclaimer}
   const entry = [{ url: 'https://justedit.io/', default_launch_container: 'window', create_desktop_shortcut: true }];
   const json = JSON.stringify(entry);
   const regStr = json.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-  const reg = (key) => `Windows Registry Editor Version 5.00\r\n\r\n; JustEdit: force-install the web app (WebAppInstallForceList). Change the URL if you host it yourself.\r\n; Prefer Group Policy with the vendor's ADMX templates; check the result at chrome://policy or edge://policy.\r\n[${key}]\r\n"WebAppInstallForceList"="${regStr}"\r\n`;
+  const reg = (key) => `Windows Registry Editor Version 5.00\r\n\r\n; Kanva: force-install the web app (WebAppInstallForceList). Change the URL if you host it yourself.\r\n; Prefer Group Policy with the vendor's ADMX templates; check the result at chrome://policy or edge://policy.\r\n[${key}]\r\n"WebAppInstallForceList"="${regStr}"\r\n`;
   const plist = `<?xml version="1.0" encoding="UTF-8"?>
-<!-- JustEdit: the WebAppInstallForceList key for a Chrome or Edge configuration profile (Mac). -->
+<!-- Kanva: the WebAppInstallForceList key for a Chrome or Edge configuration profile (Mac). -->
 <key>WebAppInstallForceList</key>
 <array>
   <dict>
@@ -172,7 +172,7 @@ ${D.disclaimer}
   const linux = JSON.stringify({ WebAppInstallForceList: entry }, null, 2) + '\n';
 
   const h = Object.fromEntries(D.headers);
-  const nginx = `# JustEdit on nginx: a starting point. Test before rolling out.
+  const nginx = `# Kanva on nginx: a starting point. Test before rolling out.
 server {
   listen 443 ssl http2;
   server_name justedit.intranet.example;
@@ -199,7 +199,7 @@ server {
   location ~* ^/assets/(fonts|photos|img|models)/ { add_header Cache-Control "max-age=31536000, immutable" always; }
 }
 `;
-  const apache = `# JustEdit on Apache (.htaccess at the site root): a starting point. Needs mod_headers and mod_mime.
+  const apache = `# Kanva on Apache (.htaccess at the site root): a starting point. Needs mod_headers and mod_mime.
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
 AddType application/manifest+json .webmanifest
@@ -218,7 +218,7 @@ Header always set Permissions-Policy "${h['Permissions-Policy']}"
 `;
   const xmlAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const iis = `<?xml version="1.0" encoding="UTF-8"?>
-<!-- JustEdit on IIS: a starting point. Test before rolling out. -->
+<!-- Kanva on IIS: a starting point. Test before rolling out. -->
 <configuration>
   <system.webServer>
     <defaultDocument><files><clear /><add value="index.html" /></files></defaultDocument>
@@ -244,7 +244,7 @@ ${D.headers.map((x) => `        <add name="${x[0]}" value="${xmlAttr(x[1])}" />`
     ['README.md', readme],
     ['justedit-brief-for-it.pdf', brief],
     ['1-domains.md', domains],
-    ['domains-allow.txt', '# JustEdit needs only the host it is served from.\njustedit.io\n'],
+    ['domains-allow.txt', '# Kanva needs only the host it is served from.\njustedit.io\n'],
     ['domains-optional.txt', '# Used only when a person starts a stock photo search or a model download. Allow or block.\n' + hostsOf(optional).join('\n') + '\n'],
     ['2-security-headers.md', headers],
     ['response-headers-policy.json', read('infra/cloudfront/response-headers-policy.json')],

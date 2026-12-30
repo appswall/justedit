@@ -271,7 +271,7 @@ cases['after a restart the browser asks once more: one click on Allow access aga
   await openPhotos(page, h);
   await stubFolder(page, { many: 200 });
   await addFolder(page);
-  /* What a restart does: the browser drops the permission, JustEdit checks it as it starts. */
+  /* What a restart does: the browser drops the permission, Kanva checks it as it starts. */
   await page.evaluate(() => { window.__fo.perm = 'prompt'; window.LEStudioFolders._forget(); return window.LEStudioFolders._recheck(); });
   await page.waitForSelector('#sx-panel-body .ph-folders .fo-note .fo-allow');
   const note = await page.$eval('#sx-panel-body .ph-folders .fo-note', (n) => n.textContent);

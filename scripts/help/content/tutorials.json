@@ -1,7 +1,7 @@
 {
   "area": "tutorials",
   "title": "Tutorials for the basics",
-  "blurb": "Start-to-finish lessons for people who have never opened JustEdit: make a design, edit a photo, fill in a PDF, make an invoice.",
+  "blurb": "Start-to-finish lessons for people who have never opened Kanva: make a design, edit a photo, fill in a PDF, make an invoice.",
   "icon": "book",
   "hue": "photo",
   "order": 1,
@@ -310,7 +310,7 @@
     {
       "slug": "tutorial-your-first-collage",
       "title": "Tutorial: make your first photo collage",
-      "summary": "Add four photos, let JustEdit lay them out, pick a different layout, round the corners and download the collage.",
+      "summary": "Add four photos, let Kanva lay them out, pick a different layout, round the corners and download the collage.",
       "time": "4 min",
       "keywords": [
         "collage",

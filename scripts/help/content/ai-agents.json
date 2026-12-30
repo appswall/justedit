@@ -1,7 +1,7 @@
 {
   "area": "ai-agents",
   "title": "AI agents and developers",
-  "blurb": "Use JustEdit with an AI agent: agent mode, the command line, the MCP server, and the open file formats for designs, brands, recipes and embeds.",
+  "blurb": "Use Kanva with an AI agent: agent mode, the command line, the MCP server, and the open file formats for designs, brands, recipes and embeds.",
   "icon": "robot",
   "hue": "util",
   "order": 24,
@@ -9,8 +9,8 @@
   "articles": [
     {
       "slug": "agents-quick-start",
-      "title": "Use JustEdit with an AI agent: a first job",
-      "summary": "What an AI agent can do in JustEdit, the three ways to let it in, and a first job from start to finish: a poster made while you watch.",
+      "title": "Use Kanva with an AI agent: a first job",
+      "summary": "What an AI agent can do in Kanva, the three ways to let it in, and a first job from start to finish: a poster made while you watch.",
       "time": "5 min",
       "featured": true,
       "keywords": [
@@ -36,7 +36,7 @@
       "steps": [
         {
           "title": "Know what an agent is here",
-          "text": "An AI agent is a program that can act for you, such as Claude Code, Codex, Cursor or an assistant that can drive a web browser. JustEdit does not include an AI that makes designs for you. It lets the agent you already use work inside JustEdit, on your own computer. The **For AI agents** page lists every way in.",
+          "text": "An AI agent is a program that can act for you, such as Claude Code, Codex, Cursor or an assistant that can drive a web browser. Kanva does not include an AI that makes designs for you. It lets the agent you already use work inside Kanva, on your own computer. The **For AI agents** page lists every way in.",
           "shot": {
             "name": "pg-hub",
             "alt": "The For AI agents page with the headline Built so an AI agent can use it too, an Open the studio in agent mode button and links to Agent mode, Command line and MCP, Open design file format and Agent guide.",
@@ -109,12 +109,12 @@
         },
         {
           "title": "Is it private?",
-          "text": "JustEdit sends nothing anywhere: agent mode runs in your tab, and the command line runs a hidden browser on your own computer that cannot reach the network. Your agent is a separate program. What it sends to its own provider is between you and that provider, so read its settings if the content is sensitive.",
+          "text": "Kanva sends nothing anywhere: agent mode runs in your tab, and the command line runs a hidden browser on your own computer that cannot reach the network. Your agent is a separate program. What it sends to its own provider is between you and that provider, so read its settings if the content is sensitive.",
           "note": "Images from the web are never fetched unless you agree. A sheet called Download an image? names the site first."
         },
         {
           "title": "What you need",
-          "text": "For agent mode: a browser and an agent that can use one. For the command line and MCP: Node 20 or later, and Chrome, Edge, Chromium or Brave. Use the @withevergrow/justedit package or a copy of the JustEdit repository. [Set up your agent](help:agent-kit-setup) shows how."
+          "text": "For agent mode: a browser and an agent that can use one. For the command line and MCP: Node 20 or later, and Chrome, Edge, Chromium or Brave. Use the @withevergrow/justedit package or a copy of the Kanva repository. [Set up your agent](help:agent-kit-setup) shows how."
         }
       ],
       "tips": [
@@ -275,7 +275,7 @@
           "text": "The **Connect** tab holds the same copy-and-paste setup list as the For AI agents page, with a ready prompt for each agent. See [Set up your agent](help:agent-kit-setup).",
           "shot": {
             "name": "am-connect",
-            "alt": "The Connect tab showing How to start JustEdit and a list of agents beginning with Claude Code, Claude Desktop and Codex.",
+            "alt": "The Connect tab showing How to start Kanva and a list of agents beginning with Claude Code, Claude Desktop and Codex.",
             "caption": "The Connect tab."
           }
         },
@@ -332,8 +332,8 @@
     },
     {
       "slug": "agent-kit-setup",
-      "title": "Set up your AI agent to use JustEdit",
-      "summary": "The agent kit and the Connect your agent list: what is in them, and how to give JustEdit to Claude Code, Claude Desktop, Codex, Cursor or any agent with a terminal.",
+      "title": "Set up your AI agent to use Kanva",
+      "summary": "The agent kit and the Connect your agent list: what is in them, and how to give Kanva to Claude Code, Claude Desktop, Codex, Cursor or any agent with a terminal.",
       "time": "8 min",
       "keywords": [
         "agent kit",
@@ -370,17 +370,17 @@
           "text": "Go to the **For AI agents** page and scroll to **Connect your agent**. The same list is in the studio, in the agent panel under **Connect**. It has 16 entries: 15 named agents and a plain command line entry for any agent with a terminal.",
           "shot": {
             "name": "connect-top",
-            "alt": "The Connect your agent section. The How to start JustEdit box with the choices npm package and A copy of the repository is ringed.",
-            "caption": "Start with the How to start JustEdit box."
+            "alt": "The Connect your agent section. The How to start Kanva box with the choices npm package and A copy of the repository is ringed.",
+            "caption": "Start with the How to start Kanva box."
           }
         },
         {
-          "title": "Choose how to start JustEdit",
-          "text": "Under **How to start JustEdit**, pick **npm package** or **A copy of the repository**. For a local checkout, choose **A copy of the repository** and enter its path. Every command on the page then uses that folder.",
+          "title": "Choose how to start Kanva",
+          "text": "Under **How to start Kanva**, pick **npm package** or **A copy of the repository**. For a local checkout, choose **A copy of the repository** and enter its path. Every command on the page then uses that folder.",
           "shot": {
             "name": "connect-clone",
-            "alt": "The How to start JustEdit box with A copy of the repository chosen and a Repository folder filled in with an example folder. Both are ringed.",
-            "caption": "Say where your copy of JustEdit is."
+            "alt": "The How to start Kanva box with A copy of the repository chosen and a Repository folder filled in with an example folder. Both are ringed.",
+            "caption": "Say where your copy of Kanva is."
           }
         },
         {
@@ -423,11 +423,11 @@
         },
         {
           "title": "What about ChatGPT?",
-          "text": "The docs do not list a ChatGPT setup. Codex from OpenAI is listed. A chat assistant that cannot run commands or drive your browser cannot use JustEdit directly. If it can write files, it can write a design file for you to open (see [The open design file](help:open-design-format))."
+          "text": "The docs do not list a ChatGPT setup. Codex from OpenAI is listed. A chat assistant that cannot run commands or drive your browser cannot use Kanva directly. If it can write files, it can write a design file for you to open (see [The open design file](help:open-design-format))."
         },
         {
           "title": "The agent kit",
-          "text": "The `agent-kit` folder in the JustEdit repository holds short instruction files for agents. Each points the agent to the full guide.",
+          "text": "The `agent-kit` folder in the Kanva repository holds short instruction files for agents. Each points the agent to the full guide.",
           "bullets": [
             "**Claude Code**: copy `agent-kit/claude/SKILL.md` to `.claude/skills/justedit/SKILL.md` in your project.",
             "**Codex, OpenCode, Aider and others that read AGENTS.md**: copy `agent-kit/AGENTS.md` to `AGENTS.md`, or paste it into the one you have.",
@@ -461,7 +461,7 @@
         },
         {
           "q": "Is anything uploaded when my agent uses MCP?",
-          "a": "JustEdit uploads nothing. The engine runs in a hidden browser on your computer with the network blocked. Your agent provider still sees what you and the agent say to each other."
+          "a": "Kanva uploads nothing. The engine runs in a hidden browser on your computer with the network blocked. Your agent provider still sees what you and the agent say to each other."
         }
       ],
       "related": [
@@ -614,8 +614,8 @@
     },
     {
       "slug": "mcp-server",
-      "title": "The MCP server: let an agent use JustEdit as a tool",
-      "summary": "MCP is a standard way to give an AI agent tools. JustEdit's MCP server lets an agent create, change, check and look at designs, PDFs and photos on your computer.",
+      "title": "The MCP server: let an agent use Kanva as a tool",
+      "summary": "MCP is a standard way to give an AI agent tools. Kanva's MCP server lets an agent create, change, check and look at designs, PDFs and photos on your computer.",
       "time": "6 min",
       "keywords": [
         "mcp",
@@ -806,7 +806,7 @@
         },
         {
           "title": "Needs",
-          "text": "Node 20 or later and Chrome, Edge or Chromium. Nothing else. The build script runs on your own machine, and nothing is sent to JustEdit."
+          "text": "Node 20 or later and Chrome, Edge or Chromium. Nothing else. The build script runs on your own machine, and nothing is sent to Kanva."
         }
       ],
       "tips": [
@@ -1406,15 +1406,15 @@
       "sections": [
         {
           "title": "Prompt: a poster with a tool-based agent",
-          "text": "Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json. Read the resource justedit://docs/agent-cli first. If the file exists, read it and change layers by id, otherwise make a new design with a size preset. Change it in small batches: layout, then text, then colour. Check and fix every problem, render and look, then link the file so I can watch and edit it in my browser. Brief: a 1080 by 1350 poster for a weekend bake sale, warm colours, with a photo slot and the date and place."
+          "text": "Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json. Read the resource justedit://docs/agent-cli first. If the file exists, read it and change layers by id, otherwise make a new design with a size preset. Change it in small batches: layout, then text, then colour. Check and fix every problem, render and look, then link the file so I can watch and edit it in my browser. Brief: a 1080 by 1350 poster for a weekend bake sale, warm colours, with a photo slot and the date and place."
         },
         {
           "title": "Prompt: an agent with only a terminal",
-          "text": "Use the JustEdit command line to make or edit a design in poster.jedesign.json. Read docs/AGENT-CLI.md first. Use show to read it, apply with small batches of operations, check until there are no problems, and render to a picture to look at. When it looks right, run link so I can watch and edit it in my browser."
+          "text": "Use the Kanva command line to make or edit a design in poster.jedesign.json. Read docs/AGENT-CLI.md first. Use show to read it, apply with small batches of operations, check until there are no problems, and render to a picture to look at. When it looks right, run link so I can watch and edit it in my browser."
         },
         {
           "title": "Prompt: a quick request",
-          "text": "Make a launch post for this repo in JustEdit. The agent kit says to open the studio with agent mode on when you are watching, and to use the command line or MCP when you are not."
+          "text": "Make a launch post for this repo in Kanva. The agent kit says to open the studio with agent mode on when you are watching, and to use the command line or MCP when you are not."
         },
         {
           "title": "Example: a quote card",

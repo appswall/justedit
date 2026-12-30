@@ -23,7 +23,7 @@ INK = {'attention', 'tension', 'display'}
 def studio_link(f, text):
     ink = f['intent'] in INK
     design = {
-        'format': 'localeditor-design', 'version': 1, 'name': f['name'] + ' — JustEdit originals',
+        'format': 'localeditor-design', 'version': 1, 'name': f['name'] + ' — Kanva originals',
         'pages': [{'width': 1080, 'height': 1080, 'background': '#141318' if ink else '#F6F1E7',
                    'layers': [{'id': 'title', 'type': 'text', 'text': text, 'font': f['name'], 'weight': 400,
                                'size': 92 if len(text) > 28 else 128, 'color': '#F7F3EA' if ink else '#17131F',

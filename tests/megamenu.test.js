@@ -2,7 +2,7 @@
 /* The studio's app menu (the "…" beside the logo; le-studio.js appMenu, studio-shell.css), round 6 v2: tabs (File, Save,
    Edit, View, Help) of cards, a search across every tab, the "Show info tips" switch on top. It grows from its button and
    closes with Esc back to it; every command is still there; tabs and cards work from the keyboard; the last tab is
-   remembered; the logo is a link to the JustEdit home that saves first; the switch hides and shows every "i"
+   remembered; the logo is a link to the Kanva home that saves first; the switch hides and shows every "i"
    (.le-help-i), persists and is mirrored in Settings; a two-column bottom sheet on phones; readable in every theme. */
 const cases = {};
 const SKINS = ['aqua', 'clear', 'lapis', 'graphite', 'paper', 'contrast', 'lumen', 'folio'];
@@ -69,7 +69,7 @@ cases['opens from "…" on File, tabs of cards with a layered icon, a title, a l
   for (const tab of Object.keys(CMDS)) for (const c of CMDS[tab]) h.assert.equal(await page.getAttribute('#sx-pop [data-cmd="' + c + '"]', 'data-tab'), tab, c + ' is in ' + tab);
   h.assert.equal(await page.getAttribute('#sx-pop [data-cmd^="mode:"]', 'data-tab'), 'view', 'Simple / Expert in View');
   h.assert.equal(await page.getAttribute('#sx-pop [data-theme-toggle]', 'data-tab'), 'view', 'the theme switch in View');
-  h.assert.equal(await page.getAttribute('#sx-pop a[data-home][href="../"]', 'data-tab'), 'help', 'JustEdit home in Help');
+  h.assert.equal(await page.getAttribute('#sx-pop a[data-home][href="../"]', 'data-tab'), 'help', 'Kanva home in Help');
   /* each card: icon tile 36+ px with a 20-24 px glyph, title, description; shortcuts as keycaps in the top-right corner */
   const cards = await page.evaluate(() => [...document.querySelectorAll('#sx-pop .sx-mm-card')].filter((c) => !c.hidden).map((c) => {
     const t = c.querySelector('.sx-mm-tile'), g = t && t.querySelector('svg'), k = c.querySelector('.sx-mm-key'), r = c.getBoundingClientRect();
@@ -195,12 +195,12 @@ cases['search filters across every tab, typing a letter starts it, Enter runs th
   h.assert.noErrors(page);
 };
 
-cases['the logo is a link to the JustEdit home, named, with a hover and focus state; it saves unsaved work first'] = async ({ browser, base, h }) => {
+cases['the logo is a link to the Kanva home, named, with a hover and focus state; it saves unsaved work first'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base);
   const logo = page.locator('#sx-head a.sx-logo-home');
   h.assert.equal(await logo.count(), 1, 'one logo link');
-  h.assert.equal(await logo.getAttribute('aria-label'), 'JustEdit home', 'accessible name');
-  h.assert.equal(await logo.evaluate((a) => a.href), base + '/', 'goes to the JustEdit home (same as the menu command)');
+  h.assert.equal(await logo.getAttribute('aria-label'), 'Kanva home', 'accessible name');
+  h.assert.equal(await logo.evaluate((a) => a.href), base + '/', 'goes to the Kanva home (same as the menu command)');
   const box = await logo.evaluate((a) => [a.offsetWidth, a.offsetHeight]);
   h.assert(box[0] >= 32 && box[1] >= 32, 'a comfortable target ' + box);
   await logo.hover();
@@ -222,7 +222,7 @@ cases['the logo is a link to the JustEdit home, named, with a hover and focus st
   await Promise.all([page.waitForURL(base + '/', { timeout: 15000 }), logo.click()]);
   h.assert.equal(dialog, '', 'no leave-site prompt');
   h.assert.equal(await page.evaluate(() => sessionStorage.getItem('saved-before-home')), '1', 'saved before leaving');
-  /* the menu's JustEdit home card goes to the same place */
+  /* the menu's Kanva home card goes to the same place */
   const p2 = await studio(browser, base);
   const home = await h.menuItem(p2, 'a[data-home]');
   await Promise.all([p2.waitForURL(base + '/', { timeout: 15000 }), home.click()]);
@@ -294,7 +294,7 @@ cases['phone: a bottom sheet, tabs that scroll inside it, two columns of cards, 
     await page.waitForTimeout(300);
     h.assert.equal((await state(page)).tab, 'help', 'Help tab');
     await page.locator('#sx-pop a[data-home]').scrollIntoViewIfNeeded();
-    h.assert(await page.locator('#sx-pop a[data-home]').isVisible(), 'JustEdit home is reachable');
+    h.assert(await page.locator('#sx-pop a[data-home]').isVisible(), 'Kanva home is reachable');
     h.assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'still no sideways scroll');
     h.assert.noErrors(page);
     await page.context().close();

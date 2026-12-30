@@ -1,4 +1,4 @@
-/* JustEdit: PDF to Word, Excel or PowerPoint on its own page (/pdf-to-word/, /pdf-to-excel/, /pdf-to-ppt/). The same engine
+/* Kanva: PDF to Word, Excel or PowerPoint on its own page (/pdf-to-word/, /pdf-to-excel/, /pdf-to-ppt/). The same engine
    as /convert-pdf/ and the PDF Studio (le-pdf-to-office.js, LE.pdfToOffice.convert). Nothing of it is requested before a PDF
    is chosen. What the page makes comes from its data-tw-opts ({"to":"word"|"excel"|"ppt"}). A protected PDF is opened in
    place (le-tool-open.js). "Open in PDF Studio" and "Read the scanned words" take the PDF along (LETW.handOff).

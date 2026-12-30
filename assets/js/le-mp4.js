@@ -1,4 +1,4 @@
-/* JustEdit: MP4 video from pictures, without recording the screen (own code; module "mp4", loaded when a video is made).
+/* Kanva: MP4 video from pictures, without recording the screen (own code; module "mp4", loaded when a video is made).
    The browser's own H.264 encoder (WebCodecs) packs each frame; this file puts them into an MP4 that phones, WhatsApp,
    Instagram, QuickTime, VLC and Windows play: one avc1 track at an even frame rate, the index before the pictures.
 

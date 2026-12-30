@@ -1,6 +1,6 @@
 # Styled QR codes (`LE.qr`)
 
-One engine draws every QR code in JustEdit: the tool page (`/qr-code-generator/`), the studio's QR element, the quick makers, agents and "Make many". A code is described by a **style spec**, which is plain data. Nothing is fetched and nothing leaves the device.
+One engine draws every QR code in Kanva: the tool page (`/qr-code-generator/`), the studio's QR element, the quick makers, agents and "Make many". A code is described by a **style spec**, which is plain data. Nothing is fetched and nothing leaves the device.
 
 | File | Role |
 |---|---|

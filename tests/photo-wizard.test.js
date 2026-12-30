@@ -24,7 +24,7 @@ async function setup(browser, base, h, vp, cfg) {
     const url = new URL(req.url());
     const json = (status, b) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b), headers: CORS });
     net.calls.push({ host: url.hostname, path: url.pathname, method: req.method(), body: req.postData() || '', key: url.searchParams.get('key') || req.headers().authorization || '' });
-    if (url.pathname === '/v1/auth_tokens/register/') return json(201, { client_id: 'CID-test-0001', client_secret: 'SEC-test-0002', name: 'JustEdit', msg: 'Check your email' });
+    if (url.pathname === '/v1/auth_tokens/register/') return json(201, { client_id: 'CID-test-0001', client_secret: 'SEC-test-0002', name: 'Kanva', msg: 'Check your email' });
     if (url.pathname === '/v1/auth_tokens/token/') return net.ovVerified ? json(200, { access_token: 'TOKEN-test', expires_in: 36000 }) : json(401, { detail: 'Verify your email first.' });
     if (url.pathname === '/v1/rate_limit/') return json(200, { requests_today: 3 });
     if (url.pathname === '/v1/images/') return json(200, { result_count: 1, page: 1, results: [{ id: 'ov-1', title: 'Old map', url: 'https://api.openverse.org/img/1.jpg', thumbnail: 'https://api.openverse.org/thumb/1.jpg', creator: 'Archive', license: 'by', width: 800, height: 600 }] });
@@ -250,7 +250,7 @@ cases['Unsplash guide: five steps, never the Secret key; Openverse: register wit
   h.assert.equal(await page.evaluate(() => LE.stock.anonymous()), false, 'connected: no anonymous budget now');
   const reg = net.calls.find((c) => c.path === '/v1/auth_tokens/register/');
   h.assert(reg && reg.method === 'POST', 'registered');
-  h.assert(/^JustEdit [0-9a-z]{9}$/.test(JSON.parse(reg.body || '{}').name || ''), 'a different app name every time: ' + (reg && reg.body));
+  h.assert(/^Kanva [0-9a-z]{9}$/.test(JSON.parse(reg.body || '{}').name || ''), 'a different app name every time: ' + (reg && reg.body));
   h.assert.noErrors(page, [/Failed to load resource/, /401/]);
 };
 

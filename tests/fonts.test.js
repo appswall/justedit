@@ -339,7 +339,7 @@ module.exports = {
     await page.context().close();
   },
 
-  'JustEdit originals: their own view, descriptions, intent filter, real faces, PDF': async ({ browser, base, h }) => {
+  'Kanva originals: their own view, descriptions, intent filter, real faces, PDF': async ({ browser, base, h }) => {
     const { page, id } = await studioText(h, browser, base, 'desktop', { text: 'Hello', font: 'Inter', size: 80 });
     await h.openPanel(page, 'fonts');
     await page.waitForSelector('.sf-row');

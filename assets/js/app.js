@@ -65,7 +65,7 @@
   var LE = window.LE = window.LE || {};
   if (LE.safe) return;
   var KIND = 'bytes', DEPTH = 4;
-  var FULL = 'This device is out of space for JustEdit. Download your work, then free up space in Storage.';
+  var FULL = 'This device is out of space for Kanva. Download your work, then free up space in Storage.';
   var NOT_KEPT = 'That could not be saved on this device. Download your work to keep it.';
   function isBlob(v) { return typeof Blob !== 'undefined' && v instanceof Blob; }
   function isPacked(v) { return !!v && typeof v === 'object' && v.leKind === KIND && !!v.buf && typeof v.buf.byteLength === 'number'; }
@@ -292,7 +292,7 @@
   };
 })();
 
-/* JustEdit shell. Existing tool pages keep the IT helpers they already call. */
+/* Kanva shell. Existing tool pages keep the IT helpers they already call. */
 (function () {
   'use strict';
 
@@ -966,7 +966,7 @@
     ['Image to Base64', 'image-to-base64/', 'Data URLs'],
     ['Device check', 'device-check/', 'What works on this device and browser'],
     ['Verify a file', 'verify/', 'Check that a file matches its fingerprint'],
-    ['Privacy and install', 'about/', 'How JustEdit keeps files on this device']
+    ['Privacy and install', 'about/', 'How Kanva keeps files on this device']
   ];
 
   /* Category hubs and feature pages: [title, href, tagline, icon or keywords]. Only live and beta entries. */
@@ -1051,7 +1051,7 @@
     }
     return '' +
       '<div class="le-side-head">' +
-        '<a class="le-brand" href="' + (b || './') + '">' + mark() + '<span class="le-wordmark">justedit<span></span></span></a>' +
+        '<a class="le-brand" href="' + (b || './') + '">' + mark() + '<span class="le-wordmark">Kanva<span></span></span></a>' +
         '<button class="le-icon" type="button" data-menu-close aria-label="Close menu" data-i18n-attr="aria-label:nav.closeMenu">' + icon(ICONS.close) + '</button>' +
       '</div>' +
       '<nav class="le-nav" aria-label="All sections" data-i18n-attr="aria-label:drawer.label">' +
@@ -1139,7 +1139,7 @@
     var BY_HAND = '<svg class="le-by-w" viewBox="0 0 50.8 60" width="12.7" height="15" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 45Q5 45 5 44Q4 44 4 43Q3 42 3 42Q3 42 3 41Q4 41 4 41Q4 41 4 41Q4 41 4 41Q5 41 5 41Q6 41 8 40Q10 39 13 37Q15 36 17 34Q19 31 20 30Q21 29 21 28Q21 27 21 26Q20 26 19 26Q17 26 15 27Q12 29 10 31Q9 32 7 34Q7 35 6 36Q5 37 5 38Q5 38 5 38Q5 39 4 39Q3 39 2 39Q2 39 2 39Q1 39 1 38Q1 37 0 37Q0 37 0 36Q-0 36 0 35Q0 34 1 33Q1 31 2 29Q2 27 3 25Q3 24 3 24Q3 24 4 23Q4 23 4 22Q4 21 4 20Q5 20 5 19Q5 19 6 18Q6 16 7 14Q7 14 8 13Q8 11 9 10Q9 8 10 7Q11 5 11 4Q12 2 13 1Q13 0 14 0Q14 -0 15 0Q15 0 16 1Q17 1 17 2Q17 2 17 2Q17 3 17 3Q17 4 16 6Q15 8 13 11Q12 15 10 18Q9 21 8 23Q8 26 7 28L7 29L8 27Q9 27 10 26Q11 25 12 24Q13 24 14 23Q15 23 16 22Q17 22 17 22Q17 22 18 22Q19 21 20 21Q22 21 23 22Q24 23 25 25Q26 26 25 28Q25 30 24 32Q24 32 24 32Q23 33 23 33Q23 34 22 35Q21 37 20 38Q18 39 17 40Q15 42 13 43Q11 44 10 44Q9 44 8 44Q7 45 7 45ZM28 60Q26 60 24 60Q22 60 20 59Q19 58 18 57Q18 56 19 55Q19 55 20 55Q21 54 21 55Q21 55 23 56Q24 56 26 56Q28 56 29 54Q31 53 31 51Q32 51 33 48Q35 46 36 44Q38 41 39 39Q39 38 39 38Q39 37 40 36Q40 35 40 35Q41 34 41 34Q41 33 41 32Q42 31 42 30Q43 29 44 27Q44 25 45 24Q46 22 46 21Q47 20 47 20Q48 20 48 20Q49 20 49 20Q50 21 51 22Q51 22 51 24Q50 25 49 27Q49 28 48 30Q47 31 47 31Q47 32 46 33Q46 34 45 35Q44 38 43 40Q42 41 42 43Q41 44 40 46Q39 49 37 51Q36 54 34 56Q33 56 32 57Q31 58 30 59Q29 59 28 60ZM37 43Q36 43 35 42Q34 41 33 40Q32 38 33 38Q33 37 33 37Q33 37 33 37Q32 37 32 36Q32 35 31 33Q31 31 31 29Q31 27 31 26Q32 25 32 23Q32 22 32 21Q32 20 32 19Q32 19 33 19Q35 18 36 20Q37 22 36 27Q36 29 36 32Q36 35 37 37Q37 39 39 40Q39 40 39 41Q39 41 39 42Q38 43 38 43Q37 43 37 43Z"/></svg>';
     return '' +
       /* The byline sits under the name inside the home link (plain text: links cannot nest) and never adds height. */
-      '<a class="le-brand le-brand-by" href="' + (b || './') + '" aria-label="JustEdit by Evergrow, home" data-i18n-attr="aria-label:brand.home">' + mark() + '<span class="le-brand-t"><span class="le-wordmark">justedit<span></span></span><span class="le-by">' + BY_HAND + '<span class="le-by-logo">Evergrow</span></span></span></a>' +
+      '<a class="le-brand le-brand-by" href="' + (b || './') + '" aria-label="Kanva by Evergrow, home" data-i18n-attr="aria-label:brand.home">' + mark() + '<span class="le-brand-t"><span class="le-wordmark">Kanva<span></span></span><span class="le-by">' + BY_HAND + '<span class="le-by-logo">Evergrow</span></span></span></a>' +
       '<span class="le-top-title" aria-hidden="true"></span>' +
       '<nav class="le-links" aria-label="Sections" data-i18n-attr="aria-label:nav.sections">' + NAV.map(link).join('') + '</nav>' +
       '<span class="spacer"></span>' +
@@ -1323,7 +1323,7 @@
       more.hidden = !rows.length && !note;
       if (more.hidden) { more.innerHTML = ''; return false; }
       more.innerHTML = (note ? '<div class="tl-note"><p>' + escapeHtml(note.say) + '</p><a class="btn" href="' + base() + escapeHtml(note.href) + '">' + escapeHtml(note.name) + '</a></div>' : '') +
-        (rows.length ? '<h2 class="tl-more-h">' + (lead && !note ? 'Best matches' : 'More from JustEdit') + '</h2><ul class="tl-more-l">' + rows.map(function (e) {
+        (rows.length ? '<h2 class="tl-more-h">' + (lead && !note ? 'Best matches' : 'More from Kanva') + '</h2><ul class="tl-more-l">' + rows.map(function (e) {
           return '<li><a href="' + escapeHtml(hrefTo(e.href)) + '"' + actAttr(e) + '><b>' + escapeHtml(e.name) + '</b><span>' + escapeHtml(e.desc) + '</span></a></li>';
         }).join('') + '</ul>' : '');
       var top = lead || !!note;

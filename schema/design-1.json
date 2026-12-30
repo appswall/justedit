@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://justedit.io/schema/design-1.json",
-  "title": "JustEdit design (.jedesign.json), version 1",
+  "title": "Kanva design (.jedesign.json), version 1",
   "description": "One editable design as plain JSON. Accepts the long form the studio writes and the shorthand an agent may write. The studio's reader (LE.design.parse) is the authority: it also checks limits this schema cannot express (12 MB file, 600 layers per page, unique ids, safe SVG). Spec: docs/FORMAT-DESIGN.md.",
   "type": "object",
   "required": ["format", "version", "pages"],

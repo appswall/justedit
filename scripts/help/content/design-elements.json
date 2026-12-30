@@ -97,7 +97,7 @@
         {
           "title": "Colour: solid, gradient and palettes",
           "text": "The colour square opens **Text color** with three tabs: **Solid**, **Gradient** and **Palettes**. You can use the colour field, type a **HEX** code, or use the eyedropper to pick a colour from the screen. **Document colours** lists the colours already in your design, and your **Brand kit** colours appear below.",
-          "shot": { "name": "text-colour", "alt": "The Text color box open, with a gold colour chosen. It has Solid, Gradient and Palettes tabs, a colour field, a HEX box, Document colours, Brand kit and the JustEdit palette. The gold swatch is ringed.", "caption": "Pick any colour, or one from the palette." }
+          "shot": { "name": "text-colour", "alt": "The Text color box open, with a gold colour chosen. It has Solid, Gradient and Palettes tabs, a colour field, a HEX box, Document colours, Brand kit and the Kanva palette. The gold swatch is ringed.", "caption": "Pick any colour, or one from the palette." }
         }
       ],
       "tips": [
@@ -494,7 +494,7 @@
       "sections": [
         {
           "title": "Photo",
-          "text": "**Photo** fills the page with a photo. Pick from the **JustEdit collection** (Luxury, Paper and marble, Abstract, Botanical, Landscapes and more), **Upload** your own, or **Search stock photos**. You can frame, blur or tint it right on the canvas. **Remove flat background** clears a plain studio or sky background from a selected photo.",
+          "text": "**Photo** fills the page with a photo. Pick from the **Kanva collection** (Luxury, Paper and marble, Abstract, Botanical, Landscapes and more), **Upload** your own, or **Search stock photos**. You can frame, blur or tint it right on the canvas. **Remove flat background** clears a plain studio or sky background from a selected photo.",
           "shot": { "name": "background-photo", "alt": "The Photo view with the heading Fill the page with a photo, collection buttons and a grid of photos.", "caption": "Photo backgrounds." }
         },
         {

@@ -1,5 +1,5 @@
 'use strict';
-/* Garlands, bunting & party: drawn for JustEdit (tools/illustrations/graphics/kit.js). */
+/* Garlands, bunting & party: drawn for Kanva (tools/illustrations/graphics/kit.js). */
 const K = require('../kit');
 const { svg, path, rect, circle, ellipse, g, poly, shade, mix, PAL, star, softStar, scallop, sagPoints, sagPath, stroke, tr, rot, line, rrect, smooth, polar, f, pt } = K;
 

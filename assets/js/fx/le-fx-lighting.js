@@ -1,4 +1,4 @@
-/* JustEdit effect pack: scene lighting (docs/LIGHTING.md, docs/FX-REFERENCE.md). Every effect here works in linear light and
+/* Kanva effect pack: scene lighting (docs/LIGHTING.md, docs/FX-REFERENCE.md). Every effect here works in linear light and
  * reads the scene map (layer.maps.areas, LE.maps 'areas'): which part of the photo is a person, sky, plants, ground, water, building,
  * mountain, lamp or anything else, as nine soft planes that add up to 1.
  *

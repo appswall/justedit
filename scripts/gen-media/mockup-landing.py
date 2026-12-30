@@ -22,7 +22,7 @@ N = len(scenes)
 by = {s['id']: s for s in scenes}
 plural = lambda n: '1 scene' if n == 1 else '%d scenes' % n
 
-TITLE = 'Free Mockup Generator: Laptop, Phone and Poster Mockups | JustEdit'
+TITLE = 'Free Mockup Generator: Laptop, Phone and Poster Mockups | Kanva'
 DESC = 'Put a screenshot or design on a laptop, phone, tablet, monitor, poster or business card in a real-looking photo. %d scenes, free, no account, made on your device.' % N
 head = re.sub(r'<title>.*?</title>', '<title>' + TITLE + '</title>', head)
 head = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="' + esc(DESC) + '">', head)
@@ -62,7 +62,7 @@ FAQ = [
     ('Can I change the lighting of a scene?', 'Yes. Under Scene lighting choose Colour and pick any colour, or choose Match design to take the strongest colour of your picture. Scenes with coloured light, such as the concrete and neon ones, glow in the new colour. Other scenes are washed in it, as if the lamps had changed. You can also set exposure, contrast, warmth, highlights and shadows, and add grain, a vignette and other effects.'),
     ('Can I make every scene of a style at once?', 'Yes. Open More settings and press Download the whole collection. Your design and look are put on every scene of that style, and the pictures are saved together in one ZIP file.'),
     ('Can I show two designs in one mockup?', 'Yes. Scenes with two or three devices, frames or cards take a picture each. Click a surface to choose which one you are changing.'),
-    ('Can I use the mockups for client work and in my shop?', 'Yes. The scene photos were made for JustEdit and you may use the mockups you make for personal and commercial work.'),
+    ('Can I use the mockups for client work and in my shop?', 'Yes. The scene photos were made for Kanva and you may use the mockups you make for personal and commercial work.'),
     ('Can I make a mockup of a design from the Design Studio?', 'Yes. In the Design Studio open Apps and choose Mockup studio. The design you are working on is placed on the screen, and Add to design brings the finished mockup back as a picture.'),
     ('Does it work offline?', 'The studio works offline after your first visit. Scene photos are downloaded one at a time as you pick them, so the ones you have used are there without a connection.'),
 ]
@@ -210,7 +210,7 @@ ld = {'@context': 'https://schema.org', '@graph': [
     {'@type': 'WebApplication', 'name': 'Mockup Generator', 'url': SITE + 'mockup-generator/', 'applicationCategory': 'DesignApplication', 'operatingSystem': 'Any (browser-based)',
      'browserRequirements': 'Requires JavaScript', 'isAccessibleForFree': True, 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'}, 'description': DESC,
      'featureList': ['%d photo scenes' % N, 'Laptop, phone, tablet, monitor, poster and business card mockups', 'PNG, JPG and WebP downloads up to 4608 by 3072 pixels', 'Runs in the browser, nothing is uploaded']},
-    {'@type': 'BreadcrumbList', 'itemListElement': [{'@type': 'ListItem', 'position': 1, 'name': 'JustEdit', 'item': SITE}, {'@type': 'ListItem', 'position': 2, 'name': 'Mockup Generator', 'item': SITE + 'mockup-generator/'}]},
+    {'@type': 'BreadcrumbList', 'itemListElement': [{'@type': 'ListItem', 'position': 1, 'name': 'Kanva', 'item': SITE}, {'@type': 'ListItem', 'position': 2, 'name': 'Mockup Generator', 'item': SITE + 'mockup-generator/'}]},
     {'@type': 'HowTo', 'name': 'How to make a mockup', 'totalTime': 'PT1M', 'step': [{'@type': 'HowToStep', 'position': i + 1, 'name': t, 'text': p} for i, (t, p) in enumerate(STEPS)]},
     {'@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in FAQ]},
 ]}

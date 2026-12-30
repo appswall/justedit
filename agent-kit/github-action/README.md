@@ -3,7 +3,7 @@
 Keeps the designs in a repository honest. On a pull request it:
 
 1. finds the `.jedesign.json` files the pull request changed (all of them when a brand file changed),
-2. draws every page with the real JustEdit engine in the runner's own headless browser,
+2. draws every page with the real Kanva engine in the runner's own headless browser,
 3. checks each design: overflowing text, layers off the page, low contrast, missing images, unknown fonts, and the brand (colours, fonts, contrast, logo size and clear space) when the design names one or you pass `brand`,
 4. uploads the pictures and a `report.json` as one artifact,
 5. writes a job summary: a table of designs, pages, picture names, problem counts and what changed (layers added, removed, changed), then the problems one by one,

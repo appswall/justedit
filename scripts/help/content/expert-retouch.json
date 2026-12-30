@@ -98,7 +98,7 @@
         },
         {
           "title": "Eyes, Teeth and Lips need a face map",
-          "text": "These three sliders only work on the face parts JustEdit finds, and they do nothing until the photo has a face map. To make one, open the **Lens** tab, open the **Face-aware liquify** card and click **Find faces**. It runs on your device and your photo is not uploaded. Then go back to **Retouch** and move **Eyes**, **Teeth** and **Lips**. See [Reshape with Liquify and the face sliders](help:liquify).",
+          "text": "These three sliders only work on the face parts Kanva finds, and they do nothing until the photo has a face map. To make one, open the **Lens** tab, open the **Face-aware liquify** card and click **Find faces**. It runs on your device and your photo is not uploaded. Then go back to **Retouch** and move **Eyes**, **Teeth** and **Lips**. See [Reshape with Liquify and the face sliders](help:liquify).",
           "shot": {
             "name": "face-map-after",
             "alt": "A smile after Eyes, Teeth and Lips were raised with a face map: brighter eyes, whiter teeth and richer lip colour.",
@@ -637,7 +637,7 @@
         },
         {
           "title": "Allow camera RAW support",
-          "text": "DNG files open with JustEdit's own reader. Other camera files (Nikon, Canon, Sony and others) use an extra decoder that is downloaded the first time, and its licence is shown. If your browser is missing something, a question says what it is first."
+          "text": "DNG files open with Kanva's own reader. Other camera files (Nikon, Canon, Sony and others) use an extra decoder that is downloaded the first time, and its licence is shown. If your browser is missing something, a question says what it is first."
         },
         {
           "title": "Wait for the picture",
@@ -862,7 +862,7 @@
       "slug": "relight-and-depth",
       "title": "Add light with Relight and depth",
       "time": "4 min",
-      "summary": "Place a new light on a photo and see it light the subject and cast shadows on the wall behind. JustEdit makes a depth map of the photo on your device to do this.",
+      "summary": "Place a new light on a photo and see it light the subject and cast shadows on the wall behind. Kanva makes a depth map of the photo on your device to do this.",
       "keywords": [
         "relight",
         "light",

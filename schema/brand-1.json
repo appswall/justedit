@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://justedit.io/schema/brand-1.json",
-  "title": "JustEdit brand (brand.jebrand.json), version 1",
+  "title": "Kanva brand (brand.jebrand.json), version 1",
   "description": "One brand as plain JSON: colours with roles, fonts by role, logos, spacing, tone words and do / don't notes. Declarative data only; nothing in it is ever run. The reader (LE.brand.read in assets/js/le-brand.js) is the authority: it also refuses markup in any text, web addresses and paths that leave the folder. Inside a design file (\"brand\": { … }) \"format\" may be left out.",
   "type": "object",
   "properties": {

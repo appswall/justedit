@@ -40,7 +40,7 @@ module.exports = {
     await tap(p, col, 12);
     await p.waitForTimeout(550);
     for (const hex of ['#FEB38C']) {
-      await tap(p, p.locator('#sx-panel-body button[aria-label="JustEdit ' + hex + '"]:visible').first(), 14);
+      await tap(p, p.locator('#sx-panel-body button[aria-label="Kanva ' + hex + '"]:visible').first(), 14);
       await p.waitForTimeout(700);
     }
     await p.mouse.move(1150, 730, { steps: 12 });

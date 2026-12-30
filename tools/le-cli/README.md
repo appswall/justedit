@@ -1,6 +1,6 @@
 # justedit — designs from the command line
 
-Make, change, check and render JustEdit designs (`.jedesign.json`) without opening a browser window. The real JustEdit editor runs in a headless Chrome, Edge or Chromium on your machine — same fonts, text measuring, icons, shapes, recipes and renderer as the studio — and nothing is uploaded. The same operations are available as an MCP server and a local HTTP API, and a design file can be linked live to an open studio tab so a person and an agent work on it together.
+Make, change, check and render Kanva designs (`.jedesign.json`) without opening a browser window. The real Kanva editor runs in a headless Chrome, Edge or Chromium on your machine — same fonts, text measuring, icons, shapes, recipes and renderer as the studio — and nothing is uploaded. The same operations are available as an MCP server and a local HTTP API, and a design file can be linked live to an open studio tab so a person and an agent work on it together.
 
 ```
 justedit <command> …        (short name: je; the older name le also works)
@@ -11,7 +11,7 @@ justedit <command> …        (short name: je; the older name le also works)
 You need **Node 20 or later** and **Chrome, Edge, Chromium or Brave**. Nothing else; the package has no dependencies.
 
 ```bash
-# from a checkout of the JustEdit repository
+# from a checkout of the Kanva repository
 node tools/le-cli/bin/justedit.js doctor
 cd tools/le-cli && npm link          # puts `justedit` and `je` on your PATH
 
@@ -57,7 +57,7 @@ justedit link poster.jedesign.json          # open it live in your browser; edit
 | `batch <photo…> -o <folder> [--recipe id] [--fx json] [--ops json] [--format jpg\|png\|webp] [--max-edge n] [--background #hex]` | The Batch wizard without a window: the same look on many photos. Photos are files, a folder or a quoted pattern. |
 | `cutout <photo…> -o <folder or file.png> [--model u2netp\|people\|u2net] [--box x,y,w,h] [--background #hex] [--ops json]` | Removes the background on this computer: a see-through PNG per photo, with a report (coverage, verdict, issues with a ready fix operation). Pull the model once: `justedit models pull --for bgremove --smallest`. |
 | `pdf <action> <file.pdf…> -o <out.pdf>` | The PDF Studio's tools: `info`, `merge`, `split`, `extract`, `delete`, `rotate`, `compress`, `fill`, `watermark`, `sign`, `protect`, `unlock`, `ocr`. Passwords come from `--password-file` or `LE_PDF_PASSWORD`, never the command line. `justedit help pdf`. |
-| `inspect <file>` | What a file is before anything opens it: kind, name, pages, layers, photos, the web addresses it wants and what it holds that the page does not show. No browser, no network, nothing in it is run. Exit 1 when JustEdit would refuse it. |
+| `inspect <file>` | What a file is before anything opens it: kind, name, pages, layers, photos, the web addresses it wants and what it holds that the page does not show. No browser, no network, nothing in it is run. Exit 1 when Kanva would refuse it. |
 | `convert <in> [out] [--images embed\|assets] [--clean\|--keep-all]` | Design file (`.jedesign.json`) ↔ design pack (`.jepack`); embedded images ↔ an `assets/` folder next to the output. Without `out` the other kind is written next to the input. `--clean` leaves out unused photos, earlier sizes and where and when photos were taken; without it the command says what of that is inside. |
 | `link <file> [--port n] [--no-open] [--show-token]` | Serves the app on 127.0.0.1 and opens your browser on the design, live. Ctrl+C or `justedit stop <file>` stops. The token is not printed unless `--show-token`. |
 | `serve [dir] [--port n] [--open file] [--token t]` | The app for people at `http://127.0.0.1:<port>/` plus a JSON API for agents under `/api/<token>/` (the token is written to the run folder, not printed; `--show-token` prints it; with `--no-share` it is printed, as there is no run file). `--token`: 16–64 letters, digits, `-`, `_`; anything else is refused. |

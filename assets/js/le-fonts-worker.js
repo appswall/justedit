@@ -1,4 +1,4 @@
-/* JustEdit: le-fonts-sfnt.js off the page's thread. LE.fonts.bytes() sends the woff2 slices of one face and gets back the
+/* Kanva: le-fonts-sfnt.js off the page's thread. LE.fonts.bytes() sends the woff2 slices of one face and gets back the
    TrueType bytes. Making one weight of a variable font redraws every glyph (up to half a second on a slow phone), which must
    not stop a scroll. If this worker cannot start, le-fonts.js does the same work on the page. */
 'use strict';

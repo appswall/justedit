@@ -1,4 +1,4 @@
-/* JustEdit: password-protect (or unlock) a PDF on its own page (/password-protect-pdf/). The same engine as the PDF
+/* Kanva: password-protect (or unlock) a PDF on its own page (/password-protect-pdf/). The same engine as the PDF
    Studio's "Password-protect or unlock" job (le-pdf-bulk.js, LE.pdfBulk.protect and unlock, AES-256), loaded with
    le-pdf.js only when a PDF is chosen. The password lives only in the two boxes on this page: it is never stored
    (no localStorage, no IndexedDB), never sent, and never part of the record handed to the studio. "Open in PDF Studio"
@@ -33,7 +33,7 @@
     '<div class="tw-seg" role="group" aria-label="What to do" data-tw-mode><button type="button" data-mode="add" aria-pressed="true">Add a password</button><button type="button" data-mode="remove" aria-pressed="false">Remove a password</button></div>' +
     '<div class="tw-sec" data-tw-add>' + field('Password to open the PDF', 'pw', true) + '<p class="tw-strength" data-tw-strength aria-live="polite"></p>' + field('Type it again', 'pw2', true) +
       '<p class="tw-strength is-bad" data-tw-mismatch aria-live="polite"></p>' +
-      '<p class="tw-callout"><b>Keep the password safe.</b> If it is lost, nobody can open the file again: not JustEdit, not anyone. Send it to the reader another way than the PDF, for example by text message.</p></div>' +
+      '<p class="tw-callout"><b>Keep the password safe.</b> If it is lost, nobody can open the file again: not Kanva, not anyone. Send it to the reader another way than the PDF, for example by text message.</p></div>' +
     '<div class="tw-sec" data-tw-remove hidden>' + '<div data-tw-need>' + field('Current password', 'cur', false) + '<p class="tw-note">You need the password to take it off. The unlocked copy opens without one.</p></div><p class="tw-callout" data-tw-free hidden></p></div>' +
     '<div class="tw-actions" data-tw-gorow><button type="button" class="btn btn-gold" data-tw-go>Protect PDF</button></div>' +
     '<div class="tw-prog" data-tw-prog hidden><p data-tw-stage>Working…</p><div class="tw-meter is-wait"><i></i></div></div>' +

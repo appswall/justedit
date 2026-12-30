@@ -1,4 +1,4 @@
-/* JustEdit panel UX (both studios): progressive disclosure and explainers. Loaded on demand by the loader maps
+/* Kanva panel UX (both studios): progressive disclosure and explainers. Loaded on demand by the loader maps
    (le-studio-lazy.js, le-pdf-studio-lazy.js) once the page is interactive, so it costs nothing on the first paint.
 
    1. Folds. Any <details class="le-fold" data-le-fold="<id>"> with a <summary> gets: a smooth open and close (off under

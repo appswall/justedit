@@ -1,4 +1,4 @@
-/* JustEdit: the quick search inside the Design Studio and the PDF Studio ("/", Ctrl+K or Cmd+K, the Search button).
+/* Kanva: the quick search inside the Design Studio and the PDF Studio ("/", Ctrl+K or Cmd+K, the Search button).
    Loaded by assets/js/app.js the first time it opens in a studio; off the studios the site search in app.js is used.
    It only lists what the studio it opens in can do: the Design Studio's tools, apps, makers, templates, photos, vectors,
    fonts and help, or the PDF Studio's tools, pages and help. Never both.
@@ -651,7 +651,7 @@
       /* A job the studio does not do itself ("invoice"): the site's own tool, when it fits better than any studio tool. */
       if (all) {
         var site = rank(siteEntries().filter(function (e) { return !pins.some(function (p) { return 'Open ' + e.name === p.name; }); }), q, 3), top = tools[0] ? tools[0]._s || 0 : 0;
-        if (site.length && site[0]._s > top) h += sec('Elsewhere in JustEdit', site.filter(function (e) { return e._s > top * 0.6; }).map(function (e) { return row(e); }).join(''));
+        if (site.length && site[0]._s > top) h += sec('Elsewhere in Kanva', site.filter(function (e) { return e._s > top * 0.6; }).map(function (e) { return row(e); }).join(''));
       }
       if (all || chip === 'tools') h += sec(all ? 'Tools and apps' : 'Tools', tools.slice(0, all ? 7 : 40).map(function (e) { return row(e); }).join(''), all && tools.length > 7 ? ['tools', 'See all ' + tools.length] : null);
       /* A search that names a pattern ("gingham", "polka dots"): those patterns, ready in the Pattern studio. */

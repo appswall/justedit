@@ -2,7 +2,7 @@
 
 ## 1.0.0: the first official release (25 December 2026)
 
-JustEdit is a free, open source photo, design and PDF editor that runs in your browser. This release adds new studios and designs, and makes the whole app faster, steadier and easier on a phone. Open it at https://justedit.io/.
+Kanva is a free, open source photo, design and PDF editor that runs in your browser. This release adds new studios and designs, and makes the whole app faster, steadier and easier on a phone. Open it at https://justedit.io/.
 
 ### New
 
@@ -41,5 +41,5 @@ JustEdit is a free, open source photo, design and PDF editor that runs in your b
 ### Good to know
 
 - This release was tested in Chromium on Windows, with some checks in WebKit, the engine behind Safari. It has not been tested by hand on every phone. If something looks wrong, please [tell us](https://github.com/withevergrow/justedit/discussions).
-- Application code is under the [MIT licence](LICENSE). Fonts, AI models, libraries and media carry their own terms, listed on the [licences page](https://justedit.io/licenses/). JustEdit’s own original fonts are not under the MIT licence.
+- Application code is under the [MIT licence](LICENSE). Fonts, AI models, libraries and media carry their own terms, listed on the [licences page](https://justedit.io/licenses/). Kanva’s own original fonts are not under the MIT licence.
 - The people photos in this repository are free replacements for some of the photos used on justedit.io.

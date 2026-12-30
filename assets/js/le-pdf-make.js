@@ -1,4 +1,4 @@
-/* JustEdit: writes PDFs off the page's thread (the module 'pdfmake' in le-studio-lazy.js; used by le-studio-export-more.js and
+/* Kanva: writes PDFs off the page's thread (the module 'pdfmake' in le-studio-lazy.js; used by le-studio-export-more.js and
    le-studio-export.js). One file, loaded twice: on the page it offers LE.pdfMake; in the worker it starts there it brings
    pdf-lib, fontkit and le-pdf-text.js and does the work, so the page never stops for reading 1.3 MB of code, for a font file or
    for packing letters. When the worker cannot start or stops, the page does the same work with the same code.
@@ -251,8 +251,8 @@
           return jobs;
         }).then(function () {
           pdf.setTitle(String(m.title || 'Design').slice(0, 120));
-          pdf.setCreator('JustEdit');
-          pdf.setProducer('JustEdit');
+          pdf.setCreator('Kanva');
+          pdf.setProducer('Kanva');
           return pdf.save({ useObjectStreams: false });   // plain dictionaries: /Font and /FontFile2 stay readable by simple tools
         });
       });
@@ -283,8 +283,8 @@
         return pdf.embedJpg(pt.bytes).then(function (img) { pdf.addPage([pt.size.w, pt.size.h]).drawImage(img, { x: 0, y: 0, width: pt.size.w, height: pt.size.h }); });
       }).then(function () {
         pdf.setTitle(String(m.title || 'Design').slice(0, 120));
-        pdf.setCreator('JustEdit');
-        pdf.setProducer('JustEdit');
+        pdf.setCreator('Kanva');
+        pdf.setProducer('Kanva');
         return pdf.save();
       });
     });

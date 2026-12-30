@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: a live, layered design editor on LE.Scene. Originals are never changed. */
+/* Kanva Design Studio: a live, layered design editor on LE.Scene. Originals are never changed. */
 (function () {
   'use strict';
   var LE = window.LE;
@@ -1160,13 +1160,13 @@
     }
     row('Document colors', docColors());
     row('Recent', S.recentColors);
-    row('JustEdit palette', PALETTE);
+    row('Kanva palette', PALETTE);
     if (o.gradient) row('Gradients', GRADIENTS, true);
     return openPop(anchor, body, { title: o.title || 'Color', cls: 'sx-pop-colors' });
   }
 
   /* ---------- Shell ---------- */
-  /* Header (spec §5.3), left to right: the logo (a link to the JustEdit home, goHome saves first) and "…" = the app menu (File, Edit, View, Help) · the design title with its menu and
+  /* Header (spec §5.3), left to right: the logo (a link to the Kanva home, goHome saves first) and "…" = the app menu (File, Edit, View, Help) · the design title with its menu and
      the one save status (it opens the privacy proof; it replaces the "Private by design" pill) · Undo, Redo · Simple | Expert
      (1280 px and wider; the View menu below that) · Share (grey) · Download, the one filled button. History, Performance,
      Theme, Shortcuts and Start left the header: they are in the app menu. On a phone: menu · title · Undo · Download (icon). */
@@ -1592,7 +1592,7 @@
   function panelRepair(bad) {
     PM.repairs++;
     pmNote('repair', (bad || []).join('; '));
-    try { console.warn('JustEdit panels: put right: ' + (bad || []).join('; ')); } catch (e) {}
+    try { console.warn('Kanva panels: put right: ' + (bad || []).join('; ')); } catch (e) {}
     var id = S.panel, p = E.panel;
     if (id && !PANELS[id]) { S.panel = null; S.panelSpec = null; id = null; }
     if (typeof sheetGrab !== 'undefined' && sheetGrab) guard('grab', function () { sheetGrab.cancel(); });
@@ -6100,7 +6100,7 @@
   window.addEventListener('pointercancel', function () { if (!S.pointer) return; S.pointer = false; setTimeout(settle, 0); });
   lostTouch(function () { return !!S.pointer; }, function () { S.pointer = false; setTimeout(settle, 0); }, E.sceneEl);
 
-  /* The logo and the menu's "JustEdit home" (a plain click; a new-tab click leaves this page as it is). */
+  /* The logo and the menu's "Kanva home" (a plain click; a new-tab click leaves this page as it is). */
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[data-home]');
     if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

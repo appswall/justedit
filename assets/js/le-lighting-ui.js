@@ -1,4 +1,4 @@
-/* JustEdit Lighting tab of the photo looks page (/recipes/studio/).  window.LE.lightingUI.mount(host api) -> { paint, sun }
+/* Kanva Lighting tab of the photo looks page (/recipes/studio/).  window.LE.lightingUI.mount(host api) -> { paint, sun }
  * Loaded by le-recipes-ui.js when the tab first opens. The plan itself is LE.lighting (le-lighting.js); this file only shows
  * what was found in the photo, the look cards drawn on it, the sun to drag and the sliders. docs/LIGHTING.md. */
 (function () {

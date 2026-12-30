@@ -98,9 +98,9 @@ module.exports = {
       if (kind !== 'design') no(F.readJson(fill(k.bytes + 1), ['design', kind]), /larger than/, kind + ' one over, among others');
       no(F.readJson('{"format":"' + k.id + '"}', kind === 'kit' ? 'flow' : 'kit'), /something else/, 'wrong kind: ' + kind);
     });
-    no(F.readJson('{"format":"someone-else"}', 'design'), /not a JustEdit file/, 'unknown id');
+    no(F.readJson('{"format":"someone-else"}', 'design'), /not a Kanva file/, 'unknown id');
     no(F.readJson('{"name":"x"}', 'design'), /"justedit-design"/, 'no id');
-    no(F.readJson('[]', 'clients'), /not a JustEdit file/, 'a list');
+    no(F.readJson('[]', 'clients'), /not a Kanva file/, 'a list');
     h.assert(F.readJson(chr(0xfeff) + '{"format":"justedit-brand"}', 'brand').ok, 'BOM');
     const bare = F.readJson('[{"name":"A"}]', 'clients', { bare: true });
     h.assert(bare.ok && bare.bare && bare.kind === 'clients' && Array.isArray(bare.data) && !('format' in bare.data), 'a bare list');

@@ -751,7 +751,7 @@ async function serve(args, linkFile) {
        there is nowhere else to find it, unless the token was chosen with --token. */
     const show = !!args['show-token'] || (!hub.runtime && !args.token);
     const hidden = (u) => u.replace(hub.token, '…');
-    process.stdout.write('JustEdit is running at ' + info.app + ' (only this computer can reach it)\n');
+    process.stdout.write('Kanva is running at ' + info.app + ' (only this computer can reach it)\n');
     process.stdout.write('API for agents: ' + (show ? info.api : hidden(info.api) + ' (the address with its token is in ' + hub.runtime + '; --show-token prints it)') + '\n');
     const oldNote = require('./home').oldNote(hub.runtime);
     if (oldNote) process.stdout.write(oldNote + '\n');
@@ -792,7 +792,7 @@ async function attachVia(api, file, opts) {
   let r;
   try {
     r = await fetch(m[1] + '/attach', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: path.resolve(file), tool: opts.tool, timeout: opts.timeout }) });
-  } catch (e) { throw new LEError('not-found', 'No JustEdit server answers at that address. Is "justedit serve" still running?'); }
+  } catch (e) { throw new LEError('not-found', 'No Kanva server answers at that address. Is "justedit serve" still running?'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new LEError(j.code || 'error', j.message || ('The server answered ' + r.status + '.'), { url: j.url });
   return j;
@@ -801,7 +801,7 @@ async function link(args) {
   const file = args._[0];
   if (!file) { const e = new Error('justedit link <file>'); e.code = 'usage'; throw e; }
   if (args.attach) {
-    const r = await attachVia(args.attach, file, { tool: args.tool || 'JustEdit CLI', timeout: args.timeout });
+    const r = await attachVia(args.attach, file, { tool: args.tool || 'Kanva CLI', timeout: args.timeout });
     if (args.json) process.stdout.write(JSON.stringify(r, null, 2) + '\n');
     else process.stdout.write(r.consent === 'linked' ? F.plain(r.file) + ' is already open in a tab.\n' : 'Allowed (' + (r.consent === 'session' ? 'for this session' : 'once') + '): ' + F.plain(r.file) + ' is now open in the tab.\n');
     return 0;

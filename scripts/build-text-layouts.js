@@ -16,7 +16,7 @@ const OUT = path.join(ROOT, 'assets', 'data', 'text-layouts.json');
 const IDX = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets', 'data', 'fonts-index.json'), 'utf8'));
 const FAM = {};
 IDX.families.forEach((f) => { FAM[f.family] = f; });
-/* JustEdit originals (assets/data/fonts-originals.json) are registered at run time, not in the library index. */
+/* Kanva originals (assets/data/fonts-originals.json) are registered at run time, not in the library index. */
 JSON.parse(fs.readFileSync(path.join(ROOT, 'assets', 'data', 'fonts-originals.json'), 'utf8')).families.forEach((f) => {
   if (!FAM[f.family]) FAM[f.family] = { family: f.family, weights: f.weights, italic: !!f.italic, scripts: ['latin'], cjk: false };
 });
@@ -1538,13 +1538,13 @@ const SCRIPT_RANGES = [
   ['thai', /[฀-๿]/], ['greek', /[Ͱ-Ͽ]/], ['cyrillic', /[Ѐ-ӿ]/], ['cjk', /[぀-ヿ一-鿿가-힯]/]
 ];
 /* =====================================================================================================================
-   JustEdit originals, display set 2 (tools/typefoundry/build_set2.py)
+   Kanva originals, display set 2 (tools/typefoundry/build_set2.py)
    ===================================================================================================================== */
 group('bold');
 add('o2-orbit-weights', 'Hairline to black', ['headline', 'geometric', 'brand', 'contrast', 'orbitline'], [
   T('light travels', 'Orbitline', 120, { weight: 100, lh: 1.0, role: 'headline' }),
   T('in circles', 'Orbitline', 120, { weight: 900, lh: 1.0, role: 'headline2' }),
-  meta('Orbitline · JustEdit original', 'Orbitline', { weight: 700, gap: 30 })
+  meta('Orbitline · Kanva original', 'Orbitline', { weight: 700, gap: 30 })
 ]);
 add('o2-billbox-stage', 'Boxy stage caps', ['sale', 'sport', 'poster', 'boxy', 'billbox'], [
   T('BIG STAGE', 'Billbox', 170, { weight: 700, lh: 0.95, role: 'headline' }),

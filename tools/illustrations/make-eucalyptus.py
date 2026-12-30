@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""JustEdit: paints the four watercolour eucalyptus sprigs (Elements > Flowers > Watercolour) from scratch.
+"""Kanva: paints the four watercolour eucalyptus sprigs (Elements > Flowers > Watercolour) from scratch.
 
     python tools/illustrations/make-eucalyptus.py [output folder]
 
 Nothing here is copied from any picture. Every leaf is drawn by this script as a few translucent washes (soft edge, darker rim, uneven pigment, a pale
 vein), laid over each other on a transparent canvas, so the sprigs sit in the same set as the cut-out museum flowers. They are original works of
-JustEdit and are dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Needs numpy, opencv-python, Pillow.
+Kanva and are dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Needs numpy, opencv-python, Pillow.
 Writes <id>.webp (longest side 1200 px) and <id>-t.webp (tile, longest side 240 px) like the other watercolour pictures. Only the WebP files are committed.
 """
 import math, os, sys

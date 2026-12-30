@@ -1059,7 +1059,7 @@
   /* Recorded in real time from a canvas (MediaRecorder), paused while the next page gets ready. */
   function recordVideo(c, o) {
     var type = videoType(o);
-    if (!type) return Promise.reject(new Error('This browser cannot make a video. Choose GIF, or open JustEdit in Chrome, Edge or Safari for MP4.'));
+    if (!type) return Promise.reject(new Error('This browser cannot make a video. Choose GIF, or open Kanva in Chrome, Edge or Safari for MP4.'));
     var docs = o.docs || docsFor(c, o);
     var signal = o.signal || {};
     var z0 = dims(o, docs[0]);
@@ -1140,8 +1140,8 @@
     function sec(title, help) { return pk.section(wrap, { title: title, help: help }); }
     var s1 = sec('File type', 'export.motion.format');
     pk.seg(s1, fm.map(function (f) { return { id: f.id, label: f.label }; }), { value: o.format, label: 'File type', onChange: function (v) { o.format = v; save(); c.renderPanel(true); } });
-    s1.appendChild(K.note(c, o.format === 'gif' ? 'Plays everywhere, even in email, with no sound. Best short and small.' : (fm[0].label === 'MP4' ? 'For Instagram, WhatsApp status, TikTok and YouTube Shorts.' : 'This browser makes WebM. Most apps take it. For MP4, open JustEdit in Chrome, Edge or Safari.')));
-    if (!fm.some(function (f) { return f.id === 'video'; })) s1.appendChild(K.note(c, 'This browser cannot make a video. Choose GIF here, or open JustEdit in Chrome, Edge or Safari for MP4.', 'sxe-support'));
+    s1.appendChild(K.note(c, o.format === 'gif' ? 'Plays everywhere, even in email, with no sound. Best short and small.' : (fm[0].label === 'MP4' ? 'For Instagram, WhatsApp status, TikTok and YouTube Shorts.' : 'This browser makes WebM. Most apps take it. For MP4, open Kanva in Chrome, Edge or Safari.')));
+    if (!fm.some(function (f) { return f.id === 'video'; })) s1.appendChild(K.note(c, 'This browser cannot make a video. Choose GIF here, or open Kanva in Chrome, Edge or Safari for MP4.', 'sxe-support'));
     var s2 = sec('Size', 'export.motion.size');
     /* Each size with the pixels it has for this page. A size that would come out the same as a smaller one is left out; one
        that this device cannot make stays, with the reason. */

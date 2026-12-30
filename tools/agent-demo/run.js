@@ -58,7 +58,7 @@ async function evaluateChannel(browser, base) {
     { op: 'page.resize', width: 1080, height: 1350 },
     { op: 'page.background', background: '#0F1B3D' },
     { op: 'rename', name: 'Launch post' },
-    { op: 'add', layer: { id: 'headline', type: 'text', text: 'JustEdit v2 is here', font: 'Anton', size: 220, color: '#FFFFFF', x: 'center', y: 90, w: '86%', h: 330, fit: 'shrink', align: 'center' } }
+    { op: 'add', layer: { id: 'headline', type: 'text', text: 'Kanva v2 is here', font: 'Anton', size: 220, color: '#FFFFFF', x: 'center', y: 90, w: '86%', h: 330, fit: 'shrink', align: 'center' } }
   ], { label: 'Page, background and headline' }));
   await page.waitForTimeout(1500);
   await shot(page, 'pointer-headline', 'Watch slowly: the labelled pointer glides to the new headline and says what it is doing.');
@@ -188,7 +188,7 @@ async function linkChannel(browser, base) {
   const payload = { name: 'Gemini', task: 'Turn the blank page into a quote card', ops: [
     { op: 'page.background', background: '#141318' },
     { op: 'add', layer: { id: 'quote', type: 'text', text: '“Ship small, ship often.”', font: 'Playfair Display', size: 110, color: '#F2EFE9', x: 'center', y: 'center', w: '80%', h: 420, fit: 'shrink', align: 'center' } },
-    { op: 'add', layer: { id: 'by', type: 'text', text: '— The JustEdit team', size: 40, weight: 600, color: '#E0B354', x: 'center', y: 800, w: '80%', align: 'center' } }
+    { op: 'add', layer: { id: 'by', type: 'text', text: '— The Kanva team', size: 40, weight: 600, color: '#E0B354', x: 'center', y: 800, w: '80%', align: 'center' } }
   ] };
   const url = '/studio/?agent=1#ops=j' + Buffer.from(JSON.stringify(payload)).toString('base64url');
   const page = await h.open(browser, base, url, 'desktop');

@@ -1,5 +1,5 @@
 'use strict';
-/* Festivals & occasions: drawn for JustEdit (tools/illustrations/graphics/kit.js). Objects and symbols only, no figures.
+/* Festivals & occasions: drawn for Kanva (tools/illustrations/graphics/kit.js). Objects and symbols only, no figures.
    Flat vector with tonal shading, light from the top left. */
 const K = require('../kit');
 const { svg, path, rect, circle, ellipse, line, g, poly, shade, mix, PAL, star, softStar, smooth, sagPoints, sagPath, stroke, tr, rot, around, mirrorX, polar, f, pt, rrect, rng } = K;

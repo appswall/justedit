@@ -1,4 +1,4 @@
-/* JustEdit: studio export and share (download, share sheet, copy, every size, carousel, process replay).
+/* Kanva: studio export and share (download, share sheet, copy, every size, carousel, process replay).
    Replaces the Download panel (window.LEStudioPanels.export) and exposes window.LEStudioExport. See docs/ROADMAP.md 2.3–2.5. */
 (function () {
   'use strict';
@@ -675,7 +675,7 @@
     ctx.save();
     ctx.globalAlpha = a;
     ctx.font = '600 ' + fs + 'px "Plus Jakarta Sans", system-ui, sans-serif';
-    var text = 'Made with JustEdit';
+    var text = 'Made with Kanva';
     var tw = ctx.measureText(text).width;
     var padX = fs * 0.8, bh = fs * 2, bw = tw + padX * 2 + fs * 1.1;
     var x = W - bw - fs, y = H - bh - fs;
@@ -1751,7 +1751,7 @@
     var cap = videoCap();
     var k = Math.min(1, cap / Math.max(d.width, d.height));
     b3.appendChild(note(c, (types.length ? types.map(function (t) { return t.ext.toUpperCase(); }).join(' or ') + ' · ' : '') + even(d.width * k) + ' × ' + even(d.height * k) + ' (the design’s shape, capped for this device) · 30 fps'));
-    b3.appendChild(hp(c.ui.toggle('“Made with JustEdit” end tag', o.endTag, function (v) { o.endTag = v; save(); }, 'A small label on the last frame. Off by default.'), 'export.replay.endtag'));
+    b3.appendChild(hp(c.ui.toggle('“Made with Kanva” end tag', o.endTag, function (v) { o.endTag = v; save(); }, 'A small label on the last frame. Off by default.'), 'export.replay.endtag'));
     if (!types.length) b3.appendChild(note(c, 'This browser cannot record video. You can download the frames as a zip of JPEGs (10 per second) instead. That works in Chrome, Edge and Safari as a video.', 'sxe-support'));
     body.appendChild(s3);
     var host = c.h('<div class="sxe-replay-out"></div>');

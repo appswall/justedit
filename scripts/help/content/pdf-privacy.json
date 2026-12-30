@@ -415,7 +415,7 @@
         },
         {
           "title": "If something is found",
-          "text": "A file with a script that runs when it opens gets a red verdict, **Make a safe copy before opening it elsewhere**. JustEdit has not run anything.",
+          "text": "A file with a script that runs when it opens gets a red verdict, **Make a safe copy before opening it elsewhere**. Kanva has not run anything.",
           "shot": {
             "name": "safety-warning",
             "alt": "A red verdict card ringed: Make a safe copy before opening it elsewhere, it contains scripts or actions that some PDF readers run by themselves.",
@@ -662,7 +662,7 @@
       "sections": [
         {
           "title": "Keep the password safe",
-          "text": "If the password is lost, nobody can open the file again, not JustEdit and not anyone else. Send the password to the reader another way, such as a text message, not in the same email as the file."
+          "text": "If the password is lost, nobody can open the file again, not Kanva and not anyone else. Send the password to the reader another way, such as a text message, not in the same email as the file."
         },
         {
           "title": "About the permissions",
@@ -683,7 +683,7 @@
           "a": "No. The file is locked on your device."
         },
         {
-          "q": "Can JustEdit recover a lost password?",
+          "q": "Can Kanva recover a lost password?",
           "a": "No. If it is lost, nobody can open the file again."
         }
       ],

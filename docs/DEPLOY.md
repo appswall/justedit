@@ -1,8 +1,8 @@
-# Deploying JustEdit (S3 + CloudFront)
+# Deploying Kanva (S3 + CloudFront)
 
 Use a clean checkout of the release commit and a dedicated staging bucket and distribution for the first upload. Render and review the dry run before using `--apply`. Leave `--delete` off for the initial deployment. The optional broad sync performed by `--delete` can publish local files outside the regular upload passes.
 
-JustEdit is a folder of static files. "Deploying" means copying that folder to an Amazon S3 bucket and letting Amazon CloudFront serve it over HTTPS at your domain. Nothing runs on a server.
+Kanva is a folder of static files. "Deploying" means copying that folder to an Amazon S3 bucket and letting Amazon CloudFront serve it over HTTPS at your domain. Nothing runs on a server.
 
 ## 1. What you need
 
@@ -49,7 +49,7 @@ Options:
 | `--origin URL` | The live address to check the engine at, for a staging bucket. |
 | `--skip-build` | You already ran `node scripts/build.js` and want exactly that `sw.js`. |
 
-After a deploy, open the site, then open it again: installed copies show **"A new version of JustEdit is ready"** and update when the person taps **Update now** (or by themselves the next time no tab has work open).
+After a deploy, open the site, then open it again: installed copies show **"A new version of Kanva is ready"** and update when the person taps **Update now** (or by themselves the next time no tab has work open).
 
 ## 3. Cache lifetimes and why
 
@@ -237,9 +237,9 @@ The catch: with `require-corp`, every image from another site must send a `Cross
 
 **Recommendation: set neither COOP nor COEP for now.** The background-remover prototype measured that threads would gain at most 1.5 to 2 times, while `require-corp` would break the hot-linked stock thumbnails. The AI engine runs single-threaded and works everywhere. If that changes, add a second response headers policy with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless` attached only to a `/studio/*` behavior, and test stock search there in Safari (which does not support `credentialless` and will simply stay single-threaded).
 
-### 4f. Share target (Android "Share to JustEdit")
+### 4f. Share target (Android "Share to Kanva")
 
-When the app is installed on Android, photos shared to it are received by the app's offline worker on the phone; nothing is sent to CloudFront. If the worker is not running yet, the phone may send the photos to `/studio/` as a POST. To answer that gracefully instead of with an S3 error, set the default behavior's **Allowed HTTP methods** to *GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE*; the function above then replies with a redirect to the studio (nothing is stored or forwarded; S3 never sees the POST). If you leave methods at GET/HEAD, CloudFront answers that rare case with a 403, which is acceptable. The same applies to `/pdf-studio/?share-target=1` when JustEdit PDF Studio is installed on its own (docs/INSTALL.md); the function handles both.
+When the app is installed on Android, photos shared to it are received by the app's offline worker on the phone; nothing is sent to CloudFront. If the worker is not running yet, the phone may send the photos to `/studio/` as a POST. To answer that gracefully instead of with an S3 error, set the default behavior's **Allowed HTTP methods** to *GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE*; the function above then replies with a redirect to the studio (nothing is stored or forwarded; S3 never sees the POST). If you leave methods at GET/HEAD, CloudFront answers that rare case with a 403, which is acceptable. The same applies to `/pdf-studio/?share-target=1` when Kanva PDF Studio is installed on its own (docs/INSTALL.md); the function handles both.
 
 ### 4g. Compression and HTTP/3
 
@@ -450,7 +450,7 @@ Another workstream owns these files; this is the list it needs (infra changes no
 1. **Model fallback** (`assets/data/models.json`, `assets/js/le-model-fetch.js`): the last source after Hugging Face, GitHub and the site's own copy is agents.justedit.io (`https://agents.justedit.io/assets/models/...`, or `/models/<sha256>/<file>` for the older backup entries), not `https://justedit.io/models/...`. Keep the SHA-256 and byte-size checks on every source.
 2. **Hosted studio for the link** (`assets/js/le-link.js`, `tools/le-cli/lib/*`, `--studio hosted`): open `https://agents.justedit.io/studio/?...`. A link page on `justedit.io/studio/` can no longer reach `127.0.0.1` (CSP), by design.
 3. **Downloads and docs** (`agent-kit/**`, `docs/AGENT-*.md`, `llms.txt`, `tools/le-cli/README.md`): CLI tarball `https://agents.justedit.io/downloads/justedit-cli.tgz`, agent kit `https://agents.justedit.io/downloads/agent-kit.zip`, MCP config `https://agents.justedit.io/downloads/mcp.json`, guides under `https://agents.justedit.io/docs/`.
-4. **Hand-off between the two origins, both ways** ("Open in JustEdit" from agents to the main site, and "Send to agent studio" from the main site to agents): `window.open` plus `postMessage`. The opened page posts `{ type: 'le-handoff-ready' }`; the opener answers with `{ type: 'le-handoff', v: 1, name, mime, bytes, sha256, data }` where `data` is a transferred ArrayBuffer. No file travels in a URL, query string or fragment, and no CSP or header changes are needed (the main site still has no `127.0.0.1`).
+4. **Hand-off between the two origins, both ways** ("Open in Kanva" from agents to the main site, and "Send to agent studio" from the main site to agents): `window.open` plus `postMessage`. The opened page posts `{ type: 'le-handoff-ready' }`; the opener answers with `{ type: 'le-handoff', v: 1, name, mime, bytes, sha256, data }` where `data` is a transferred ArrayBuffer. No file travels in a URL, query string or fragment, and no CSP or header changes are needed (the main site still has no `127.0.0.1`).
 5. **Security check on every received file** (both sides; on the main site the agent origin is treated as untrusted):
    - `event.origin` must equal exactly `https://agents.justedit.io` on the main site and exactly `https://justedit.io` on the agents site (no suffix, substring or `*` matching); `event.source` must be the window this page opened or was opened by. Replies use `postMessage(msg, exactOrigin)`, never `'*'`.
    - One message per hand-off, only after `le-handoff-ready`, within 60 s; everything else is ignored.

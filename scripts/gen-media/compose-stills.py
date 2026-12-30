@@ -1,4 +1,4 @@
-# Feature-family stills: a real JustEdit screen (shoot-screens.js) as a card on the homepage's mesh gradient.
+# Feature-family stills: a real Kanva screen (shoot-screens.js) as a card on the homepage's mesh gradient.
 # python scripts/gen-media/compose-stills.py [family ...]  -> assets/photos/pages/fam/fam-<family>.webp (1200 x 900, opaque)
 # Layout: the card sits inside BOX, so the top 12% and the right 10% stay calm (the page overlaps a cut-out there).
 import io, os, sys

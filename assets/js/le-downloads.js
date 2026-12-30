@@ -1,4 +1,4 @@
-/* JustEdit: download policy and packs (LE.downloads). See docs/DOWNLOADS.md. Loaded on every page by app.js.
+/* Kanva: download policy and packs (LE.downloads). See docs/DOWNLOADS.md. Loaded on every page by app.js.
    One place decides whether something large may download: features ask here instead of showing their own prompts.
    People never read "service worker", "cache" or "precache" here; the words are "download", "offline" and "space". */
 (function () {
@@ -168,7 +168,7 @@
     saveSession(ss);
     var d = sheet('ld-space', 'Not enough space');
     d.firstChild.innerHTML = '<div class="ld-ask-body"><h2>Not enough space for ' + esc(item.name) + '</h2>' +
-      '<p>It needs about <b>' + mbWhole(item.bytes) + '</b>' + (sp.free != null ? ', and this browser has about ' + mbWhole(sp.free) + ' left for JustEdit' : '') + '. Free up some space, then try again.</p>' +
+      '<p>It needs about <b>' + mbWhole(item.bytes) + '</b>' + (sp.free != null ? ', and this browser has about ' + mbWhole(sp.free) + ' left for Kanva' : '') + '. Free up some space, then try again.</p>' +
       '<div class="lp-actions"><button type="button" class="lp-btn" data-ld-no>OK</button><button type="button" class="lp-btn lp-primary" data-ld-free>Free up space</button></div></div>';
     d.querySelector('[data-ld-no]').onclick = function () { d.close(); };
     d.querySelector('[data-ld-free]').onclick = function () { d.close(); if (window.LEPwa) LEPwa.openStorage({ free: true }); };
@@ -1040,7 +1040,7 @@
     /* A phone keeps what has been opened; the rest joins the first time it is used. */
     if (k.light && !k.all) label = 'Kept offline so far: ' + (k.keep.length ? k.keep.map(function (p) { return PART_NAMES[p]; }).join(' and ') : 'the shared files') + '. The rest is saved the first time you open it';
     if (inst.length && inst.indexOf('suite') < 0) label = 'Installed: ' + inst.map(function (a) { return PART_NAMES[a]; }).join(' and ') + (inst.length === 1 ? ' only' : '') + (k.all ? ' · everything kept offline' : '');
-    else if (inst.length) label = 'Installed: the whole JustEdit' + (k.all ? '' : ' · ' + label.toLowerCase());
+    else if (inst.length) label = 'Installed: the whole Kanva' + (k.all ? '' : ' · ' + label.toLowerCase());
     var on = parts().filter(function (p) { return p.kept; }).reduce(function (a, p) { return a + p.bytes; }, 0);
     return label + (on ? ' · about ' + mbFine(on) + ' to download' : '');
   }
@@ -1164,7 +1164,7 @@
     var d = document.createElement('dialog');
     d.className = 'lp-sheet ld-sheet ld-settings-sheet';
     d.setAttribute('aria-label', 'Downloads for offline use');
-    d.innerHTML = '<div class="lp-sheet-in" tabindex="-1"><div class="lp-head"><div><h2>Downloads for offline use</h2><p>What JustEdit keeps on this device so it works without a connection.</p></div><button type="button" class="lp-x" aria-label="Close" data-ld-close><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><section data-ld-body></section></div>';
+    d.innerHTML = '<div class="lp-sheet-in" tabindex="-1"><div class="lp-head"><div><h2>Downloads for offline use</h2><p>What Kanva keeps on this device so it works without a connection.</p></div><button type="button" class="lp-x" aria-label="Close" data-ld-close><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><section data-ld-body></section></div>';
     document.body.appendChild(d);
     d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-ld-close]')) d.close(); });
     d.addEventListener('close', function () {
@@ -1183,7 +1183,7 @@
     var p = h('<p class="sx-note ld-studio-note"></p>');
     function paint() {
       var l = packs().filter(function (x) { return !x.empty; }), done = l.filter(function (x) { return x.done; }).length;
-      p.textContent = (mode() === 'auto' ? 'Features download as you use them.' : 'JustEdit asks before each download.') + (l.length ? ' ' + done + ' of ' + l.length + ' downloads are on this device.' : '');
+      p.textContent = (mode() === 'auto' ? 'Features download as you use them.' : 'Kanva asks before each download.') + (l.length ? ' ' + done + ' of ' + l.length + ' downloads are on this device.' : '');
     }
     paint();
     var off = on('packs', function () { if (!b.isConnected) { off(); return; } paint(); });

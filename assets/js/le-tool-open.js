@@ -1,4 +1,4 @@
-/* JustEdit: opens a protected PDF for the tool pages. Loaded only when a chosen PDF turns out to be encrypted, by the
+/* Kanva: opens a protected PDF for the tool pages. Loaded only when a chosen PDF turns out to be encrypted, by the
    hand-written tool pages (LETool.opener, le-tool-ui.js) and by the working tools on feature pages (LETW, le-tool-kit.js).
    The PDF engine (le-pdf.js, le-pdf-bulk.js and its encryption library) is brought in from here, so a normal PDF never
    costs those files.

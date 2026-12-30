@@ -41,9 +41,9 @@ class RemoteService {
       try { u = new URL(this.api); } catch (e) { throw gone('The server address is not valid.'); }
       if (u.protocol !== 'http:' || u.hostname !== '127.0.0.1') throw gone('Only a server on 127.0.0.1 is reused.');
       if (this.srv.source === 'LE_API') {
-        /* Named by the person: no run file nonce to compare, but it must still answer as JustEdit. */
+        /* Named by the person: no run file nonce to compare, but it must still answer as Kanva. */
         const h = await runtime.health(Number(u.port));
-        if (!h) throw gone('No JustEdit server answers at ' + u.host + '.');
+        if (!h) throw gone('No Kanva server answers at ' + u.host + '.');
       } else if (!(await runtime.verify(this.srv))) {
         throw gone('The server at ' + u.host + ' did not prove it is the one that wrote ' + (this.srv.file ? path.basename(this.srv.file) : 'its run file') + '.');
       }

@@ -1,4 +1,4 @@
-/* JustEdit: one design laid out again for another page size.
+/* Kanva: one design laid out again for another page size.
 
      LE.resize.page(page, W, H, opts) -> a new page document (the page given is not changed)
      LE.resize.scale(layer, s)        -> a layer and its lengths made s times as large, in place

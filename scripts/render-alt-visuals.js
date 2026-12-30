@@ -9,7 +9,7 @@
      node scripts/render-alt-visuals.js makers     only the maker cards (needs cut-outs and chips)
 
    The looks mosaic: one campaign photo (assets/photos/stock/campaign-people/campaign-people-05.webp, CC0, made for
-   JustEdit; docs/licenses/campaign-kit.md) cut into the tiles of ALT_MOSAIC below. Every tile is the same photo with a
+   Kanva; docs/licenses/campaign-kit.md) cut into the tiles of ALT_MOSAIC below. Every tile is the same photo with a
    different look from the app (LE.looks, rendered by LE.fx.apply, the renderer the studio exports with), or the subject cut out
    by the "Best for people" model (BEN2 with soft hair edges, LE.bgRemove.cutout { model: 'ben2', matte: true }) over a new
    background. The tiles line up, so on the page the photo carries on across them.

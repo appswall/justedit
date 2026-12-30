@@ -260,7 +260,7 @@ const swAssets = [...jsSet].map((f) => 'assets/js/' + f).concat([...cssSet].map(
 const swHash = require('crypto').createHash('sha1');
 for (const f of swAssets) { try { swHash.update(f); swHash.update(fs.readFileSync(path.join(ROOT, f))); } catch (e) {} }
 const SW_VER = swHash.digest('hex').slice(0, 8);
-const SW = `/* JustEdit for Yandex Games: keeps this build's files on the device so a reload is fast. Written by scripts/build-yandex.js. */
+const SW = `/* Kanva for Yandex Games: keeps this build's files on the device so a reload is fast. Written by scripts/build-yandex.js. */
 (function () {
   'use strict';
   var CACHE = 'le-ya-${SW_VER}';

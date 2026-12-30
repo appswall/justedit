@@ -1,4 +1,4 @@
-/* JustEdit display originals (Nov 2026): the poster and display set built by
+/* Kanva display originals (Nov 2026): the poster and display set built by
    tools/typefoundry/build_display.py (families_display.py). Checks what users get: every face loads,
    draws every basic Latin character, the picker lists the set, PDFs embed it, and nothing downloads
    until a family is used. tests/fonts-originals.test.js covers coverage, metrics and OTS for every original. */
@@ -40,7 +40,7 @@ module.exports = {
       h.assert(f.tags.length >= 3 && f.genre, id + ' tags and genre');
       h.assert(f.files['400'] && f.weights.indexOf(400) >= 0, id + ' has a regular face');
       h.assert(f.description.length < 90, id + ' one-line description');
-      h.assert(/JustEdit/.test(f.license), id + ' licence');
+      h.assert(/Kanva/.test(f.license), id + ' licence');
       Object.keys(f.files).forEach((k) => {
         h.assert(/^(\d00)i?$/.test(k), id + ' face key ' + k);
         h.assert(fs.existsSync(path.join(ROOT, f.files[k].woff2)) && fs.existsSync(path.join(ROOT, f.files[k].woff)), id + ' ' + k + ' files');

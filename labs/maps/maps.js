@@ -1,4 +1,4 @@
-/* JustEdit maps, lab entry: a thin re-export of the product module assets/js/le-maps.js (X6 promoted the S2 prototype that
+/* Kanva maps, lab entry: a thin re-export of the product module assets/js/le-maps.js (X6 promoted the S2 prototype that
    lived here). The labs keep loading this path; LE.maps, its function shapes and its worker are the product's. */
 (function () {
   'use strict';

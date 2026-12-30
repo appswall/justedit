@@ -1,4 +1,4 @@
-# Agent guide: editing JustEdit designs live
+# Agent guide: editing Kanva designs live
 
 For coding agents (Claude Code, Cursor, Codex, OpenCode, Antigravity and others) that drive a browser. Read this once; then `LEAgent.help()` inside the page is enough. Which features each channel reaches, and how: `docs/AGENT-COVERAGE.md`.
 
@@ -18,7 +18,7 @@ await LEAgent.end({ summary: 'Made the title gold' });         // 5. the person 
 - **Look without a second call:** `apply(ops, { image: true })` adds a PNG of the page. **Take back your own batch:** `LEAgent.undo(batchOrEntry)`. **"Make this bigger":** `LEAgent.find('selection')`.
 - **Never press Allow, Turn on agent mode, Pause, Stop, Take over, Keep or Undo all yourself.** They are the person's buttons; ask in chat.
 
-JustEdit is a private, offline Design Studio. A design is pages of layers with readable ids. You change it with **batches of operations** through `window.LEAgent`. Each batch is checked by the same safety gate as a design file, applied completely or not at all, and becomes **one undo step**. A person is usually watching the same tab: they see each change happen, can pause, stop, take over, undo any single change, edit at the same time and leave you notes.
+Kanva is a private, offline Design Studio. A design is pages of layers with readable ids. You change it with **batches of operations** through `window.LEAgent`. Each batch is checked by the same safety gate as a design file, applied completely or not at all, and becomes **one undo step**. A person is usually watching the same tab: they see each change happen, can pause, stop, take over, undo any single change, edit at the same time and leave you notes.
 
 There are two speeds with one vocabulary:
 
@@ -31,7 +31,7 @@ There are two speeds with one vocabulary:
 |---|---|
 | Hosted | `https://justedit.io/studio/?agent=1` |
 | Local copy | in the repository: `node scripts/serve.js`, then `http://127.0.0.1:8765/studio/?agent=1` |
-| Installed app | open JustEdit, then File → Agent mode… |
+| Installed app | open Kanva, then File → Agent mode… |
 
 Two sheets can appear, and both belong to the person:
 
@@ -132,7 +132,7 @@ Every operation is `{ "op": "<name>", … }`. Layers are addressed by `id` (a un
 | `recipe` | `{ "op": "recipe", "id": "hero", "recipe": "golden-hour", "strength": 80 }` | `recipe: null` removes it. |
 | `collage` | `{ "op": "collage", "layout": "r-2.3", "count": 5, "spacing": 16, "margin": 40, "radius": 18 }` | Lays out the page's photo slots, or creates `count` of them. Or `template`. |
 | `text.replace` | `{ "op": "text.replace", "find": "2025", "replace": "2026", "page": "all" }` | Plain text, case-insensitive unless `matchCase`. |
-| `image.fill` | `{ "op": "image.fill", "id": "hero", "src": "data:image/jpeg;base64,…" }` | `src`: a `data:image/…` URI (best); `"stock:<id>"` from `catalog("photos", "coffee")` (photos that ship with JustEdit, no question asked); an `https://` URL (the person is asked, naming the host); a relative path (the person picks the file). |
+| `image.fill` | `{ "op": "image.fill", "id": "hero", "src": "data:image/jpeg;base64,…" }` | `src`: a `data:image/…` URI (best); `"stock:<id>"` from `catalog("photos", "coffee")` (photos that ship with Kanva, no question asked); an `https://` URL (the person is asked, naming the host); a relative path (the person picks the file). |
 | `shape.generate` | `{ "op": "shape.generate", "mix": "mix-bauhaus-burst" }` | The Shape studio's generator as an `svg` layer: `mix` (a ready poster; fills the page), `preset`, or `family` with `p` (its controls), `seed`, `palette`; `random`: a number shuffles the controls (the same number, the same shape). `x`, `y`, `w` (or `h`; the other follows the drawing). `catalog("shapegen")` lists mixes, presets, families with their controls, and palettes. Presets and mixes look best; random families can come out plain. |
 | `qr.add` | `{ "op": "qr.add", "id": "qr", "text": "https://example.com/menu", "size": 280, "x": "right", "y": "bottom" }` | A QR code layer drawn from its settings: `text`, `size` (side, 48 to 4000), `fg`, `bg`, `ec` (`L M Q H`; `H` with a picture in the middle), `shape`, `eye`, `quiet`, `radius` (`docs/QR.md`). Change it later with `update` `set: { "qr": { … } }`. Scan it once at the printed size. |
 | `rename` | `{ "op": "rename", "name": "Launch post" }` | |
@@ -360,7 +360,7 @@ Results are plain JSON (images as data URLs), safe to pass across a process boun
 ### Pictures, stock photos and layout checks in files
 
 - Image paths in a file are relative to the design file's folder (`assets/shoe.webp`), for every command, the API, MCP and the live link. They stay in the file through every later change; a path that is not there yet is kept and reported as `missing-image` (`severity: "error"`), never dropped.
-- Stock photos ship with JustEdit: `justedit catalog photos <words>` (MCP `catalog_search` kind `photos`) lists ids, sizes and a `ref`. Write `"src": "stock:<id>"` in an operation; the photo is copied to `assets/stock/<id>.webp` next to the design and the file keeps that path (`docs/AGENT-CLI.md`, Pictures).
+- Stock photos ship with Kanva: `justedit catalog photos <words>` (MCP `catalog_search` kind `photos`) lists ids, sizes and a `ref`. Write `"src": "stock:<id>"` in an operation; the photo is copied to `assets/stock/<id>.webp` next to the design and the file keeps that path (`docs/AGENT-CLI.md`, Pictures).
 - `check` also measures layout on the drawn text: `text-overlap`, `covered-text` (a shape, picture or icon in front of text), `text-outside-shape` (a URL wider than its pill), `partly-off-page` (an icon cut by the edge), `text-over-edge` (text half on a picture), `text-touches-image` (no gap between text and a picture), `unknown-key` (an ignored key, with the key meant). Each names both layers and carries a `fix` operation you can pass to `apply`.
 - Stop a `serve` or `link` you started in the background with `justedit stop`.
 

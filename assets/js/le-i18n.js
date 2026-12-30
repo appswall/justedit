@@ -1,4 +1,4 @@
-/* JustEdit language support (docs/I18N.md). A tiny runtime: no build step, no network beyond one small JSON file per language.
+/* Kanva language support (docs/I18N.md). A tiny runtime: no build step, no network beyond one small JSON file per language.
 
    LE.i18n.t(key, vars)     → the string for a stable id ("btn.download"), with {name} placeholders filled from vars.
                               Falls back to the English string built into this file, then to the key itself.
@@ -8,7 +8,7 @@
    LE.i18n.apply(root)      → translate every [data-i18n] and [data-i18n-attr] under root (default: the whole document).
                               Call it after you render new markup. There is no MutationObserver on purpose.
    LE.i18n.picker(opts)     → a labelled <select> of native language names; LE.i18n.mountPicker(container) appends one
-   LE.i18n.suggest()        → the one-time "Use JustEdit in <language>?" banner (runs by itself at page load when the
+   LE.i18n.suggest()        → the one-time "Use Kanva in <language>?" banner (runs by itself at page load when the
                               browser language is a supported one and nobody has chosen yet; the page is never switched on its own)
    LE.i18n.langs / info(code) / dir(code) / supported(code) / has(key) / load(code)
 
@@ -41,7 +41,7 @@
 
   /*EN:BEGIN*/
   var EN = {
-    "brand.home": "JustEdit by Evergrow, home",
+    "brand.home": "Kanva by Evergrow, home",
     "nav.photo": "Design",
     "nav.pdf": "PDF",
     "nav.convert": "Convert",
@@ -151,7 +151,7 @@
     "offline.title": "This page is not on this device yet",
     "offline.lead": "You are offline, and this page is not saved on this device. Everything below is saved and works without a connection.",
     "lang.label": "Language",
-    "lang.suggest": "Use JustEdit in {lang}?",
+    "lang.suggest": "Use Kanva in {lang}?",
     "lang.yes": "Yes, switch",
     "lang.no": "No thanks",
     "help.title": "How do I do that?",

@@ -1,5 +1,5 @@
 'use strict';
-/* Background panel, part 2: Photos first (the JustEdit collection, uploads, stock), icon and emoji patterns (ready-made,
+/* Background panel, part 2: Photos first (the Kanva collection, uploads, stock), icon and emoji patterns (ready-made,
    the pattern maker, My patterns), patterned shapes. All of it is data in the document: saved, reopened, exported. */
 
 const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, key) => { o[key] = x[key]; return o; }, {}) : x));

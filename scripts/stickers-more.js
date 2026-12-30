@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Original sticker artwork for Elements > Stickers (drawn for JustEdit, same licence as the project).
+/* Original sticker artwork for Elements > Stickers (drawn for Kanva, same licence as the project).
    Merges into assets/data/stickers.json: adds the new stickers, a category and a "main" colour per sticker
    (the colour that "Tint" swaps while the rest of the drawing keeps its colours), rebuilds the search index
    and the sticker count in assets/js/le-assets.js.

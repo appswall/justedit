@@ -413,7 +413,7 @@ cases['the copied report is plain text'] = async ({ browser, base, h }) => {
   const text = await page.evaluate(() => navigator.clipboard.readText());
   const direct = await page.evaluate(() => LE.support.reportText());
   [text, direct].forEach((t) => {
-    h.assert(/^JustEdit device check/.test(t), 'starts with a title');
+    h.assert(/^Kanva device check/.test(t), 'starts with a title');
     h.assert(!/<[a-z][^>]*>/i.test(t), 'no markup');
     h.assert(/Browser: /.test(t) && /Design Studio/.test(t) && /\[ok\] /.test(t), 'has the device and features');
   });

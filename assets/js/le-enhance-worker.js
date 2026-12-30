@@ -1,4 +1,4 @@
-/* JustEdit photo enhancer: worker for the full-size light and colour pass (loaded by assets/js/le-enhance.js).
+/* Kanva photo enhancer: worker for the full-size light and colour pass (loaded by assets/js/le-enhance.js).
  * In:  { id, type: 'light', width, height, data (RGBA buffer), report, k }   or the same with bitmap (an ImageBitmap) in place of data
  * Out: { id, ok, data }   or { id, ok, bitmap }   or { id, ok: false, error }
  * The AI models run in le-upscale-worker.js. */

@@ -1,4 +1,4 @@
-/* JustEdit originals, display set 2 (Nov 2026): tools/typefoundry/build_set2.py (families_set2.py).
+/* Kanva originals, display set 2 (Nov 2026): tools/typefoundry/build_set2.py (families_set2.py).
    Every face loads, draws every basic Latin character, the picker lists the set under "Brand & retro",
    PDFs embed it, and nothing downloads until a family is used. tests/fonts-originals.test.js also covers
    coverage, metrics and OTS for every original, these included. */
@@ -40,7 +40,7 @@ module.exports = {
       h.assert(f.source === 'justedit' && f.intent === 'poster', id + ' source and intent');
       h.assert(f.tags.length >= 4 && f.genre && f.categories.length >= 2, id + ' tags, genre and categories');
       h.assert(f.description.length < 90, id + ' one-line description');
-      h.assert(/JustEdit/.test(f.license), id + ' licence');
+      h.assert(/Kanva/.test(f.license), id + ' licence');
       Object.keys(f.files).forEach((k) => {
         h.assert(/^(\d00)i?$/.test(k), id + ' face key ' + k);
         h.assert(fs.existsSync(path.join(ROOT, f.files[k].woff2)) && fs.existsSync(path.join(ROOT, f.files[k].woff)), id + ' ' + k + ' files');

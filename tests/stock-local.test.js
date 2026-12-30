@@ -1,5 +1,5 @@
 'use strict';
-/* JustEdit's generated stock library: manifest integrity on disk, and the LE.stockLocal resolver
+/* Kanva's generated stock library: manifest integrity on disk, and the LE.stockLocal resolver
    (load, pick, resolve) including its fallback to the collage pool when the library or a category is missing. */
 const fs = require('fs');
 const os = require('os');

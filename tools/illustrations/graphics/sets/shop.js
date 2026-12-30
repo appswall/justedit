@@ -1,5 +1,5 @@
 'use strict';
-/* Shop, sale & delivery: drawn for JustEdit (tools/illustrations/graphics/kit.js).
+/* Shop, sale & delivery: drawn for Kanva (tools/illustrations/graphics/kit.js).
    Flat vector with tonal shading, light from the top left. Boards, tags, signs and cards are left blank for the user's text. */
 const K = require('../kit');
 const { svg, path, rect, circle, ellipse, g, poly, rrect, shade, mix, PAL, star, scallop, stroke, tr, rot, mirrorX } = K;

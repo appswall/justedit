@@ -19,12 +19,12 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'docs');
 const SITE = 'https://justedit.io/';
-const MARK = '<meta name="generator" content="JustEdit build-docs">';
+const MARK = '<meta name="generator" content="Kanva build-docs">';
 const PRIVACY = 'Works offline. Your bills, IDs, and photos never leave your device.';
 
 const GROUPS = [
-  { id: 'formats', title: 'Formats', blurb: 'The open file formats JustEdit reads and writes. Plain JSON that a person, a script or an AI agent can write by hand.' },
-  { id: 'agents', title: 'For AI agents', blurb: 'How coding agents and scripts drive JustEdit: in the open browser tab, on the command line, over MCP and in CI.' }
+  { id: 'formats', title: 'Formats', blurb: 'The open file formats Kanva reads and writes. Plain JSON that a person, a script or an AI agent can write by hand.' },
+  { id: 'agents', title: 'For AI agents', blurb: 'How coding agents and scripts drive Kanva: in the open browser tab, on the command line, over MCP and in CI.' }
 ];
 
 /* One entry per published guide. brief: the copyable text for an agent (plain text, kept short). */
@@ -33,7 +33,7 @@ const DOCS = [
     slug: 'format-design', file: 'FORMAT-DESIGN.md', group: 'formats', title: 'Design file format', ext: '.jedesign.json',
     summary: 'One design as one plain JSON file: pages, layers, text, images, shapes and colours. Every layer opens as editable in the studio.',
     brief: [
-      'JustEdit design file (.jedesign.json): one design as plain JSON. Data only; nothing in it runs.',
+      'Kanva design file (.jedesign.json): one design as plain JSON. Data only; nothing in it runs.',
       'Full spec: https://justedit.io/docs/FORMAT-DESIGN.md  JSON Schema: https://justedit.io/schema/design-1.json',
       '',
       'Smallest useful file:',
@@ -57,7 +57,7 @@ const DOCS = [
     slug: 'format-workflow', file: 'FORMAT-WORKFLOW.md', group: 'formats', title: 'Recipe format', ext: '.jerecipe',
     summary: 'A photo look as a small file: a named, ordered list of edits and a default strength. Share it, import it, run it on many photos.',
     brief: [
-      'JustEdit recipe (.jerecipe): a named, ordered list of photo edits plus a default strength. JSON data only; nothing in it runs.',
+      'Kanva recipe (.jerecipe): a named, ordered list of photo edits plus a default strength. JSON data only; nothing in it runs.',
       'Full spec: https://justedit.io/docs/FORMAT-WORKFLOW.md',
       '',
       'Smallest valid file:',
@@ -79,7 +79,7 @@ const DOCS = [
     slug: 'format-pdf-workflow', file: 'FORMAT-PDF-WORKFLOW.md', group: 'formats', title: 'PDF workflow format', ext: '.jeflow',
     summary: 'A PDF job as a small file: combine, number the pages, watermark, shrink and lock, in order. Never holds a password.',
     brief: [
-      'JustEdit PDF workflow (.jeflow): a named, ordered list of steps that run on one or more PDFs. JSON data only; nothing in it runs.',
+      'Kanva PDF workflow (.jeflow): a named, ordered list of steps that run on one or more PDFs. JSON data only; nothing in it runs.',
       'Full spec: https://justedit.io/docs/FORMAT-PDF-WORKFLOW.md',
       '',
       'Smallest valid file:',
@@ -100,7 +100,7 @@ const DOCS = [
     slug: 'format-brand', file: 'FORMAT-BRAND.md', group: 'formats', title: 'Brand file format', ext: '.jebrand.json',
     summary: 'A brand as plain JSON: colours with roles, fonts by role, logos, spacing and tone. Designs are checked against it.',
     brief: [
-      'JustEdit brand file (brand.jebrand.json): colours with roles, fonts by role, logos, spacing and tone. Data only; nothing in it runs.',
+      'Kanva brand file (brand.jebrand.json): colours with roles, fonts by role, logos, spacing and tone. Data only; nothing in it runs.',
       'Full spec: https://justedit.io/docs/FORMAT-BRAND.md  JSON Schema: https://justedit.io/schema/brand-1.json',
       '',
       'Smallest useful file:',
@@ -124,7 +124,7 @@ const DOCS = [
     slug: 'agent-guide', file: 'AGENT-GUIDE.md', group: 'agents', title: 'Agent guide',
     summary: 'For agents that drive a browser: edit a design live in the open studio tab while the person watches, pauses and undoes.',
     brief: [
-      'JustEdit agent guide: edit a design live in the person\'s open studio tab (window.LEAgent).',
+      'Kanva agent guide: edit a design live in the person\'s open studio tab (window.LEAgent).',
       'Read the whole guide once: https://justedit.io/docs/AGENT-GUIDE.md  Then LEAgent.help() inside the page is enough.',
       'Start with LEAgent.begin({ name, task }), read LEAgent.state(), change with LEAgent.apply([...]), check with LEAgent.check(), finish with LEAgent.end({ summary }).'
     ]
@@ -133,7 +133,7 @@ const DOCS = [
     slug: 'agent-setup', file: 'AGENT-SETUP.md', group: 'agents', title: 'Connect your agent',
     summary: 'The MCP config or command for Claude Code, Codex, Cursor, Gemini CLI, Copilot and more: where it goes and how to check it.',
     brief: [
-      'Connect an agent to JustEdit: the MCP config for each agent, where it goes and how to check it.',
+      'Connect an agent to Kanva: the MCP config for each agent, where it goes and how to check it.',
       'Raw guide: https://justedit.io/docs/AGENT-SETUP.md',
       'Every setup runs: npx -y @withevergrow/justedit mcp   (Node 20+ and Chrome, Edge, Chromium or Brave). Check with: npx -y @withevergrow/justedit doctor'
     ]
@@ -142,7 +142,7 @@ const DOCS = [
     slug: 'agent-cli', file: 'AGENT-CLI.md', group: 'agents', title: 'Command line and MCP',
     summary: 'The fast path: make and fix designs with the justedit command, the MCP server or a local API. The real engine, headless, on this machine.',
     brief: [
-      'JustEdit command line, MCP server and local API: the real engine in a headless browser on this machine. Nothing is uploaded.',
+      'Kanva command line, MCP server and local API: the real engine in a headless browser on this machine. Nothing is uploaded.',
       'Raw guide: https://justedit.io/docs/AGENT-CLI.md',
       'Install: npm install -g @withevergrow/justedit (or npx -y @withevergrow/justedit). The loop: write, justedit check, justedit render, justedit apply a fix.'
     ]
@@ -259,7 +259,7 @@ function head(o) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(o.title)} | JustEdit Docs</title>
+<title>${esc(o.title)} | Kanva Docs</title>
 <meta name="description" content="${esc(o.description)}">
 <link rel="canonical" href="${url}">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -269,7 +269,7 @@ ${MARK}
 <link rel="icon" href="${R}assets/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${R}assets/icons/icon-192.png">
 ${o.md ? `<link rel="alternate" type="text/markdown" href="${SITE}docs/${o.md}" title="${esc(o.title)} as Markdown">\n` : ''}<meta property="og:type" content="${o.article ? 'article' : 'website'}">
-<meta property="og:site_name" content="JustEdit">
+<meta property="og:site_name" content="Kanva">
 <meta property="og:title" content="${esc(o.title)}">
 <meta property="og:description" content="${esc(o.description)}">
 <meta property="og:url" content="${url}">
@@ -353,7 +353,7 @@ function docPage(d) {
   const r = render(md, R);
   const g = GROUPS.find((x) => x.id === d.group);
   const items = [['Home', SITE], ['Docs', SITE + 'docs/'], [d.title, SITE + 'docs/' + d.slug + '/']];
-  const ld = { '@context': 'https://schema.org', '@graph': [breadcrumbLd(items), { '@type': 'TechArticle', headline: d.title, description: d.summary, url: SITE + 'docs/' + d.slug + '/', inLanguage: 'en', isAccessibleForFree: true, encoding: { '@type': 'MediaObject', contentUrl: SITE + 'docs/' + d.file, encodingFormat: 'text/markdown' }, publisher: { '@type': 'Organization', name: 'JustEdit', url: SITE } }] };
+  const ld = { '@context': 'https://schema.org', '@graph': [breadcrumbLd(items), { '@type': 'TechArticle', headline: d.title, description: d.summary, url: SITE + 'docs/' + d.slug + '/', inLanguage: 'en', isAccessibleForFree: true, encoding: { '@type': 'MediaObject', contentUrl: SITE + 'docs/' + d.file, encodingFormat: 'text/markdown' }, publisher: { '@type': 'Organization', name: 'Kanva', url: SITE } }] };
   return head({ R, path: 'docs/' + d.slug + '/', title: d.title, description: d.summary, article: true, md: d.file, ld }) +
     crumbs(R, [['Home', R], ['Docs', '../'], [g.title, '../#' + g.id], [d.title]]) +
 `        <div class="dp-layout">
@@ -375,17 +375,17 @@ ${r.html}</div>
 function indexPage() {
   const R = '../';
   const items = [['Home', SITE], ['Docs', SITE + 'docs/']];
-  const ld = { '@context': 'https://schema.org', '@graph': [breadcrumbLd(items), { '@type': 'CollectionPage', name: 'JustEdit docs', url: SITE + 'docs/', description: 'The open file formats and the guides for AI agents.', hasPart: DOCS.map((d) => ({ '@type': 'TechArticle', headline: d.title, url: SITE + 'docs/' + d.slug + '/' })) }] };
+  const ld = { '@context': 'https://schema.org', '@graph': [breadcrumbLd(items), { '@type': 'CollectionPage', name: 'Kanva docs', url: SITE + 'docs/', description: 'The open file formats and the guides for AI agents.', hasPart: DOCS.map((d) => ({ '@type': 'TechArticle', headline: d.title, url: SITE + 'docs/' + d.slug + '/' })) }] };
   const card = (d) => `<li><a class="dp-card" href="${d.slug}/">
   <span class="dp-card-ic">${icon(d.group === 'agents' ? 'robot' : 'file')}</span>
   <span class="dp-card-body"><span class="dp-card-t">${esc(d.title)}${d.ext ? ` <code>${esc(d.ext)}</code>` : ''}</span><span class="dp-card-s">${esc(d.summary)}</span></span>
   ${icon('arrow', 'dp-card-go')}
 </a></li>`;
-  return head({ R, path: 'docs/', title: 'Formats and guides for AI agents', description: 'The open JustEdit file formats (designs, recipes, PDF workflows, brands) and the guides for AI agents, each also as plain Markdown.', ld }) +
+  return head({ R, path: 'docs/', title: 'Formats and guides for AI agents', description: 'The open Kanva file formats (designs, recipes, PDF workflows, brands) and the guides for AI agents, each also as plain Markdown.', ld }) +
     crumbs(R, [['Home', R], ['Docs']]) +
 `        <section class="hc-hero dp-hero" aria-labelledby="dp-title">
           <h1 class="k-display" id="dp-title">Docs <em>Open formats and guides for AI agents</em></h1>
-          <p class="hc-lead">Every JustEdit file is plain JSON you can read, write and check. Each guide is also published as plain Markdown, so agents and scripts can read it directly.</p>
+          <p class="hc-lead">Every Kanva file is plain JSON you can read, write and check. Each guide is also published as plain Markdown, so agents and scripts can read it directly.</p>
           <p class="hc-privacy">${icon('shield')}<span>${PRIVACY}</span></p>
         </section>
 ${GROUPS.map((g) => `        <section class="dp-group" id="${g.id}" aria-labelledby="dp-g-${g.id}">

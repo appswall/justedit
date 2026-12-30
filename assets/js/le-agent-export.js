@@ -1,4 +1,4 @@
-/* JustEdit: downloads for assistants (module "agentexport", loaded the first time one is asked for).
+/* Kanva: downloads for assistants (module "agentexport", loaded the first time one is asked for).
 
      LE.agentExport.motion(c, docs, { format: 'gif' | 'mp4', size, loop, animate, signal, onProgress })  → the finished film
      LE.agentExport.fit(draw, { format, maxBytes, quality })                                             → a picture under a file size

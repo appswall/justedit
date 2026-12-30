@@ -1,4 +1,4 @@
-/* JustEdit 3D objects: every model, built from code (our own art, released with the app). scripts/build-3d.js turns
+/* Kanva 3D objects: every model, built from code (our own art, released with the app). scripts/build-3d.js turns
    each one into assets/data/3d/models/<id>.glb plus a thumbnail. Conventions:
    - y is up, the front faces +z, about 2 units across (the build normalises to the unit sphere).
    - Material names are roles: main and accent take the person's colours; detail, white and ink keep their colour but

@@ -1,4 +1,4 @@
-/* JustEdit: the Pattern maker on its own page (/pattern-maker/). The quick version of the Pattern studio
+/* Kanva: the Pattern maker on its own page (/pattern-maker/). The quick version of the Pattern studio
    (/pattern-maker/studio/, le-pattern-studio.js): pick a geometric or tile pattern, change its colours and size, download the
    repeating tile (PNG, SVG), copy the CSS or save a whole picture. Drawn by LE.patternTiles (le-pattern-tiles.js), in the layout of the
    Gradient maker's page (le-tool-pages.css, .tw-grad .gs-). Patterns made from icons open in the studio. "Open the full studio" takes

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit: contact sheets for reviewing the design graphics by eye.
+/* Kanva: contact sheets for reviewing the design graphics by eye.
 
      node tools/illustrations/graphics/sheet.js <set> [outDir] [--dark] [--only=id1,id2] [--big]
 

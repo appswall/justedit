@@ -1,4 +1,4 @@
-/* JustEdit: the print resolution written inside a picture file, so "actual size" in a print app is the real size.
+/* Kanva: the print resolution written inside a picture file, so "actual size" in a print app is the real size.
    LE.dpi.png(bytes, dpi), LE.dpi.jpeg(bytes, dpi) -> bytes; LE.dpi.withDpi(blob, dpi) -> Promise<Blob> (PNG and JPG; anything
    else comes back as it was). The pixels are not touched. Used by the Design Studio's More options (le-studio-export-more.js)
    and the passport photo page (le-size-tools.js). ES2018, no dependencies. */

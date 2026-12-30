@@ -1,4 +1,4 @@
-/* JustEdit: turning a page by a quarter (deferred module "pageturn").
+/* Kanva: turning a page by a quarter (deferred module "pageturn").
 
      LE.pageTurn(page, by) -> a new page document, or null
 

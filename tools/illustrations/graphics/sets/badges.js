@@ -1,5 +1,5 @@
 'use strict';
-/* Badges, seals & awards: drawn for JustEdit (tools/illustrations/graphics/kit.js). */
+/* Badges, seals & awards: drawn for Kanva (tools/illustrations/graphics/kit.js). */
 const K = require('../kit');
 const { svg, path, rect, circle, ellipse, g, poly, shade, mix, PAL, star, softStar, scallop, wavyCircle, smooth, polar, stroke, tr, rot, mirrorX } = K;
 

@@ -44,7 +44,7 @@ cases['2.0 round trip: the reader normalises a look, writes it back the same, an
   h.assert.equal(r.fx[1].mask.parts[0].kind, 'radial', 'a mask part that resolves per photo is kept');
   h.assert(r.same, 'reading the written file gives the same recipe');
   h.assert(r.v1ok && r.v1same && !r.v1fx && /^1\./.test(r.v1version), '1.x recipes are read exactly as before');
-  h.assert(/newer JustEdit/.test(r.future), 'a major version above 2 is refused: ' + r.future);
+  h.assert(/newer Kanva/.test(r.future), 'a major version above 2 is refused: ' + r.future);
   /* Eight built in; the recipe studio adds the thirty premium looks (le-looks.js) once it is idle. */
   h.assert(r.builtins === 8 || r.builtins === 38, 'eight built-in Expert looks (thirty-eight with the premium looks): ' + r.builtins);
   h.assert(r.cards >= 1, 'the recipe studio tags them "Expert"');

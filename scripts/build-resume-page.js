@@ -42,23 +42,23 @@ module.exports = function resumePage(P, site, e) {
   /* ----- Structured data ----- */
   const trail = [['Home', '../', SITE], ['PDF and documents', '../pdf/', SITE + 'pdf/'], [e.title, './', SITE + e.url]];
   const app = {
-    '@type': 'SoftwareApplication', '@id': SITE + e.url + '#app', name: plain(e.title) + ' | JustEdit', url: SITE + e.url, description: e.description,
+    '@type': 'SoftwareApplication', '@id': SITE + e.url + '#app', name: plain(e.title) + ' | Kanva', url: SITE + e.url, description: e.description,
     applicationCategory: 'BusinessApplication', operatingSystem: 'Any', browserRequirements: 'A current version of Chrome, Edge, Safari or Firefox',
     isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, featureList: e.does,
     screenshot: [].concat(M.hero, M.designs).slice(0, 6).map((d) => ({ '@type': 'ImageObject', url: SITE + d.src + '720.webp', width: d.w, height: d.h, caption: altOf(d) })),
   };
   const pageLD = {
     '@type': 'WebPage', '@id': SITE + e.url, url: SITE + e.url, name: plain(e.metaTitle), description: e.description, inLanguage: 'en', dateModified: e.updated,
-    isPartOf: { '@type': 'WebSite', name: 'JustEdit', url: SITE }, about: { '@id': SITE + e.url + '#app' },
+    isPartOf: { '@type': 'WebSite', name: 'Kanva', url: SITE }, about: { '@id': SITE + e.url + '#app' },
     speakable: { '@type': 'SpeakableSpecification', cssSelector: ['#pg-title', '.pg-answer'] },
   };
   const howto = {
-    '@type': 'HowTo', name: 'How to build a résumé in JustEdit', description: e.summary, tool: { '@type': 'HowToTool', name: 'A current web browser' },
+    '@type': 'HowTo', name: 'How to build a résumé in Kanva', description: e.summary, tool: { '@type': 'HowToTool', name: 'A current web browser' },
     step: e.steps.map((s, i) => Object.assign({ '@type': 'HowToStep', position: i + 1, name: stepName(s), text: s, url: SITE + e.url + '#pg-step-' + (i + 1) },
       M.steps && M.steps[i] ? { image: SITE + M.steps[i].src } : {})),
   };
   const video = hasFile('assets/media/pages/' + CLIP + '.mp4') ? {
-    '@type': 'VideoObject', name: 'Building a résumé in the JustEdit PDF Studio', description: 'Two designs are tried on the sample résumé, a name is typed and appears on the page, and the last step shows the ATS check.',
+    '@type': 'VideoObject', name: 'Building a résumé in the Kanva PDF Studio', description: 'Two designs are tried on the sample résumé, a name is typed and appears on the page, and the last step shows the ATS check.',
     thumbnailUrl: SITE + 'assets/photos/pages/clips/' + CLIP + '.webp', contentUrl: SITE + 'assets/media/pages/' + CLIP + '.mp4', uploadDate: e.updated, duration: 'PT14S',
   } : null;
 

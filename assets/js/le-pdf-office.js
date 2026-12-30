@@ -1,4 +1,4 @@
-/* JustEdit: PDF Studio office kit. See docs/ROADMAP.md D11, D14, D15, D16, D19, D20 and docs/FORMAT-PDF-WORKFLOW.md.
+/* Kanva: PDF Studio office kit. See docs/ROADMAP.md D11, D14, D15, D16, D19, D20 and docs/FORMAT-PDF-WORKFLOW.md.
    Part 1 is LE.pdfOffice: byte-level functions any page can reuse (fill from saved details, compare two versions, bundle,
    stamps and comment summary, saved PDF workflows, fingerprint receipts). Part 2 is the "Office kit" area of the PDF Studio.
    Everything runs on this device. Saved details and passwords are never logged; passwords are never stored. */
@@ -400,7 +400,7 @@
       var errors = [];
       var r = LE.files.readJson(str(text), 'details'), data = r.data;
       if (!r.ok) return { ok: false, errors: [r.errors[0].message], profiles: [] };
-      if (!Array.isArray(data.profiles)) return { ok: false, errors: ['This is not a JustEdit details file.'], profiles: [] };
+      if (!Array.isArray(data.profiles)) return { ok: false, errors: ['This is not a Kanva details file.'], profiles: [] };
       var profiles = data.profiles.slice(0, 12).map(function (p) { var n = normProfile(p); n.id = uid('me'); return n; });
       if (!profiles.length) errors.push('The file has no details in it.');
       return { ok: !errors.length, errors: errors, profiles: profiles };
@@ -1153,7 +1153,7 @@
     var page = sp[0], g = geom(page), y = M + 22;
     drawText(g, 'Comparison report', M, y, 22, F.bold, ink);
     y += 22;
-    drawText(g, 'Made with JustEdit on ' + niceDate() + ' at ' + niceTime() + '. Compared on this device; nothing was uploaded.', M, y, 9, F.sans, muted);
+    drawText(g, 'Made with Kanva on ' + niceDate() + ' at ' + niceTime() + '. Compared on this device; nothing was uploaded.', M, y, 9, F.sans, muted);
     y += 26;
     [['Old version', result.a.name, ba.length, result.a.pages, hashA], ['New version', result.b.name, bb.length, result.b.pages, hashB]].forEach(function (r) {
       drawText(g, r[0], M, y, 9.5, F.bold, muted);
@@ -1206,8 +1206,8 @@
     if (!lines.length) drawText(g, 'No changes to list.', M, y, 10, F.sans, muted);
     sp.forEach(function (p, i) { var gg = geom(p); drawText(gg, 'Comparison report · ' + (i + 1) + ' of ' + summaryPages, M, H - 24, 8, F.sans, muted); });
     out.setTitle('Comparison report: ' + result.a.name + ' and ' + result.b.name);
-    out.setProducer('JustEdit');
-    out.setCreator('JustEdit');
+    out.setProducer('Kanva');
+    out.setCreator('Kanva');
     return withReport(await out.save(), { pages: out.getPageCount(), summaryPages: summaryPages, markedPages: pairs.length });
   }
   function markPage(page, changes, side, index, F, label) {
@@ -1503,8 +1503,8 @@
     }
     if (plan.bookmarks !== false) report.outline = setOutline(out, outlineNodes);
     out.setTitle(plan.title || (plan.cover && plan.cover.title) || 'Document pack');
-    out.setProducer('JustEdit');
-    out.setCreator('JustEdit');
+    out.setProducer('Kanva');
+    out.setCreator('Kanva');
     report.pages = out.getPageCount();
     report.front = front;
     report.numbers = chrome ? chrome.map(function (c) { return c && c.number || null; }) : [];
@@ -1760,7 +1760,7 @@
       block(c, 0);
       replies.filter(function (r) { return r.replyTo === c.id; }).forEach(function (r) { block(r, 22); });
     });
-    if (!append) { doc.setTitle('Summary of comments' + (opts.name ? ': ' + opts.name : '')); doc.setProducer('JustEdit'); }
+    if (!append) { doc.setTitle('Summary of comments' + (opts.name ? ': ' + opts.name : '')); doc.setProducer('Kanva'); }
     return withReport(await doc.save(), { comments: list.length, summaryPages: summaryPages, pages: doc.getPageCount() });
   }
 
@@ -1823,8 +1823,8 @@
     var out = await lib.PDFDocument.create();
     await addReceiptPage(out, fp, opts);
     out.setTitle('Fingerprint receipt: ' + fp.name);
-    out.setProducer('JustEdit');
-    out.setCreator('JustEdit');
+    out.setProducer('Kanva');
+    out.setCreator('Kanva');
     return withReport(await out.save(), fp);
   }
   async function addReceiptPage(out, fp, opts) {
@@ -1833,7 +1833,7 @@
     var page = out.addPage([W, H]), g = geom(page), y = M + 18;
     drawText(g, 'Fingerprint receipt', M, y, 22, F.bold, ink);
     y += 18;
-    drawText(g, 'A record of exactly which file this is. Made with JustEdit on this device.', M, y, 9.5, F.sans, muted);
+    drawText(g, 'A record of exactly which file this is. Made with Kanva on this device.', M, y, 9.5, F.sans, muted);
     y += 30;
     var at = new Date(fp.at);
     var rows = [['File', fp.name], ['Size', fmtBytes(fp.bytes) + ' (' + fp.bytes.toLocaleString('en-US') + ' bytes)'], ['Pages', fp.pages == null ? 'Not a PDF, or it could not be read' : String(fp.pages)], ['Receipt made', niceDate(at) + ' at ' + niceTime(at) + ' (' + fp.at.replace(/\.\d+Z$/, 'Z') + ')']];
@@ -2024,7 +2024,7 @@
     if (bad) return fail('The file contains markup or script, which workflows never allow.');
     var ver = typeof data.version === 'number' ? String(data.version) : str(data.version);
     if (!/^\d+(\.\d+)?$/.test(ver)) return fail('The version is missing.');
-    if (+ver.split('.')[0] > 1) return fail('This workflow needs a newer JustEdit (version ' + ver + ').');
+    if (+ver.split('.')[0] > 1) return fail('This workflow needs a newer Kanva (version ' + ver + ').');
     if (!Array.isArray(data.steps) || !data.steps.length) return fail('The workflow has no steps.');
     if (data.steps.length > WF_MAX_STEPS) return fail('A workflow can have up to ' + WF_MAX_STEPS + ' steps.');
     var meta = data.metadata && typeof data.metadata === 'object' ? data.metadata : {};
@@ -2048,7 +2048,7 @@
       var where = 'Step ' + (i + 1);
       if (!s || typeof s !== 'object' || Array.isArray(s)) return fail(where + ' is not a step.');
       var op = OPS[s.operation];
-      if (!op || !own(OPS, s.operation)) return fail(where + ': “' + str(s.operation).slice(0, 40) + '” is not a JustEdit PDF operation.');
+      if (!op || !own(OPS, s.operation)) return fail(where + ': “' + str(s.operation).slice(0, 40) + '” is not a Kanva PDF operation.');
       var params = s.parameters == null ? {} : s.parameters;
       if (typeof params !== 'object' || Array.isArray(params)) return fail(where + ': parameters must be an object.');
       var clean = {};
@@ -2095,7 +2095,7 @@
     return JSON.stringify(v.workflow, null, 2) + '\n';
   }
   function wf(id, name, description, steps, tags) {
-    return checkWorkflow({ format: WF_FORMAT, version: '1.0', metadata: { id: id, name: name, description: description, author: 'JustEdit', tags: tags || [], created: '2026-11-12' }, steps: steps }).workflow;
+    return checkWorkflow({ format: WF_FORMAT, version: '1.0', metadata: { id: id, name: name, description: description, author: 'Kanva', tags: tags || [], created: '2026-11-12' }, steps: steps }).workflow;
   }
   var BUILTINS = [
     wf('safe-to-send', 'Safe to send', 'Flattens forms and comments, removes hidden details and active content, and makes the file smaller. For anything leaving the office.', [

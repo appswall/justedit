@@ -2,7 +2,7 @@
    electrical, lawn care, cleaning, auto, pest control, painting, salons, locksmiths). Merged into scripts/stock-plan.json.
    Run: node scripts/stock-plan-trades.js            (idempotent: replaces the campaign-trades category and images)
    Then: node scripts/gen-stock.mjs gen --openai-only --cats campaign-trades --openai-max-calls 45 --openai-stop 5.00
-   Every image is AI-generated for JustEdit with OpenAI GPT Image (gpt-image-2, medium quality). No real brands, logos,
+   Every image is AI-generated for Kanva with OpenAI GPT Image (gpt-image-2, medium quality). No real brands, logos,
    text, numbers on uniforms or recognisable people are requested, so the templates' own type sits on top.
    Named campaign-trades so the campaign helper ph('trades-01') resolves them (scripts/design-templates/_campaign-lib.js). */
 'use strict';

@@ -61,13 +61,13 @@ const rowCount = sections.reduce((n, x) => n + x.blocks.filter((b) => b.k === 't
 const FAM = [
   ['mit', 'MIT', /\bMIT\b/], ['apache', 'Apache-2.0', /Apache/], ['bsd', 'BSD', /BSD/], ['isc', 'ISC', /\bISC\b/],
   ['ofl', 'OFL-1.1', /OFL|Open Font License/], ['cc0', 'CC0', /CC0/], ['ccbysa', 'CC BY-SA', /CC BY-SA/], ['odbl', 'ODbL', /ODbL|Open Database/],
-  ['lgpl', 'LGPL', /LGPL/], ['pixabay', 'Pixabay', /Pixabay Content License/], ['pexels', 'Pexels', /Pexels License/], ['own', 'Own work', /^(Own work|JustEdit|same terms|original artwork)/i]
+  ['lgpl', 'LGPL', /LGPL/], ['pixabay', 'Pixabay', /Pixabay Content License/], ['pexels', 'Pexels', /Pexels License/], ['own', 'Own work', /^(Own work|Kanva|same terms|original artwork)/i]
 ];
 const LABEL = Object.fromEntries(FAM.map((f) => [f[0], f[1]]));
 function primary(text) {
   const plain = text.replace(/<[^>]+>/g, '');
   if (/LGPL/.test(plain)) return 'lgpl';
-  if (/^(Own work|JustEdit|same terms|original artwork)/i.test(plain)) return 'own';
+  if (/^(Own work|Kanva|same terms|original artwork)/i.test(plain)) return 'own';
   let best = null, at = Infinity;
   FAM.forEach(([k, , r]) => { const m = plain.match(r); if (m && m.index < at) { at = m.index; best = k; } });
   if (!best) throw new Error('no family for ' + plain);
@@ -226,11 +226,11 @@ ${out}            </section>`;
 }
 
 const URL = 'https://justedit.io/licenses/';
-const DESC = 'Every third-party library, font, AI model, icon set and illustration JustEdit includes, with its licence and source, and the source offer for the optional Camera RAW module.';
+const DESC = 'Every third-party library, font, AI model, icon set and illustration Kanva includes, with its licence and source, and the source offer for the optional Camera RAW module.';
 const ld = { '@context': 'https://schema.org', '@graph': [
   { '@type': 'WebPage', '@id': URL, url: URL, name: 'Open-source licences', description: DESC, inLanguage: 'en', dateModified: '2026-11-23',
-    isPartOf: { '@type': 'WebSite', name: 'JustEdit', url: 'https://justedit.io/' }, breadcrumb: { '@id': URL + '#breadcrumb' },
-    about: { '@type': 'WebApplication', name: 'JustEdit', url: 'https://justedit.io/', applicationCategory: 'DesignApplication', operatingSystem: 'Any' } },
+    isPartOf: { '@type': 'WebSite', name: 'Kanva', url: 'https://justedit.io/' }, breadcrumb: { '@id': URL + '#breadcrumb' },
+    about: { '@type': 'WebApplication', name: 'Kanva', url: 'https://justedit.io/', applicationCategory: 'DesignApplication', operatingSystem: 'Any' } },
   { '@type': 'BreadcrumbList', '@id': URL + '#breadcrumb', itemListElement: [
     { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://justedit.io/' },
     { '@type': 'ListItem', position: 2, name: 'Privacy tools', item: 'https://justedit.io/privacy-tools/' },
@@ -262,7 +262,7 @@ const body = `
           <nav class="pg-crumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li><a href="../privacy-tools/">Privacy tools</a></li><li aria-current="page">Open-source licences</li></ol></nav>
           <p class="k-label le-fullhero-eyebrow">Open-source licences</p>
           <h1 class="k-display" id="pg-title">Built on open source, <em>credited in full.</em></h1>
-          <p class="le-fullhero-answer">JustEdit is built from open-source parts that are copied into the site, so it works offline and nothing is loaded from other servers. Here is every one of them, with its licence.</p>
+          <p class="le-fullhero-answer">Kanva is built from open-source parts that are copied into the site, so it works offline and nothing is loaded from other servers. Here is every one of them, with its licence.</p>
           <div class="k-actions le-fullhero-cta">
             <a class="btn btn-gold btn-lg" href="#lg-browse">Browse the list${icon('arrow')}</a>
             <a class="btn btn-ghost btn-lg" href="#libraw">Camera RAW source offer</a>
@@ -310,7 +310,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Open-source licences | JustEdit</title>
+<title>Open-source licences | Kanva</title>
 <meta name="description" content="${esc(DESC)}">
 <link rel="canonical" href="${URL}">
 <meta name="robots" content="index,follow">
@@ -319,8 +319,8 @@ const html = `<!doctype html>
 <link rel="icon" href="../assets/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/icons/icon-192.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="JustEdit">
-<meta property="og:title" content="Open-source licences | JustEdit">
+<meta property="og:site_name" content="Kanva">
+<meta property="og:title" content="Open-source licences | Kanva">
 <meta property="og:description" content="${esc(DESC)}">
 <meta property="og:url" content="${URL}">
 <meta property="og:image" content="https://justedit.io/assets/icons/og.jpg">

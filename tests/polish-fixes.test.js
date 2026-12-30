@@ -50,7 +50,7 @@ cases['the wordmark red reads at 4.5:1 on the light canvas'] = async ({ h }) => 
   const css = read('assets/css/app.css');
   const m = /:root \{ --le-wm-ink: var\(--ink\); --le-wm-a: (#\w{6}); --le-wm-b: (#\w{6}); \}/.exec(css);
   h.assert(m, 'the wordmark tokens');
-  /* Since the JustEdit rebrand the words are ink and the two colours only paint the dot after them (decoration), so
+  /* Since the Kanva rebrand the words are ink and the two colours only paint the dot after them (decoration), so
      the words read at the ink's contrast and the dot's leading colour still reaches AA. */
   h.assert(/\.le-wordmark \{[^}]*color: var\(--le-wm-ink\)/.test(css), 'the words use the ink token');
   ['#FFFFFF', '#F8F9FA', '#F1F3F5'].forEach((bg) => { h.assert(contrast(m[1], bg) >= 4.5, m[1] + ' on ' + bg); });

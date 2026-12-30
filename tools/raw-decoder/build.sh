@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reproducible build of the JustEdit camera RAW module (LibRaw 0.22.2 -> WebAssembly).
+# Reproducible build of the Kanva camera RAW module (LibRaw 0.22.2 -> WebAssembly).
 #
 #   bash tools/raw-decoder/build.sh            # builds into assets/vendor/raw-decoder/
 #

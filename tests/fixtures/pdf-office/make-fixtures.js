@@ -56,7 +56,7 @@ async function build() {
     const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
     const files = {};
     const fixed = new Date('2026-11-01T09:00:00Z');
-    const stamp = (doc, title) => { doc.setTitle(title); doc.setProducer('JustEdit fixtures'); doc.setCreator('JustEdit fixtures'); doc.setCreationDate(fixed); doc.setModificationDate(fixed); };
+    const stamp = (doc, title) => { doc.setTitle(title); doc.setProducer('Kanva fixtures'); doc.setCreator('Kanva fixtures'); doc.setCreationDate(fixed); doc.setModificationDate(fixed); };
 
     /* 1. A form with typical field names, a tooltip-only field, a label-only field, a password and a signature-like field */
     {

@@ -52,14 +52,14 @@ FAMILIES = {
         uses=['Diplomas', 'Labels and beer', 'Album covers']),
 }
 LICENSE = """{family}
-Copyright (c) 2026 JustEdit. All rights reserved.
+Copyright (c) 2026 Kanva. All rights reserved.
 
 Original work: every letter is a set of pen strokes written for this typeface in tools/calligraphy and inked by a simulated
 nib. No outlines were copied, traced or measured from any existing font.
 
-Made for use within JustEdit: you may use it in designs you make with JustEdit and in the files you export from it (images,
+Made for use within Kanva: you may use it in designs you make with Kanva and in the files you export from it (images,
 PDFs and prints), for personal and commercial work, without attribution. Redistributing the font files themselves, or using
-them outside JustEdit, is not permitted while the owner decides on a public licence.
+them outside Kanva, is not permitted while the owner decides on a public licence.
 """
 
 
@@ -570,9 +570,9 @@ class Maker:
         ymin = min(getattr(tab[n], 'yMin', 0) or 0 for n in order)
         fb.setupHorizontalHeader(ascent=a, descent=d, lineGap=0)
         fam = info['family']
-        fb.setupNameTable({'familyName': fam, 'styleName': 'Regular', 'copyright': '© 2026 JustEdit. All rights reserved.', 'uniqueFontIdentifier': '1.000;%s-Regular;JustEdit' % fam,
-                           'fullName': fam + ' Regular', 'version': 'Version 1.000', 'psName': fam + '-Regular', 'manufacturer': 'JustEdit', 'designer': 'JustEdit',
-                           'description': info['description'], 'licenseDescription': 'Bundled for use within JustEdit designs and exports. See LICENSE.'})
+        fb.setupNameTable({'familyName': fam, 'styleName': 'Regular', 'copyright': '© 2026 Kanva. All rights reserved.', 'uniqueFontIdentifier': '1.000;%s-Regular;Kanva' % fam,
+                           'fullName': fam + ' Regular', 'version': 'Version 1.000', 'psName': fam + '-Regular', 'manufacturer': 'Kanva', 'designer': 'Kanva',
+                           'description': info['description'], 'licenseDescription': 'Bundled for use within Kanva designs and exports. See LICENSE.'})
         fb.setupOS2(version=4, usWeightClass=400, usWidthClass=5, fsType=0, achVendID='LOCE', sTypoAscender=a, sTypoDescender=d, sTypoLineGap=0,
                     usWinAscent=max(a, ymax), usWinDescent=max(-d, -ymin), sxHeight=int(self.m.XH * U), sCapHeight=C, fsSelection=(1 << 6) | (1 << 7),
                     ulUnicodeRange1=7, ulCodePageRange1=3, usMaxContext=3)

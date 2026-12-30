@@ -1,6 +1,6 @@
 # Charts
 
-A chart in JustEdit is **plain data on a group layer**. The group's children are ordinary layers (shapes and text) drawn from that data, so a chart is editable part by part, exports exactly, and needs no chart code to open, draw or print. Changing the chart ("Edit chart", or an agent's `chart.update`) redraws the children inside the group's box in one undo step. A child edited by hand is replaced when the chart is redrawn; the panel says so once.
+A chart in Kanva is **plain data on a group layer**. The group's children are ordinary layers (shapes and text) drawn from that data, so a chart is editable part by part, exports exactly, and needs no chart code to open, draw or print. Changing the chart ("Edit chart", or an agent's `chart.update`) redraws the children inside the group's box in one undo step. A child edited by hand is replaced when the chart is redrawn; the panel says so once.
 
 | File | What |
 |---|---|

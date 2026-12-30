@@ -1,5 +1,5 @@
 'use strict';
-/* Food & café: drawn for JustEdit (tools/illustrations/graphics/kit.js). Flat vector with tonal shading, light from the top left.
+/* Food & café: drawn for Kanva (tools/illustrations/graphics/kit.js). Flat vector with tonal shading, light from the top left.
    Made for menus, food flyers and social posts, so the colours stay warm and appetising and print well. */
 const K = require('../kit');
 const { svg, path, circle, ellipse, g, poly, shade, mix, smooth, polar, stroke, tr, rot, rrect, f, pt, rng, line } = K;

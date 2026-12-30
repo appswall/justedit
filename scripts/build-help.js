@@ -17,7 +17,7 @@ const ROOT = path.resolve(__dirname, '..');
 const CONTENT = path.join(__dirname, 'help', 'content');
 const OUT = path.join(ROOT, 'help');
 const SITE = 'https://justedit.io/';
-const MARK = '<meta name="generator" content="JustEdit build-help">';
+const MARK = '<meta name="generator" content="Kanva build-help">';
 const PRIVACY = 'Works offline. Your bills, IDs, and photos never leave your device.';
 /* The plain groups the help home and a guide's side list use. Each lists areas by file name; an area not listed lands in the last group. */
 const GROUPS = [
@@ -209,7 +209,7 @@ function head(o) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(o.title)} | JustEdit Help</title>
+<title>${esc(o.title)} | Kanva Help</title>
 <meta name="description" content="${esc(o.description)}">
 <link rel="canonical" href="${url}">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -219,9 +219,9 @@ ${MARK}
 <link rel="icon" href="${R}assets/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${R}assets/icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="JustEdit">
+<meta name="apple-mobile-web-app-title" content="Kanva">
 <meta property="og:type" content="${o.article ? 'article' : 'website'}">
-<meta property="og:site_name" content="JustEdit">
+<meta property="og:site_name" content="Kanva">
 <meta property="og:title" content="${esc(o.title)}">
 <meta property="og:description" content="${esc(o.description)}">
 <meta property="og:url" content="${url}">
@@ -341,7 +341,7 @@ function articlePage(data, g) {
 
   const ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Help', SITE + 'help/'], [g.title, SITE + 'help/' + g.slug + '/']].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x[0], item: x[1] })) },
-    Object.assign({ '@type': 'TechArticle', headline: g.title, description: plain(g.summary), url: SITE + 'help/' + g.slug + '/', inLanguage: 'en', isAccessibleForFree: true, dateModified: g.updated || a.updated || undefined, publisher: { '@type': 'Organization', name: 'JustEdit', url: SITE } }, t ? { image: SITE + t.pic } : {})
+    Object.assign({ '@type': 'TechArticle', headline: g.title, description: plain(g.summary), url: SITE + 'help/' + g.slug + '/', inLanguage: 'en', isAccessibleForFree: true, dateModified: g.updated || a.updated || undefined, publisher: { '@type': 'Organization', name: 'Kanva', url: SITE } }, t ? { image: SITE + t.pic } : {})
   ] };
   if (g.videoM && g.videoM.ok) ld['@graph'].push({ '@type': 'VideoObject', name: g.title, description: g.videoM.alt, thumbnailUrl: SITE + g.videoM.pic, contentUrl: SITE + g.videoM.mp4, uploadDate: g.updated || a.updated || '2026-11-27' });
   if ((g.faq || []).length) ld['@graph'].push({ '@type': 'FAQPage', mainEntity: g.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: plain(Array.isArray(f.a) ? f.a.join(' ') : f.a) } })) });
@@ -380,9 +380,9 @@ function indexPage(data) {
   const videos = data.articles.filter(hasVideo).length;
   const ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Help', SITE + 'help/']].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x[0], item: x[1] })) },
-    { '@type': 'CollectionPage', name: 'JustEdit help', url: SITE + 'help/', description: 'Step-by-step guides with screen recordings and pictures for every JustEdit feature.', hasPart: data.articles.map((g) => ({ '@type': 'TechArticle', headline: g.title, url: SITE + 'help/' + g.slug + '/' })) }
+    { '@type': 'CollectionPage', name: 'Kanva help', url: SITE + 'help/', description: 'Step-by-step guides with screen recordings and pictures for every Kanva feature.', hasPart: data.articles.map((g) => ({ '@type': 'TechArticle', headline: g.title, url: SITE + 'help/' + g.slug + '/' })) }
   ] };
-  return head({ R, path: 'help/', title: 'Help and guides for every feature', description: 'Step-by-step guides with screen recordings and pictures for every JustEdit feature: the Design Studio, the PDF Studio, quick makers and every small tool.', hue: 'photo', ld }) +
+  return head({ R, path: 'help/', title: 'Help and guides for every feature', description: 'Step-by-step guides with screen recordings and pictures for every Kanva feature: the Design Studio, the PDF Studio, quick makers and every small tool.', hue: 'photo', ld }) +
 `        <nav class="pg-crumbs" aria-label="Breadcrumb"><ol><li><a href="${R}">Home</a></li><li aria-current="page">Help</li></ol></nav>
         <section class="hc-hero" aria-labelledby="hc-title">
           <h1 class="k-display" id="hc-title"><span data-i18n="help.title">How do I do that?</span> <em data-i18n="help.titleEm">Pick a job, or search.</em></h1>

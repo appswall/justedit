@@ -1,4 +1,4 @@
-/* JustEdit: the studio home's results page (docs/research/UI-REDESIGN-SPEC-2026-11.md §9.1). le-studio-home.js draws the frame
+/* Kanva: the studio home's results page (docs/research/UI-REDESIGN-SPEC-2026-11.md §9.1). le-studio-home.js draws the frame
    (field, heading, chips row) and keeps the address; this file finds, groups and draws the results. Loaded through the loader
    map (le-studio-lazy.js, module "homeresults") by the first search that is opened as a page. */
 (function () {

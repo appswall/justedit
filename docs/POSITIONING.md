@@ -1,4 +1,4 @@
-# JustEdit positioning
+# Kanva positioning
 
 Prepared 10 December 2026. Builds on `docs/research/ICP-AND-ROADMAP-2026-11.md` (the eight ICPs and their gaps) and on fresh desk research (sources at the end). This is an internal strategy document, so it names competitors. Public copy must not (see `docs/SITE.md`): the villain below is defined by behaviour, never by brand, which is exactly what makes it usable on the site.
 
@@ -8,7 +8,7 @@ The frame follows the five steps the owner set: outcomes, problems, cost of doin
 
 ## 0. The one-paragraph answer
 
-**People do not want a design tool. They want the thing they make to land:** guests who say "what a lovely invite", a customer who trusts the shop because the menu looks proper, a client who pays the invoice on time, a document that reaches HR before the deadline. Today every route to that outcome has a catch: an hour spent on a "free" template that turns out to be locked at export, a watermark across a child's birthday invite, a subscription that tripled overnight, photos of your kids and your home address uploaded to someone's server, a tool that goes down the night before the event. **JustEdit's position: the free studio with no catch.** Make something you're proud to send, in minutes, on your phone. No account, no watermark, no paywall at the end, nothing uploaded. It's yours.
+**People do not want a design tool. They want the thing they make to land:** guests who say "what a lovely invite", a customer who trusts the shop because the menu looks proper, a client who pays the invoice on time, a document that reaches HR before the deadline. Today every route to that outcome has a catch: an hour spent on a "free" template that turns out to be locked at export, a watermark across a child's birthday invite, a subscription that tripled overnight, photos of your kids and your home address uploaded to someone's server, a tool that goes down the night before the event. **Kanva's position: the free studio with no catch.** Make something you're proud to send, in minutes, on your phone. No account, no watermark, no paywall at the end, nothing uploaded. It's yours.
 
 **The villain is The Catch.** Not a company: a habit of the whole industry. Our story is that making something nice for the people you care about, or for the shop you've built, should not come with fine print.
 
@@ -126,14 +126,14 @@ Not fear. A calm, honest mirror. For example:
 ### The positioning statement (for the team, not for the site)
 
 > **For** everyday people and small businesses who need to make something that looks professional for a moment that matters (an invite, a festival post, a menu, a signed document),
-> **JustEdit is** the free design and document studio that gets it done in minutes on any phone or computer,
+> **Kanva is** the free design and document studio that gets it done in minutes on any phone or computer,
 > **with no catch:** no account, no watermark, no paywall at export and nothing uploaded, because everything runs on your own device.
 > **Unlike** design subscriptions and "free" apps that rent your own creativity back to you,
-> **JustEdit is yours:** your files, your device, your price (zero), even offline.
+> **Kanva is yours:** your files, your device, your price (zero), even offline.
 
 ### The alternatives they compare us with, and where we win
 
-| Alternative | Its catch | JustEdit's answer |
+| Alternative | Its catch | Kanva's answer |
 |---|---|---|
 | Big cloud design platforms | Best templates and AI tools are Pro. Account required. Price changes. Your designs and photos live on their servers. Outages. | Templates, background remover, upscaler, every size, brand kit, bulk "make one for each row" all free. No account. Works offline. Nothing to go down, nothing to leak. |
 | Invitation and card apps | Watermarks, short trials becoming subscriptions, ads, per-guest fees | No watermark ever, no trial, no ads in the studio or on your work, invitation with QR, matching event kit, print at 5×7 or A5 |
@@ -165,7 +165,7 @@ Great brand villains share three traits: everyone has met them, nobody defends t
 | "Bad design / boring templates" | Real, but every competitor claims this fight. Not ownable. |
 | "Subscriptions" | Strong and topical (and we will never have one), but narrower than the real enemy. Use it as a supporting proof of "no catch". |
 | "Complexity / pro tools" | True for Expert mode, but the big platforms already won the "easy" story. |
-| **The Catch** | **Chosen.** Everyone has met it, nobody defends it, it covers price, watermarks, accounts, uploads, AI training and outages in one word, and JustEdit's architecture is its literal opposite. It never names a competitor, so it is legal on our site. |
+| **The Catch** | **Chosen.** Everyone has met it, nobody defends it, it covers price, watermarks, accounts, uploads, AI training and outages in one word, and Kanva's architecture is its literal opposite. It never names a competitor, so it is legal on our site. |
 
 ### The villain, described
 
@@ -177,7 +177,7 @@ The Catch has trained a whole generation to believe that making something nice r
 
 > **Making something for the people you love, or for the shop you've built, shouldn't come with fine print.**
 
-Like Nike's "Just do it" fights inertia and Apple's "Think different" fought conformity, JustEdit fights the idea that creativity is something you rent.
+Like Nike's "Just do it" fights inertia and Apple's "Think different" fought conformity, Kanva fights the idea that creativity is something you rent.
 
 ### The story arc (for the homepage story section, the launch video and the About page)
 
@@ -185,7 +185,7 @@ Like Nike's "Just do it" fights inertia and Apple's "Think different" fought con
 2. **The villain appears.** You find a template, pour in an hour, and The Catch shows up: a crown icon, a watermark, a login wall, a price.
 3. **The stakes.** It's late. Guests are waiting. You either pay up, send something you're not proud of, or give away your photos to get it done.
 4. **The turn.** What if the studio lived on your phone, not on their server? Then there is nothing to lock, nothing to upload, nothing to charge for at the door.
-5. **The new world.** You open JustEdit, pick a template, change the words, add your photo, and send it. No account. No watermark. It works on the train with no signal. It's done in minutes, and it's yours.
+5. **The new world.** You open Kanva, pick a template, change the words, add your photo, and send it. No account. No watermark. It works on the train with no signal. It's done in minutes, and it's yours.
 
 ### Manifesto draft (site-safe: no em dashes, no competitor names)
 
@@ -256,15 +256,15 @@ Each block follows the five steps in miniature: outcome, problem, cost, solution
 
 A "no catch" brand is the most trusted position in the category, and the most fragile. One discovered catch destroys it. These are decisions and fixes, roughly in priority order.
 
-1. **Answer "so how is it free?" before people ask.** **Decided by the owner, 10 December 2026: JustEdit is free forever, with no paid tier.** No Pro plan, no premium templates, no paid unlocks. (The homepage has one tracker-free sponsor spot; there are no ads in the studios or on anything people make.) "Free forever" and "Free means free" are now safe to use. Without a stated reason, people still assume the catch is hidden ("they sell my data"), so publish the reason plainly on the homepage FAQ and the About page:
-   > **How is it free?** JustEdit runs on your own device, not on our servers. We don't process your files, store your designs or pay for your uploads, so serving you costs us almost nothing. That's why there's no paid plan, no premium templates and no watermark. It's free, and it stays free.
+1. **Answer "so how is it free?" before people ask.** **Decided by the owner, 10 December 2026: Kanva is free forever, with no paid tier.** No Pro plan, no premium templates, no paid unlocks. (The homepage has one tracker-free sponsor spot; there are no ads in the studios or on anything people make.) "Free forever" and "Free means free" are now safe to use. Without a stated reason, people still assume the catch is hidden ("they sell my data"), so publish the reason plainly on the homepage FAQ and the About page:
+   > **How is it free?** Kanva runs on your own device, not on our servers. We don't process your files, store your designs or pay for your uploads, so serving you costs us almost nothing. That's why there's no paid plan, no premium templates and no watermark. It's free, and it stays free.
 
    Keep that answer true: anything that would need real per-user server cost (cloud storage, server-side AI) must stay optional, person-started and free, or not be built.
 2. **Never add a watermark, sign-up wall, export lock, paid tier, or ads inside the studios or on people’s work.** Make it a hard rule in `docs/HANDOFF.md`.
 3. **Close the gaps where our occasion makers feel friction** (from the ICP report): makers that ignore the brand kit, no animated or video invite for WhatsApp and Stories, no built-in RSVP payloads, English-only interface, stock search that needs the person's own API key. The last one is a visible "catch" to a non-technical user and should be the first fixed.
 4. **Ship the landing pages** that do not exist yet for invitations, weddings, birthdays, holiday cards and menus. The inventory is there; the story has nowhere to live.
-5. **Build the distribution loop the occasion segment gives us**: an optional, small, tasteful "Made with JustEdit, free" credit on shared invites, off by default or easily removed, never a watermark. Every invite reaches dozens of people at the exact moment they will need one too.
-6. **Show, don't tell, on privacy**: the airplane-mode clip on the homepage, a short "What JustEdit never does" list (never uploads your files, never asks for an account, never adds a watermark, never trains AI on your work).
+5. **Build the distribution loop the occasion segment gives us**: an optional, small, tasteful "Made with Kanva, free" credit on shared invites, off by default or easily removed, never a watermark. Every invite reaches dozens of people at the exact moment they will need one too.
+6. **Show, don't tell, on privacy**: the airplane-mode clip on the homepage, a short "What Kanva never does" list (never uploads your files, never asks for an account, never adds a watermark, never trains AI on your work).
 
 ---
 

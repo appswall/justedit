@@ -78,7 +78,7 @@ function design(out, doc, pack) {
 
 /* inspect(abs) → { ok, kind, label, legacy, name, pages, layers, photos, bytes, wants: { remote: [{ host, count }], files }, extras }
    kind: one of ours (design, pack, brand, recipe, flow, kit, profile, details, clients), or picture, pdf, script, zip, or null.
-   ok: false with a code and a message: JustEdit would refuse it, or it is not a file for it. abs comes from the sandbox. */
+   ok: false with a code and a message: Kanva would refuse it, or it is not a file for it. abs comes from the sandbox. */
 async function inspect(abs) {
   let st;
   try { st = fs.statSync(abs); } catch (e) { throw new LEError('not-found', 'There is no file at ' + abs + '.'); }
@@ -113,7 +113,7 @@ async function inspect(abs) {
       return pic.ok ? out : no('too-large', pic.message);
     }
     if (head.subarray(0, 5).toString('latin1') === '%PDF-') return Object.assign(out, { kind: 'pdf', label: 'PDF' });
-    if (head.includes(0)) return no('not-ours', 'This is not a JustEdit file.');
+    if (head.includes(0)) return no('not-ours', 'This is not a Kanva file.');
     /* Text. The first characters name the kind, so a file far over every limit is not read. */
     const kind = G.sniff(head.subarray(0, 16000).toString('utf8').replace(/^﻿/, ''));
     if (size > G.KINDS.design.bytes) { if (kind) is(kind, false); return no('too-large', 'This file is larger than 12 MB.'); }

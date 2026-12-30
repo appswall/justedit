@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit: builds the Flowers set (Elements → Flowers) into assets/data/illustrations/ and writes docs/licenses/flowers.md.
+/* Kanva: builds the Flowers set (Elements → Flowers) into assets/data/illustrations/ and writes docs/licenses/flowers.md.
 
      node tools/illustrations/build-flowers.js <downloads-dir>
 
@@ -23,7 +23,7 @@ const MAX_BYTES = 80000;
 const KINDS = [['painted', 'Painted'], ['bouquet', 'Bouquets'], ['stem', 'Single stems'], ['border', 'Borders & garlands'], ['flat', 'Flat & retro'], ['line', 'Line art'], ['dried', 'Dried']];
 const PACKS = [
   { id: 'flowers-openclipart', short: 'fl-oc', title: 'Flowers from Openclipart', author: 'Openclipart artists (named on each flower)', licence: 'CC0-1.0', source: 'https://openclipart.org', credit: 'Flower illustrations from Openclipart, dedicated to the public domain (CC0).', group: 'flowers' },
-  { id: 'flowers-original', short: 'fl', title: 'Flowers drawn for JustEdit', author: 'JustEdit', licence: 'CC0-1.0', source: 'https://creativecommons.org/publicdomain/zero/1.0/', credit: 'Flowers drawn for JustEdit and dedicated to the public domain under CC0 1.0.', group: 'flowers' }
+  { id: 'flowers-original', short: 'fl', title: 'Flowers drawn for Kanva', author: 'Kanva', licence: 'CC0-1.0', source: 'https://creativecommons.org/publicdomain/zero/1.0/', credit: 'Flowers drawn for Kanva and dedicated to the public domain under CC0 1.0.', group: 'flowers' }
 ];
 const KIND_TAGS = { painted: 'painted illustration realistic colour botanical', bouquet: 'bouquet bunch arrangement gift', stem: 'single stem flower', border: 'border garland frame wreath hanging strand decoration', flat: 'flat retro simple vector cute pastel', line: 'line art outline sketch drawing minimal', dried: 'dried flowers boho rustic neutral' };
 const BASE_TAGS = 'flower flowers floral bloom botanical nature garden spring';
@@ -62,7 +62,7 @@ LIST.forEach(d => {
   const bytes = Buffer.byteLength(r.text);
   fs.writeFileSync(path.join(OUT, 'flowers-original', id + '.svg'), r.text);
   items.push({ id, pack: 'flowers-original', group: 'flowers', kind: d.kind, title: d.title, tags: tagList(d.title, d.kind, d.tags), roles: r.roles, w: Math.round(r.w), h: Math.round(r.h), licence: 'CC0-1.0', bytes });
-  records.push({ id, title: d.title, kind: d.kind, author: 'JustEdit (drawn here)', licence: 'CC0 1.0 (public domain)', src: 'tools/illustrations/flowers-flat.js' });
+  records.push({ id, title: d.title, kind: d.kind, author: 'Kanva (drawn here)', licence: 'CC0 1.0 (public domain)', src: 'tools/illustrations/flowers-flat.js' });
 });
 
 /* index.json: swap the Flowers part */
@@ -70,7 +70,7 @@ const idxFile = path.join(OUT, 'index.json');
 const m = JSON.parse(fs.readFileSync(idxFile, 'utf8'));
 m.items = m.items.filter(i => i.group !== 'flowers').concat(items);
 m.packs = m.packs.filter(p => p.group !== 'flowers').concat(PACKS.map(p => ({ id: p.id, title: p.title, author: p.author, licence: p.licence, source: p.source, credit: p.credit, group: 'flowers', count: items.filter(i => i.pack === p.id).length })));
-m.licences = Object.assign({}, m.licences, { Original: 'Drawn for JustEdit, no outside source' });   /* kept for older packs; the flowers are CC0-1.0 */
+m.licences = Object.assign({}, m.licences, { Original: 'Drawn for Kanva, no outside source' });   /* kept for older packs; the flowers are CC0-1.0 */
 m.groups = m.groups.filter(g => g[0] !== 'flowers').concat([['flowers', 'Flowers']]);
 m.kinds = KINDS;
 fs.writeFileSync(idxFile, JSON.stringify(m));
@@ -82,7 +82,7 @@ const lines = [
   'Checked 19 November 2026. Files: `assets/data/illustrations/flowers-openclipart/` and `flowers-original/` (built by `tools/illustrations/build-flowers.js`).',
   'Every Openclipart item below is released under CC0 1.0 (public domain dedication). The licence field on each item’s own Openclipart page was read for every item before it was downloaded ' +
   '(the page’s data names https://creativecommons.org/publicdomain/zero/1.0/), and the site’s licence page is https://openclipart.org/share. Items on Openclipart under any other licence, and anything unclear, were left out. No credit is needed; the artist’s name is kept here and in the flower’s info line in Edit → Colours.',
-  'The rows by "JustEdit (drawn here)" are drawn in `tools/illustrations/flowers-flat.js`, with no outside source. Drawn for JustEdit and dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).', '',
+  'The rows by "Kanva (drawn here)" are drawn in `tools/illustrations/flowers-flat.js`, with no outside source. Drawn for Kanva and dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).', '',
   '| Flower id | Title | Kind | Artist | Licence | Source |', '|---|---|---|---|---|---|'
 ].concat(records.map(r => '| ' + [r.id, r.title, r.kind, r.author, r.licence, r.src].join(' | ') + ' |'));
 fs.mkdirSync(path.join(ROOT, 'docs', 'licenses'), { recursive: true });

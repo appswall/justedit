@@ -1,4 +1,4 @@
-/* JustEdit: more ways to export, loaded only when someone opens "More options" in Download and uses one of them
+/* Kanva: more ways to export, loaded only when someone opens "More options" in Download and uses one of them
    (module 'exportmore' in le-studio-lazy.js). The default PNG / JPG / WebP / PDF path never loads this file.
 
      SVG                 shapes, lines, drawings and plain text become SVG elements (text with its fonts embedded as

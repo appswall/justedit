@@ -1,8 +1,8 @@
-# Connect your agent to JustEdit
+# Connect your agent to Kanva
 
 Generated from `assets/js/le-agent-setup.js` by `node scripts/build-pages.js`; edit that file, not this one. Formats checked against each tool’s documentation on 2026-11-26.
 
-The npm snippets use `npx -y @withevergrow/justedit`. For a source checkout, select **From a clone** on the agent pages or use `node` with the absolute path to `tools/le-cli/bin/justedit.js`. JustEdit needs Node 20+ and Chrome, Edge, Chromium or Brave. Check your setup with `npx -y @withevergrow/justedit doctor`.
+The npm snippets use `npx -y @withevergrow/justedit`. For a source checkout, select **From a clone** on the agent pages or use `node` with the absolute path to `tools/le-cli/bin/justedit.js`. Kanva needs Node 20+ and Chrome, Edge, Chromium or Brave. Check your setup with `npx -y @withevergrow/justedit doctor`.
 
 Agents marked *root* run outside a project folder, so their snippet adds `--root /absolute/path/to/your/designs`: change it to the folder that holds your designs.
 
@@ -52,7 +52,7 @@ claude mcp add --transport stdio --scope project justedit -- npx -y @withevergro
 **Then paste this prompt into Claude Code**: Claude Code
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -89,7 +89,7 @@ Claude Desktop does not start servers in a project folder, so tell the server wh
 **Then paste this prompt into Claude Desktop**: Claude Desktop
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -127,7 +127,7 @@ args = ["-y", "@withevergrow/justedit", "mcp"]
 **Then paste this prompt into Codex**: Codex
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -172,7 +172,7 @@ opencode mcp add justedit -- npx -y @withevergrow/justedit mcp
 **Then paste this prompt into OpenCode**: OpenCode
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -208,7 +208,7 @@ The Antigravity IDE, app and CLI read the same MCP files.
 **Then paste this prompt into Antigravity**: Antigravity
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -245,7 +245,7 @@ A project file, so everyone on the project gets it.
 **Then paste this prompt into Cursor**: Cursor
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -279,7 +279,7 @@ claude mcp add --transport stdio --scope project justedit -- npx -y @withevergro
 **Then paste this prompt into T3 Code**: T3 Code
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -320,7 +320,7 @@ openclaw mcp add justedit --command npx --arg -y --arg @withevergrow/justedit --
 **Then paste this prompt into OpenClaw**: OpenClaw
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -352,7 +352,7 @@ mcp_servers:
 **Then paste this prompt into Hermes Agent**: Hermes Agent
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -394,7 +394,7 @@ devin mcp add justedit -s project -- npx -y @withevergrow/justedit mcp
 **Then paste this prompt into Windsurf (Devin Desktop)**: Windsurf (Devin Desktop)
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -432,7 +432,7 @@ Open the file from Cline’s MCP Servers button → Configure → Configure MCP 
 **Then paste this prompt into Cline**: Cline
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -473,7 +473,7 @@ gemini mcp add justedit npx -y @withevergrow/justedit mcp
 **Then paste this prompt into Gemini CLI**: Gemini CLI
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -516,7 +516,7 @@ copilot mcp add justedit -- npx -y @withevergrow/justedit mcp
 **Then paste this prompt into GitHub Copilot**: GitHub Copilot
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -553,7 +553,7 @@ Zed calls MCP servers context servers.
 **Then paste this prompt into Zed**: Zed
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -575,7 +575,7 @@ MCP tools work in Continue’s agent mode.
 **Add a server block**: .continue/mcpServers/justedit.yaml
 
 ```yaml
-name: JustEdit
+name: Kanva
 version: 0.0.1
 schema: v1
 mcpServers:
@@ -588,7 +588,7 @@ mcpServers:
 **Then paste this prompt into Continue**: Continue
 
 ```
-Use the justedit MCP server to make or edit a JustEdit design in poster.jedesign.json.
+Use the justedit MCP server to make or edit a Kanva design in poster.jedesign.json.
 First read the resource justedit://docs/agent-cli. Then:
 1. If poster.jedesign.json exists, call design_read and change layers by id; otherwise call design_new with a size preset.
 2. Change it with design_apply in small batches: layout, then text, then colour.
@@ -627,7 +627,7 @@ npx -y @withevergrow/justedit link poster.jedesign.json
 **Then paste this prompt into Any agent with a terminal**: Your agent
 
 ```
-Use the JustEdit command line to make or edit a design in poster.jedesign.json. Read docs/AGENT-CLI.md (or `npx -y @withevergrow/justedit help`) first. Use `npx -y @withevergrow/justedit show` to read it, `npx -y @withevergrow/justedit apply` with small batches of operations, `npx -y @withevergrow/justedit check` until there are no problems, and `npx -y @withevergrow/justedit render -o preview.png` to look at it. When it looks right, run `npx -y @withevergrow/justedit link poster.jedesign.json` so I can watch and edit it in my browser.
+Use the Kanva command line to make or edit a design in poster.jedesign.json. Read docs/AGENT-CLI.md (or `npx -y @withevergrow/justedit help`) first. Use `npx -y @withevergrow/justedit show` to read it, `npx -y @withevergrow/justedit apply` with small batches of operations, `npx -y @withevergrow/justedit check` until there are no problems, and `npx -y @withevergrow/justedit render -o preview.png` to look at it. When it looks right, run `npx -y @withevergrow/justedit link poster.jedesign.json` so I can watch and edit it in my browser.
 Brief: not given yet. Before doing anything, ask me what I want to make or edit first, and offer 3 or 4 example choices: a social media post, a poster or flyer, a photo with the background removed, or a PDF job such as merging or signing.
 ```
 

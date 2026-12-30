@@ -1,4 +1,4 @@
-/* JustEdit: a picture saved under a file size. Shared by the upload-size pages (le-size-tools.js), the Download panel's
+/* Kanva: a picture saved under a file size. Shared by the upload-size pages (le-size-tools.js), the Download panel's
    "Keep the file small" and the assistants' export({ maxBytes }). Loaded on first use in the studio (module "sizeencode").
    Also runs as a worker: the studio starts this same file with new Worker(). ES2018, no dependencies.
 

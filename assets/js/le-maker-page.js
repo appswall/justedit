@@ -1,4 +1,4 @@
-/* JustEdit: the pages of the makers and the business documents (scripts/build-maker-pages.js, docs/SITE.md "Maker pages").
+/* Kanva: the pages of the makers and the business documents (scripts/build-maker-pages.js, docs/SITE.md "Maker pages").
    The wall's filters, the hero's Pause, and "type your name": the real maker draws the name on three designs. Nothing of the
    maker downloads until the person first uses the box. The name never goes into an address: a maker keeps it as "what you
    typed last time" (LE.profile.remember, the same place the form itself uses), a document takes it from sessionStorage.

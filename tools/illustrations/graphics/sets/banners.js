@@ -1,5 +1,5 @@
 'use strict';
-/* Banners & ribbons: drawn for JustEdit (tools/illustrations/graphics/kit.js). Empty on purpose: people put their own text on top. */
+/* Banners & ribbons: drawn for Kanva (tools/illustrations/graphics/kit.js). Empty on purpose: people put their own text on top. */
 const K = require('../kit');
 const { svg, path, rect, circle, g, poly, shade, mix, PAL, star, softStar, stroke, tr, rot, f, pt, polar, rrect, smooth } = K;
 

@@ -40,7 +40,7 @@ Last checked on 26 November 2026 against main fed24248 plus this branch. Tests t
 | Cut-out by hand (outline, hints, colour, edges) | One call each: `cutout.shape`, `cutout.points`, `cutout.color`, `cutout.refine` | One call each: the same operations, and `cutout.brush`, `cutout.clean` | The engine has the photo open, so hints, colour and matting work as in the studio. |
 | Keep or erase one person or object | One call: `cutout.keep` | Not yet (`unsupported`) | |
 | Text behind a subject | One call: `text.behind` | One call: `text.behind` without `mask` | The same remover makes the mask. |
-| Stock photos that ship with JustEdit | One call: `"src": "stock:<id>"` (`catalog("photos")`) | One call: `"src": "stock:<id>"` (`catalog photos`) | |
+| Stock photos that ship with Kanva | One call: `"src": "stock:<id>"` (`catalog("photos")`) | One call: `"src": "stock:<id>"` (`catalog photos`) | |
 | Online stock search (Iconify, Pixabay, Openverse, Pexels, Unsplash) | One call: `catalog("stock", q, { source, kind })` | Not yet (deliberate) | Only after the person turned on online libraries; the agent never turns it on. The CLI engine has no network. Offline: `catalog photos`, `catalog icons`. |
 | Brand kit | One call: brand in the design; `check` reports | One call: `brand check --fix` / `brand_check` | |
 | Notes from the person | One call: `notes`, `resolveNote` | One call: `notes_read`, `notes_resolve` | |

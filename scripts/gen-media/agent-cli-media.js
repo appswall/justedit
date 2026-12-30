@@ -80,7 +80,7 @@ function je(bin, args, show) {
   const t = Date.now();
   const r = spawnSync(process.execPath, [bin].concat(args), { cwd: WORK, encoding: 'utf8', env: Object.assign({}, process.env, { NO_COLOR: '1' }) });
   const ms = Date.now() - t;
-  const out = ((r.stdout || '') + (r.stderr || '')).replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim() && !/^Tip: /.test(l) && !/earlier version of JustEdit/.test(l));
+  const out = ((r.stdout || '') + (r.stderr || '')).replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim() && !/^Tip: /.test(l) && !/earlier version of Kanva/.test(l));
   console.log('$ ' + show + '   [' + ms + ' ms, exit ' + r.status + ']\n' + out.map((l) => '    ' + l).join('\n'));
   return { cmd: show, out, code: r.status, ms };
 }
@@ -163,7 +163,7 @@ async function ogCard(browser, base, out) {
     .og-term p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.og-term i{font-style:normal;color:#7C89B8}.og-term .o{color:#6EE7B7;margin-bottom:5px}
     .og-pic{position:absolute;right:70px;top:52px;width:404px;height:auto;border-radius:18px;transform:rotate(3deg);box-shadow:0 40px 70px -30px rgba(20,20,40,.6)}
     .og-m{position:absolute;right:84px;bottom:30px;font:650 20px/1 "OG Text",system-ui;color:#141414}
-  </style></head><body><div class="og-bg"></div><div class="og-topo"></div><div class="og-t"><span class="og-k">JustEdit · Command line and MCP</span><h1>Designs from the terminal, <em>with the real editor.</em></h1></div>
+  </style></head><body><div class="og-bg"></div><div class="og-topo"></div><div class="og-t"><span class="og-k">Kanva · Command line and MCP</span><h1>Designs from the terminal, <em>with the real editor.</em></h1></div>
   <div class="og-term">${lines}</div><img class="og-pic" src="${out.pics.poster.src}720.webp" alt=""><span class="og-m">justedit.io/agent-cli</span></body></html>`, { waitUntil: 'load' });
   await og.evaluate(() => document.fonts.ready);
   await og.waitForTimeout(500);

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp">
-    <img src="docs/readme/hero-light.webp" width="830" alt="JustEdit: the Design Studio that stays on your device">
+    <img src="docs/readme/hero-light.webp" width="830" alt="Kanva: the Design Studio that stays on your device">
   </picture>
 </p>
 
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://justedit.io/"><b>Open JustEdit</b></a> &nbsp;·&nbsp;
+  <a href="https://justedit.io/"><b>Open Kanva</b></a> &nbsp;·&nbsp;
   <a href="https://justedit.io/studio/">Design Studio</a> &nbsp;·&nbsp;
   <a href="https://justedit.io/pdf-studio/">PDF Studio</a> &nbsp;·&nbsp;
   <a href="#new-in-version-10">What’s new</a> &nbsp;·&nbsp;
@@ -24,12 +24,12 @@
 
 <p align="center">
   <a href="https://buymeacoffee.com/withevergrow"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy us a coffee"></a>
-  <a href="https://github.com/withevergrow/justedit"><img src="https://img.shields.io/github/stars/withevergrow/justedit?style=for-the-badge&logo=github&label=Star%20on%20GitHub" alt="Star JustEdit on GitHub"></a>
+  <a href="https://github.com/withevergrow/justedit"><img src="https://img.shields.io/github/stars/withevergrow/justedit?style=for-the-badge&logo=github&label=Star%20on%20GitHub" alt="Star Kanva on GitHub"></a>
   <a href="https://github.com/withevergrow/justedit/discussions"><img src="https://img.shields.io/badge/Ideas%20and%20problems-Discussions-2F6FEB?style=for-the-badge&logo=github" alt="Tell us in GitHub Discussions"></a>
 </p>
 
 > [!TIP]
-> **Have an AI agent?** Share this page with it and ask: *"Set up JustEdit from https://github.com/withevergrow/justedit and make me a poster for our bake sale on Saturday."* The agent finds its steps in [For AI agents](#for-ai-agents).
+> **Have an AI agent?** Share this page with it and ask: *"Set up Kanva from https://github.com/withevergrow/justedit and make me a poster for our bake sale on Saturday."* The agent finds its steps in [For AI agents](#for-ai-agents).
 
 <br>
 
@@ -41,7 +41,7 @@
 
 Version 1.0 is the first official release. It adds new studios and designs, and makes the whole app faster and easier on a phone.
 
-**Light a photo again.** Pick one of 17 looks, such as Afterglow, Golden back light or Moonlight. JustEdit finds the sky, the background and the people in your photo and lights each one. Then change where the light comes from, soften the shadows or light one person.
+**Light a photo again.** Pick one of 17 looks, such as Afterglow, Golden back light or Moonlight. Kanva finds the sky, the background and the people in your photo and lights each one. Then change where the light comes from, soften the shadows or light one person.
 
 <p align="center">
   <img src="assets/photos/lighting/afterglow@2x.webp" width="203" alt="A white cottage beside a canal under a pink and violet evening sky">
@@ -159,9 +159,9 @@ The same tool gives a folder of photos one look, with `justedit batch photos -o 
 
 ## For AI agents
 
-If a person shared this page and asked you to set up or use JustEdit, follow these steps. Everything runs on their computer; nothing is uploaded and no account is needed.
+If a person shared this page and asked you to set up or use Kanva, follow these steps. Everything runs on their computer; nothing is uploaded and no account is needed.
 
-**1. Check what is installed.** JustEdit needs Node.js 20 or later and one of Chrome, Edge, Chromium or Brave. Run:
+**1. Check what is installed.** Kanva needs Node.js 20 or later and one of Chrome, Edge, Chromium or Brave. Run:
 
 ```sh
 npx -y @withevergrow/justedit doctor
@@ -228,7 +228,7 @@ Some extras use the network, and only when you use them: stock photo search, map
   </picture>
 </p>
 
-JustEdit stands on years of work by other people, shared freely. Thank you to everyone who wrote, drew, trained and mapped the projects below. A project’s name here is a thank-you, not a sign that it endorses JustEdit.
+Kanva stands on years of work by other people, shared freely. Thank you to everyone who wrote, drew, trained and mapped the projects below. A project’s name here is a thank-you, not a sign that it endorses Kanva.
 
 <h3><img src="docs/readme/mark-pdf.svg" width="28" height="28" align="top" alt=""> PDFs</h3>
 
@@ -281,7 +281,7 @@ JustEdit stands on years of work by other people, shared freely. Thank you to ev
 
 </details>
 
-PowerPoint, OpenDocument and EPUB files are read by JustEdit’s own code, which uses JSZip to open them. JSZip is dual-licensed, MIT / GPL-3.0-or-later, and used here under MIT.
+PowerPoint, OpenDocument and EPUB files are read by Kanva’s own code, which uses JSZip to open them. JSZip is dual-licensed, MIT / GPL-3.0-or-later, and used here under MIT.
 
 <h3><img src="docs/readme/mark-ai.svg" width="28" height="28" align="top" alt=""> AI that runs on your device</h3>
 
@@ -347,7 +347,7 @@ These licenses cover each model’s code and weights. What is known about the tr
 
 </details>
 
-Map data is fetched only when you use Maps. Charts are JustEdit’s own code. QR Code is a registered trademark of Denso Wave Incorporated.
+Map data is fetched only when you use Maps. Charts are Kanva’s own code. QR Code is a registered trademark of Denso Wave Incorporated.
 
 <h3><img src="docs/readme/mark-fonts.svg" width="28" height="28" align="top" alt=""> Fonts</h3>
 
@@ -355,7 +355,7 @@ Map data is fetched only when you use Maps. Charts are JustEdit’s own code. QR
 <tr><th align="left" width="232">Project</th><th align="left" width="390">Used for</th><th align="left" width="208">License</th></tr>
 <tr><td><a href="https://fonts.google.com"><b>Google Fonts</b></a></td><td>The studio’s library of <a href="assets/vendor/licenses/fonts-LICENSES.md">257 font families</a></td><td>OFL-1.1 or Apache-2.0</td></tr>
 <tr><td><a href="https://fontsource.org"><b>Fontsource</b></a></td><td>The packages those fonts come from</td><td>As each font</td></tr>
-<tr><td><a href="https://github.com/clauseggers/Playfair"><b>Playfair</b></a></td><td>The JustEdit wordmark</td><td>OFL-1.1</td></tr>
+<tr><td><a href="https://github.com/clauseggers/Playfair"><b>Playfair</b></a></td><td>The Kanva wordmark</td><td>OFL-1.1</td></tr>
 <tr><td><a href="https://fonts.google.com/specimen/Plus+Jakarta+Sans"><b>Plus Jakarta Sans</b></a></td><td>Text in the app</td><td>OFL-1.1</td></tr>
 </table>
 
@@ -426,7 +426,7 @@ Map data is fetched only when you use Maps. Charts are JustEdit’s own code. QR
 
 </details>
 
-Photo search can also ask Openverse, Pexels, Pixabay and Unsplash when you use it. Those pictures come under each library’s own terms. JustEdit uses the Openverse API but is not endorsed or certified by Openverse.
+Photo search can also ask Openverse, Pexels, Pixabay and Unsplash when you use it. Those pictures come under each library’s own terms. Kanva uses the Openverse API but is not endorsed or certified by Openverse.
 
 <details>
 <summary><b>Small libraries inside the ones above</b></summary>
@@ -457,9 +457,9 @@ Open http://127.0.0.1:8765/. There is nothing to install or build first.
 - [S3 and CloudFront deployment](docs/DEPLOY.md) covers infrastructure, release checks and rollback.
 - [Security policy](SECURITY.md) explains how to report vulnerabilities privately.
 
-## Support JustEdit
+## Support Kanva
 
-JustEdit is free, with no ads and no account. If it saved you time:
+Kanva is free, with no ads and no account. If it saved you time:
 
 - **[Buy us a coffee](https://buymeacoffee.com/withevergrow).** It pays for hosting and keeps the project going.
 - **Star the repository** (the Star button at the top of this page) so more people find it.
@@ -467,12 +467,12 @@ JustEdit is free, with no ads and no account. If it saved you time:
 
 ## Who makes it
 
-JustEdit is an open source project maintained by [Evergrow](https://withevergrow.com/). It is based on the design agents Evergrow uses to make the media for its own blogs, with many more resources and features added so that anyone can use it.
+Kanva is an open source project maintained by [Evergrow](https://withevergrow.com/). It is based on the design agents Evergrow uses to make the media for its own blogs, with many more resources and features added so that anyone can use it.
 
 ## No warranty or liability
 
-JustEdit is free and provided as is, without warranty. You use it at your own risk. To the fullest extent the law allows, Evergrow and the project’s contributors are not liable for any loss that comes from using it. See the [Terms of Use](https://justedit.io/terms/) and the [license](LICENSE).
+Kanva is free and provided as is, without warranty. You use it at your own risk. To the fullest extent the law allows, Evergrow and the project’s contributors are not liable for any loss that comes from using it. See the [Terms of Use](https://justedit.io/terms/) and the [license](LICENSE).
 
 ## License
 
-[MIT](LICENSE) covers first-party application source code. Third-party libraries, fonts, models and media carry their own terms. The stock photos made for JustEdit are free for anyone to use under [CC0 1.0](assets/vendor/licenses/cc0-1.0-LEGALCODE.txt), with no credit needed. Versions, files and full terms are in the [third-party notices](assets/vendor/LICENSES.md) and [artwork notices](docs/licenses/).
+[MIT](LICENSE) covers first-party application source code. Third-party libraries, fonts, models and media carry their own terms. The stock photos made for Kanva are free for anyone to use under [CC0 1.0](assets/vendor/licenses/cc0-1.0-LEGALCODE.txt), with no credit needed. Versions, files and full terms are in the [third-party notices](assets/vendor/LICENSES.md) and [artwork notices](docs/licenses/).

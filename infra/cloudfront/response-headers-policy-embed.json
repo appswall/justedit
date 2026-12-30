@@ -1,6 +1,6 @@
 {
   "Name": "justedit-security-headers-embed",
-  "Comment": "JustEdit /embed/* only: the read-only viewer may be framed by other sites. Everything else keeps the strict policy.",
+  "Comment": "Kanva /embed/* only: the read-only viewer may be framed by other sites. Everything else keeps the strict policy.",
   "SecurityHeadersConfig": {
     "ContentSecurityPolicy": {
       "Override": true,

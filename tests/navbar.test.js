@@ -286,7 +286,7 @@ cases['brand: "by Evergrow" sits under the name at 360 and 1440, inside the home
         h.assert.equal(r.text, 'Evergrow', tag + 'the logo carries the word Evergrow');
         h.assert(r.hand && r.hand.hidden === 'true' && r.hand.path && r.hand.h >= 14 && r.hand.h <= 16, tag + 'the handwritten by, decorative, 14 to 16 px: ' + JSON.stringify(r.hand));
         h.assert(r.inLink && !r.nested, tag + 'plain text inside the home link, no nested link');
-        h.assert.equal(r.label, 'JustEdit by Evergrow, home', tag + 'the accessible name holds the visible words');
+        h.assert.equal(r.label, 'Kanva by Evergrow, home', tag + 'the accessible name holds the visible words');
         h.assert(/justedit/i.test(r.label) && r.label.indexOf('by Evergrow') >= 0, tag + 'label in name');
         h.assert(r.logo && r.logo.ok && r.logo.h >= 11 && r.logo.h <= 13 && r.logo.file === 'evergrow-lockup-' + (theme === 'dark' ? 'white' : 'black') + '.webp', tag + 'the Evergrow logo for this theme, 11 to 13 px tall, loads: ' + JSON.stringify(r.logo));
         h.assert(r.by.w <= r.wm.w + 1, tag + 'the byline is no wider than the name: ' + JSON.stringify([r.by.w, r.wm.w]));

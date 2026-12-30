@@ -1,6 +1,6 @@
 /* Draws every font's name, in its own typeface, as a small picture for the studio's font list (headless Chromium):
    assets/img/font-names/names-<n>.<hash>.png and names-<n>.<hash>@2x.png, 24 names per sheet in the list's order
-   (library by rank, then the JustEdit originals), white in 16 opacities (4-bit indexed PNG: a few hundred bytes a name, far smaller than WebP for sharp
+   (library by rank, then the Kanva originals), white in 16 opacities (4-bit indexed PNG: a few hundred bytes a name, far smaller than WebP for sharp
    text with alpha) so the list tints them with the theme's text
    colour (CSS mask). It writes the NAMES map between the names:start / names:end marks in assets/js/le-studio-fonts.js.
    The list then shows every name in its look at once, and no font downloads until one is tried or picked
@@ -9,7 +9,7 @@
    Run after adding, removing or renaming a font, or rebuilding the previews (tests/fonts.test.js fails until you do):
      node scripts/font-name-pics.js
    Licences: pictures of a name set in a font are the font's output, which OFL-1.1 and Apache-2.0 allow to share freely;
-   the originals are JustEdit's own. */
+   the originals are Kanva's own. */
 'use strict';
 const fs = require('fs');
 const path = require('path');

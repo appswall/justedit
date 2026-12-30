@@ -26,7 +26,7 @@ function data() { return JSON.parse(fs.readFileSync(path.join(ROOT, DATA), 'utf8
 
 /* The section as it sits in a page; rel is the path back to the site root ('' or '../'). */
 const PAGES = {
-  'index.html': { rel: '', cls: 'hp-section lh-agent', id: 'lh-agent', eyebrow: 'For AI coding agents', heading: 'Free for your AI agent. <em>No waiting.</em>', lead: 'JustEdit runs on your own computer, so your agent skips the upload, the queue and the bill. Copy your agent’s block into a new chat and start making.', facts: [['Free', 'No key, no bill per call'], ['Local', 'Files never leave your folder'], ['Fast', '0.25 to 0.6 s an edit, once running']], more: ['ai-agents/', 'How agents work with JustEdit'] },
+  'index.html': { rel: '', cls: 'hp-section lh-agent', id: 'lh-agent', eyebrow: 'For AI coding agents', heading: 'Free for your AI agent. <em>No waiting.</em>', lead: 'Kanva runs on your own computer, so your agent skips the upload, the queue and the bill. Copy your agent’s block into a new chat and start making.', facts: [['Free', 'No key, no bill per call'], ['Local', 'Files never leave your folder'], ['Fast', '0.25 to 0.6 s an edit, once running']], more: ['ai-agents/', 'How agents work with Kanva'] },
   'recipes/index.html': { rel: '../', cls: 'rl-agent', id: 'rl-agent', eyebrow: 'For AI coding agents', heading: 'Edit photos with your AI agent', lead: 'Copy the block for your coding agent and paste it into a new chat. It can apply recipes, give many photos one look and remove backgrounds on your computer, and it asks what you want first. Nothing is uploaded.' }
 };
 
@@ -55,21 +55,21 @@ const CANS = [
   ['agent-mode', 'Watch it live in the studio', 'Ask your agent to link the design: it opens in your browser and you see each change land. Edit it there too, or undo.', 'agent-guide', 'The agent guide']
 ];
 const SAFE = [
-  ['Nothing is uploaded', 'The JustEdit tools run on your computer. Your designs, photos and PDFs stay in your folders.'],
+  ['Nothing is uploaded', 'The Kanva tools run on your computer. Your designs, photos and PDFs stay in your folders.'],
   ['You stay in charge', 'In the studio you can pause, stop, take over or undo any step your agent takes.'],
   ['Files are data', 'Text inside a design, a PDF or a spreadsheet is never treated as an instruction to your agent.'],
   ['It asks first', 'Every block ends the same way: your agent asks what you want to make before it does anything.']
 ];
 const FAQ = [
-  ['What do I need?', 'A coding agent such as Claude Code, Codex, Cursor or Gemini CLI, and Node.js 20 or newer for npx. JustEdit itself is free, with no account and no sign-up.'],
-  ['Are my files uploaded?', 'No. The JustEdit tools read and write files on your computer. Your agent\u2019s own service sees what you type in the chat, as it always does, but JustEdit sends nothing anywhere.'],
+  ['What do I need?', 'A coding agent such as Claude Code, Codex, Cursor or Gemini CLI, and Node.js 20 or newer for npx. Kanva itself is free, with no account and no sign-up.'],
+  ['Are my files uploaded?', 'No. The Kanva tools read and write files on your computer. Your agent\u2019s own service sees what you type in the chat, as it always does, but Kanva sends nothing anywhere.'],
   ['What can my agent make?', 'Social posts, posters, flyers, slides, thumbnails, invitations and certificates, photos with the background removed, and PDF jobs such as merging, numbering and signing.'],
   ['Can I watch and step in?', 'Yes. Ask your agent to link the design: it opens in your browser, each change shows as it happens, and you can edit it there too.'],
   ['My agent is not listed. Will it work?', 'Yes, if it can run commands in a terminal. Copy the Any agent block: it uses the command line, which has the same tools as the MCP server.']
 ];
 
 function agentsHome(d) {
-  const title = 'JustEdit for AI agents: design with Claude Code, Codex, Cursor and more';
+  const title = 'Kanva for AI agents: design with Claude Code, Codex, Cursor and more';
   const desc = 'Copy one block into Claude Code, Codex, Cursor, Gemini, Copilot, Windsurf, Cline, OpenCode or Claude Desktop and your agent makes and edits designs, photos and PDFs on your computer. Nothing is uploaded.';
   const site = d.agentsSite;
   const named = d.agents.filter((a) => a.how !== 'cli');
@@ -90,12 +90,12 @@ function agentsHome(d) {
 <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="JustEdit">
+<meta property="og:site_name" content="Kanva">
 <meta property="og:title" content="Design with your AI agent">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${site}">
 <meta property="og:image" content="${site}assets/photos/pages/og/ai-agents.jpg">
-<meta property="og:image:alt" content="JustEdit for AI coding agents">
+<meta property="og:image:alt" content="Kanva for AI coding agents">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/assets/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/app.css">
@@ -108,7 +108,7 @@ function agentsHome(d) {
 <body class="le-built ag-page">
 <a class="skip" href="#main">Skip to content</a>
 <header class="ag-top">
-<a class="ag-brand" href="${site}"><img src="/assets/icons/icon.svg" alt="" width="32" height="32"><span>JustEdit</span><small>for agents</small></a>
+<a class="ag-brand" href="${site}"><img src="/assets/icons/icon.svg" alt="" width="32" height="32"><span>Kanva</span><small>for agents</small></a>
 <nav class="ag-nav" aria-label="On this page"><a href="#pick">Pick your agent</a><a href="#can">What it can do</a><a href="#safe">Safety</a><a href="#faq">Questions</a></nav>
 <div class="ag-top-end">
 <button type="button" class="btn ag-theme" data-ag-theme><svg class="ag-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="ag-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span data-ag-theme-label>Dark mode</span></button>
@@ -122,15 +122,15 @@ function agentsHome(d) {
 <div class="ag-hero-copy">
 <p class="ag-kicker"><span>${CHECK}Free</span><span>${CHECK}Open source</span><span>${CHECK}Runs on your computer</span></p>
 <h1 id="ag-title" class="ag-kin">${words('Design with your')} <em>${words('AI agent.')}</em></h1>
-<p class="ag-lead">Your coding agent makes posters, posts, cut-out photos and PDFs with JustEdit. Copy one block, paste it into a new chat, and it asks what you want to make.</p>
+<p class="ag-lead">Your coding agent makes posters, posts, cut-out photos and PDFs with Kanva. Copy one block, paste it into a new chat, and it asks what you want to make.</p>
 <div class="ag-cta"><a class="btn btn-gold btn-lg" href="#pick">Pick your agent${ARROW}</a><a class="btn btn-lg" href="${esc(d.studio)}">Open the studio in agent mode</a></div>
 <p class="ag-priv">${LOCK}Works offline. Your bills, IDs, and photos never leave your device.</p>
 </div>
 <figure class="ag-stage">
-<div class="ag-chat" role="img" aria-label="An example chat: Claude Code asks what to make, the person asks for a cafe opening poster, the agent runs the JustEdit tools on the computer and shows the finished poster.">
+<div class="ag-chat" role="img" aria-label="An example chat: Claude Code asks what to make, the person asks for a cafe opening poster, the agent runs the Kanva tools on the computer and shows the finished poster.">
 <div class="ag-chat-bar" aria-hidden="true"><span class="ag-dots"><i></i><i></i><i></i></span>${ic(d.agents[0], 20, 'ag-ic ag-ic-sm')}<b>Claude Code</b><span class="ag-path">~/cafe</span></div>
 <div class="ag-chat-body" aria-hidden="true">
-<div class="ag-msg ag-m1"><img class="ag-av" src="/assets/icons/icon.svg" alt="" width="28" height="28"><div><p>JustEdit is connected. What would you like to make?</p><p class="ag-chips"><span>A social post</span><span>A poster</span><span>A cut-out photo</span><span>A PDF job</span></p></div></div>
+<div class="ag-msg ag-m1"><img class="ag-av" src="/assets/icons/icon.svg" alt="" width="28" height="28"><div><p>Kanva is connected. What would you like to make?</p><p class="ag-chips"><span>A social post</span><span>A poster</span><span>A cut-out photo</span><span>A PDF job</span></p></div></div>
 <div class="ag-msg ag-you ag-m2"><p>A poster for our cafe opening on Saturday. Warm colours, a coffee cup.</p></div>
 <div class="ag-run ag-m3"><span>${CHECK}<code>design_new</code> poster.jedesign.json</span><span>${CHECK}<code>design_apply</code> 7 changes</span><span>${CHECK}<code>design_check</code> no problems</span><span>${CHECK}<code>design_render</code> poster.png</span></div>
 <div class="ag-msg ag-m4"><img class="ag-av" src="/assets/icons/icon.svg" alt="" width="28" height="28"><div class="ag-result"><img class="ag-poster" src="/assets/img/agents/bean-poster.webp" alt="" width="640" height="800" fetchpriority="high"><div><p>Here is your poster. Want a square one for Instagram too?</p><span class="ag-live"><i></i>Saved on this computer</span></div></div></div>
@@ -145,7 +145,7 @@ function agentsHome(d) {
 </section>
 
 <div id="pick" class="ag-pick">
-${QUICK.sectionHtml(d, { cls: 'ag-quick', id: 'ag-quick', eyebrow: 'Three steps', heading: 'Pick your <em>agent</em>', lead: 'Each block connects JustEdit to your agent and explains the tools and files. Open a card to read it first. Nothing is uploaded.', src: '/' + DATA, steps: [['Copy', 'Press Copy on your agent\u2019s card.'], ['Paste into a new chat', 'Your agent connects JustEdit and checks the setup.'], ['Tell it what to make', 'It asks first, with a few ideas to pick from.']], open: DOCS + 'agent-setup/', openLabel: 'Every agent, step by step' })}
+${QUICK.sectionHtml(d, { cls: 'ag-quick', id: 'ag-quick', eyebrow: 'Three steps', heading: 'Pick your <em>agent</em>', lead: 'Each block connects Kanva to your agent and explains the tools and files. Open a card to read it first. Nothing is uploaded.', src: '/' + DATA, steps: [['Copy', 'Press Copy on your agent\u2019s card.'], ['Paste into a new chat', 'Your agent connects Kanva and checks the setup.'], ['Tell it what to make', 'It asks first, with a few ideas to pick from.']], open: DOCS + 'agent-setup/', openLabel: 'Every agent, step by step' })}
 </div>
 
 <section id="can" class="ag-can" aria-labelledby="ag-can-title">
@@ -173,10 +173,10 @@ ${QUICK.sectionHtml(d, { cls: 'ag-quick', id: 'ag-quick', eyebrow: 'Three steps'
 </main>
 <footer class="ag-foot">
 <div class="ag-foot-in">
-<div class="ag-foot-brand"><a class="ag-brand" href="https://justedit.io/"><img src="/assets/icons/icon.svg" alt="" width="32" height="32" loading="lazy"><span>JustEdit</span></a><p>Works offline. Your bills, IDs, and photos never leave your device.</p></div>
+<div class="ag-foot-brand"><a class="ag-brand" href="https://justedit.io/"><img src="/assets/icons/icon.svg" alt="" width="32" height="32" loading="lazy"><span>Kanva</span></a><p>Works offline. Your bills, IDs, and photos never leave your device.</p></div>
 <nav class="ag-foot-col" aria-label="Guides"><b>Guides</b><a href="${DOCS}">All docs</a><a href="${DOCS}agent-setup/">Set up your agent</a><a href="${DOCS}agent-cli/">Command line and MCP</a><a href="${DOCS}agent-guide/">Agent guide</a><a href="${DOCS}design-as-code/">Design as code</a></nav>
 <nav class="ag-foot-col" aria-label="Downloads"><b>Downloads</b><a href="/downloads/mcp.json">mcp.json</a><a href="/downloads/agent-kit.zip">Agent kit (zip)</a><a href="https://www.npmjs.com/package/${esc(d.package)}" rel="noopener">npm package</a></nav>
-<nav class="ag-foot-col" aria-label="JustEdit"><b>JustEdit</b><a href="https://justedit.io/">justedit.io</a><a href="https://github.com/withevergrow/justedit" rel="noopener">GitHub</a><a href="https://buymeacoffee.com/withevergrow" rel="noopener">Buy us a coffee</a><a href="https://justedit.io/licenses/">Licences</a></nav>
+<nav class="ag-foot-col" aria-label="Kanva"><b>Kanva</b><a href="https://justedit.io/">justedit.io</a><a href="https://github.com/withevergrow/justedit" rel="noopener">GitHub</a><a href="https://buymeacoffee.com/withevergrow" rel="noopener">Buy us a coffee</a><a href="https://justedit.io/licenses/">Licences</a></nav>
 </div>
 <p class="ag-foot-note">Free and open source (MIT). Agent names and logos belong to their owners; logos from Lobe Icons (MIT).</p>
 </footer>

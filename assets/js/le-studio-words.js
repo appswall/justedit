@@ -1,4 +1,4 @@
-/* JustEdit studio: "Change the words". Every text of the open page as one plain list, top to bottom, with "Use my business
+/* Kanva studio: "Change the words". Every text of the open page as one plain list, top to bottom, with "Use my business
    details" to fill in what is certain (phone, email, web address, business name). Deferred module 'words'
    (le-studio-lazy.js), opened from the message after a template opens and from the page toolbar. */
 (function () {

@@ -1,5 +1,5 @@
 'use strict';
-/* Frames, borders, corners & dividers: drawn for JustEdit (tools/illustrations/graphics/kit.js). The inside of every frame is left empty. */
+/* Frames, borders, corners & dividers: drawn for Kanva (tools/illustrations/graphics/kit.js). The inside of every frame is left empty. */
 const K = require('../kit');
 const { svg, path, rect, circle, ellipse, g, poly, shade, mix, PAL, f, pt, polar, rad, stroke, smooth, rrect, around, tr, rot, line, circ } = K;
 

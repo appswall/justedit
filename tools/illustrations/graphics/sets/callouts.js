@@ -1,5 +1,5 @@
 'use strict';
-/* Callouts, notes & doodles: drawn for JustEdit (tools/illustrations/graphics/kit.js). No words: people add their own text. */
+/* Callouts, notes & doodles: drawn for Kanva (tools/illustrations/graphics/kit.js). No words: people add their own text. */
 const K = require('../kit');
 const { f, pt, svg, path, rect, circle, ellipse, g, poly, rrect, circ, shade, PAL, star, stroke, line, tr, rot, smooth, polar, rng, mirrorX } = K;
 

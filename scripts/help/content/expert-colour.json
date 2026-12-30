@@ -510,7 +510,7 @@
         },
         {
           "title": "Stage the product in one click",
-          "text": "Open the **Contact shadow** card. At the top, under **Stage product**, are five presets: **Studio white sweep**, **Soft table reflection**, **Hard sun**, **Floating** and **Dark glossy**. Click one. JustEdit works out where the product touches the ground and adds the right effects. A preset can take a few seconds to draw.",
+          "text": "Open the **Contact shadow** card. At the top, under **Stage product**, are five presets: **Studio white sweep**, **Soft table reflection**, **Hard sun**, **Floating** and **Dark glossy**. Click one. Kanva works out where the product touches the ground and adds the right effects. A preset can take a few seconds to draw.",
           "shot": {
             "name": "shadow-stage-buttons",
             "alt": "The Contact shadow card with the Stage product buttons and Soft table reflection ringed.",

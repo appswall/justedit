@@ -1,4 +1,4 @@
-/* Backgrounds for the /photo/ and /pdf/ showcase heroes, drawn by JustEdit's own SVG Shape Generator engine
+/* Backgrounds for the /photo/ and /pdf/ showcase heroes, drawn by Kanva's own SVG Shape Generator engine
    (assets/js/le-shapes.js, LE.shapes; the tool at /svg-shape-generator/). Nothing is hand-drawn or downloaded.
 
      node scripts/gen-media/hub-hero-bg.js      writes assets/photos/pages/hub/hero/:

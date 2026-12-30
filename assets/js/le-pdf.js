@@ -1,4 +1,4 @@
-/* JustEdit PDF engine. Vendored pdf.js, pdf-lib, and fontkit load on first use.
+/* Kanva PDF engine. Vendored pdf.js, pdf-lib, and fontkit load on first use.
    LE.pdf.ready() brings all three. LE.pdf.readyView() brings pdf.js only (enough to show a file).
    LE.pdf.open(file, { deferCheck: true }) opens with pdf.js alone when pdf-lib is not in yet: doc.encrypted then holds
    pdf.js's answer until pdf-lib's own check has run (ready() and doc.checked() run it and wait; doc.settled resolves when
@@ -2362,7 +2362,7 @@
       if (info[k] && C.hasWord(info[k], covered.words)) { delete info[k]; if (!opts.metadata || opts.metadata[k] == null) hidden.push(k); }
       if (opts.metadata && opts.metadata[k] && C.hasWord(opts.metadata[k], covered.words)) report.warnings.push('The document ' + k + ' has words you covered. Change it in Document properties, then save again.');
     });
-    applyMetadata(out, Object.assign({ creator: 'JustEdit', producer: 'JustEdit' }, info, opts.metadata || {}));
+    applyMetadata(out, Object.assign({ creator: 'Kanva', producer: 'Kanva' }, info, opts.metadata || {}));
     C.setLang(out, opts.metadata && opts.metadata.lang != null ? opts.metadata.lang : info.lang);
     try { C.carryForms(out, car); }
     catch (e) { report.warnings.push('Some form fields may not be fillable in the saved copy.'); }
@@ -2801,7 +2801,7 @@
       await yieldNow(true);
     }
     if (!doc.getPageCount()) throw new Error('No images to place');
-    applyMetadata(doc, Object.assign({ creator: 'JustEdit', producer: 'JustEdit' }, opts.metadata || {}));
+    applyMetadata(doc, Object.assign({ creator: 'Kanva', producer: 'Kanva' }, opts.metadata || {}));
     report.pageCount = doc.getPageCount();
     return attachReport(await savePL(doc), report);
   }
@@ -2829,7 +2829,7 @@
       await yieldNow();
     }
     if (!doc.getPageCount()) throw new Error('No pages to save');
-    applyMetadata(doc, Object.assign({ creator: 'JustEdit', producer: 'JustEdit' }, opts.metadata || {}));
+    applyMetadata(doc, Object.assign({ creator: 'Kanva', producer: 'Kanva' }, opts.metadata || {}));
     report.pageCount = doc.getPageCount();
     var bytes = await savePL(doc);
     stop();

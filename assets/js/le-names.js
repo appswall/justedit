@@ -1,4 +1,4 @@
-/* JustEdit: names people and agents use (module "names"; pure, also loaded by the command line in Node).
+/* Kanva: names people and agents use (module "names"; pure, also loaded by the command line in Node).
 
      LE.names.paper("a5 landscape")   a paper at 300 dpi with its print size, or null
      LE.names.nearSize(word, sizes)   the size somebody meant

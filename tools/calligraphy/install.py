@@ -46,7 +46,7 @@ def main():
         with open(os.path.join(src, 'family.json'), encoding='utf-8') as f:
             m = json.load(f)
         m['set'] = SET_ID
-        m['collection'] = 'JustEdit originals'
+        m['collection'] = 'Kanva originals'
         m['category'] = CATEGORY[s]
         m['styles'] = [{'key': '400', 'style': 'Regular', 'weight': 400, 'italic': False}]
         with open(os.path.join(dst, 'family.json'), 'w', encoding='utf-8', newline='\n') as f:

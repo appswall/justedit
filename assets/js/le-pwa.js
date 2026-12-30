@@ -1,4 +1,4 @@
-/* JustEdit install, updates and storage manager. Loaded on every page by the loader at the end of app.js.
+/* Kanva install, updates and storage manager. Loaded on every page by the loader at the end of app.js.
    Public API: window.LEPwa (listed at the bottom). People never see the words "service worker", "cache" or
    "IndexedDB": the UI talks about app files, downloads, designs and versions. */
 (function () {
@@ -158,13 +158,13 @@
     return navigator.standalone === true;
   }
   /* ---------- Three apps from one site (docs/INSTALL.md) ----------
-     "JustEdit" (everything, scope /), "JustEdit Design Studio" (scope /studio/) and "JustEdit PDF Studio" (scope /pdf-studio/).
+     "Kanva" (everything, scope /), "Kanva Design Studio" (scope /studio/) and "Kanva PDF Studio" (scope /pdf-studio/).
      Pages link the suite's manifest; choosing a single studio switches the link, and Chromium then offers a fresh
      install prompt for that app (checked in Chromium 153, docs/INSTALL.md). Paths are relative to the site root. */
   var APPS = {
-    suite: { name: 'JustEdit', short: 'JustEdit', title: 'Everything', manifest: 'manifest.webmanifest', scope: '', start: '', about: 'The Design Studio, the PDF Studio and every tool, in one app.' },
-    design: { name: 'JustEdit Design Studio', short: 'Design Studio', title: 'Design Studio only', manifest: 'manifest-design.webmanifest', scope: 'studio/', start: 'studio/?app=design', about: 'Photos, layouts, collages and text. Opens straight into the Design Studio.' },
-    pdf: { name: 'JustEdit PDF Studio', short: 'PDF Studio', title: 'PDF Studio only', manifest: 'manifest-pdf.webmanifest', scope: 'pdf-studio/', start: 'pdf-studio/?app=pdf', about: 'Sign, fill, organise and protect PDFs. Opens straight into the PDF Studio.' }
+    suite: { name: 'Kanva', short: 'Kanva', title: 'Everything', manifest: 'manifest.webmanifest', scope: '', start: '', about: 'The Design Studio, the PDF Studio and every tool, in one app.' },
+    design: { name: 'Kanva Design Studio', short: 'Design Studio', title: 'Design Studio only', manifest: 'manifest-design.webmanifest', scope: 'studio/', start: 'studio/?app=design', about: 'Photos, layouts, collages and text. Opens straight into the Design Studio.' },
+    pdf: { name: 'Kanva PDF Studio', short: 'PDF Studio', title: 'PDF Studio only', manifest: 'manifest-pdf.webmanifest', scope: 'pdf-studio/', start: 'pdf-studio/?app=pdf', about: 'Sign, fill, organise and protect PDFs. Opens straight into the PDF Studio.' }
   };
   var APP_IDS = ['suite', 'design', 'pdf'];
   function siteUrl(rel) { return new URL(BASE + (rel || ''), location.href); }
@@ -300,7 +300,7 @@
   /* The Install entries (menus, the nudge) open the chooser. Installed already, or inside another app's viewer: as before. */
   function install(opts) {
     var k = installKind();
-    if (k === 'installed') { toast((currentApp() ? APPS[currentApp()].name : 'JustEdit') + ' is already installed on this device.'); return Promise.resolve('installed'); }
+    if (k === 'installed') { toast((currentApp() ? APPS[currentApp()].name : 'Kanva') + ' is already installed on this device.'); return Promise.resolve('installed'); }
     if (k === 'in-app') return openInstallHelp('in-app').then(function () { return 'sheet'; });
     return openChooser(opts || {}).then(function () { return 'chooser'; });
   }
@@ -365,8 +365,8 @@
     var name = APPS[app].name;
     openChooser({ app: app, quiet: true, note: promptCapable() ? 'Tap Install to add ' + name + '.' : '' });
   }
-  /* In a studio installed on its own, a link to the rest of JustEdit opens outside this app's window: in the whole
-     JustEdit or JustEdit PDF Studio when they are installed (Chromium sends new windows to the app that owns the page),
+  /* In a studio installed on its own, a link to the rest of Kanva opens outside this app's window: in the whole
+     Kanva or Kanva PDF Studio when they are installed (Chromium sends new windows to the app that owns the page),
      otherwise in the browser. Offline, a page that is not kept here says so instead of opening an empty window. */
   function crossLinks() {
     document.addEventListener('click', function (e) {
@@ -487,7 +487,7 @@
     var prompt = installKind() === 'prompt';
     showNotice('install', {
       icon: ICON.install,
-      title: 'Keep JustEdit one tap away',
+      title: 'Keep Kanva one tap away',
       text: 'Install it to open like an app and work offline. Free, no store, nothing uploaded.',
       actions: [{ label: prompt ? 'Install' : 'Show me how', run: install, primary: true }, { label: 'Not now', run: snooze }],
       dismiss: snooze,
@@ -663,7 +663,7 @@
     if (!updateSnoozed) {
       showNotice('update', {
         icon: ICON.spark,
-        title: 'A new version of JustEdit is ready',
+        title: 'A new version of Kanva is ready',
         text: busy() ? 'Your work is saved first, then the page reloads.' : 'It takes a second.',
         actions: [{ label: 'Update now', run: update, primary: true }, { label: 'Later', run: function () { updateSnoozed = true; } }],
         dismiss: function () { updateSnoozed = true; }
@@ -678,7 +678,7 @@
   function update() {
     if (!waiting) {
       return checkForUpdate().then(function (found) {
-        if (!found) toast('JustEdit is up to date.');
+        if (!found) toast('Kanva is up to date.');
         return false;
       });
     }
@@ -703,7 +703,7 @@
     hideNotice('update');
     if (busy()) {
       showNotice('updated', {
-        icon: ICON.spark, title: 'JustEdit was updated in another tab',
+        icon: ICON.spark, title: 'Kanva was updated in another tab',
         text: 'Your work here is safe. Reload when you are ready.',
         actions: [{ label: 'Save and reload', run: function () { saveEditors().then(function () { location.reload(); }); }, primary: true }, { label: 'Later', run: function () {} }]
       });
@@ -740,7 +740,7 @@
           title: failed ? 'Partly saved for offline use.' : 'Ready to use offline.',
           /* No size here: the space taken is in Manage storage, and the size to download is what the sheets show. */
           text: short ? 'This device is low on space, so only the main parts are kept. The rest opens while you are online.' :
-            failed ? 'Some parts did not download. They are saved when you open them online.' : 'JustEdit is saved on this device, so it keeps working without a connection.',
+            failed ? 'Some parts did not download. They are saved when you open them online.' : 'Kanva is saved on this device, so it keeps working without a connection.',
           actions: [{ label: 'Manage storage', run: function () { openStorage(); } }],
           ms: 7000
         });
@@ -944,7 +944,7 @@
     emit('low-space', { failed: !!failed });
     showNotice('quota', {
       icon: ICON.warn,
-      title: failed ? 'Your device is out of space for JustEdit' : 'Space for JustEdit is running low',
+      title: failed ? 'Your device is out of space for Kanva' : 'Space for Kanva is running low',
       text: failed ? 'The last change could not be saved. Free up space, then try again.' : 'Free up space now so your next save does not fail.',
       actions: [{ label: 'Free up space', run: function () { openStorage({ free: true }); }, primary: true }, { label: 'See what is stored', run: openStorage }].concat(failed && downloadWork() ? [{ label: 'Download', run: downloadWork() }] : [])
     });
@@ -979,7 +979,7 @@
       showNotice('unsaved', {
         icon: ICON.warn,
         title: 'Your saved designs could not be opened',
-        text: 'They are still on this device. This browser would not open them just now, so new work is not being saved yet. JustEdit keeps trying. ' + 'Download anything new before you close this tab.',
+        text: 'They are still on this device. This browser would not open them just now, so new work is not being saved yet. Kanva keeps trying. ' + 'Download anything new before you close this tab.',
         actions: [{ label: 'Try again', run: again, primary: true }].concat(dl && made ? [{ label: 'Download', run: dl }] : [])
       });
       return;
@@ -1069,7 +1069,7 @@
   function deepLink() {
     if (/[?&]storage=1(&|$)/.test(location.search) || location.hash === '#storage') openStorage();
   }
-  /* Files opened with JustEdit PDF Studio (.pdf, .jeflow and the older .lepdfworkflow) reach the PDF Studio through its public PS.addFiles. */
+  /* Files opened with Kanva PDF Studio (.pdf, .jeflow and the older .lepdfworkflow) reach the PDF Studio through its public PS.addFiles. */
   function pdfLaunchBridge() {
     if (!inScope('pdf')) return;
     var hook = function () {

@@ -1,4 +1,4 @@
-/* JustEdit mini app: Report card maker (docs/MINIAPPS.md).
+/* Kanva mini app: Report card maker (docs/MINIAPPS.md).
    One report page per student from a class list: marks or grades, totals, percentage, grade, rank, skills, attendance,
    remarks, a grading key and signature lines. A class summary sheet for the teacher. Everything is worked out on the
    device from the spec. ES2018, no dependencies. */

@@ -7,7 +7,7 @@
   },
   "fonts-set2.calligraphy": {
     "title": "Calligraphy fonts",
-    "short": "Three JustEdit originals drawn as pen strokes.",
+    "short": "Three Kanva originals drawn as pen strokes.",
     "long": "Swanloop is a joined copperplate for weddings, names and certificates. Quillmere is a broad-pen italic for menus and quotes: type ~ after a letter to give it a flourish. Ravenpsalm is a blackletter for diplomas, labels and covers. Swanloop's letters join up as you type, so leave its letter spacing at 0. Each font downloads only when you use it, works offline once saved and embeds in PDFs.",
     "where": ["Wedding invitations and place cards", "Certificates and diplomas", "Menus, quotes and labels"]
   },

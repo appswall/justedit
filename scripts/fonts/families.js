@@ -1,4 +1,4 @@
-/* The JustEdit font library: which families, how they are grouped, and how they feel.
+/* The Kanva font library: which families, how they are grouped, and how they feel.
    Edited by hand; scripts/fetch-fonts.js reads it. See docs/FONTS.md ("Adding a family").
 
    Each row: [family, style, kind, feel, flags]

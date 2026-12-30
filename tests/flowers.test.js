@@ -35,7 +35,7 @@ cases['there are 140 to 200 flowers across the kinds, each with name, tags and a
     } else {
       h.assert(it.pack === 'flowers-watercolour' && it.raster && it.licence === 'CC0-1.0', 'watercolour flower is CC0: ' + it.id);
       if (/^fl-wc-eucalyptus-/.test(it.id)) {
-        h.assert(it.src === 'tools/illustrations/make-eucalyptus.py' && /^JustEdit/.test(it.author) && r[7] === it.src, 'eucalyptus is an original painted here (no scan): ' + it.id);
+        h.assert(it.src === 'tools/illustrations/make-eucalyptus.py' && /^Kanva/.test(it.author) && r[7] === it.src, 'eucalyptus is an original painted here (no scan): ' + it.id);
       } else h.assert(it.src.split(' ; ').every((u) => /^https:\/\/clevelandart\.org\/art\/[\d.]+(\.[a-z])?$/.test(u)) && r[7] === it.src, 'museum page recorded: ' + it.id);
       h.assert(it.author && r[4] === it.author && /\d{4}/.test(r[5]) && /^CC0 1\.0/.test(r[6]), 'artist, date and licence recorded: ' + it.id);
       h.assert(fs.existsSync(path.join(DIR, 'flowers-watercolour', it.id + '.webp')) && fs.existsSync(path.join(DIR, 'flowers-watercolour', it.id + '-t.webp')), 'picture and tile exist: ' + it.id);

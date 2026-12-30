@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit: how smooth the on-device AI runs feel on a phone.  node tools/ai-bench/run.js [filter] [--rate 4] [--vp phone|small] [--runs 1] [--json out.json] [--gpu] [--profile] [--trace]
+/* Kanva: how smooth the on-device AI runs feel on a phone.  node tools/ai-bench/run.js [filter] [--rate 4] [--vp phone|small] [--runs 1] [--json out.json] [--gpu] [--profile] [--trace]
  *
  * Each scenario opens the studio at a phone size (390x844 or 360x740, touch), loads a 12 MP photo the way a phone camera
  * makes them, slows the page's processor with Chromium's CPU throttling (default 4x) and runs one AI feature from start to

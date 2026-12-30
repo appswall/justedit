@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* JustEdit's own stock photo library, generated with PAID image models via OpenRouter.
+/* Kanva's own stock photo library, generated with PAID image models via OpenRouter.
 
    node scripts/gen-stock.mjs prices                    current per-model prices from OpenRouter (no key needed)
    node scripts/gen-stock.mjs gen [--cats a,b] [--limit N] [--orig DIR] [--conc 3] [--retry-failed]
@@ -278,7 +278,7 @@ async function request(im) {
     try {
       res = await fetch(API + '/images', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', 'X-Title': 'JustEdit stock library' },
+        headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', 'X-Title': 'Kanva stock library' },
         body: JSON.stringify(body(im)),
         signal: AbortSignal.timeout(240000)
       });

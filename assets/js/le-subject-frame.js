@@ -1,4 +1,4 @@
-/* JustEdit: framing a cut-out product (docs/AGENT-GUIDE.md "Ready to sell"). One set of sums for the studio's Ready to sell,
+/* Kanva: framing a cut-out product (docs/AGENT-GUIDE.md "Ready to sell"). One set of sums for the studio's Ready to sell,
  * Batch edit, the background remover page, agent mode and the command line, so the same mask gives the same rectangle everywhere.
  * No page and no other file is needed (Node reads it too); only read() and render() touch a canvas.
  *

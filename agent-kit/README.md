@@ -1,6 +1,6 @@
-# JustEdit agent kit
+# Kanva agent kit
 
-Drop-in instructions so your coding agent can make and edit JustEdit designs while you watch them change in your browser. Each file is short and points to `docs/AGENT-GUIDE.md`.
+Drop-in instructions so your coding agent can make and edit Kanva designs while you watch them change in your browser. Each file is short and points to `docs/AGENT-GUIDE.md`.
 
 Fastest start: copy the block for your agent from https://agents.justedit.io/ (also on the justedit.io home page) and paste it into a new chat. It connects the MCP server, lists the tools and file formats, and asks you what to make first. The blocks live in `assets/data/agent-quickstart.json`; each kit file below ends with the same short start.
 
@@ -17,6 +17,6 @@ MCP server or command line for each agent (Claude Code, Claude Desktop, Codex, O
 
 Two more things an agent should know: a **brand file** (`brand.jebrand.json`, `docs/FORMAT-BRAND.md`) that every design is checked against, and **design as code** (`docs/DESIGN-AS-CODE.md`): a small builder, `justedit build`, `diff` and `check`.
 
-Then ask your agent something like "make a launch post for this repo in JustEdit". It opens `/studio/?agent=1`; you tap **Turn on agent mode** (or **Allow**, when the studio was already open) and watch. You can pause, stop, take over, undo any single change, and pin notes ("make this warmer") at any time. Nothing is uploaded.
+Then ask your agent something like "make a launch post for this repo in Kanva". It opens `/studio/?agent=1`; you tap **Turn on agent mode** (or **Allow**, when the studio was already open) and watch. You can pause, stop, take over, undo any single change, and pin notes ("make this warmer") at any time. Nothing is uploaded.
 
 To run the studio locally: `node scripts/serve.js` in this repository, then open `http://127.0.0.1:8765/studio/?agent=1`.

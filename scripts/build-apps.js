@@ -133,7 +133,7 @@ const DIRECT = [
     words: ['change language', 'change the language', 'language setting', 'app language', 'switch language', 'other language', 'different language', 'in hindi', 'in tamil', 'in bengali', 'in spanish', 'in french', 'in arabic', 'hindi language'], only: ['language', 'languages', 'hindi', 'tamil', 'telugu', 'marathi', 'bengali', 'urdu', 'arabic', 'spanish', 'french', 'german'] },
   { name: 'Back up or restore your work', label: 'Storage', href: 'storage-manager/?storage=1', act: 'storage', desc: 'Save every design in one file, or bring one back',
     words: ['restore backup', 'restore my', 'restore design', 'restore a backup', 'back up my', 'back up design', 'back up all', 'back up everything', 'backup', 'import backup', 'export all design', 'move to new phone', 'move to another device', 'transfer design'], only: ['back up', 'restore'], not: ['photo', 'picture', 'image'] },
-  { name: 'Free up space', label: 'Storage', href: 'storage-manager/?storage=1', act: 'storage', desc: 'See what JustEdit keeps on this device and clear what you do not need',
+  { name: 'Free up space', label: 'Storage', href: 'storage-manager/?storage=1', act: 'storage', desc: 'See what Kanva keeps on this device and clear what you do not need',
     words: ['free up space', 'free space', 'clear storage', 'clear cache', 'storage full', 'delete my data', 'clear data', 'clear my data', 'delete all data', 'out of space'], only: ['storage', 'space', 'cache'] },
   { name: 'Report a problem', label: 'Help', href: 'https://github.com/withevergrow/justedit/discussions', desc: 'Tell us on our public GitHub page. Posting needs a free GitHub account.',
     words: ['report a bug', 'report bug', 'report a problem', 'report problem', 'report an issue', 'report issue', 'something is wrong', 'not working', 'send feedback', 'give feedback', 'suggest a feature', 'feature request', 'contact us', 'contact you', 'contact support', 'customer care', 'customer support', 'share an idea'], only: ['bug', 'bugs', 'contact', 'feedback', 'support', 'complaint'] },
@@ -147,7 +147,7 @@ const DIRECT = [
   { name: 'Make a GIF or video', label: 'Guide', href: 'help/animate-a-design/', desc: 'Animate a design, then save it as a GIF or a video',
     words: ['gif maker', 'make a gif', 'make gif', 'create gif', 'animated gif', 'photo to gif', 'image to gif', 'jpg to gif', 'png to gif', 'images to gif', 'photos to video', 'photo to video', 'image to video', 'slideshow video'], only: ['gif', 'animation', 'animate'] }
 ];
-/* Jobs JustEdit does not do: one honest line and the nearest help. Take a row out when the feature lands. */
+/* Jobs Kanva does not do: one honest line and the nearest help. Take a row out when the feature lands. */
 const NOT_YET = [
   { id: 'psd', words: ['psd', 'photoshop file', 'ai file', 'illustrator file', 'indesign', 'figma file', 'coreldraw', 'cdr file'], say: 'We cannot open Photoshop, Illustrator or CorelDRAW files yet. Save yours as PNG and open that.', name: 'Open a photo', href: 'studio/?tool=photos' },
   { id: 'translate', words: ['translate', 'translator', 'translation'], say: 'We cannot translate files yet. You can turn a PDF into plain text and paste that into a translator you trust.', name: 'Turn a PDF into text', href: 'convert-pdf/?to=text' },
@@ -161,7 +161,7 @@ const NOT_YET = [
   { id: 'phototoword', words: ['jpg to word', 'jpeg to word', 'png to word', 'photo to word', 'image to word', 'picture to word', 'jpg to excel', 'image to excel', 'photo to excel', 'picture to excel', 'png to excel'], say: 'We cannot turn a photo straight into Word or Excel yet. You can read the words in it and copy them.', name: 'Read the words in a photo', href: 'searchable-pdf/' },
   { id: 'barcode', words: ['barcode', 'bar code', 'ean code', 'upc code'], say: 'We make QR codes, not striped shop barcodes.', name: 'Make a QR code', href: 'qr-code-maker/' },
   { id: 'emailsig', words: ['email signature', 'mail signature', 'signature for email', 'gmail signature'], say: 'We do not have an email signature maker yet. A small name banner saved as PNG works in most mail apps.', name: 'Make a 600 by 200 banner', href: 'studio/?new=600x200' },
-  { id: 'free', words: ['is it free', 'is this free', 'paid plan', 'paid version', 'subscription', 'how much does it cost'], only: ['pricing', 'premium', 'cost', 'free', 'pro plan', 'price'], say: 'JustEdit is free. There is no paid plan and no account.', name: 'See every tool', href: 'tools/' },
+  { id: 'free', words: ['is it free', 'is this free', 'paid plan', 'paid version', 'subscription', 'how much does it cost'], only: ['pricing', 'premium', 'cost', 'free', 'pro plan', 'price'], say: 'Kanva is free. There is no paid plan and no account.', name: 'See every tool', href: 'tools/' },
   { id: 'sendfile', words: ['fax', 'cloud storage', 'share folder', 'google drive', 'dropbox'], say: 'We do not store or send your files. They stay on your device.', name: 'How privacy works here', href: 'privacy-proof/' }
 ];
 const FORMAT = 'jpg|jpeg|png|webp|avif|heic|pdf|word|excel|ppt|powerpoint|csv|text|image|images|html';
@@ -188,7 +188,7 @@ function pageFolders() {
 /* Title and description from the page itself, for pages site.json and build.js do not describe. */
 function fromPage(url) {
   const t = read(url + 'index.html');
-  const title = clean((/<title>([^<]*)<\/title>/.exec(t) || [])[1]).replace(/\s*[|·—-]\s*JustEdit\s*$/i, '');
+  const title = clean((/<title>([^<]*)<\/title>/.exec(t) || [])[1]).replace(/\s*[|·—-]\s*Kanva\s*$/i, '');
   const h1 = clean((/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(t) || [])[1]);
   const desc = clean((/<meta name="description" content="([^"]*)"/.exec(t) || [])[1]);
   const name = title.split(/:\s| — | – /)[0] || h1 || url;

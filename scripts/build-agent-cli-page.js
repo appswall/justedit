@@ -106,7 +106,7 @@ module.exports = function agentCliPage(P, site, e) {
   const parent = site.items(e.parents).find((p) => site.hasPage(p));
   const trail = [['Home', '../', SITE], [parent.title, '../' + parent.url, SITE + parent.url], [e.title, './', SITE + e.url]];
   const app = {
-    '@type': 'SoftwareApplication', '@id': SITE + e.url + '#app', name: 'JustEdit command line and MCP server', url: SITE + e.url, description: e.description,
+    '@type': 'SoftwareApplication', '@id': SITE + e.url + '#app', name: 'Kanva command line and MCP server', url: SITE + e.url, description: e.description,
     applicationCategory: 'DeveloperApplication', operatingSystem: 'Windows, macOS, Linux', softwareVersion: M.version, softwareRequirements: 'Node.js 20 or later and Chrome, Edge, Chromium or Brave',
     downloadUrl: NPM, installUrl: NPM, license: 'https://opensource.org/license/mit', isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, featureList: e.does,
@@ -114,11 +114,11 @@ module.exports = function agentCliPage(P, site, e) {
   };
   const pageLD = {
     '@type': 'WebPage', '@id': SITE + e.url, url: SITE + e.url, name: plain(e.metaTitle), description: e.description, inLanguage: 'en', dateModified: e.updated,
-    isPartOf: { '@type': 'WebSite', name: 'JustEdit', url: SITE }, about: { '@id': SITE + e.url + '#app' },
+    isPartOf: { '@type': 'WebSite', name: 'Kanva', url: SITE }, about: { '@id': SITE + e.url + '#app' },
     speakable: { '@type': 'SpeakableSpecification', cssSelector: ['#pg-title', '.pg-answer'] },
   };
   const howto = {
-    '@type': 'HowTo', name: 'How to make a design from the command line with JustEdit', description: e.summary, tool: { '@type': 'HowToTool', name: 'Node.js 20 or later' },
+    '@type': 'HowTo', name: 'How to make a design from the command line with Kanva', description: e.summary, tool: { '@type': 'HowToTool', name: 'Node.js 20 or later' },
     step: e.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, name: stepName(s), text: s, url: SITE + e.url + '#pg-step-' + (i + 1) })),
   };
 
@@ -187,7 +187,7 @@ module.exports = function agentCliPage(P, site, e) {
   const fileNote = (name, text) => `<details class="ac-peek"><summary>Read ${esc(name)}</summary>${win(name, name.endsWith('.csv') ? esc(text.trim()) : json(text.trim()), 'ac-win-in')}</details>`;
   const cutNote = M.cutout.npm ? '' : `<p class="ac-warn"><b>From a checkout for now.</b> The npm package ${esc(M.version)} does not carry the AI runtime the cut-out needs, so this one runs from a copy of the <a href="${REPO}">repository</a>: <code>node tools/le-cli/bin/justedit.js cutout …</code>. Fetch the small model once with <code>justedit models pull u2netp</code>.</p>`;
   const jobs = [
-    { id: 'make', tab: 'Make a poster', sub: 'From an empty page', h: 'Make a poster', p: 'Start a design at a size, add a photo, words and shapes in one batch, then draw it. The photo is one of the stock photos that come with JustEdit.',
+    { id: 'make', tab: 'Make a poster', sub: 'From an empty page', h: 'Make a poster', p: 'Start a design at a size, add a photo, words and shapes in one batch, then draw it. The photo is one of the stock photos that come with Kanva.',
       steps: [M.hero[0], M.hero[1], M.hero[3]], extra: fileNote('ops.json', M.files.ops),
       art: `<span class="ac-art-sheet">${pic(M.pics.poster, '(max-width: 720px) 60vw, 300px', POSTER_ALT)}</span>` },
     { id: 'edit', tab: 'Edit a design', sub: 'Change layers by id', h: 'Edit a design', p: 'Name a layer by its id and change only what you mean to. A batch is all or nothing, and <code>--render</code> draws the result in the same step.',
@@ -232,9 +232,9 @@ module.exports = function agentCliPage(P, site, e) {
   /* ----- Connect: the home page's agent cards, then the same setup read step by step ----- */
   const connect = '<link rel="stylesheet" href="../assets/css/le-agent-quick.css">\n        ' + QUICK.sectionHtml(Q, {
     cls: 'hp-section lh-agent ac-connect', id: 'lh-agent', eyebrow: 'MCP server', heading: 'Connect your agent in <em>one paste.</em>',
-    lead: 'Pick your agent, copy its block and paste it into a new chat. It adds the JustEdit MCP server, explains the tools and files, then asks what you want to make. Open a card to read the block first.',
+    lead: 'Pick your agent, copy its block and paste it into a new chat. It adds the Kanva MCP server, explains the tools and files, then asks what you want to make. Open a card to read the block first.',
     facts: [[String(tools), 'tools for designs, photos and PDFs'], ['Local', 'Only files under the folder you name'], ['Fast', 'The server keeps one engine running']],
-    factsLabel: 'About the MCP server', src: '../' + QUICK_DATA, open: '../docs/agent-setup/', openLabel: 'Read the setup guide', more: ['../ai-agents/', 'How agents work with JustEdit'],
+    factsLabel: 'About the MCP server', src: '../' + QUICK_DATA, open: '../docs/agent-setup/', openLabel: 'Read the setup guide', more: ['../ai-agents/', 'How agents work with Kanva'],
   }).replace('<section class="hp-section lh-agent ac-connect aq"', '<section id="connect" class="hp-section lh-agent ac-connect aq"');
   const setup = `<section class="hp-section ac-setup" aria-label="Every agent, step by step">
           <link rel="stylesheet" href="../assets/css/le-agent-setup.css">

@@ -21,7 +21,7 @@ if (process.argv.includes('--clean')) {
   process.exit(0);
 }
 if (!fs.existsSync(path.join(REPO, 'studio', 'index.html'))) {
-  console.error('prepack: run this from a JustEdit checkout (studio/index.html not found at ' + REPO + ').');
+  console.error('prepack: run this from a Kanva checkout (studio/index.html not found at ' + REPO + ').');
   process.exit(1);
 }
 

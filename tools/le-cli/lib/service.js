@@ -42,7 +42,7 @@ function renderParams(o) {
    refused before anything is written (a .docx used to be a PNG with a Word name). */
 const FORMATS = ['png', 'jpg', 'webp', 'pdf', 'gif', 'mp4'];
 function drawFormat(out, format) {
-  const bad = (x) => Object.assign(new LEError('unsupported', 'JustEdit can draw ' + FORMATS.slice(0, -1).join(', ') + ' or ' + FORMATS[FORMATS.length - 1] + ', not ' + F.plain(x).slice(0, 12) + '.', { errors: [{ path: '/format', message: 'Formats: ' + FORMATS.join(', ') + '.' }] }), { exit: 2 });
+  const bad = (x) => Object.assign(new LEError('unsupported', 'Kanva can draw ' + FORMATS.slice(0, -1).join(', ') + ' or ' + FORMATS[FORMATS.length - 1] + ', not ' + F.plain(x).slice(0, 12) + '.', { errors: [{ path: '/format', message: 'Formats: ' + FORMATS.join(', ') + '.' }] }), { exit: 2 });
   const canon = (x) => { x = String(x).toLowerCase().replace(/^\./, '').replace('jpeg', 'jpg'); if (!FORMATS.includes(x)) throw bad(x); return x; };
   if (format) return canon(format);
   const ext = path.extname(String(out || '')).slice(1);

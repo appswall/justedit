@@ -386,7 +386,7 @@ cases['studio quick search: ranking for everyday searches, and the site\'s own t
   }
   /* "invoice": the Design Studio has no invoice maker; the site's invoice pages lead, opening in a new tab; no invite templates */
   let r = await ask(page, 'invoice', 'Invoices, quotes and receipts');
-  h.assert.equal(r[0].section, 'Elsewhere in JustEdit', 'invoice: ' + show(r));
+  h.assert.equal(r[0].section, 'Elsewhere in Kanva', 'invoice: ' + show(r));
   h.assert(!r.some((x) => /invite/i.test(x.name)), 'invoice is not invite: ' + show(r));
   h.assert(await page.evaluate(() => !!document.querySelector('dialog.le-qs .qs-row[data-k^="s:"] .qs-ext')), 'says it opens in a new tab');
   /* "compress pdf": the main tool, not its size pages */
@@ -394,7 +394,7 @@ cases['studio quick search: ranking for everyday searches, and the site\'s own t
   h.assert(!r.some((x) => /Compress PDF to \d/.test(x.name)), 'size pages folded: ' + show(r));
   /* a studio job keeps the studio's own tools first: no site section for "background" */
   r = await ask(page, 'background', 'Background');
-  h.assert(!r.some((x) => x.section === 'Elsewhere in JustEdit'), 'background stays in the studio: ' + show(r));
+  h.assert(!r.some((x) => x.section === 'Elsewhere in Kanva'), 'background stays in the studio: ' + show(r));
   /* nothing found: a clear line, not an empty box */
   await page.fill('dialog.le-qs input', 'qwxyzzy');
   await page.waitForSelector('dialog.le-qs .qs-none', { timeout: 10000 });

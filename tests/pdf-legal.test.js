@@ -269,12 +269,12 @@ cases['pdfa: the report flags known issues on fixtures; the fix adds XMP, an sRG
   h.assert(r.afterOk, 'no blockers after the fix: ' + JSON.stringify(r.after));
   ['fonts', 'javascript', 'xmp', 'outputIntent', 'id', 'transparency'].forEach((k) => h.assert.equal(r.after[k], 'pass', 'after: ' + k));
   h.assert.equal(JSON.stringify(r.fixedReport.rerendered), '[0]', 'only the page with the built-in font was redrawn');
-  h.assert(/<pdfaid:part>2<\/pdfaid:part>/.test(r.xmp) && /<pdfaid:conformance>B<\/pdfaid:conformance>/.test(r.xmp) && /<pdf:Producer>JustEdit<\/pdf:Producer>/.test(r.xmp) && /<\?xpacket end="w"\?>$/.test(r.xmp), 'XMP names PDF/A-2b');
+  h.assert(/<pdfaid:part>2<\/pdfaid:part>/.test(r.xmp) && /<pdfaid:conformance>B<\/pdfaid:conformance>/.test(r.xmp) && /<pdf:Producer>Kanva<\/pdf:Producer>/.test(r.xmp) && /<\?xpacket end="w"\?>$/.test(r.xmp), 'XMP names PDF/A-2b');
   h.assert(!r.metaFilter && r.metaType === '/XML', 'metadata stream is uncompressed XML');
   h.assert(r.oiS === '/GTS_PDFA1' && r.oiCond === 'sRGB IEC61966-2.1' && r.profN === 3, 'sRGB output intent: ' + [r.oiS, r.oiCond, r.profN]);
   h.assert(r.iccSame, 'the embedded profile is the built one');
   h.assert(r.iccHead.size === r.iccHead.len && r.iccHead.acsp === 'acsp' && r.iccHead.cs === 'RGB ' && r.iccHead.cls === 'mntr' && r.iccHead.ver === 2 && r.iccHead.tags === 9, 'ICC header: ' + JSON.stringify(r.iccHead));
-  h.assert(r.hasId && !r.openAction && r.producer === 'JustEdit', 'ID added, script removed, producer matches the XMP');
+  h.assert(r.hasId && !r.openAction && r.producer === 'Kanva', 'ID added, script removed, producer matches the XMP');
   h.assert.equal(r.fixedTexts.length, 2, 'pages kept');
   h.assert.equal(r.good.fonts, 'pass', 'embedded fonts pass');
   h.assert(r.goodRerendered.length === 0 && r.goodAfterOk && /Embedded words/.test(r.goodText), 'nothing redrawn when fonts are embedded; text stays selectable');

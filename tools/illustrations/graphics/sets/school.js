@@ -1,5 +1,5 @@
 'use strict';
-/* School & teacher: drawn for JustEdit (tools/illustrations/graphics/kit.js). Flat vector with tonal shading, light from the
+/* School & teacher: drawn for Kanva (tools/illustrations/graphics/kit.js). Flat vector with tonal shading, light from the
    top left, no outlines. Boards, papers and notes are left blank on purpose: teachers put their own text on top. */
 const K = require('../kit');
 const { f, svg, path, rect, circle, ellipse, g, poly, shade, PAL, star, stroke, tr, rot, rrect, circ, smooth, mirrorX, polar } = K;

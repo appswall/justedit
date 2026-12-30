@@ -1,6 +1,6 @@
-# JustEdit stock library
+# Kanva stock library
 
-Photos and backgrounds in 32 categories, made for JustEdit and served with the app (no outside requests).
+Photos and backgrounds in 32 categories, made for Kanva and served with the app (no outside requests).
 
 - Files: `<category>/<id>.webp` (1400 px long edge) and `<category>/<id>-t.webp` (400 px thumbnail).
 - Manifest: `assets/data/stock-local.json` (`{ version, images: [{ id, cat, file, thumb, w, h, alt, tags, model }] }`).
@@ -9,7 +9,7 @@ Photos and backgrounds in 32 categories, made for JustEdit and served with the a
   library or a category is missing.
 - Tests: `tests/stock-local.test.js`.
 
-The **Layered designs** collection includes standalone artworks generated for JustEdit with the built-in ImageGen tool. `nature-meadow-editorial` depicts a woman in a periwinkle dress among tall meadow grasses. `abstract-ink-tides` shows peacock blue and carmine marbled ink. `seasonal-evergreen-cutout` is a photographic fir sticker with an ivory paper edge and a transparent background. Each is a replaceable image layer in the editor.
+The **Layered designs** collection includes standalone artworks generated for Kanva with the built-in ImageGen tool. `nature-meadow-editorial` depicts a woman in a periwinkle dress among tall meadow grasses. `abstract-ink-tides` shows peacock blue and carmine marbled ink. `seasonal-evergreen-cutout` is a photographic fir sticker with an ivory paper edge and a transparent background. Each is a replaceable image layer in the editor.
 
 <details>
 <summary>Layered designs artwork prompts</summary>
@@ -67,7 +67,7 @@ Alt text describes the scene only, with no nationality or ethnicity words.
 ## Campaign posters (round 5, 2026-11-19)
 
 80 photos in `campaign-sport`, `campaign-beauty`, `campaign-drinks`, `campaign-snacks`, `campaign-tech`, `campaign-people` and
-`campaign-sky`, AI-generated for JustEdit with **OpenAI GPT Image (`gpt-image-2`, medium quality)** through the OpenAI
+`campaign-sky`, AI-generated for Kanva with **OpenAI GPT Image (`gpt-image-2`, medium quality)** through the OpenAI
 Images API (`scripts/gen-stock.mjs` OpenAI direct; key `secrets/openai.key.json`, never committed). The plan is
 `scripts/stock-plan-campaign.js` (run it to merge into `stock-plan.json`); the "Campaign posters" templates name them by
 plan id (`scripts/design-templates/_campaign-lib.js` `ph('sport-01')`). Billed cost from token usage at OpenAI's published
@@ -111,7 +111,7 @@ On 9 December 2026 the owner confirmed that Evergrow holds the rights to the AI-
 
 50 photos in `stationery` (styled flat lays for invitations, cards, tags and menus: the decoration stays on the edges and
 the middle is left empty for the printed words) and `scenes` (staged hero shots for the editorial posters: a blank
-newspaper held up, a gift passed across a table, a festive desk). AI-generated for JustEdit with **OpenAI GPT Image
+newspaper held up, a gift passed across a table, a festive desk). AI-generated for Kanva with **OpenAI GPT Image
 (`gpt-image-2`, medium quality)**, plan `scripts/stock-plan-stationery.js` (run it to merge into `stock-plan.json`), ids
 `st-*` and `sc-*`. Templates name them by id with `S('st-roses-ivory')` (`scripts/design-templates/lib.js`), which fails
 the build if a photo is missing. No brands, text, landmarks or real people were requested; papers and boxes are blank.

@@ -1,4 +1,4 @@
-/* JustEdit Expert mode on a phone (under 768 px). Loaded by workspace.js the first time Expert opens at that size; a tablet
+/* Kanva Expert mode on a phone (under 768 px). Loaded by workspace.js the first time Expert opens at that size; a tablet
  * or a computer never fetches it.
  *
  *   The photo is the hero. The bottom bar is Expert's own tab bar, in the simple studio's pattern: Light, Colour, Looks,

@@ -1,5 +1,5 @@
 'use strict';
-/* Three installable apps from one site (docs/INSTALL.md): "JustEdit" (everything), "JustEdit Design Studio" and "JustEdit PDF Studio".
+/* Three installable apps from one site (docs/INSTALL.md): "Kanva" (everything), "Kanva Design Studio" and "Kanva PDF Studio".
    Manifests, the install chooser, switching the manifest link (and navigating when a browser has no prompt), per-app offline
    parts in the worker and LE.downloads, the Settings rows, and a studio-only install offline. Worker cases run their own server
    so sw.js can be generated per test and a second version simulated. Set LE_SHOTS=dir to keep screenshots. */
@@ -153,7 +153,7 @@ cases['Chromium accepts each manifest and fires a fresh install prompt when the 
     await cdp.send('PWA.install', { manifestId: base + '/studio/' });
     const os1 = await cdp.send('PWA.getOsAppState', { manifestId: base + '/studio/' });
     const accepts = [].concat(...os1.fileHandlers.map((f) => f.accepts.map((x) => x.fileExtensions).flat()));
-    h.assert(accepts.includes('.jepack') && accepts.includes('.leproject') && !accepts.includes('.json') && !accepts.includes('.pdf'), 'JustEdit Design Studio installed under its own id with its own file types: ' + accepts.join(' '));
+    h.assert(accepts.includes('.jepack') && accepts.includes('.leproject') && !accepts.includes('.json') && !accepts.includes('.pdf'), 'Kanva Design Studio installed under its own id with its own file types: ' + accepts.join(' '));
     const missing = await cdp.send('PWA.getOsAppState', { manifestId: base + '/' }).then(() => 'installed', (e) => e.message);
     h.assert(/Unknown/.test(missing), 'installing the Design app does not install the suite');
   } finally { await ctx.close(); server.close(); }
@@ -231,11 +231,11 @@ cases['without an install prompt (Safari): a studio chosen elsewhere opens its p
   await ready(page);
   await page.waitForSelector('dialog.lp-choose[open]');
   h.assert.equal(await page.$eval('dialog.lp-choose input:checked', (i) => i.value), 'design', 'the choice survived the trip');
-  h.assert((await linked(page)).endsWith(FILES.design), 'the studio page now links JustEdit Design Studio, before Add to Home Screen');
+  h.assert((await linked(page)).endsWith(FILES.design), 'the studio page now links Kanva Design Studio, before Add to Home Screen');
   h.assert.equal(await page.evaluate(() => document.querySelector('meta[name="apple-mobile-web-app-title"]').content), 'Design Studio', 'home-screen title');
   h.assert(!/install=/.test(page.url()), 'the address is clean: ' + page.url());
   const t = await page.textContent('dialog.lp-choose');
-  h.assert(/Add JustEdit Design Studio to your Home Screen|Add to Home Screen/.test(t) && /Share/.test(t), 'steps name the app: ' + t.slice(0, 200));
+  h.assert(/Add Kanva Design Studio to your Home Screen|Add to Home Screen/.test(t) && /Share/.test(t), 'steps name the app: ' + t.slice(0, 200));
   h.assert(await h.noOverflow(page), 'no sideways scroll');
   await shot(page, 'install-ios-design-steps-360');
   await page.click('dialog.lp-choose [data-lp-close].lp-btn');
@@ -325,7 +325,7 @@ cases['Settings shows what is installed and kept, adds a studio and removes its 
     const page = await h.open(browser, base, '/studio/', 'small', { serviceWorkers: 'allow' });
     await controlled(page);
     await ready(page);
-    /* JustEdit Design Studio was installed on this device (what the chooser records when the browser says so). */
+    /* Kanva Design Studio was installed on this device (what the chooser records when the browser says so). */
     await page.evaluate(() => { localStorage.setItem('le-pwa', JSON.stringify({ apps: { design: Date.now() }, installedAt: Date.now(), offlineAt: 1 })); return LE.downloads.chooseApp('design'); });
     await page.evaluate(() => LEPwa.openStorage());
     await page.waitForSelector('[data-lp-downloads] [data-ld-part="pdf"]', { timeout: 15000 });
@@ -354,7 +354,7 @@ cases['Settings shows what is installed and kept, adds a studio and removes its 
   } finally { server.close(); }
 };
 
-cases['a PDF and a PDF workflow opened with JustEdit PDF Studio reach the PDF Studio'] = async ({ browser, base, h }) => {
+cases['a PDF and a PDF workflow opened with Kanva PDF Studio reach the PDF Studio'] = async ({ browser, base, h }) => {
   const page = await h.open(browser, base, '/pdf-studio/', 'desktop');
   await page.waitForFunction(() => window.LEPwa && window.PS && PS.addFiles);
   const pdf = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pdf-office/contract-v1.pdf')).toString('base64');
@@ -374,7 +374,7 @@ cases['a PDF and a PDF workflow opened with JustEdit PDF Studio reach the PDF St
   h.assert.noErrors(page);
 };
 
-cases['inside JustEdit Design Studio, a link to the PDF Studio opens outside the app, never a dead end'] =async ({ browser, base, h }) => {
+cases['inside Kanva Design Studio, a link to the PDF Studio opens outside the app, never a dead end'] =async ({ browser, base, h }) => {
   const page = await h.open(browser, base, '/studio/?app=design', 'desktop');
   await page.addInitScript(() => {
     const mm = window.matchMedia.bind(window);
@@ -384,7 +384,7 @@ cases['inside JustEdit Design Studio, a link to the PDF Studio opens outside the
   });
   await page.reload({ waitUntil: 'networkidle' });
   await ready(page);
-  h.assert.equal(await page.evaluate(() => LEPwa.currentApp()), 'design', 'this window knows it is JustEdit Design Studio');
+  h.assert.equal(await page.evaluate(() => LEPwa.currentApp()), 'design', 'this window knows it is Kanva Design Studio');
   h.assert.equal(await page.evaluate(() => LEPwa.canInstall()), false, 'no install entries inside an installed app');
   await page.evaluate(() => { const a = document.createElement('a'); a.href = '../pdf-studio/'; a.id = 'x-pdf'; a.textContent = 'Edit a PDF'; a.style.cssText = 'position:fixed;left:200px;top:200px;z-index:2147483647'; document.body.appendChild(a); const b = a.cloneNode(true); b.id = 'x-in'; b.href = './?tool=collage'; b.style.top = '260px'; document.body.appendChild(b); });
   await page.click('#x-pdf');

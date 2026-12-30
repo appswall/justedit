@@ -8,7 +8,7 @@ Three original typefaces made by simulating a pen. They are in the app since 24 
 | Quillmere | Chancery italic | Broad nib at 42 degrees | Swash capitals turn plain next to another capital; type `~` after a letter for a trailing flourish |
 | Ravenpsalm | Blackletter | Broad nib at 40 degrees | Broken textura letters under round capitals with a hairline inside |
 
-One weight each. Same characters as the JustEdit originals (349).
+One weight each. Same characters as the Kanva originals (349).
 
 ## Files
 

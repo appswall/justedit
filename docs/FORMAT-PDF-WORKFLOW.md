@@ -53,7 +53,7 @@ The smallest valid file:
 | Field | Required | Type | Rules |
 |---|---|---|---|
 | `format` | yes | string | `"justedit-flow"`; the older `"localeditor-pdf-workflow"` is accepted too. |
-| `version` | yes | string (or number) | `"1.0"`; any `"1.x"` is read. A major version above 1 is refused ("needs a newer JustEdit"). The number `1` is read as `"1"`. Files are always written as `"1.0"`. |
+| `version` | yes | string (or number) | `"1.0"`; any `"1.x"` is read. A major version above 1 is refused ("needs a newer Kanva"). The number `1` is read as `"1"`. Files are always written as `"1.0"`. |
 | `metadata` | no | object | See below. |
 | `steps` | yes | array | **1 to 30** steps, run top to bottom. |
 
@@ -127,7 +127,7 @@ Text tokens in `header-footer`: `{page}`, `{pages}`, `{title}` (the PDF's title,
 | `safe-to-send` | Flattens, scrubs, removes active content and compresses, then re-checks the result. | `flatten` bool (`true`), `removeLinks` bool (`false`), `compress` bool (`true`) | `LE.pdfSecurity.safeToSend` |
 | `protect` | Locks the file with a password (AES-256). **The password is asked for each time the workflow runs and is never stored.** | `ask` enum `true` only (`true`), `printing` enum `high` \| `low` \| `none` (`high`), `copying` bool (`true`), `modifying` bool (`false`; also controls annotating and page assembly) | `LE.pdfBulk.protect` |
 
-### Added 18 November 2026 (still version 1.0; older builds refuse files that use them as "not a JustEdit PDF operation")
+### Added 18 November 2026 (still version 1.0; older builds refuse files that use them as "not a Kanva PDF operation")
 
 | Operation | What it does | Parameters (type, range, default) | Runs |
 |---|---|---|---|

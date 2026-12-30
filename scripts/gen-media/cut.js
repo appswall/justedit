@@ -1,4 +1,4 @@
-// Cut photos out with JustEdit's own background remover, headless.
+// Cut photos out with Kanva's own background remover, headless.
 // node scripts/gen-media/cut.js jobs.json outdir
 //   jobs: { name: { src: 'path/under/repo.jpg', model: 'u2net-int8' | 'u2net_human_seg-int8', maxSide: 1280 } }
 // Needs a static server on 8790 serving the repo root: node scripts/serve.js 8790

@@ -1,4 +1,4 @@
-/* Specimen templates for the second display set of JustEdit originals (tools/typefoundry/build_set2.py):
+/* Specimen templates for the second display set of Kanva originals (tools/typefoundry/build_set2.py):
    one or two typographic designs per family, no photos, so each face carries the design. Brand names are invented. */
 'use strict';
 const { add, T, R, RR, E, LINE, FRAME, lin } = require('./lib');

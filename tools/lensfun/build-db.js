@@ -100,7 +100,7 @@ for (const f of fs.readdirSync(DB).filter((x) => /\.xml$/i.test(x)).sort()) {
 const db = {
   format: 'justedit-lensfun 1',
   licence: 'CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/)',
-  attribution: 'Lens data from the lensfun project database (https://github.com/lensfun/lensfun), by the lensfun contributors, licensed CC BY-SA 3.0. Adapted by JustEdit: converted to this compact form, fisheye and other non-rectilinear lenses and uncalibrated lenses removed, vignetting kept at the farthest focus distance. This file is available under the same licence.',
+  attribution: 'Lens data from the lensfun project database (https://github.com/lensfun/lensfun), by the lensfun contributors, licensed CC BY-SA 3.0. Adapted by Kanva: converted to this compact form, fisheye and other non-rectilinear lenses and uncalibrated lenses removed, vignetting kept at the farthest focus distance. This file is available under the same licence.',
   source: 'https://github.com/lensfun/lensfun/tree/' + (COMMIT || 'master') + '/data/db',
   commit: COMMIT,
   built: new Date().toISOString().slice(0, 10),

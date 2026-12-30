@@ -1,5 +1,5 @@
 'use strict';
-/* The Photos panel and Elements › Photos (le-studio-photos.js): one search over your photos, the JustEdit collection and,
+/* The Photos panel and Elements › Photos (le-studio-photos.js): one search over your photos, the Kanva collection and,
    for a typed search only, the connected online libraries; grouped results with See all pages (LE.pk.drill, Back); Add photos
    and the drop zone always visible; collection chips with pictures; one click adds or fills the selected frame; drag places
    or fills; hover credit; the ⋯ menu's Use as background; Elements › Photos tile, home row and search group.
@@ -222,7 +222,7 @@ cases['one click adds; with a frame selected it fills the frame; Use as backgrou
   await page.hover('#sx-panel-body [data-group="free"] .ph-item >> nth=2');
   await page.click('#sx-panel-body [data-group="free"] .ph-item >> nth=2 >> .ph-more');
   await page.waitForSelector('.pk-pop.is-on .pk-menu-row');
-  h.assert(/JustEdit collection/.test(await page.textContent('.pk-pop .ph-menu-credit')), 'the menu carries the credit');
+  h.assert(/Kanva collection/.test(await page.textContent('.pk-pop .ph-menu-credit')), 'the menu carries the credit');
   await page.locator('.pk-pop .pk-menu-row', { hasText: 'Use as background' }).click();
   await page.waitForFunction(() => { const bg = window.LEStudio.doc().background; return bg && bg.type === 'image'; }, null, { timeout: 10000 });
   h.assert.noErrors(page);

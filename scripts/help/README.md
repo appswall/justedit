@@ -1,6 +1,6 @@
 # The help centre (`/help/`)
 
-Step-by-step guides for every JustEdit feature, with screen recordings for the main features and pictures for the
+Step-by-step guides for every Kanva feature, with screen recordings for the main features and pictures for the
 smaller ones. Everything is made from the real app.
 
 | What | Where | Shipped? |
@@ -293,7 +293,7 @@ Guides per area (slug: what it covers; **clip** marks a guide that needs a scree
 23. **text-dev-tools**: `word-counter`; `case-converter`; `compare-two-texts`; `lorem-ipsum-generator`;
     `password-generator` **clip**; `json-formatter` **clip**; `base64-encoder`; `hash-generator`; `unit-converter`;
     `colour-converter`; `uuid-generator`.
-24. **ai-agents** (how to use JustEdit with an AI agent, for people who have never done it): `agents-quick-start`
+24. **ai-agents** (how to use Kanva with an AI agent, for people who have never done it): `agents-quick-start`
     (what an agent can do here, the three ways in, a first job from start to finish) **clip**; `agent-mode` (the
     studio's agent mode) **clip**; `agent-kit-setup` (the agent kit: what is in it and how to give it to Claude,
     ChatGPT or another agent, from `docs/AGENT-SETUP.md`); `command-line-tool`; `mcp-server`; `design-as-code`;

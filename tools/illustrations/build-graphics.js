@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-/* JustEdit: builds the design graphics (Elements → Graphics: banners, badges, frames, garlands, shop, school, food, festivals,
+/* Kanva: builds the design graphics (Elements → Graphics: banners, badges, frames, garlands, shop, school, food, festivals,
    business, callouts) into assets/data/illustrations/gfx-<set>/ and writes docs/licenses/graphics.md.
 
      node tools/illustrations/build-graphics.js
 
    Every graphic is drawn in tools/illustrations/graphics/sets/*.js with the kit in graphics/kit.js: plain geometry written for
-   JustEdit, no outside source. Each file goes through the same sanitiser and colour-role mapper as the other packs (build.js
+   Kanva, no outside source. Each file goes through the same sanitiser and colour-role mapper as the other packs (build.js
    convert()), so Edit → Colours recolours it. Review by eye with graphics/sheet.js before building.
    index.json is updated in place: the gfx-* packs and their items are replaced, everything else is left alone. */
 'use strict';
@@ -18,7 +18,7 @@ const OUT = path.join(ROOT, 'assets', 'data', 'illustrations');
 const SETS = path.join(__dirname, 'graphics', 'sets');
 const ORDER = ['banners', 'badges', 'frames', 'party', 'shop', 'school', 'food', 'festive', 'business', 'callouts'];
 const MAX_BYTES = 24000;
-const CREDIT = 'Drawn for JustEdit, no outside source.';
+const CREDIT = 'Drawn for Kanva, no outside source.';
 
 function words(s) { return String(s || '').toLowerCase().split(/[^a-z0-9']+/).filter(Boolean); }
 function tagList(title, tags, packTags) {
@@ -51,7 +51,7 @@ names.forEach(name => {
     items.push({ id: it.id, pack: p.id, group: p.group || 'design', title: it.title, tags: tagList(it.title, it.tags, p.tags), roles: r.roles, w: Math.round(r.w), h: Math.round(r.h), licence: 'Original', bytes });
     n++;
   });
-  packs.push({ id: p.id, title: p.title, author: 'JustEdit', licence: 'Original', source: 'tools/illustrations/graphics/sets/' + name + '.js', credit: CREDIT, count: n });
+  packs.push({ id: p.id, title: p.title, author: 'Kanva', licence: 'Original', source: 'tools/illustrations/graphics/sets/' + name + '.js', credit: CREDIT, count: n });
 });
 
 const idxFile = path.join(OUT, 'index.json');
@@ -66,7 +66,7 @@ fs.writeFileSync(idxFile, JSON.stringify(m));
 const lines = [
   '# Design graphics: licence record', '',
   'Files: `assets/data/illustrations/gfx-*/` (built by `tools/illustrations/build-graphics.js`). Every graphic below is drawn in',
-  '`tools/illustrations/graphics/sets/` with plain geometry written for JustEdit. Nothing was copied, traced or downloaded, so there is no outside licence.', '',
+  '`tools/illustrations/graphics/sets/` with plain geometry written for Kanva. Nothing was copied, traced or downloaded, so there is no outside licence.', '',
   '| Pack | Items | Source file |', '|---|---|---|'
 ].concat(packs.map(p => '| ' + p.title + ' | ' + p.count + ' | `' + p.source + '` |'));
 fs.writeFileSync(path.join(ROOT, 'docs', 'licenses', 'graphics.md'), lines.join('\n') + '\n');

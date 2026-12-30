@@ -18,7 +18,7 @@ const FAM_TITLE = { collage: ['Collages and invitations', 'Photo grids, photoboo
   recipe: ['Looks and recipes', 'Save a set of edits and apply it to many photos'], sizes: ['Every size at once', 'One design as a post, a portrait and a story'],
   edit: ['Photo editing', 'Light, colour, retouching and effects in your browser'], text: ['Text on photos', 'Titles, fonts and text layouts for any picture'],
   brand: ['Brand kit', 'Your colours, fonts and logos in every design'], doc: ['PDF tools', 'Edit, sign, compress and scan PDFs on your device'],
-  convert: ['Convert to PDF', 'Word, Excel, slides and images to clean PDFs'], install: ['Install JustEdit', 'Add it to your phone or computer; it works offline'],
+  convert: ['Convert to PDF', 'Word, Excel, slides and images to clean PDFs'], install: ['Install Kanva', 'Add it to your phone or computer; it works offline'],
   storage: ['Storage manager', 'See what is stored on this device and tidy it in one tap'], code: ['Design as code', 'Open .jedesign.json files that people and agents can write'],
   office: ['Confidential PDFs', 'Redact, watermark, protect and send safely'], privacy: ['Privacy checks', 'See what a file reveals and remove it before you share'],
   shop: ['Shop and product photos', 'Product shadows, catalogues, menus and price tags'], class: ['Classroom printables', 'Certificates, cards and forms for a whole class'],

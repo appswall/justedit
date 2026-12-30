@@ -3,7 +3,7 @@
    the three lists of the ten styles stay in step, and the studio dialog opens from Apps, Elements, the Ctrl+K search and a
    link, adds a picture to the design and reopens it through Edit word art. The dialog (LE.lab shell): the words box shows
    at once on a computer and a phone, Undo and Redo work inside it, every style takes any font in the library, and Words in
-   a shape offers every shape JustEdit has and fills one from each group with words. */
+   a shape offers every shape Kanva has and fills one from each group with words. */
 const cases = {};
 const IDS = ['rebus', 'water', 'brush', 'cutout', 'quote', 'shapefit', 'neon', 'block3d', 'foil', 'sticker'];
 
@@ -290,7 +290,7 @@ cases['the dialog: Undo and Redo (buttons and Ctrl+Z), Shuffle and a look keep t
   h.assert.noErrors(page);
 };
 
-cases['all fonts: every style draws a library font and a JustEdit original, and other scripts do not break it'] = async ({ browser, base, h }) => {
+cases['all fonts: every style draws a library font and a Kanva original, and other scripts do not break it'] = async ({ browser, base, h }) => {
   const page = await studio(browser, base, h, '/studio/?tool=word-art-neon');
   await page.waitForSelector('.sxwa-frame.is-on', { timeout: 30000 });
   const res = await page.evaluate(async () => {

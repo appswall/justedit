@@ -162,7 +162,7 @@ const ADVERT = 'Senior Product Designer, Health app. You will lead product desig
         .f img{position:absolute;width:270px;height:auto;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.08),0 30px 60px -20px rgba(20,30,70,.45)}
         .a{left:640px;top:120px;transform:rotate(-7deg)}.c{left:900px;top:120px;transform:rotate(7deg)}.b{left:770px;top:70px;width:300px!important;z-index:2}
         .m{position:absolute;left:72px;bottom:64px;font:600 20px/1 var(--font);color:#141414}
-      </style></head><body><div class="t"><span class="k">JustEdit · Resume builder</span><h1>A résumé tracking systems can read, <em>in a design people remember.</em></h1><p>${out.total} designs, PDF download, free with no watermark.</p></div>
+      </style></head><body><div class="t"><span class="k">Kanva · Resume builder</span><h1>A résumé tracking systems can read, <em>in a design people remember.</em></h1><p>${out.total} designs, PDF download, free with no watermark.</p></div>
       <div class="f"><img class="a" src="${base}${pics[0]}"><img class="b" src="${base}${pics[1]}"><img class="c" src="${base}${pics[2]}"></div>
       <span class="m">justedit.io</span></body></html>`, { waitUntil: 'load' });
       await og.evaluate(() => document.fonts.ready);

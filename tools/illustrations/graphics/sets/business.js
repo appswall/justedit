@@ -1,5 +1,5 @@
 'use strict';
-/* Business, office & local services: drawn for JustEdit (tools/illustrations/graphics/kit.js).
+/* Business, office & local services: drawn for Kanva (tools/illustrations/graphics/kit.js).
    Flat vector with tonal shading, light from the top left, no outlines. Solid objects use a small orthographic camera
    (cam below) so boxes, screens and stands keep one consistent perspective across the set. */
 const K = require('../kit');
