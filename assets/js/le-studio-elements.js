@@ -1,4 +1,4 @@
-/* JustEdit studio: the Elements panel. It opens on a home: one search over everything, then, top to bottom, the holiday
+/* Kanva studio: the Elements panel. It opens on a home: one search over everything, then, top to bottom, the holiday
    shelf in season, Photos, "Recently used" (this device), a tile per category (3 columns), a row per category with a few
    real items and "See all", and "Recommended for you" (from what is on the page, local rules only). A category opens as a
    page on the panel's page stack (LE.pk.stack): Back and its title in the panel header, a search inside that category and a
@@ -158,6 +158,8 @@
   /* Sticker categories: [id, label]. Members come from the `category` of each sticker in assets/data/stickers.json (scripts/stickers-more.js),
      so a new sticker only needs a category there. 'styles' is the withicons sticker-like styles (le-studio-icons.js). */
   var STICKER_GROUPS = [['badges', 'Sale & badges'], ['bubbles', 'Speech & comic'], ['doodles', 'Doodles & arrows'], ['sparkles', 'Stars & sparkles'], ['hearts', 'Hearts'], ['faces', 'Faces'], ['weather', 'Weather'], ['food', 'Food'], ['celebrate', 'Celebrate'], ['social', 'Social'], ['tape', 'Tape'], ['notes', 'Paper notes'], ['labels', 'Labels'], ['marks', 'Checks & marks'], ['frames', 'Frames & shapes'], ['stamps', 'Stamps'], ['styles', 'Sticker styles']];
+  var OFF = window.LE_YANDEX_OFF || {};
+  if (OFF.icons) STICKER_GROUPS = STICKER_GROUPS.filter(function (g) { return g[0] !== 'styles'; });
   var LINE_GROUPS = [['lines', 'Lines', null], ['arrows', 'Arrows', null]];
   var SOON_DESC = {
     illustrations: 'Banners, badges, frames, garlands, shop and school graphics, scenes and people that take your colours.',
@@ -217,7 +219,9 @@
       x.title = SUB_TITLES[m[1]] || x.title;
     });
     /* In season the holiday collection leads the grid. */
-    if (inSeason()) { var x = byId.xmas; list.splice(list.indexOf(x), 1); list.unshift(x); }
+    if (inSeason()) { var x = byId.xmas; if (x && list.indexOf(x) >= 0) { list.splice(list.indexOf(x), 1); list.unshift(x); } }
+    /* Yandex Games build: categories whose libraries are not in the archive are left out. */
+    if (Object.keys(OFF).length) list = list.filter(function (x) { return !(OFF[x.id] || (x.parent && OFF[x.parent]) || (OFF.coolshapes && /^coolshapes-/.test(x.id))); });
     return list;
   }
   function catById(id) { id = ALIAS[id] || id; return cats().filter(function (x) { return x.id === id; })[0] || null; }
@@ -1871,7 +1875,7 @@
       /* Noise shapes and Solid shapes (le-coolshapes.js) sit with the Coolshapes pack (or after the packs). */
       var after = coolPack ? coolPack.nextSibling : null;
       subShelves(c, host, 'illustrations', o).forEach(function (el) { if (after) host.insertBefore(el, after); });
-      host.appendChild(c.h('<p class="sx-note is-muted el-credit">Banners, badges, frames and the other design sets are drawn for JustEdit. The rest are from CocoMaterial, Transhumans, Flowbite Illustrations, Open Peeps, Open Doodles, Coolshapes and Illlustrations. Free to use, no credit needed.</p>'));
+      host.appendChild(c.h('<p class="sx-note is-muted el-credit">Banners, badges, frames and the other design sets are drawn for Kanva. The rest are from CocoMaterial, Transhumans, Flowbite Illustrations, Open Peeps, Open Doodles, Coolshapes and Illlustrations. Free to use, no credit needed.</p>'));
     }).catch(function () { sk.remove(); host.appendChild(c.h('<p class="sx-note">Graphics did not download. Check your connection and try again.</p>')); });
   }
 

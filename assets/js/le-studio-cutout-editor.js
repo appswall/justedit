@@ -1,4 +1,4 @@
-/* JustEdit: the Remove background editor (lazy; loaded by LEStudioCutout.editor).
+/* Kanva: the Remove background editor (lazy; loaded by LEStudioCutout.editor).
  *
  * A full-screen workspace on an off-canvas copy of a photo: the model mask, the subjects found in it (LE.detect),
  * edge controls and a large preview on checkerboard / colours / a photo, with a before-after slider and zoom.

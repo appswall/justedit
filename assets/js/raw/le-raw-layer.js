@@ -1,4 +1,4 @@
-/* JustEdit RAW and HDR layers (Expert step X5). Our own code. Loaded on demand (never precached): by the studio's RAW hook when a
+/* Kanva RAW and HDR layers (Expert step X5). Our own code. Loaded on demand (never precached): by the studio's RAW hook when a
  * camera RAW file is opened, or by the effect pack (assets/js/fx/le-fx-develop.js) when a document has a RAW or HDR layer.
  *
  * What it adds to LE.raw (assets/js/raw/raw.js keeps probe/decode/matrix/camera):
@@ -131,10 +131,10 @@
   function paeth(a, b, c) { var p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
   function hdrDecode(blob) {
     return (blob.arrayBuffer ? blob.arrayBuffer() : Promise.resolve(blob)).then(function (buf) {
-      var u8 = new Uint8Array(buf), list = chunks(u8); if (!list) throw plain('This is not an HDR picture made by JustEdit.');
+      var u8 = new Uint8Array(buf), list = chunks(u8); if (!list) throw plain('This is not an HDR picture made by Kanva.');
       var ih = list.filter(function (c) { return c.type === 'IHDR'; })[0], desc = null, idat = [];
       list.forEach(function (c) { if (c.type === 'tEXt') { var t = textOf(u8, c); if (t.key === 'le-hdr') { try { desc = JSON.parse(t.value); } catch (e) { } } } if (c.type === 'IDAT') idat.push(u8.subarray(c.start, c.start + c.len)); });
-      if (!ih || !desc || desc.enc !== 'log2') throw plain('This is not an HDR picture made by JustEdit.');
+      if (!ih || !desc || desc.enc !== 'log2') throw plain('This is not an HDR picture made by Kanva.');
       var dv = new DataView(buf, ih.start, 13), w = dv.getUint32(0), h = dv.getUint32(4);
       if (u8[ih.start + 8] !== 16 || u8[ih.start + 9] !== 2 || w * h > 1e8) throw plain('This HDR picture has an unexpected layout.');
       var all = new Uint8Array(idat.reduce(function (s, a) { return s + a.length; }, 0)), off = 0; idat.forEach(function (a) { all.set(a, off); off += a.length; });
@@ -539,7 +539,7 @@
       return LE.raw.probe(new File([b], name));
     }).then(function (p) {
       pr = p;
-      if (!pr.supported && pr.decoder !== 'camera') throw plain(pr.why || 'This file is not a RAW photo JustEdit can open.', 'unsupported');
+      if (!pr.supported && pr.decoder !== 'camera') throw plain(pr.why || 'This file is not a RAW photo Kanva can open.', 'unsupported');
       if (pr.preview && o.onPreview) { try { o.onPreview(pr.preview); } catch (e) { } }
       lfP = lensfunFor(bytes);   /* in parallel with the decode */
       var dm = DEMOSAIC[o.demosaic] || {};

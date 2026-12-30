@@ -1,4 +1,4 @@
-/* JustEdit: what leaves in an editable file. A design pack, a design file or a send to another studio can hold more than
+/* Kanva: what leaves in an editable file. A design pack, a design file or a send to another studio can hold more than
    the page shows: photos that were added and not used, earlier sizes, where a photo was taken, notes, hidden parts. This
    module finds it (audit, photoDetails), takes it out of a COPY (clean) and draws the one section that says so (sheet).
    The open design and the stored photos are never changed. Studio module 'filesout'; needs le-privacy.js for photos.

@@ -1,4 +1,4 @@
-/* JustEdit studio: Waves & shapes. Thirteen generators (le-generators.js) as live tiles in Background → Gradient and
+/* Kanva studio: Waves & shapes. Thirteen generators (le-generators.js) as live tiles in Background → Gradient and
    in their own panel; a tap puts one on the page with good defaults, the editor fine-tunes it: three to five sliders, the
    colours (palette dropdown, brand kit, a photo, random), flat or gradient fills, a seed to shuffle, and "Use as
    background" or "Add as element". The graphic is an SVG layer carrying its settings (layer.gen), so selecting it later

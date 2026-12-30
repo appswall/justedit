@@ -1,4 +1,4 @@
-/* JustEdit mini app: Calendar maker (docs/MINIAPPS.md). Page: /calendar-maker/.
+/* Kanva mini app: Calendar maker (docs/MINIAPPS.md). Page: /calendar-maker/.
    Seven kinds of printable calendar from one set of settings: a month to a page, a photo calendar, a year at a glance,
    a month with notes, three months to a page, a planner page and a one-line-a-day list for rosters.
    Every size is worked out from the paper in millimetres, so nothing is measured except the fit of the big heading.

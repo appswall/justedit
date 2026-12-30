@@ -1,4 +1,4 @@
-/* JustEdit: the "working on this device" overlay for on-device AI and slow renders. Loaded on demand, the first time
+/* Kanva: the "working on this device" overlay for on-device AI and slow renders. Loaded on demand, the first time
    something is busy (the Design Studio's loader map, module "aishimmer"; the recipe studio through LE.lazy). Pages with
    le-feedback.js use the shared wave (le-orb.js) instead; this one is for a page without it.
 

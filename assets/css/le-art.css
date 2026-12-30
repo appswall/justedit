@@ -1,4 +1,4 @@
-/* JustEdit: Photo to art controls (le-art-ui.js), on the tool pages and in the Design Studio. Tokens only. */
+/* Kanva: Photo to art controls (le-art-ui.js), on the tool pages and in the Design Studio. Tokens only. */
 .art-ui { display: grid; gap: 12px; min-width: 0; }
 .art-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-2, var(--line)); box-shadow: inset 0 0 0 1px var(--line); }
 .art-tabs button, .art-seg button { min-height: 40px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; transition: background-color 140ms ease, color 140ms ease; }

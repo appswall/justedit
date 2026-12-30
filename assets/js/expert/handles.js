@@ -1,4 +1,4 @@
-/* JustEdit Expert: on-canvas handles generated from an effect's descriptor (ui.handles, docs/EXPERT-UI.md "Handles from
+/* Kanva Expert: on-canvas handles generated from an effect's descriptor (ui.handles, docs/EXPERT-UI.md "Handles from
  * a registration"). The workspace shows them for the selected effect entry: the one whose controls were last touched in the
  * develop panel, opened in the layers panel or just added. Data only: a descriptor names parameters, nothing else.
  *

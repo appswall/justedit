@@ -1,4 +1,4 @@
-/* JustEdit studio: the template gallery (Design → Templates), loaded on demand (module "templates" in le-studio-lazy.js).
+/* Kanva studio: the template gallery (Design → Templates), loaded on demand (module "templates" in le-studio-lazy.js).
    The list comes from LE.templateCatalog (le-template-catalog.js, docs/TEMPLATE-CATALOG.md): the published catalog, kept
    offline and checked for new templates when the gallery opens; a new version replaces the list in place ("N new templates").
    Data: assets/data/templates/gallery/index.json (the same list in one file: the fallback), t/<id>.json (one open-format
@@ -424,7 +424,7 @@
       if (img.getAttribute('srcset')) { img.removeAttribute('srcset'); img.src = previewUrl(t); return; }
       img.onerror = null; livePreview(t, img);
     };
-    if (early > 0) { early--; if ('fetchPriority' in img) img.fetchPriority = 'high'; } else img.loading = 'lazy';
+    if (early > 0) { early--; img.setAttribute('data-first', '1'); if ('fetchPriority' in img) img.fetchPriority = 'high'; } else img.loading = 'lazy';
     img.srcset = previewUrl(t, true) + ' 1x, ' + previewUrl(t) + ' 2x';
     img.src = previewUrl(t, true);
   }
@@ -433,7 +433,7 @@
     var s = ix.byId[t.size];
     var wide = t.w / t.h >= 2.4;
     var b = el('<button type="button" class="tpg-card' + (wide ? ' is-wide' : '') + (t.ultra ? ' is-ultra' : '') + '" data-tpl="' + esc(t.id) + '" data-le-help="tpl-card" aria-label="' + esc(t.name + ', ' + s.name + ' ' + t.w + ' by ' + t.h + (t.ultra ? ', signature collection' : '')) + '">' +
-      '<span class="tpg-art" style="--ar:' + t.w + '/' + t.h + (t.bg ? ';background:linear-gradient(#' + t.bg.replace('.', ',#') + ')' : '') + '">' + (t.bg ? '' : '<span class="skel" aria-hidden="true"></span>') + '<img alt="" decoding="async" width="' + t.w + '" height="' + t.h + '">' + (t.ultra ? '<i class="tpg-badge">Signature</i>' : '') + '</span>' +
+      '<span class="tpg-art" style="--ar:' + t.w + '/' + t.h + (t.bg ? ';background:linear-gradient(#' + t.bg.replace('.', ',#') + ')' : '') + '">' + (t.bg ? '' : '<span class="skel" aria-hidden="true"></span>') + '<img alt="" draggable="false" decoding="async" width="' + t.w + '" height="' + t.h + '">' + (t.ultra ? '<i class="tpg-badge">Signature</i>' : '') + '</span>' +
       '<span class="tpg-name">' + esc(t.name) + '</span></button>');
     b.onclick = function () {
       if (use) { use(t, b); return; }
@@ -528,6 +528,7 @@
       rel = new IntersectionObserver(function (es) {
         for (var i = 0; i < es.length; i++) {
           var im = es[i].target, keep = im.getAttribute('data-src');
+          if (im.hasAttribute('data-first')) continue;   /* the first cards always stay loaded */
           if (es[i].isIntersecting) { if (keep) { im.removeAttribute('data-src'); if (im.getAttribute('data-srcset')) { im.srcset = im.getAttribute('data-srcset'); im.removeAttribute('data-srcset'); } im.src = keep; } }
           else if (!keep && im.getAttribute('src') && im.complete) { im.setAttribute('data-src', im.getAttribute('src')); if (im.getAttribute('srcset')) { im.setAttribute('data-srcset', im.getAttribute('srcset')); im.removeAttribute('srcset'); } im.removeAttribute('src'); }
         }
@@ -881,48 +882,113 @@
      same words, aliases and synonyms: matches()), the size and the category chips. The filters are ST.filter, shared with
      the panel both ways. Esc clears the search, then closes; "/" goes to the search; Tab stays inside. Choosing a template
      steps the gallery aside for the "Use this template" choice; Cancel brings it back where it was. */
+  if (!window.LE_START_FEED_READY) window.LE_START_FEED_READY = new Promise(function (resolve) { window.LE_START_FEED_READY_RESOLVE = resolve; });
   var FULL = null;
   function reduced() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   function coarse() { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
   function typing(t) { return t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable); }
   function openFull(c) {
     c = c || window.LEStudio;
-    if (FULL) { FULL.input.focus(); return FULL; }
+    if (FULL) return FULL;
     var pk = LE.pk;
     var back = document.activeElement;
-    var node = el('<div class="sx-modal tpgx" role="dialog" aria-modal="true" aria-labelledby="tpgx-title">' +
+    var node = el('<div class="sx-modal tpgx" role="dialog" aria-modal="true" aria-label="Gallery">' +
       '<div class="tpgx-sheet">' +
-        '<header class="tpgx-head"><div class="tpgx-title"><h2 id="tpgx-title">Templates</h2><span class="tpgx-count" aria-hidden="true"></span></div>' +
-          '<div class="tpgx-search-slot"></div>' +
-          '<button type="button" class="sx-iconbtn tpgx-close has-label" aria-label="Close the template gallery" title="Close the template gallery">' + (c && c.ic ? c.ic('x') : '×') + '<span>Close</span></button></header>' +
-        '<div class="tpgx-filters"></div>' +
+        '<header class="tpgx-head">' +
+          '<span class="tpgx-brand">Ideas for creativity</span>' +
+          '<button type="button" class="sx-iconbtn tpgx-close has-label" aria-label="Create" title="Create">' + (c && c.ic ? c.ic('x') : '×') + '<span>Create</span></button></header>' +
         '<div class="tpgx-body"><div class="tpgx-grid"></div></div>' +
         '<span class="tpgx-live" role="status" aria-live="polite" aria-atomic="true"></span>' +
       '</div></div>');
     document.body.appendChild(node);
-    var filters = node.querySelector('.tpgx-filters'), scroller = node.querySelector('.tpgx-body'), out = node.querySelector('.tpgx-grid');
-    var countEl = node.querySelector('.tpgx-count'), live = node.querySelector('.tpgx-live');
+    var scroller = node.querySelector('.tpgx-body'), out = node.querySelector('.tpgx-grid');
+    var live = node.querySelector('.tpgx-live');
     var ix = null, liveT = 0, opened = sig(ST.filter);
-    var sf = pk.search(node.querySelector('.tpgx-search-slot'), { placeholder: 'Search templates', label: 'Search templates', value: ST.filter.q, debounce: 160, onInput: function (v) {
-      v = v.slice(0, 60);
-      if (v === ST.filter.q) return;
-      ST.filter.q = v;
-      ST.mem = null;
-      draw(true, true);
-    } });
-    sf.el.classList.add('tpgx-search');
-    for (var k = 0; k < 12; k++) out.appendChild(el('<span class="tpgx-ph" aria-hidden="true"><span class="skel"></span></span>'));
-    function syncInput() {
-      if (sf.input.value.trim() === (ST.filter.q || '')) return;
-      sf.input.value = ST.filter.q || '';
-      sf.el.classList.toggle('has-value', !!sf.input.value);
+    /* One endless inspiration feed: templates, layouts and quick makers shuffled together. Scrolling to the end brings the
+       same mix round again, like a carousel. No names, no filters: pictures and the "+" that closes the window. */
+    var extras = [], drawn = false;
+    /* The cards live in columns that the script fills, the shortest first: adding a batch leaves the cards on screen
+       where they are (CSS columns rebalanced the whole feed on every batch, which flickered on a phone). */
+    var cols = [], colN = 0;
+    function wantCols() { var w = window.innerWidth || 1200; return w > 1199 ? 5 : w > 900 ? 4 : w > 760 ? 3 : 2; }
+    function makeCols() {
+      out.innerHTML = '';
+      cols = []; colN = wantCols();
+      for (var i = 0; i < colN; i++) { var d = document.createElement('div'); d.className = 'tpgx-col'; out.appendChild(d); cols.push(d); }
     }
-    function set(o) {
-      Object.assign(ST.filter, o);
-      if (ST.filter.cat === 'new') ST.fresh = 0;
-      ST.mem = null;
-      syncInput();
-      draw(true);
+    function shortCol() {
+      var b = cols[0], bh = b.offsetHeight;
+      for (var i = 1; i < cols.length; i++) { var h = cols[i].offsetHeight; if (h < bh - 1) { b = cols[i]; bh = h; } }
+      return b;
+    }
+    function placeNode(n) { if (n && n.nodeType === 1) shortCol().appendChild(n); }
+    /* The pager appends a fragment of cards to the grid: each card goes to the shortest column. */
+    out.appendChild = function (n) {
+      if (n && n.nodeType === 11 && cols.length) {
+        var kids = [].slice.call(n.childNodes);
+        for (var i = 0; i < kids.length; i++) placeNode(kids[i]);
+        return n;
+      }
+      return Element.prototype.appendChild.call(out, n);
+    };
+    function skeletons() {
+      makeCols();
+      for (var i = 0; i < Math.max(6, colN * 3); i++) {
+        var p = document.createElement('div'); p.className = 'tpgx-ph'; p.innerHTML = '<span class="skel" aria-hidden="true"></span>';
+        placeNode(p);
+      }
+    }
+    var resizeT = 0;
+    function onResize() {
+      if (FULL !== api) return;
+      clearTimeout(resizeT);
+      resizeT = setTimeout(function () {
+        if (FULL !== api || !drawn || !cols.length || wantCols() === colN) return;
+        var old = [].slice.call(out.querySelectorAll('.tpgx-col > *')), top = scroller.scrollTop;
+        makeCols();
+        for (var i = 0; i < old.length; i++) placeNode(old[i]);
+        scroller.scrollTop = top;
+      }, 150);
+    }
+    function shuffle(a) {
+      for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    function extraCards() {
+      var M = LE.modules;
+      return new Promise(function (resolve) {
+        if (!M || !M.need) { resolve([]); return; }
+        var got = [], left = 2, done = false, timer = 0;
+        function finish() { if (done) return; done = true; clearTimeout(timer); resolve(got); }
+        function one() { if (--left <= 0) finish(); }
+        timer = setTimeout(finish, 2200);
+        M.need('collage').then(function () {
+          if (FULL !== api || !window.LEStudioCollage || typeof LEStudioCollage.renderCatalog !== 'function') { one(); return; }
+          var host = document.createElement('div'), taken = false, mo = window.MutationObserver ? new MutationObserver(collect) : null;
+          function collect() {
+            if (taken) return;
+            var cards = [].slice.call(host.querySelectorAll('.sx-cg-card'));
+            if (!cards.length) return;
+            taken = true;
+            if (mo) mo.disconnect();
+            if (FULL === api) got = got.concat(cards);
+            clearTimeout(part);
+            one();
+          }
+          var part = setTimeout(function () { if (mo) mo.disconnect(); one(); }, 1600);
+          if (mo) mo.observe(host, { childList: true, subtree: true });
+          try { LEStudioCollage.renderCatalog(c, host, { surface: 'design', bare: true, limit: 5 }); } catch (e) {}
+          collect();
+        }, one);
+        M.need('makers').then(function () {
+          if (FULL !== api || !window.LEStudioMakers || typeof LEStudioMakers.cards !== 'function') { one(); return; }
+          var host = document.createElement('div');
+          LEStudioMakers.cards(c, host, 8, true).then(function () {
+            if (FULL === api) got = got.concat([].slice.call(host.querySelectorAll('.mk-card')));
+            one();
+          }, one);
+        }, one);
+      });
     }
     function use(t, b) {
       var top = scroller.scrollTop;
@@ -937,56 +1003,30 @@
         try { b.focus({ preventScroll: true }); } catch (e) {}
       });
     }
-    function drawFilters() {
-      var f = ST.filter;
-      var had = filters.contains(document.activeElement) ? (document.activeElement.getAttribute('data-id') || (document.activeElement.tagName === 'SELECT' ? 'select' : '')) : '';
-      filters.innerHTML = '';
-      var row = el('<div class="tpg-chiprow tpgx-chiprow"></div>');
-      var lab = el('<label class="tpgx-size"><span class="tpgx-size-l">Size</span></label>');
-      var sel = document.createElement('select');
-      sel.setAttribute('aria-label', 'Template size');
-      sel.setAttribute('data-le-help', 'tpl-size');
-      sel.setAttribute('data-le-help-at', 'none');
-      var counts = {};
-      ix.templates.forEach(function (t) { counts[t.size] = (counts[t.size] || 0) + 1; });
-      var opt = function (host, v, text) { var x = document.createElement('option'); x.value = v; x.textContent = text; host.appendChild(x); return x; };
-      opt(sel, 'all', 'All sizes');
-      var groups = {};
-      ix.sizes.forEach(function (s) {
-        if (!counts[s.id]) return;
-        var g = groups[s.group];
-        if (!g) { g = groups[s.group] = document.createElement('optgroup'); g.label = s.group || 'Sizes'; sel.appendChild(g); }
-        opt(g, s.id, s.name + ' · ' + s.w + ' × ' + s.h + ' · ' + counts[s.id]);
-      });
-      sel.value = ix.byId[f.size] ? f.size : 'all';
-      sel.onchange = function () { set({ size: sel.value }); };
-      lab.appendChild(sel);
-      row.appendChild(lab);
-      var chips = chipRow(row, catItems(ix, f), { value: f.cat, label: 'Category', onChange: function (id) { set({ cat: id }); } });
-      filters.appendChild(row);
-      var trads = tradItems(ix, f);
-      if (trads.length) chipRow(filters, trads, { value: f.trad || 'all', label: 'Tradition', onChange: function (id) { set({ trad: id }); } }, 'tpg-trads');
-      revealPressed(chips.el);
-      if (had) { var again = had === 'select' ? sel : filters.querySelector('[data-id="' + had.replace(/[^a-z0-9-]/g, '') + '"]'); if (again) again.focus({ preventScroll: true }); }
+    function feedCard(entry) {
+      if (entry.extra) {
+        var n = entry.extra.cloneNode(true);
+        n.__orig = entry.extra;
+        return n;
+      }
+      return card(c, entry.tpl, ix, use);
     }
-    /* keepFilters: a new search word changes the list, not the chips (and keeps focus in the field). */
-    function draw(resetScroll, keepFilters) {
+    function draw(keep) {
       if (!ix) return;
-      var f = ST.filter;
-      if (!keepFilters) drawFilters();
       stopPager('full');
-      out.innerHTML = '';
-      var list = filtered(ix, f);
-      /* browsing: the featured ranking leads, then the gallery's own order */
-      if (f.cat === 'all' && !f.q) { var ft = featured(list), seen = {}; ft.forEach(function (t) { seen[t.id] = 1; }); list = ft.concat(list.filter(function (t) { return !seen[t.id]; })); }
-      if (f.q && f.size === 'all') { var rank = {}; sizesFirst(ix.sizes, f.q).forEach(function (s, i) { rank[s.id] = i; }); var order = sizesFirst(ix.sizes, f.q); if (order !== ix.sizes && order[0] !== ix.sizes[0]) list = list.slice().sort(function (a, b) { return rank[a.size] - rank[b.size]; }); }
-      if (resetScroll) scroller.scrollTop = 0;
-      countEl.textContent = resultText(list.length, f);
-      out.classList.toggle('is-empty', !list.length);
-      if (!list.length) emptyInto(out, ix, f, set);
-      else pager('full', out, [{ list: list, open: function () { return out; } }], { batch: BATCH.full, root: scroller, reach: 400, card: function (t) { return card(c, t, ix, use); } });
+      var top = scroller.scrollTop;
+      out.classList.remove('is-empty');
+      makeCols();
+      var base = ix.templates.map(function (t) { return { tpl: t }; }).concat(extras.map(function (n) { return { extra: n }; }));
+      shuffle(base);
+      if (!base.length) return;
+      var list = [], rounds = Math.max(8, Math.ceil(16000 / base.length));
+      for (var r = 0; r < rounds; r++) list = list.concat(base);
+      pager('full', out, [{ list: list, open: function () { return out; } }], { batch: BATCH.full, root: scroller, reach: 900, card: feedCard });
+      if (keep) scroller.scrollTop = top;
+      drawn = true;
       clearTimeout(liveT);
-      liveT = setTimeout(function () { live.textContent = resultText(list.length, f); }, 350);
+      liveT = setTimeout(function () { live.textContent = plural(ix.templates.length, 'template', 'templates'); }, 350);
     }
     function focusables() {
       return [].filter.call(node.querySelectorAll('button, input, select, [href], [tabindex]'), function (n) { return !n.disabled && n.tabIndex >= 0 && n.getClientRects().length; });
@@ -996,13 +1036,11 @@
       if (document.querySelector('.pk-pop.is-on, .le-help-modal')) return;   /* a help popover or dialog above has the keys */
       var t = e.target;
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;   /* the panel kit's Esc already cleared the search */
+        if (e.defaultPrevented) return;
         e.preventDefault(); e.stopPropagation();
-        if (t === sf.input && sf.input.value) { sf.input.value = ''; sf.el.classList.remove('has-value'); sf.input.dispatchEvent(new Event('input', { bubbles: true })); return; }
         close();
         return;
       }
-      if (e.key === '/' && !typing(t) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); sf.input.focus(); sf.input.select(); return; }
       if (e.key === 'Tab') {
         var list = focusables();
         if (!list.length) return;
@@ -1016,13 +1054,40 @@
     /* keys inside the gallery stay inside: the studio's shortcuts listen on the window */
     node.addEventListener('keydown', function (e) { e.stopPropagation(); });
     node.addEventListener('mousedown', function (e) { if (e.target === node) close(); });
+    /* A press anywhere outside the feed hides it (the home screen and the canvas stay live under the half-height sheet). */
+    var outsideFeed = function (e) {
+      if (FULL !== api || node.hidden) return;
+      if (node.contains(e.target)) return;
+      close();
+    };
+    document.addEventListener('pointerdown', outsideFeed, true);
     node.querySelector('.tpgx-close').onclick = function () { close(); };
+    window.addEventListener('resize', onResize);
     /* a phone: a sheet with a grip that follows the finger (le-motion.js) */
-    if (LE.motion && LE.motion.tall) LE.motion.tall(node.querySelector('.tpgx-sheet'), { head: node.querySelector('.tpgx-head'), on: function () { return FULL === api; }, close: function () { close(); } });
+    var drv = null;
+    if (LE.motion && LE.motion.tall) drv = LE.motion.tall(node.querySelector('.tpgx-sheet'), { mq: '(min-width: 0px)', openAt: 'half', head: node.querySelector('.tpgx-head'), on: function () { return FULL === api; }, close: function () { close(); } });
+    if (drv) {
+      var wheelSheet = node.querySelector('.tpgx-sheet');
+      if (wheelSheet) wheelSheet.addEventListener('wheel', function (e) {
+        if (FULL !== api) return;
+        var h = wheelSheet.getBoundingClientRect().height, vh = window.innerHeight;
+        var full = h >= vh - 40;
+        /* A mouse wheel down opens the half-height feed to the full screen; wheel up at the top returns it to half. */
+        if (!full && e.deltaY > 0) {
+          e.preventDefault();
+          try { drv.snap(Math.round(vh - 8), { velocity: 0 }); } catch (err) {}
+        } else if (full && e.deltaY < 0 && scroller.scrollTop <= 0) {
+          e.preventDefault();
+          try { drv.snap(Math.round(vh * 0.6), { velocity: 0 }); } catch (err) {}
+        }
+      }, { passive: false });
+    }
     function close(applied) {
       if (FULL !== api) return;
       FULL = null;
       window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('pointerdown', outsideFeed, true);
       clearTimeout(liveT);
       stopPager('full');
       node.classList.remove('is-on');
@@ -1038,22 +1103,53 @@
         if (to) try { to.focus({ preventScroll: true }); } catch (e) {}
       }, function () {});
     }
-    var api = { node: node, input: sf.input, close: function () { close(); }, redraw: function () { syncInput(); draw(true); } };
+    var api = { node: node, close: function () { close(); }, redraw: function () {} };
     FULL = api;
+    /* Choosing a layout or a maker opens a design or its form: the feed closes at once, so nothing of it stays on
+       screen. A copy of such a card keeps a link to the card that owns the action (a DOM copy drops onclick handlers);
+       the click runs it on the original. */
+    node.querySelector('.tpgx-body').addEventListener('click', function (e) {
+      var c2 = e.target.closest && e.target.closest('.sx-cg-card, .mk-card');
+      if (!c2 || c2.disabled || !c2.__orig) return;
+      try { c2.__orig.click(); } catch (err) {}
+      close(true);
+    });
     window.addEventListener('keydown', onKey, true);
     document.documentElement.classList.add('tpgx-locked');
     requestAnimationFrame(function () { node.classList.add('is-on'); });
-    setTimeout(function () { if (FULL === api) (coarse() ? node.querySelector('.tpgx-close') : sf.input).focus(); }, 40);
+    setTimeout(function () { if (FULL === api) node.querySelector('.tpgx-close').focus({ preventScroll: true }); }, 40);
+    var job = extraCards();
+    skeletons();
     loadIndex().then(function (x) {
       if (FULL !== api) return;
       ix = x;
       if (catalog()) catalog().refresh({ reason: 'panel' }).catch(function () {});
-      linkFilter(ix);
-      syncInput();
-      sf.input.placeholder = 'Search ' + ix.count + ' templates';
-      draw(false);
+      /* One draw, once the layouts and quick makers are in hand: the feed never redraws under the person. */
+      job.then(function (cards) {
+        if (FULL !== api || !ix) return;
+        extras = cards;
+        draw(false);
+        /* Resolve the feed-ready promise once the first 12 preview pictures have loaded (or failed): those are the cards
+           on screen first, and the app reports ready when they are drawn. A cap keeps a slow picture from holding it. */
+        var resolveFeed = function () {
+          if (window.LE_START_FEED_READY_RESOLVE) { window.LE_START_FEED_READY_RESOLVE(); window.LE_START_FEED_READY_RESOLVE = null; }
+        };
+        var imgs = [].slice.call(out.querySelectorAll('.tpgx-col img'), 0, 12);
+        var pending = imgs.filter(function (im) { return !im.complete; }).length;
+        if (!pending) { setTimeout(resolveFeed, 100); return; }
+        var done = false;
+        var finish = function () { if (done) return; done = true; resolveFeed(); };
+        var timer = setTimeout(finish, 4000);
+        imgs.forEach(function (im) {
+          if (im.complete) return;
+          function one() { if (done) return; if (--pending <= 0) { clearTimeout(timer); finish(); } }
+          im.addEventListener('load', one, { once: true });
+          im.addEventListener('error', one, { once: true });
+        });
+      });
     }, function () {
       if (FULL !== api) return;
+      cols = []; colN = 0;
       out.innerHTML = '';
       out.classList.add('is-empty');
       pk.empty(out, { title: 'Templates did not download', text: 'Check your connection and try again. Your design is safe.', action: { label: 'Try again', onClick: function () { close(); openFull(c); } } });

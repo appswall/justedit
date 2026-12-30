@@ -1,4 +1,4 @@
-/* JustEdit documents: structured e-invoice files (LE.docsEinvoice). docs/DOCUMENTS.md "E-invoice files".
+/* Kanva documents: structured e-invoice files (LE.docsEinvoice). docs/DOCUMENTS.md "E-invoice files".
    Made on the device from the same document and the same integer totals as the PDF. Nothing is sent or registered
    anywhere: the person uploads or sends the file themselves.
    - Factur-X 1.0 / ZUGFeRD 2.x, profile EN 16931 (DE, FR, NL): a PDF/A-3B with the UN/CEFACT CII D16B XML embedded as
@@ -500,7 +500,7 @@
     function s15(v) { return u32(Math.round(v * 65536) >>> 0); }
     function sig(s) { return s.split('').map(function (ch) { return ch.charCodeAt(0); }); }
     function xyz(a, b, c) { return sig('XYZ ').concat([0, 0, 0, 0], s15(a), s15(b), s15(c)); }
-    var descText = 'sRGB IEC61966-2.1 (JustEdit)';
+    var descText = 'sRGB IEC61966-2.1 (Kanva)';
     var desc = sig('desc').concat([0, 0, 0, 0], u32(descText.length + 1), sig(descText), [0], u32(0), u32(0), [0, 0, 0], new Array(67).fill(0));
     var cprtText = 'No copyright, use freely';
     var cprt = sig('text').concat([0, 0, 0, 0], sig(cprtText), [0]);
@@ -553,7 +553,7 @@
         finish: function (pdf, L) {
           var when = opts.date || new Date(); when = new Date(Math.floor(when.getTime() / 1000) * 1000);
           var title = (D.title(m.kind, m.country, 'en').a + ' ' + m.number).trim(), author = m.seller.name, subject = title + (m.buyer.name ? ' for ' + m.buyer.name : '');
-          var producer = 'JustEdit documents (pdf-lib)', creator = 'JustEdit', keywords = ['Factur-X', 'EN 16931', m.country, m.currency];
+          var producer = 'Kanva documents (pdf-lib)', creator = 'Kanva', keywords = ['Factur-X', 'EN 16931', m.country, m.currency];
           pdf.setTitle(title, { showInWindowTitleBar: true }); pdf.setSubject(subject); pdf.setKeywords(keywords); pdf.setCreator(creator); pdf.setProducer(producer);
           pdf.setCreationDate(when); pdf.setModificationDate(when);
           if (author) pdf.setAuthor(author); else { try { pdf.getInfoDict().delete(L.PDFName.of('Author')); } catch (e) {} }

@@ -1,4 +1,4 @@
-/* JustEdit studio: Fields (fill a template once) and Create many (a list in, a zip of finished designs out).
+/* Kanva studio: Fields (fill a template once) and Create many (a list in, a zip of finished designs out).
    Roadmap 2.6. Model and engine: assets/js/le-variables.js (LE.variables). Docs: docs/VARIABLES.md.
    Loaded lazily (LE.modules.defer in studio/index.html); panels: fields, bulk. Everything stays on this device. */
 (function () {

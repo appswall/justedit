@@ -1,4 +1,4 @@
-/* JustEdit mini app: Worksheet maker (docs/MINIAPPS.md).
+/* Kanva mini app: Worksheet maker (docs/MINIAPPS.md).
    Practice sheets a teacher or parent prints every week: maths drills, times tables, number skills, clock faces,
    handwriting lines, word practice and blank helpers, each with fresh questions from a seed and an answer key.
    Pages are plain HTML in millimetres; clock faces, number bonds, writing lines and grids are inline SVG.

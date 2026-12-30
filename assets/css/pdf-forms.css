@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: the form builder (le-pdf-forms-studio.js) and the worksheet gallery (le-pdf-worksheets.js).
+/* Kanva PDF Studio: the form builder (le-pdf-forms-studio.js) and the worksheet gallery (le-pdf-worksheets.js).
    Loaded with the "forms" and "worksheets" modules (le-pdf-studio-lazy.js). Tokens only (docs/DESIGN.md). The marks
    drawn over a page sit on white paper in every theme, so they use the primary blue, which is the same in both. */
 

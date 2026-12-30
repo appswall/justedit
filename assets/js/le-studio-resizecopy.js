@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: Copy to more sizes (docs/PANEL-UX.md "Copy to more sizes").
+/* Kanva Design Studio: Copy to more sizes (docs/PANEL-UX.md "Copy to more sizes").
    Pick several sizes and get one editable page per size, each adapted by the same layout engine as Design → Resize
    (c.size.compute from c.size.source, exactly as Export → Every size adapts its files). The new pages go after the current
    page in one undo step (the pages module's undo: one Ctrl+Z removes them all).

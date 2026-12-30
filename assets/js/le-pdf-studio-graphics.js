@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio graphics library: stamps, icon styles (style switcher, search, palettes, offline), stickers, emoji, images. Its own panel ("Stamps and icons", under Edit). */
+/* Kanva PDF Studio graphics library: stamps, icon styles (style switcher, search, palettes, offline), stickers, emoji, images. Its own panel ("Stamps and icons", under Edit). */
 (function (global) {
   'use strict';
 

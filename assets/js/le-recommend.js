@@ -1,4 +1,4 @@
-/* JustEdit studio: suggestions for the design on the page (LE.recommend). Everything runs on this device: no network
+/* Kanva studio: suggestions for the design on the page (LE.recommend). Everything runs on this device: no network
    model, no upload, nothing leaves the page. Loads on demand (le-studio-lazy.js "recommend": in idle time, when Elements
    draws its home, or from a text's "Suggestions" action).
 

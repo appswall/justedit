@@ -1,4 +1,4 @@
-/* JustEdit Expert: Liquify brush and the face-aware liquify panel control, for the retouching pack.
+/* Kanva Expert: Liquify brush and the face-aware liquify panel control, for the retouching pack.
  * Liquify: each stroke is one record in the layer's "liquify" entry (forward warp, twirl, pucker, bloat, push left,
  * reconstruct, smooth, freeze, thaw). While dragging, the stroke so far is written at most once per frame under one gesture
  * key (draft rendering); the stroke's end is the same undo step. Holding still repeats the last point for the tools that

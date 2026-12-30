@@ -1,4 +1,4 @@
-/* JustEdit word art: Rebus puzzle. Two modes in one style.
+/* Kanva word art: Rebus puzzle. Two modes in one style.
      Pictures: words and sounds of a phrase are swapped for our own pictograms, letters and digits (I love you: eye, heart, U).
      Position: the classic word-placement puzzles (STAND over I: "I understand"), built from a layout and one or two words.
    Everything here is our own: the pictograms are drawn below as vector paths on a 100 x 100 box, in one flat style

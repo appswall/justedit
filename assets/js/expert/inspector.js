@@ -1,4 +1,4 @@
-/* JustEdit Expert: the inspector's categories, favourites, recently used effects, effect icons and the history list.
+/* Kanva Expert: the inspector's categories, favourites, recently used effects, effect icons and the history list.
  * The develop panel (panel.js) and the workspace (workspace.js) build the right-hand inspector from this:
  *   a category rail (Overview, Light, Colour, Detail, Lens, Creative, Relight, Retouch, Composite, Mask, History; Layers and
  *   Scopes are the workspace's own panes), one page of big cards per category, a search across every effect, the active
@@ -13,7 +13,7 @@
   var X = global.LE && global.LE.expert;
   if (!X || X.inspector) return;
 
-  /* Icons for categories and effects: 24x24 strokes drawn for JustEdit. */
+  /* Icons for categories and effects: 24x24 strokes drawn for Kanva. */
   Object.assign(X.I, {
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
     gem: '<path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4L12 20l2.5-16"/>',

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Search words for the Elements panel (le-studio-elements.js), fetched on the first search. 'synonyms': each group is words a person may type for the same thing; any of them also finds the others. 'concepts': a vague or context word and the concrete things that go with it ('party' finds confetti, balloons and cake), searched at a lower weight after the word itself. Lower case, single words. Written for JustEdit; no third-party data.",
+  "about": "Search words for the Elements panel (le-studio-elements.js), fetched on the first search. 'synonyms': each group is words a person may type for the same thing; any of them also finds the others. 'concepts': a vague or context word and the concrete things that go with it ('party' finds confetti, balloons and cake), searched at a lower weight after the word itself. Lower case, single words. Written for Kanva; no third-party data.",
   "synonyms": [
     ["circle", "round", "dot", "oval", "ellipse", "ring"],
     ["square", "box", "rectangle", "block", "rect"],

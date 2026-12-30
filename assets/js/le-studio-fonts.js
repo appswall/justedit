@@ -1,6 +1,6 @@
-/* JustEdit: the studio font picker and font upkeep (roadmap F1). See docs/FONTS.md.
+/* Kanva: the studio font picker and font upkeep (roadmap F1). See docs/FONTS.md.
    - Replaces P.fonts from le-studio-panels.js: search, Style / Feel / Language filters, Recent, Favourites,
-     In this design, Saved on this device, JustEdit originals; a virtual list whose rows show each family's
+     In this design, Saved on this device, Kanva originals; a virtual list whose rows show each family's
      name in its own typeface from tiny preview subsets; live preview on the selected text; weight slider for
      variable fonts; "Goes well with"; Save for offline per font, per collection or everything.
    - Hooks: loads only the script slices each text layer needs, and sets letters a font lacks in a library font
@@ -75,7 +75,7 @@
             told[k] = 1;
             var sc = label('script', fb.script);
             c.toast(fb.available ? r.family + ' has no ' + sc + ' letters, so they are set in ' + fb.family + '.'
-              : sc + ' letters need ' + fb.family + ', which is not included in this copy of JustEdit.');
+              : sc + ' letters need ' + fb.family + ', which is not included in this copy of Kanva.');
           });
         });
       });
@@ -91,9 +91,12 @@
     if (bytes <= 60 * 1048576) return Promise.resolve(true);
     var key = 'le-fonts-asked-' + id;
     try { if (localStorage.getItem(key)) return Promise.resolve(localStorage.getItem(key) === 'yes'); } catch (e) { /* private mode */ }
-    var yes = window.confirm('Download ' + name + ' (' + Math.round(bytes / 1048576) + ' MB) for offline use?');
-    try { localStorage.setItem(key, yes ? 'yes' : 'no'); } catch (e) { /* private mode */ }
-    return Promise.resolve(yes);
+    var q = 'Download ' + name + ' (' + Math.round(bytes / 1048576) + ' MB) for offline use?';
+    var ask = window.LE && LE.appUI && LE.appUI.confirm ? LE.appUI.confirm(q) : Promise.resolve(window.confirm(q));
+    return ask.then(function (yes) {
+      try { localStorage.setItem(key, yes ? 'yes' : 'no'); } catch (e) { /* private mode */ }
+      return !!yes;
+    });
   }
   function keepDesignFonts(c) {
     var FX = fonts();
@@ -155,7 +158,7 @@
     var f = FX.find(fam);
     if (!f) return;
     if (f.cjk) {
-      FX.cjkAvailable().then(function (ok) { if (ok.indexOf(f.slug) < 0) c.toast(fam + ' is not included in this copy of JustEdit.'); });
+      FX.cjkAvailable().then(function (ok) { if (ok.indexOf(f.slug) < 0) c.toast(fam + ' is not included in this copy of Kanva.'); });
     }
     var ids = textIds(c);
     if (!ids.length) {
@@ -634,7 +637,7 @@
       '<div class="sf-views sx-chips is-scroll" role="group" aria-label="Show"></div></div>';
     root.appendChild(bar);
     var views = [['all', 'All'], ['recent', 'Recent'], ['favourites', 'Favourites'], ['design', 'In this design'], ['saved', 'Saved on this device']];
-    if (FX.list({ source: 'justedit' }).length) views.push(['originals', 'JustEdit originals']);
+    if (FX.list({ source: 'justedit' }).length) views.push(['originals', 'Kanva originals']);
     var vbox = bar.querySelector('.sf-views');
     views.forEach(function (v) {
       var b = c.h('<button type="button" class="sx-chip" aria-pressed="' + (state.view === v[0]) + '" data-view="' + v[0] + '">' + esc(v[1]) + '</button>');

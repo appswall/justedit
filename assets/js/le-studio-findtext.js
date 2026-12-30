@@ -1,4 +1,4 @@
-/* JustEdit studio: find and replace text on every page (Replace all › Text). Deferred module 'findtext'
+/* Kanva studio: find and replace text on every page (Replace all › Text). Deferred module 'findtext'
    (le-studio-lazy.js: cmd findText; Ctrl+F / Ctrl+H load it). The tab lives in the colour module's Replace all panel
    (P.replace calls P._textTab); changes go through P._applyAcross, so Replace all on many pages is one undo step.
    Plain text search only: what is typed is matched as written (no patterns). docs/PANEL-UX.md "Find and replace text". */

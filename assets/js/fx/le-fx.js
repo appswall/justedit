@@ -1,4 +1,4 @@
-/* JustEdit effect renderer, core: registry, validation, document operations and the loader.
+/* Kanva effect renderer, core: registry, validation, document operations and the loader.
    Loaded on demand by le-fx-boot.js. The contract is docs/FX-AUTHORING.md. No WebGL in this file. */
 (function (global) {
   'use strict';

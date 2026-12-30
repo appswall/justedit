@@ -1,4 +1,4 @@
-/* JustEdit curve spline: monotone cubic (Fritsch–Carlson) through control points in 0–1.
+/* Kanva curve spline: monotone cubic (Fritsch–Carlson) through control points in 0–1.
  * One definition for the curve editor's drawing and the renderer's lookup table (docs/EXPERT-UI.md "Curves").
  * No dependencies. Lives with the renderer (it was assets/js/expert/spline.js): LE.fx loads it before anything draws, and the
  * workspace loads the same file for the curve editor. Change the maths here and both follow; tests/fx.test.js pins them together. */

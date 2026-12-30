@@ -1,4 +1,4 @@
-/* JustEdit Expert: panels generated from effect registrations, and the develop panel.
+/* Kanva Expert: panels generated from effect registrations, and the develop panel.
  *
  * X.panel.build(def, binding) turns one registration into controls:
  *   def      a registration from LE.fx.describe(): { id, name, params: { key: schema }, ui: { section, controls: [...] } }

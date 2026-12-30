@@ -716,7 +716,7 @@ html.hs-nav-off .le-top { transform: translateY(calc(-100% - 16px)); }
 .hs-cat .pg-group[data-band="steel"] { background-color: transparent; }
 .hs-cat .pg-group[data-band="steel"] .pg-sub { background: color-mix(in srgb, var(--k-page) 80%, transparent); width: max-content; max-width: 100%; padding: 6px 14px; border-radius: 999px; }
 
-/* The closing section: flowering branches (cut out of a render with JustEdit's own remover, then touched up by hand:
+/* The closing section: flowering branches (cut out of a render with Kanva's own remover, then touched up by hand:
    scripts/gen-media/blossom-touchup.py) hang from its top corners over a soft sky; soft edges above and below. */
 .hs-page .pg-endwrap { position: relative; isolation: isolate; padding-top: clamp(120px, 14vw, 220px); padding-bottom: clamp(48px, 6vw, 96px); }
 .hs-page .pg-endwrap::before {

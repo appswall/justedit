@@ -1,4 +1,4 @@
-/* JustEdit: compress a PDF on its own page (/compress-pdf/ and the compress-pdf-to-<size>/ pages). The same engine as the
+/* Kanva: compress a PDF on its own page (/compress-pdf/ and the compress-pdf-to-<size>/ pages). The same engine as the
    PDF Studio's "Compress to a size" job (le-pdf-bulk.js, LE.pdfBulk.compress), loaded with le-pdf.js only when a PDF is
    chosen. A page's size comes from its data-tw-opts ({"target":"200kb"}); the general page lets the person choose.
    "Open in PDF Studio" hands the original file to the studio's compress job (meta.files, see le-pdf-studio.js boot).

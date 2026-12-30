@@ -1,4 +1,4 @@
-/* JustEdit: vector paths (docs/VECTOR.md). The shared geometry behind the pen tool (le-studio-pen.js), Combine shapes
+/* Kanva: vector paths (docs/VECTOR.md). The shared geometry behind the pen tool (le-studio-pen.js), Combine shapes
    (le-vector-bool.js, le-studio-combine.js) and Trace to vector (le-trace.js, le-studio-trace.js). Loaded on demand
    (module 'vector' in le-studio-lazy.js); drawing a vector shape needs none of this (le-objects.js draws it).
 

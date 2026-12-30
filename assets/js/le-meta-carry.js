@@ -1,4 +1,4 @@
-/* JustEdit: keep a photo's camera details when the studio has to re-save it (a very large photo reduced to fit the device,
+/* Kanva: keep a photo's camera details when the studio has to re-save it (a very large photo reduced to fit the device,
    or a heavy one compressed). Loaded on demand (module "metacarry" in le-studio-lazy.js) only in that case.
 
      LE.metaCarry(original, resaved) -> Promise<Blob>

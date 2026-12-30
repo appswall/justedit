@@ -1,4 +1,4 @@
-/* JustEdit mini app: word search and puzzle maker (assets/js/mini/puzzle.js, docs/MINIAPPS.md).
+/* Kanva mini app: word search and puzzle maker (assets/js/mini/puzzle.js, docs/MINIAPPS.md).
    Scoped under .mp-puzzle, class prefix pz-. Lengths in mm and pt only. --pz-k is the page's scale (1 on A4, less on A5);
    the colours --pz-tint, --pz-soft, --pz-deep and --pz-on are worked out from the accent in render(). */
 .mp-puzzle { --pz-k: 1; --pz-tint: #DDE5F9; --pz-soft: #F1F4FC; --pz-deep: #2F5BD6; --pz-on: #FFFFFF; --pz-mid: 500; line-height: 1.3; }

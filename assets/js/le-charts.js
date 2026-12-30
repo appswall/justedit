@@ -1,4 +1,4 @@
-/* JustEdit charts engine (LE.charts). docs/CHARTS.md.
+/* Kanva charts engine (LE.charts). docs/CHARTS.md.
    Pure functions: a chart is plain data on a group layer (layer.chart); build() turns it into ordinary layers (shapes and
    text) inside the group's box. Nothing here is needed to open, draw, export or print a design that contains a chart.
    No dependency. Text is measured with the real fonts when a canvas is there (load them first: LE.charts.ready). */

@@ -1,4 +1,4 @@
-/* JustEdit studio: Remove objects. Module "eraser" in le-studio-lazy.js.
+/* Kanva studio: Remove objects. Module "eraser" in le-studio-lazy.js.
  *
  * Paint over something in a photo (brush, lasso, box, or tap something the object finder spotted) and it is taken out and
  * the background filled in, on this device (LE.inpaint). Several removals in a row, each with its own undo; nothing

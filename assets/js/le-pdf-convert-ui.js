@@ -1,4 +1,4 @@
-/* JustEdit "Convert PDF to anything" page (convert-pdf/): a PDF to Word, Excel, CSV, PowerPoint, JPG/PNG images or text.
+/* Kanva "Convert PDF to anything" page (convert-pdf/): a PDF to Word, Excel, CSV, PowerPoint, JPG/PNG images or text.
    Word, Excel, CSV and PowerPoint use the PDF Studio's own converter (LE.pdfToOffice in le-pdf-to-office.js, with
    LE.pdfDocs for borderless tables); images and text use pdf.js directly. Nothing loads until a PDF is chosen, and nothing
    leaves the device: every library is a file of this site. pdf.js is always opened with isEvalSupported: false.

@@ -1,4 +1,4 @@
-/* JustEdit: shapes from equations (the SVG Shape Generator page, svg-shape-generator/). ES2018 IIFE, no dependencies,
+/* Kanva: shapes from equations (the SVG Shape Generator page, svg-shape-generator/). ES2018 IIFE, no dependencies,
    no network. Every shape is drawn from its own maths here; nothing is copied from another collection.
 
    LE.shapes.families            -> [{ id, name, group, kind, eq, note, params:[{ id, label, min, max, step, def } | { id, label, options:[[v, label]], def }] }]

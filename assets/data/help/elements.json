@@ -108,5 +108,5 @@
   ]
  },
   "campaign.part": {"title":"Campaign components","short":"Review cards, chat bubbles and social stickers made of real layers.","long":"Each one is a group: the words are text you can edit, avatars are empty photo frames (drop a photo on them), and the shapes take any colour. Ungroup to move the parts.","where":["Customer reviews on a product photo","Story stickers and calls to action"]},
-  "campaign.sticker": {"title":"Campaign stickers","short":"Badges, bursts, sparkles, swooshes, hands and labels drawn for JustEdit.","long":"Free to use anywhere (CC0). Recolour them in Edit; they stay sharp at any size.","where":["Price and sale callouts","Hand-made accents on posters"]}
+  "campaign.sticker": {"title":"Campaign stickers","short":"Badges, bursts, sparkles, swooshes, hands and labels drawn for Kanva.","long":"Free to use anywhere (CC0). Recolour them in Edit; they stay sharp at any size.","where":["Price and sale callouts","Hand-made accents on posters"]}
 }

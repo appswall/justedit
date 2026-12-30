@@ -1012,7 +1012,7 @@
  "docs-einv-irp": {
   "title": "GST e-invoice JSON",
   "short": "The INV-01 JSON to upload on the Invoice Registration Portal.",
-  "long": "For businesses that must e-invoice. Upload the file on the IRP (or through your GSP); the portal checks it and returns the IRN and a signed QR code, which you then add to the invoice. JustEdit does not connect to the portal and does not issue an IRN.",
+  "long": "For businesses that must e-invoice. Upload the file on the IRP (or through your GSP); the portal checks it and returns the IRN and a signed QR code, which you then add to the invoice. Kanva does not connect to the portal and does not issue an IRN.",
   "where": [
    "Tax invoices and credit notes above the e-invoice threshold"
   ]
@@ -1082,7 +1082,7 @@
  "docs-media": {
   "title": "Header photo or texture",
   "short": "Swap the design’s photo or texture for another from the built-in library, or turn it off.",
-  "long": "Photos come from JustEdit’s own library, so nothing is fetched from the internet. Each is darkened or lightened automatically until the text on it is easy to read, and saved as one small image in the PDF.",
+  "long": "Photos come from Kanva’s own library, so nothing is fetched from the internet. Each is darkened or lightened automatically until the text on it is easy to read, and saved as one small image in the PDF.",
   "where": [
    "Matching your brand",
    "A plainer page for printing"
@@ -1131,7 +1131,7 @@
  "docs-wz-interstate": {
   "title": "Same state or another state",
   "short": "Decides CGST + SGST (same state) or IGST (another state).",
-  "long": "JustEdit reads it from the GSTINs or the states when it can, and only asks when it is unclear. The rates themselves come from each line.",
+  "long": "Kanva reads it from the GSTINs or the states when it can, and only asks when it is unclear. The rates themselves come from each line.",
   "where": [
    "Indian GST invoices"
   ]

@@ -1,4 +1,4 @@
-/* JustEdit text reader: PaddleOCR worker (assets/js/le-ocr-paddle.js starts it; one worker holds every session).
+/* Kanva text reader: PaddleOCR worker (assets/js/le-ocr-paddle.js starts it; one worker holds every session).
  * onnxruntime-web: the WASM build in assets/vendor/ort/ (1.22.0), which runs the PP-OCRv6 and v5 ONNX files as published
  * (checked in Chromium, 23 Nov 2026: every model in the catalogue creates a session and runs); the WebGPU build in
  * assets/vendor/ort-webgpu/ (1.31.1) only when the page asks for it (high-accuracy tier), with WASM as the fallback.

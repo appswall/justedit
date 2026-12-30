@@ -1,4 +1,4 @@
-/* JustEdit: Word art (LE.wordart). The registry and the shared helpers; every style is its own file,
+/* Kanva: Word art (LE.wordart). The registry and the shared helpers; every style is its own file,
    assets/js/wordart/<id>.js, fetched the first time it is used. Reference: docs/WORDART.md.
 
    A piece of word art is plain data, a flat spec:
@@ -166,7 +166,7 @@
     return { family: m.family, style: m.style || m.category || 'sans', weights: (m.weights && m.weights.length ? m.weights : [400]).slice().sort(function (a, b) { return a - b; }), italic: !!m.italic };
   }
   function nearest(list, w) { var best = list[0]; list.forEach(function (x) { if (Math.abs(x - w) < Math.abs(best - w)) best = x; }); return best; }
-  /* face(family, own, fallback, want): how a style draws ANY family from the font library or the JustEdit originals.
+  /* face(family, own, fallback, want): how a style draws ANY family from the font library or the Kanva originals.
        own       the style's own table of families it is tuned for ({ family: weight | { w, kind, ... } }); a family found
                  there keeps the style's own settings (entry: own[family]).
        fallback  the family to use when `family` is empty or unknown to the library (and not in `own`).

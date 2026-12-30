@@ -2,22 +2,13 @@
 /* The done card after a download (le-done.js), where-your-work-is-kept popover (le-studio-backup.js), Print beside Download. */
 const cases = {};
 
-cases['download shows the done card with the file name, Download again, Email, WhatsApp and Copy file name'] = async ({ browser, base, h }) => {
+cases['download no longer shows the done card (share / email / WhatsApp / saved notification removed)'] = async ({ browser, base, h }) => {
   const page = await h.openPhotoDesign(browser, base, 'desktop', h.PHOTO(0));
   await h.openPanel(page, 'export', { tab: 'image' });
   const dl = await h.capture(page, () => page.locator('#sx-panel-body .sxe-actions [data-act="download"]').click());
-  await page.waitForSelector('.le-done');
-  const t = await page.textContent('.le-done');
-  h.assert(/Saved to your Downloads folder as/.test(t) && t.indexOf(dl.name) >= 0, 'names the file: ' + t);
-  for (const a of ['again', 'email', 'whatsapp', 'copy', 'close']) h.assert(await page.locator('.le-done [data-done="' + a + '"]').count() === 1, a);
-  h.assert(/^mailto:/.test(await page.getAttribute('.le-done [data-done="email"]', 'href')), 'mailto');
-  h.assert(/^https:\/\/wa\.me\//.test(await page.getAttribute('.le-done [data-done="whatsapp"]', 'href')), 'wa.me');
-  h.assert(!/em dash|—/.test(t), 'no em dash');
-  const again = await h.capture(page, () => page.click('.le-done [data-done="again"]'));
-  h.assert.equal(again.name, dl.name, 'Download again gives the same file');
-  await page.click('.le-done [data-done="close"]');
-  await page.waitForTimeout(400);
-  h.assert.equal(await page.locator('.le-done').count(), 0, 'dismissed');
+  await page.waitForTimeout(600);
+  h.assert.equal(await page.locator('.le-done').count(), 0, 'no done card');
+  h.assert(/\.(png|jpg|jpeg|webp)$/i.test(dl.name), 'file downloaded: ' + dl.name);
   h.assert.noErrors(page);
 };
 

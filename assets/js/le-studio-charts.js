@@ -1,4 +1,4 @@
-/* JustEdit studio: the Chart panel (docs/CHARTS.md). Engine: assets/js/le-charts.js (LE.charts).
+/* Kanva studio: the Chart panel (docs/CHARTS.md). Engine: assets/js/le-charts.js (LE.charts).
    Loaded on demand through the loader map (le-studio-lazy.js): the Chart panel, Apps → Chart, ?tool=chart and the
    "Edit chart" chip. A design that contains a chart draws without this file: a chart's parts are ordinary layers.
    Data is read on this device (CSV, TSV, Excel through LE.variables.parseFile; cells are text, nothing is run). */

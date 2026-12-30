@@ -1,4 +1,4 @@
-/* JustEdit maps: the map editor's Colours section (docs/MAPS.md "Colours"). One row of ready-made sets drawn as small
+/* Kanva maps: the map editor's Colours section (docs/MAPS.md "Colours"). One row of ready-made sets drawn as small
    maps (Light, Dark, Warm, Pastel, Mono, Sea, Night, the design's own colours, the brand kit), a colour for each part
    (land, water, roads, parks, buildings, labels, pin), road thickness, Match my design and Reset. Every change redraws
    the preview at once and keeps the place and the zoom: only the style changes, so tiles already on the device are used.

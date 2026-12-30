@@ -1,4 +1,4 @@
-/* JustEdit studio: backgrounds stay editable (window.LEStudioBgKeep).
+/* Kanva studio: backgrounds stay editable (window.LEStudioBgKeep).
    Whatever becomes the page background keeps what it was made from, so picking the background (a click on the empty page,
    the Background panel, the Layers list's page row) offers "Edit map", "Edit gradient", "Edit pattern" and so on, and
    "Make it an element" turns it back into an ordinary element. One undo step each.

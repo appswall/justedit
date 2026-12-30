@@ -1,8 +1,8 @@
 {
   "stock-local": {
-    "title": "JustEdit stock library",
+    "title": "Kanva stock library",
     "short": "Hundreds of ready-to-use photos and backgrounds that ship with the app and work offline.",
-    "long": "A built-in library of about 760 photos in 25 categories: portraits, products, food, interiors, travel, textures, luxury backdrops and more. Every image was made for JustEdit, has no logos or text, and leaves room for your headline. They load from the app itself, so nothing is searched or sent anywhere and they work without a connection.",
+    "long": "A built-in library of about 760 photos in 25 categories: portraits, products, food, interiors, travel, textures, luxury backdrops and more. Every image was made for Kanva, has no logos or text, and leaves room for your headline. They load from the app itself, so nothing is searched or sent anywhere and they work without a connection.",
     "where": ["Filling a template's photo slots in one click", "Backgrounds and textures behind text", "Product and campaign mock-ups when you have no photo yet", "Working offline or on a private device"],
     "before": "assets/photos/stock/luxury-backdrop/luxury-backdrop-001-t.webp",
     "after": "assets/photos/stock/product-luxury/product-luxury-001-t.webp"

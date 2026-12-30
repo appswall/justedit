@@ -1,4 +1,4 @@
-/* JustEdit effect pack X3: shadows, reflections and compositing (LE.fx.composite). Contract: docs/FX-AUTHORING.md.
+/* Kanva effect pack X3: shadows, reflections and compositing (LE.fx.composite). Contract: docs/FX-AUTHORING.md.
    Reference: docs/FX-REFERENCE.md, section "Shadows, reflections and compositing".
 
    Conventions used by every effect here

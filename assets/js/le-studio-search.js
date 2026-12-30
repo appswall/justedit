@@ -541,7 +541,7 @@
   function photoSection(max, full) {
     var m = photos(repaint);
     if (m.state === 'loading') return '<div class="qs-grid qs-photos">' + skels(full ? 12 : max) + '</div>';
-    if (!m.items.length) return full ? note(m.failed ? 'The photo library did not load. Check your connection and try again.' : 'No free photos match “' + esc(ST.q) + '”. Try another word, or search the online libraries.') : '';
+    if (!m.items.length) return full ? note(m.failed ? 'The photo library did not load. Check your connection and try again.' : 'No free photos match “' + esc(ST.q) + '”. Try another word.') : '';
     var S = window.LEStudioStock;
     return '<div class="qs-grid qs-photos">' + m.items.slice(0, max).map(function (it, i) {
       var src = S.thumbOf(it);
@@ -573,7 +573,7 @@
       h += '<div class="qs-swatches" role="group" aria-label="Colour"><button type="button" class="qs-sw is-any" data-color="" aria-pressed="' + (!ST.color) + '">Any colour</button>' + cols.map(function (c) {
         return '<button type="button" class="qs-sw" data-color="' + c[0] + '" aria-pressed="' + (ST.color === c[0]) + '" aria-label="' + esc(c[1]) + '" title="' + esc(c[1]) + '" style="--sw:' + esc(c[2]) + '"></button>';
       }).join('') + '</div>';
-      h += '<button type="button" class="qs-link" data-online>Search online libraries</button>';
+      if (!window.LE_YANDEX) h += '<button type="button" class="qs-link" data-online>Search online libraries</button>';
     } else if (ST.chip === 'vectors' || ST.chip === 'elements') {
       h += '<label class="qs-sel"><span class="sr">Kind</span><select data-f="vkind">' + VKINDS.map(function (o) { return '<option value="' + o[0] + '"' + (ST.vkind === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
       var styles = LE.assets && LE.assets.iconStyles ? LE.assets.iconStyles() : [];
@@ -1061,7 +1061,7 @@
       };
     },
     /* The free online photo libraries, searched for q (the stock gallery; it asks before anything leaves the device). */
-    online: function (q) {
+    online: window.LE_YANDEX ? null : function (q) {
       return need('stockui').then(function () { var S = window.LEStudioStock; S.set({ q: q || '' }); S.open({ c: studio(), mode: 'add' }); });
     },
     isOpen: function () { return !!(dlg && dlg.open); },

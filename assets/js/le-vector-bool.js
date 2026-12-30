@@ -1,4 +1,4 @@
-/* JustEdit: Combine shapes, the geometry (docs/VECTOR.md). Unite, Subtract, Intersect and Exclude on vector paths.
+/* Kanva: Combine shapes, the geometry (docs/VECTOR.md). Unite, Subtract, Intersect and Exclude on vector paths.
    Loaded on demand (module 'vectorbool' in le-studio-lazy.js); le-studio-combine.js is the studio side. No DOM, nothing
    stored or fetched, no library: it runs the same in a page, a worker or Node.
 

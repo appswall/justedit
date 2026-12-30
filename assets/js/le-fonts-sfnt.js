@@ -1,4 +1,4 @@
-/* JustEdit: the PDF source-format step for library fonts.
+/* Kanva: the PDF source-format step for library fonts.
    The library ships woff2 slices (one per script subset; variable fonts where they exist). pdf-lib and the vendored
    fontkit embed TrueType best, so before a font reaches le-pdf.js embedFont() this module:
      1. decodes each woff2 slice to TrueType with the vendored WOFF2 decoder (assets/vendor/woff2-decode.js),

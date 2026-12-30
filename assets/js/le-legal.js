@@ -1,4 +1,4 @@
-/* JustEdit: the privacy policy (/about/) and open-source licences (/licenses/) pages.
+/* Kanva: the privacy policy (/about/) and open-source licences (/licenses/) pages.
    The contents list and hero are shared parts (assets/js/le-page-nav.js, assets/css/le-page-nav.css). This file adds:
    - a file fingerprint button that copies the full sha256;
    - the licence filter: search box and licence chips narrow the rows and sections (the filter box stays hidden without

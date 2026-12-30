@@ -1,4 +1,4 @@
-/* JustEdit: the SVG Shape Generator landing page (svg-shape-generator/, written by scripts/gen-media/shape-landing.py).
+/* Kanva: the SVG Shape Generator landing page (svg-shape-generator/, written by scripts/gen-media/shape-landing.py).
    - The header's filled button steps back (html.sg-hero-on) while the hero's own Open the shape studio is on screen.
    - Demo clip: the still shows first. The clip loads and loops only while it is on screen, pauses off screen, and has a
      labelled Pause demo / Play demo button. Under reduced motion or Save-Data the still stays and no video is fetched.

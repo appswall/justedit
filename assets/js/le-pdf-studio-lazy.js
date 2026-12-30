@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: the loader map (docs/LOADING.md). Loaded after le-pdf-studio-office.js.
+/* Kanva PDF Studio: the loader map (docs/LOADING.md). Loaded after le-pdf-studio-office.js.
    The viewer core (open, view, pages, edit, sign, forms, tools, convert, export) loads first. Protect, Bulk, Office kit,
    Business documents, Scan and Read text load when their page, start-screen link or deep link is used, when a document
    needs them (Read text checks scanned pages after a PDF opens), or when the device is idle after the first interaction.

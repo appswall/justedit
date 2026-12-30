@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: Combine shapes (docs/VECTOR.md). Two or more shapes selected become one vector shape:
+/* Kanva Design Studio: Combine shapes (docs/VECTOR.md). Two or more shapes selected become one vector shape:
      Unite      merge into one shape
      Subtract   cut the top shapes out of the bottom one
      Intersect  keep only where they overlap

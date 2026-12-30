@@ -1,4 +1,4 @@
-/* JustEdit feedback (assets/js/le-feedback.js, docs/FEEDBACK.md): press, waiting, done, failed. One look for every page.
+/* Kanva feedback (assets/js/le-feedback.js, docs/FEEDBACK.md): press, waiting, done, failed. One look for every page.
    Only transform, scale and opacity move, so the compositor keeps them going while the page's own thread is busy. */
 
 /* Press: everything that can be tapped gives a little, in the same frame. `scale` multiplies with a control's own

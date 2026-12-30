@@ -1,4 +1,4 @@
-/* JustEdit detect: object detector worker (assets/js/le-detect.js starts it).
+/* Kanva detect: object detector worker (assets/js/le-detect.js starts it).
  * Owns onnxruntime-web (the WASM build in assets/vendor/ort/) and YOLOS-tiny (COCO, 91 ids / 80 classes, Apache-2.0).
  * Classic worker, same envelope as le-maps-worker.js:
  *   in : { id, type: 'init' | 'detect' | 'dispose', ... }

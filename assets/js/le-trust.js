@@ -12,6 +12,7 @@
   var d = document;
   var B = LE.trustBrief;
   var ORIGIN = location.origin;
+  var OFF = window.LE_YANDEX_OFF || {};   /* the Yandex Games archive: no /privacy-proof/ or /it-teams/ pages, no other sites */
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function root() { var r = d.documentElement.getAttribute('data-root') || ''; if (r && r.charAt(r.length - 1) !== '/') r += '/'; return r; }
@@ -175,7 +176,7 @@
       '<li><b>Keep this page open.</b> Or install the app, so it opens without a connection.</li>' +
       '<li><b>Turn on airplane mode</b>, or switch off Wi-Fi and unplug the cable.</li>' +
       '<li><b>Keep working.</b> Open a file, edit it, download the result. It all still works, and the count of other sites stays where it was.</li>' +
-      '<li><b>Only stock search and first-time model downloads stop.</b> They say they need a connection.</li></ol>' +
+      (OFF.studioOnly ? '<li><b>Everything keeps working.</b> This app makes no requests to other sites.</li></ol>' : '<li><b>Only stock search and first-time model downloads stop.</b> They say they need a connection.</li></ol>') +
       '<p class="lt-online" data-lt="online"></p>';
   }
   function paintOnline(host) {
@@ -189,8 +190,108 @@
     var r = root();
     return '<div class="lt-acts">' +
       '<button type="button" class="btn btn-gold" data-lt-brief data-le-help="trust.brief" data-le-help-at="none">' + ic('doc') + '<span>Brief for IT (PDF)</span></button>' +
-      (where === 'proof' ? '' : '<a class="btn btn-ghost" href="' + r + 'privacy-proof/" data-le-help="trust.proof" data-le-help-at="none">See the live proof</a>') +
-      '<a class="btn btn-ghost" href="' + r + 'it-teams/" data-le-help="trust.kit" data-le-help-at="none">Kit for IT teams</a></div>';
+      (where === 'proof' || OFF.studioOnly ? '' : '<a class="btn btn-ghost" href="' + r + 'privacy-proof/" data-le-help="trust.proof" data-le-help-at="none">See the live proof</a>') +
+      (OFF.studioOnly ? '' : '<a class="btn btn-ghost" href="' + r + 'it-teams/" data-le-help="trust.kit" data-le-help-at="none">Kit for IT teams</a>') +
+      '<button type="button" class="btn btn-ghost lt-erase" data-lt-erase>' + ic('close') + '<span>Erase everything</span></button></div>';
+  }
+
+  /* ---------- Erase everything on this device ---------- */
+  /* Settings, designs and photos (local storage, IndexedDB, Cache Storage and service workers) are removed, then the
+     page reloads as on a first visit. Nothing is asked of a server: everything lives in this browser. */
+  function eraseAll() {
+    var jobs = [];
+    try { localStorage.clear(); } catch (e) { /* storage blocked */ }
+    try { sessionStorage.clear(); } catch (e) { /* storage blocked */ }
+    try {
+      if (window.indexedDB && indexedDB.databases) jobs.push(indexedDB.databases().then(function (list) {
+        return Promise.all((list || []).map(function (x) {
+          return new Promise(function (res) {
+            try {
+              var q = indexedDB.deleteDatabase(x.name);
+              q.onsuccess = q.onerror = q.onblocked = function () { res(); };
+            } catch (e) { res(); }
+          });
+        }));
+      }).catch(function () {}));
+    } catch (e) { /* no IndexedDB */ }
+    try {
+      if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+      }).catch(function () {}));
+    } catch (e) { /* no Cache Storage */ }
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+        return Promise.all(rs.map(function (r) { return r.unregister(); }));
+      }).catch(function () {}));
+    } catch (e) { /* no service workers */ }
+    return Promise.all(jobs).then(function () { setTimeout(function () { location.reload(); }, 80); });
+  }
+  /* Hidden developer mode: a 5-second hold on "Erase everything" opens it. It lets a tester turn the Russian interface on. */
+  function openDevMode() {
+    if (d.getElementById('le-dev-mode')) return;
+    var overlay = d.createElement('div');
+    overlay.id = 'le-dev-mode';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);';
+    var box = d.createElement('div');
+    box.style.cssText = 'background:#fff;color:#111;padding:20px;border-radius:12px;max-width:320px;text-align:center;font-family:system-ui,sans-serif;';
+    box.innerHTML = '<h3 style="margin:0 0 12px;font-size:16px;">Режим разработчика</h3>' +
+      '<button type="button" id="le-dev-ru-on" style="margin:4px;padding:8px 12px;display:block;width:100%;">Включить русский язык</button>' +
+      '<button type="button" id="le-dev-ru-off" style="margin:4px;padding:8px 12px;display:block;width:100%;">Выключить</button>' +
+      '<button type="button" id="le-dev-close" style="margin:4px;padding:8px 12px;display:block;width:100%;">Закрыть</button>';
+    overlay.appendChild(box);
+    d.body.appendChild(overlay);
+    function close() { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    d.getElementById('le-dev-close').onclick = close;
+    d.getElementById('le-dev-ru-on').onclick = function () {
+      try { localStorage.setItem('le-yandex-ru', '1'); } catch (e) { /* storage blocked */ }
+      try { localStorage.setItem('le-lang', 'ru'); } catch (e) { /* storage blocked */ }
+      if (global.LE && LE.i18n && LE.i18n.set) try { LE.i18n.set('ru'); } catch (e) { /* ignore */ }
+      close();
+      if (global.LE_YANDEX) setTimeout(function () { location.reload(); }, 200);
+    };
+    d.getElementById('le-dev-ru-off').onclick = function () {
+      try { localStorage.removeItem('le-yandex-ru'); } catch (e) { /* storage blocked */ }
+      try { localStorage.setItem('le-lang', 'en'); } catch (e) { /* storage blocked */ }
+      if (global.LE && LE.i18n && LE.i18n.set) try { LE.i18n.set('en'); } catch (e) { /* ignore */ }
+      close();
+      if (global.LE_YANDEX) setTimeout(function () { location.reload(); }, 200);
+    };
+  }
+
+  function wireErase(host) {
+    [].forEach.call(host.querySelectorAll('[data-lt-erase]'), function (b) {
+      if (b.__ltE) return;
+      b.__ltE = true;
+      var arm = 0;
+      var longPressed = false;
+      var pressTimer = null;
+      function startPress() {
+        longPressed = false;
+        if (pressTimer) clearTimeout(pressTimer);
+        pressTimer = setTimeout(function () { longPressed = true; pressTimer = null; openDevMode(); }, 5000);
+      }
+      function cancelPress() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
+      b.addEventListener('mousedown', startPress);
+      b.addEventListener('touchstart', startPress, { passive: true });
+      b.addEventListener('mouseup', cancelPress);
+      b.addEventListener('mouseleave', cancelPress);
+      b.addEventListener('touchend', cancelPress);
+      b.addEventListener('touchcancel', cancelPress);
+      b.addEventListener('click', function (e) {
+        if (longPressed) { longPressed = false; e.preventDefault(); e.stopPropagation(); return; }
+        if (!arm) {
+          b.classList.add('is-armed');
+          b.textContent = 'Click again to erase everything';
+          arm = setTimeout(function () { arm = 0; b.classList.remove('is-armed'); b.textContent = 'Erase everything'; }, 6000);
+          return;
+        }
+        clearTimeout(arm); arm = 0;
+        b.disabled = true;
+        b.textContent = 'Erasing…';
+        eraseAll();
+      });
+    });
   }
 
   /* ---------- The brief ---------- */
@@ -204,7 +305,7 @@
     var blob = new Blob([bytes], { type: 'application/pdf' });
     var a = d.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'JustEdit brief for IT teams.pdf';
+    a.download = 'Kanva brief for IT teams.pdf';
     d.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
@@ -229,9 +330,9 @@
       '<button type="button" class="lt-x" data-lt-close aria-label="Close">' + ic('close') + '</button>' +
       '<header class="lt-head"><span class="lt-shield">' + ic('shield') + '</span><div><p class="lt-eyebrow">Private by design</p>' +
       '<h2 id="lt-title">Your files stay on <em>this device.</em></h2>' +
-      '<p class="lt-lead">JustEdit runs in your browser. This counts every request this page has made since it opened, live.</p></div></header>' +
+      '<p class="lt-lead">Kanva runs in your browser. This counts every request this page has made since it opened, live.</p></div></header>' +
       statsHtml() +
-      '<details class="lt-fold" data-lt-fold="trust-when" data-le-help="trust.when"><summary>When can it contact another site?</summary><div class="lt-fold-b">' + whenHtml() + '</div></details>' +
+      (OFF.studioOnly ? '' : '<details class="lt-fold" data-lt-fold="trust-when" data-le-help="trust.when"><summary>When can it contact another site?</summary><div class="lt-fold-b">' + whenHtml() + '</div></details>') +
       '<details class="lt-fold" data-lt-fold="trust-air" data-le-help="trust.airplane"><summary>Try airplane mode</summary><div class="lt-fold-b">' + airHtml() + '</div></details>' +
       '<details class="lt-fold" data-lt-fold="trust-log" data-le-help="trust.log"><summary>Every request <span class="lt-count" data-lt="n"></span></summary><div class="lt-fold-b"><ol class="lt-log" data-lt="log"></ol></div></details>' +
       actsHtml('panel') +
@@ -242,6 +343,7 @@
     var logD = dlg.querySelector('[data-lt-fold="trust-log"]');
     logD.addEventListener('toggle', function () { if (logD.open) paintLog(dlg.querySelector('[data-lt="log"]')); });
     wireBrief(dlg);
+    wireErase(dlg);
     d.body.appendChild(dlg);
     return dlg;
   }
@@ -346,9 +448,38 @@
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', mountAll); else mountAll();
 
-  LE.trust = { counts: counts, on: on, settle: settle, open: open, close: close, badge: badge, briefBytes: briefBytes, downloadBrief: downloadBrief, mountProof: mountProof, log: function () { return C.log.slice(); } };
+  LE.trust = { counts: counts, on: on, settle: settle, open: open, close: close, badge: badge, briefBytes: briefBytes, downloadBrief: downloadBrief, mountProof: mountProof, eraseAll: eraseAll, log: function () { return C.log.slice(); } };
 
   /* The Design Studio: the header badge's command (le-studio-lazy.js draws the badge). */
   var P = window.LEStudioPanels;
-  if (P) { (P._cmds = P._cmds || {}).trustPanel = function () { open(); }; }
+  /* The app menu > Help > Erase everything: the same flow as the button in the privacy proof, after a question. */
+  function confirmErase() {
+    if (d.getElementById('le-erase-confirm')) return;
+    var overlay = d.createElement('div');
+    overlay.id = 'le-erase-confirm';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45);';
+    var box = d.createElement('div');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'le-erase-title');
+    box.style.cssText = 'width:min(360px,100%);box-sizing:border-box;padding:20px;border-radius:16px;background:var(--surface,#fff);color:var(--ink,#111);font-family:var(--font,system-ui,sans-serif);box-shadow:var(--shadow-lg,0 12px 40px rgba(0,0,0,.25));text-align:center;';
+    box.innerHTML = '<div style="width:40px;height:40px;margin:0 auto 10px;border-radius:50%;background:rgba(194,30,88,.12);color:#c21e58;display:grid;place-items:center;">' + ic('close') + '</div>' +
+      '<h3 id="le-erase-title" style="margin:0 0 8px;font-size:17px;">Erase everything on this device?</h3>' +
+      '<p style="margin:0 0 16px;font-size:13.5px;line-height:1.45;color:var(--muted,#666);">Settings, designs and photos will be removed. This cannot be undone.</p>' +
+      '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+      '<button type="button" class="btn btn-ghost" data-erase-cancel>Cancel</button>' +
+      '<button type="button" class="btn btn-gold" data-erase-ok>' + ic('close') + '<span>Erase everything</span></button></div>';
+    overlay.appendChild(box);
+    d.body.appendChild(overlay);
+    function close() { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); d.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    d.addEventListener('keydown', onKey);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    box.querySelector('[data-erase-cancel]').onclick = close;
+    var ok = box.querySelector('[data-erase-ok]');
+    ok.onclick = function () { ok.disabled = true; close(); eraseAll(); };
+    try { box.querySelector('[data-erase-cancel]').focus(); } catch (e) {}
+  }
+  if (P) {
+    (P._cmds = P._cmds || {}).trustPanel = function () { open(); };
+    P._cmds.eraseAll = function () { confirmErase(); };
+  }
 })();

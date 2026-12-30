@@ -1,4 +1,4 @@
-/* JustEdit's own stock library: resolver for the generated photos in assets/photos/stock/.
+/* Kanva's own stock library: resolver for the generated photos in assets/photos/stock/.
    Manifest: assets/data/stock-local.json { version, images: [{ id, cat, file, thumb, w, h, alt, tags }] }.
 
    LE.stockLocal.load()            -> Promise<manifest> (never rejects; an empty manifest when the file is missing)

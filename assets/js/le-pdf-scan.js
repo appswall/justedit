@@ -1,4 +1,4 @@
-/* JustEdit: phone camera to clean scan (D10, "Scan with camera"). See docs/PDF-OCR-SCAN.md.
+/* Kanva: phone camera to clean scan (D10, "Scan with camera"). See docs/PDF-OCR-SCAN.md.
  *
  * Part 1, window.LE.scan: plain JS and canvas, no dependency except pdf-lib for the PDF (the lab at labs/scan/ uses it too).
  *   LE.scan.detect(source, { maxSide })                 -> { corners:[{x,y}x4 clockwise from top-left, source pixels], score, method, ms }
@@ -539,7 +539,7 @@
         page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(dw, 0, 0, dh, dx, dy), L.drawObject(name), L.popGraphicsState());
       } else page.drawImage(img, { x: dx, y: dy, width: dw, height: dh });
     }
-    doc.setCreator('JustEdit'); doc.setProducer('JustEdit');
+    doc.setCreator('Kanva'); doc.setProducer('Kanva');
     return doc.save({ useObjectStreams: false });
   }
 
@@ -634,7 +634,7 @@
       if (opts.onProgress) opts.onProgress(i + 1, pages.length);
       await new Promise(function (r) { setTimeout(r, 0); });
     }
-    doc.setCreator('JustEdit'); doc.setProducer('JustEdit');
+    doc.setCreator('Kanva'); doc.setProducer('Kanva');
     return doc.save({ useObjectStreams: false });
   }
 
@@ -1141,7 +1141,7 @@
     E.title.textContent = 'Scan with camera';
     var v = E.view;
     var hero = h('div', 'psn-start');
-    hero.appendChild(h('p', 'psn-lead', 'Photograph paper pages. JustEdit finds the page edges, straightens them, cleans them up and makes a PDF.'));
+    hero.appendChild(h('p', 'psn-lead', 'Photograph paper pages. Kanva finds the page edges, straightens them, cleans them up and makes a PDF.'));
     var big = h('div', 'psn-sources');
     big.appendChild(button('psn-src psn-src-main', '<span class="psn-src-ic">' + ic('camera') + '</span><strong>Take a photo</strong><small>Uses this device’s camera</small>', fresh(takePhoto), { 'data-psn': 'camera' }));
     big.appendChild(button('psn-src', '<span class="psn-src-ic">' + ic('photos') + '</span><strong>Choose photos</strong><small>Several at once is fine</small>', fresh(choosePhotos), { 'data-psn': 'pick' }));

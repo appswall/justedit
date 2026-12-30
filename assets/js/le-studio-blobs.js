@@ -1,4 +1,4 @@
-/* JustEdit studio: Blurry blobs (le-blobs.js draws). The "blobs" panel: 275 presets (search by name, colour or look,
+/* Kanva studio: Blurry blobs (le-blobs.js draws). The "blobs" panel: 275 presets (search by name, colour or look,
    grouped), a big Randomise (keep colours, keep the shape family), a shape-only shuffle, Undo, and the creator: a family
    picker (organic and classic), per-family sliders (lobes, corners, points...), 2–4 colours with twelve one-tap sets and the
    document's colours, linear / radial / mesh glow, blur, fade, film grain or stipple noise, Layers (echo outlines, contour

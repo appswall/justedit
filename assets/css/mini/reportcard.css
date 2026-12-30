@@ -1,4 +1,4 @@
-/* JustEdit mini app: Report card maker. Scoped under .mp-reportcard, prefix rc-. Sizes in mm and pt only.
+/* Kanva mini app: Report card maker. Scoped under .mp-reportcard, prefix rc-. Sizes in mm and pt only.
    --rc-k type scale, --rc-v row padding scale, --rc-x extra row padding, --rc-g gap between blocks, --rc-p header scale:
    render() sets them so a whole class shares one spacing. */
 .mp-reportcard {

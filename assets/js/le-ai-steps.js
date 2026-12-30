@@ -1,4 +1,4 @@
-/* JustEdit recipes: the "background-ai" step on the on-device background remover (assets/js/le-bgremove.js).
+/* Kanva recipes: the "background-ai" step on the on-device background remover (assets/js/le-bgremove.js).
    Loaded by LE.capabilities (le-engine.js) the first time a recipe runs that step, after le-bgremove.js. Uses the "Quick"
    model (5 MB, downloaded once, then offline); if this device cannot run it, the step is left out with the reason. */
 (function (global) {

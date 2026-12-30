@@ -1,4 +1,4 @@
-/* JustEdit: studio subject cut-out (background remover, Beta) and the thumbnail kit.
+/* Kanva: studio subject cut-out (background remover, Beta) and the thumbnail kit.
  *
  * Document: an image layer gets `cutout: { asset, enabled, model, feather, refine, version, outline }` (le-objects.js applies
  * it before crop and adjust). The mask is an ordinary project asset named "background-removal-mask.png" (white, alpha = mask),

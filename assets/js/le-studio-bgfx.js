@@ -1,4 +1,4 @@
-/* JustEdit studio: Glass and light (LE.bgfx draws; docs/BGFX.md). The "bgfx" panel: a tile per look (Reeded glass,
+/* Kanva studio: Glass and light (LE.bgfx draws; docs/BGFX.md). The "bgfx" panel: a tile per look (Reeded glass,
    Fluted glass, Sliced glow, Pixel stretch, Woven, Motion streaks, Dot lens grid, Echo glow, Soft tube), then the look's
    creator: a live preview, Randomise (always passes the quality gate), Keep colours, Undo, presets, palettes and custom
    colours, every setting, and Add as background / Add as element. With a photo selected the looks that take a photo show

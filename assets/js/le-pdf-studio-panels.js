@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio panels: pages, edit, sign, forms, tools, convert, export, context bar. Find and settings: le-pdf-studio-find.js (deferred). */
+/* Kanva PDF Studio panels: pages, edit, sign, forms, tools, convert, export, context bar. Find and settings: le-pdf-studio-find.js (deferred). */
 (function (global) {
   'use strict';
 

@@ -1,4 +1,4 @@
-/* JustEdit effect pack "develop" (Expert step X5): RAW develop and HDR tone mapping. Contract: docs/FX-AUTHORING.md.
+/* Kanva effect pack "develop" (Expert step X5): RAW develop and HDR tone mapping. Contract: docs/FX-AUTHORING.md.
  *
  *   develop.basic     Profile, white balance (camera matrices), exposure, highlight recovery, tone (filmic), presence. One merged colour pass.
  *   develop.detail    Capture sharpening and noise reduction on scene-linear data (raw-stage versions; the creative pack has generic ones).

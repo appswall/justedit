@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: set up photo libraries (module "stocksetup" in le-studio-lazy.js; styles in studio-stock-setup.css).
+/* Kanva Design Studio: set up photo libraries (module "stocksetup" in le-studio-lazy.js; styles in studio-stock-setup.css).
    - The setup, from Settings and the gallery's Connect button (it never opens by itself: searches offer it inline,
      LEStudioStock.setupLine). Step 1 says what is sent and to
      whom, with Openverse on; Continue is the one question before any online search (LE.stock.setConsent "allow", stored in
@@ -47,7 +47,7 @@
 
   /* ---------- What each library gives (plain words; numbers rounded down from each library's own figures) ---------- */
   var INFO = {
-    justedit: { name: 'JustEdit collection', mark: 'LE', photos: 'Made for your designs', speed: 'Instant, works offline', licence: 'Free to use, no credit needed' },
+    justedit: { name: 'Kanva collection', mark: 'LE', photos: 'Made for your designs', speed: 'Instant, works offline', licence: 'Free to use, no credit needed' },
     openverse: { name: 'Openverse', mark: 'Ov', photos: '800 million+ images', speed: 'Slower without an account', speedOn: 'Faster with your account', licence: 'Creative Commons, credit shown',
       get: 'Openverse gathers openly licensed images from museums, Flickr, Wikimedia and more. Free, and no account is needed to search. A free account makes searches faster and raises the limit from 200 a day.',
       time: 'Free · needs an email address' },
@@ -66,12 +66,12 @@
     ],
     pexels: [
       { label: 'Account', title: 'Join Pexels or log in', text: 'Joining is free and takes an email address.', link: ['Open Pexels', 'https://www.pexels.com/join/'] },
-      { label: 'Key', title: 'Ask for your key', text: 'Open the API page and choose “Your API Key”. Pexels asks a few short questions: describe your use as “Personal design work in JustEdit” and accept the terms. Your key appears on the page. Copy all of it.', link: ['Open the Pexels API page', 'https://www.pexels.com/api/'] }
+      { label: 'Key', title: 'Ask for your key', text: 'Open the API page and choose “Your API Key”. Pexels asks a few short questions: describe your use as “Personal design work in Kanva” and accept the terms. Your key appears on the page. Copy all of it.', link: ['Open the Pexels API page', 'https://www.pexels.com/api/'] }
     ],
     unsplash: [
       { label: 'Account', title: 'Join Unsplash or log in', text: 'Joining is free and takes an email address.', link: ['Open Unsplash', 'https://unsplash.com/join'] },
-      { label: 'App', title: 'Create an app', text: 'Open “Your apps” and choose “New Application”. Tick the boxes to accept the guidelines, then name it “My JustEdit” with a one-line description.', link: ['Open “Your apps” on Unsplash', 'https://unsplash.com/oauth/applications'] },
-      { label: 'Key', title: 'Copy the Access Key', text: 'On your app’s page, scroll to “Keys” and copy the Access Key. Never the Secret key: JustEdit does not need it.', link: null }
+      { label: 'App', title: 'Create an app', text: 'Open “Your apps” and choose “New Application”. Tick the boxes to accept the guidelines, then name it “My Kanva” with a one-line description.', link: ['Open “Your apps” on Unsplash', 'https://unsplash.com/oauth/applications'] },
+      { label: 'Key', title: 'Copy the Access Key', text: 'On your app’s page, scroll to “Keys” and copy the Access Key. Never the Secret key: Kanva does not need it.', link: null }
     ]
   };
   /* What a pasted key looks like, to check it at once (anything else is still checked when the person presses Check). */
@@ -189,7 +189,7 @@
     var b = el('<div class="pls-view pls-welcome">' +
       '<div class="pls-hero" aria-hidden="true"><span class="pls-tile t1"></span><span class="pls-tile t2"></span><span class="pls-tile t3"></span><span class="pls-hero-ic">' + ic('photos') + '</span></div>' +
       '<h2>Find more free photos online</h2>' +
-      '<p class="pls-lede">The JustEdit collection works offline. Search free online libraries too, and millions more photos join your results.</p>' +
+      '<p class="pls-lede">The Kanva collection works offline. Search free online libraries too, and millions more photos join your results.</p>' +
       '<label class="pls-switchrow" data-provider="openverse">' + mark('openverse') +
         '<span class="pls-switch-t"><b>Search Openverse</b><small>' + esc(INFO.openverse.photos) + ' · free · no account needed</small></span>' +
         '<input type="checkbox" role="switch" class="pls-switch-in"' + (ovOn ? ' checked' : '') + '><i aria-hidden="true"></i></label>' +
@@ -202,7 +202,7 @@
     view({ name: 'welcome', steps: WIZ, at: 0, body: b, foot: [
       btn('Not now', 'btn-ghost pls-notnow', function () {
         setConsent('deny');
-        toast('Only the JustEdit collection is searched. Change it in Settings.');
+        toast('Only the Kanva collection is searched. Change it in Settings.');
         close();
       }),
       btn('Continue' + ic('right'), 'btn-gold pls-primary pls-continue', function () {
@@ -222,11 +222,11 @@
       '<h2>' + (wiz ? 'Add more libraries' : 'Photo libraries') + (wiz ? ' <span class="pls-opt">Optional</span>' : '') + '</h2>' +
       '<p class="pls-lede">' + (wiz ? 'Each one adds more photos to your searches with a free personal key. Skip any you like: you can add them later.' : 'Where your photo searches look. Keys are stored only on this device.') + '</p>' +
       '<div class="pls-libs" role="list"></div>' +
-      '<p class="pls-private">' + ic('shield') + '<span>JustEdit has no server. A key is only ever sent to its own library, when you search.</span></p>' +
+      '<p class="pls-private">' + ic('shield') + '<span>Kanva has no server. A key is only ever sent to its own library, when you search.</span></p>' +
       '</div>');
     var list = b.querySelector('.pls-libs');
     var n = U().libraryCount ? U().libraryCount() : 0;
-    list.appendChild(el('<div class="pls-lib is-on" role="listitem" data-provider="justedit">' + mark('justedit') + '<div class="pls-lib-main"><div class="pls-lib-h"><b>JustEdit collection</b><span class="pls-pill is-on">' + ic('check') + 'Built in</span></div>' +
+    list.appendChild(el('<div class="pls-lib is-on" role="listitem" data-provider="justedit">' + mark('justedit') + '<div class="pls-lib-main"><div class="pls-lib-h"><b>Kanva collection</b><span class="pls-pill is-on">' + ic('check') + 'Built in</span></div>' +
       '<p class="pls-lib-p">' + (n ? num(n) + ' photos made for designs. ' : '') + 'Works offline, no key, no credit needed.</p></div></div>'));
     libs().forEach(function (p) {
       var on = connected(p), id = p.id, key = id !== 'openverse' && hasKey(id), a = api();
@@ -471,7 +471,7 @@
         if (!email || email.indexOf('@') < 1) { stl.setAttribute('data-state', 'err'); stl.innerHTML = ic('warn') + '<span>Enter the email address Openverse should confirm.</span>'; f.querySelector('input').focus(); return; }
         if (go) go.disabled = true;
         stl.setAttribute('data-state', 'checking'); stl.innerHTML = ic('spin', 'is-spin') + '<span>Registering with Openverse…</span>';
-        a.registerOpenverse({ base: 'JustEdit', email: email }).then(function () {
+        a.registerOpenverse({ base: 'Kanva', email: email }).then(function () {
           if (U().setSource) U().setSource('openverse', true);
           if (consent() !== 'allow') setConsent('allow');
           toast('Check your email to confirm Openverse');
@@ -508,7 +508,7 @@
         '<p class="pls-status" role="status" aria-live="polite"></p>' +
         '<button type="button" class="sx-link pls-forget">Forget these and start again</button></div>');
       var st1 = b.querySelector('.pls-status');
-      var keepTxt = 'Openverse app for JustEdit\nEmail: ' + (o.email || '') + '\nClient ID: ' + (o.clientId || '') + '\nClient secret: ' + (o.clientSecret || '') +
+      var keepTxt = 'Openverse app for Kanva\nEmail: ' + (o.email || '') + '\nClient ID: ' + (o.clientId || '') + '\nClient secret: ' + (o.clientSecret || '') +
         '\n\nKeep this file private. To use it on another browser or device: Photos, Photo sources, Openverse, "I already have a client ID and secret".\n';
       var kst = b.querySelector('.pls-keep-st');
       if (b.querySelector('.pls-keep-dl')) b.querySelector('.pls-keep-dl').onclick = function () {

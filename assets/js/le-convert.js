@@ -1,4 +1,4 @@
-/* JustEdit converters. Imported files are data: sanitized, never executed. */
+/* Kanva converters. Imported files are data: sanitized, never executed. */
 (function (global) {
   'use strict';
 
@@ -1937,8 +1937,8 @@ function relAttr(el) {
   function newDoc(title) {
     return loadPdfLib().then(function () {
       return global.PDFLib.PDFDocument.create().then(function (doc) {
-        doc.setCreator('JustEdit');
-        doc.setProducer('JustEdit');
+        doc.setCreator('Kanva');
+        doc.setProducer('Kanva');
         try { if (title) doc.setTitle(String(title).replace(/\.[^.]+$/, '').slice(0, 120)); } catch (e) {}
         return doc;
       });
@@ -2882,8 +2882,8 @@ function captureHtml(layout, scale) {
               pages.forEach(function (p) { doc.addPage(p); });
               var added = doc.getPages();
               for (var i = 0; i < added.length; i++) drawChromePdf(added[i], opts, i, added.length, parsed.name, font);
-              doc.setCreator('JustEdit');
-              doc.setProducer('JustEdit');
+              doc.setCreator('Kanva');
+              doc.setProducer('Kanva');
               return doc.save().then(function (bytes) {
                 return { bytes: bytes, pageCount: added.length, warnings: warnings };
               });
@@ -3246,8 +3246,8 @@ function captureHtml(layout, scale) {
           });
         });
         return chain.then(function () {
-          doc.setCreator('JustEdit');
-          doc.setProducer('JustEdit');
+          doc.setCreator('Kanva');
+          doc.setProducer('Kanva');
           return doc.save().then(function (bytes) {
             return { bytes: bytes, pageCount: count, warnings: uniq(warnings), parts: parts };
           });

@@ -1,4 +1,4 @@
-/* JustEdit CV and résumé, part 3 of 4: LaTeX source (docs/RESUME.md).
+/* Kanva CV and résumé, part 3 of 4: LaTeX source (docs/RESUME.md).
    LE.resumeLatex.build(doc, design) -> { tex, files: [{ name, data }] } and LE.resumeLatex.download(doc, design).
    The source compiles with pdfLaTeX (Overleaf's default) using TeX Live packages only. It follows the design's layout
    (one or two columns), heading style, entry style, accent colour and the nearest TeX Live font, and turns on
@@ -131,7 +131,7 @@
     var accent = doc.accent || des.c.accent, band = two && des.c.band;
     var photo = des.photo && doc.photo && doc.photo.show && doc.photo.src ? doc.photo : null;
     var ds = doc.dateStyle, B = doc.basics, L = [];
-    L.push('% ' + (B.name || 'Résumé') + ' - made with JustEdit (justedit.io), design "' + des.name + '".');
+    L.push('% ' + (B.name || 'Résumé') + ' - made with Kanva (justedit.io), design "' + des.name + '".');
     L.push('% Compile with pdfLaTeX (the default on Overleaf). Fonts are the nearest TeX Live match to the design.');
     L.push('% Text outside the Latin alphabet is left out: pdfLaTeX cannot typeset it without extra set-up.');
     L.push('\\documentclass[' + (des.size >= 10 ? '11pt' : '10pt') + ',' + (doc.paper === 'Letter' ? 'letterpaper' : 'a4paper') + ']{article}');
@@ -224,7 +224,7 @@
       var z = new global.JSZip();
       z.file('resume.tex', out.tex);
       out.files.forEach(function (f) { var b = dataBytes(f.data); if (b) z.file(f.name, b); });
-      z.file('README.txt', 'Open resume.tex in Overleaf (New project > Upload project > this zip) or run: pdflatex resume.tex\nThe photo file must stay next to resume.tex.\nMade with JustEdit on your device.\n');
+      z.file('README.txt', 'Open resume.tex in Overleaf (New project > Upload project > this zip) or run: pdflatex resume.tex\nThe photo file must stay next to resume.tex.\nMade with Kanva on your device.\n');
       return z.generateAsync({ type: 'blob', mimeType: 'application/zip' });
     }).then(function (blob) { return { blob: blob, name: base + '-LaTeX.zip' }; });
   }

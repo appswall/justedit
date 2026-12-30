@@ -1,5 +1,5 @@
 {
-  "brand.home": "JustEdit ana sayfa",
+  "brand.home": "Kanva ana sayfa",
   "nav.photo": "Design",
   "nav.pdf": "PDF",
   "nav.convert": "Dönüştür",
@@ -109,7 +109,7 @@
   "offline.title": "Bu sayfa henüz bu cihazda değil",
   "offline.lead": "Çevrimdışısınız ve bu sayfa bu cihazda kayıtlı değil. Aşağıdakilerin hepsi bu cihazda kayıtlıdır ve bağlantı olmadan çalışır.",
   "lang.label": "Dil",
-  "lang.suggest": "JustEdit’i {lang} dilinde kullanmak ister misiniz?",
+  "lang.suggest": "Kanva’i {lang} dilinde kullanmak ister misiniz?",
   "lang.yes": "Evet, değiştir",
   "lang.no": "Hayır, teşekkürler",
   "help.title": "Bunu nasıl yaparım?",

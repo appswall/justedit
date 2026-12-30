@@ -1,4 +1,4 @@
-/* JustEdit: business documents in the PDF Studio (docs/ROADMAP.md D17, D18).
+/* Kanva: business documents in the PDF Studio (docs/ROADMAP.md D17, D18).
    Part 1 is LE.pdfDocs: exact money arithmetic, numbering, the on-device store, invoice/quote/receipt PDFs
    (real text through LE.pdfFlow) and table extraction from PDF text positions. Part 2 is the studio UI.
    This is a document maker, not accounting software. Nothing leaves the device. */
@@ -1579,7 +1579,7 @@
         var incl = h('label', 'pd-check', '<input type="checkbox"' + (doc.tax.inclusive ? ' checked' : '') + '><span>Prices already include tax</span>');
         $('input', incl).addEventListener('change', function (e) { st.doc.tax.inclusive = e.target.checked; changed(false); });
         s5.appendChild(incl);
-        s5.appendChild(h('p', 'pd-hint', 'Tax names and rates are labels you choose. JustEdit gives no tax advice; check rates and wording with your accountant.'));
+        s5.appendChild(h('p', 'pd-hint', 'Tax names and rates are labels you choose. Kanva gives no tax advice; check rates and wording with your accountant.'));
       }
       var r8 = h('div', 'pd-row');
       var dd = field('Discount on the total', 'text', doc.discount, { placeholder: '5% or 50.00', key: 'discount' }); bind(dd.input, 'discount');

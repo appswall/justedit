@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the Fill control of a selected shape (Edit shape → Fill). Tabs Solid · Gradient · Pattern · Photo,
+/* Kanva Design Studio: the Fill control of a selected shape (Edit shape → Fill). Tabs Solid · Gradient · Pattern · Photo,
    presets first, then the editors that already exist for the advanced part:
    - Solid: the live colour, document colours and the palette, the full picker, no fill.
    - Gradient: simple two- and three-colour blends (linear, radial: drawn as vectors), then the Gradient Studio's grainy, mesh,

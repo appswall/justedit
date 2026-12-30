@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the studio (docs/MINIAPPS.md, "The studio"). One interface for every mini app: the library on the
+/* Kanva mini apps: the studio (docs/MINIAPPS.md, "The studio"). One interface for every mini app: the library on the
    left (ready-made starting points as live page thumbnails, then the person's saved copies), the pages in the middle (real
    HTML at real proportions, scaled with a transform), the settings on the right (drawn from the app's `controls`), and the
    outputs in the Download menu (print, PDF, pictures, a settings file, the PDF Studio).
@@ -706,7 +706,7 @@
     var nameEl = h('p', { class: 'ms-name', text: info.name });
 
     var top = h('header', { class: 'ms-top' }, [
-      h('a', { class: 'ms-brand', href: M.root, 'aria-label': 'JustEdit home' }, [h('img', { src: M.root + 'assets/icons/icon.svg', alt: '', width: '28', height: '28' })]),
+      h('a', { class: 'ms-brand', href: M.root, 'aria-label': 'Kanva home' }, [h('img', { src: M.root + 'assets/icons/icon.svg', alt: '', width: '28', height: '28' })]),
       nameEl, moreWrap, h('span', { class: 'ms-grow' }), statusEl,
       h('div', { class: 'ms-tools', role: 'group', 'aria-label': 'Make' }, [wizB, addWrap]),
       h('div', { class: 'ms-acts', role: 'group', 'aria-label': 'History' }, [undoB, redoB, themeB]),
@@ -1730,7 +1730,7 @@
     function makePdf(o) {
       return need(M.root + 'assets/vendor/pdf-lib.min.js', function () { return !!global.PDFLib; }).then(function () { return global.PDFLib.PDFDocument.create(); }).then(function (pdf) {
         var pp = last.paper, w = pp.w * 72 / 25.4, hgt = pp.h * 72 / 25.4;
-        pdf.setTitle(title()); pdf.setCreator('JustEdit'); pdf.setProducer('JustEdit');
+        pdf.setTitle(title()); pdf.setCreator('Kanva'); pdf.setProducer('Kanva');
         return eachPage(function (cv) {
           return canvasBlob(cv, 'image/jpeg', 0.94).then(function (b) { return b.arrayBuffer(); }).then(function (buf) { return pdf.embedJpg(buf); })
             .then(function (im) { pdf.addPage([w, hgt]).drawImage(im, { x: 0, y: 0, width: w, height: hgt }); });
@@ -1820,7 +1820,7 @@
       say('Saved to Downloads. Photos are not in the file.', { done: true });
     }
     function openData(data) {
-      if (!data || typeof data !== 'object' || data.kind !== 'lemini' || !data.spec || typeof data.spec !== 'object') throw new Error('That is not a JustEdit settings file.');
+      if (!data || typeof data !== 'object' || data.kind !== 'lemini' || !data.spec || typeof data.spec !== 'object') throw new Error('That is not a Kanva settings file.');
       if (data.app !== id) { var other = M.app(String(data.app || '')); throw new Error(other ? 'That file is for the ' + other.name + '. Open it there.' : 'That file is for another maker.'); }
       var next = M.clean(def, data.spec);
       if (Array.isArray(data.extras) && data.extras.length) {

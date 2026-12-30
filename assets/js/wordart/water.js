@@ -1,4 +1,4 @@
-/* JustEdit: Word art style "water" (Water and glass). Contract: docs/WORDART.md.
+/* Kanva: Word art style "water" (Water and glass). Contract: docs/WORDART.md.
 
    Glass drops, gel drops and a capsule that bend the words under them. It is a small refraction renderer, not an overlay:
      1. the words are drawn once to a one-channel mask (plus smaller, softer copies of it);

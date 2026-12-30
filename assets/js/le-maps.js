@@ -1,4 +1,4 @@
-/* JustEdit maps: on-device depth, normals, face landmarks and person segments.  window.LE.maps
+/* Kanva maps: on-device depth, normals, face landmarks and person segments.  window.LE.maps
  *
  * The product module (X6), promoted from the S2 prototype in labs/maps/ (docs/research/depth-face-maps.md). labs/maps/maps.js
  * now only loads this file, so the lab's function shapes are this module's shapes and stay stable.
@@ -49,12 +49,12 @@
       supportId: 'maps.depth', tier: 'standard', runtime: 'wasm', memoryMB: 450,
       files: { depth: { path: 'assets/models/maps/depth_anything_v2_small_q4.onnx', bytes: 15737423 } },
       spec: { side: 518, warm: 14, grid: 14, mean: IMAGENET.mean, std: IMAGENET.std, sides: [266, 392, 518] },
-      about: { model: 'Depth Anything V2 Small, 4-bit transformer weights and 8-bit head (made by JustEdit), 14-pixel grid, up to 518 px', licence: 'Apache-2.0 (code and weights)', source: 'huggingface.co/depth-anything/Depth-Anything-V2-Small', notes: 'Relative depth only, not metric. Trained mostly on synthetic images with pseudo-labels on public photo sets.' } },
+      about: { model: 'Depth Anything V2 Small, 4-bit transformer weights and 8-bit head (made by Kanva), 14-pixel grid, up to 518 px', licence: 'Apache-2.0 (code and weights)', source: 'huggingface.co/depth-anything/Depth-Anything-V2-Small', notes: 'Relative depth only, not metric. Trained mostly on synthetic images with pseudo-labels on public photo sets.' } },
     { id: 'depth-small-int8', kind: 'depth', label: 'Depth map (finer)', bestFor: 'The same depth map with a little more fine detail', quality: 3, speed: 'medium', downloadMB: 26,
       supportId: 'maps.depth', tier: 'pro', runtime: 'wasm', memoryMB: 500,
       files: { depth: { path: 'assets/models/maps/local/depth_anything_v2_small_int8.onnx', bytes: 25726146 } },
       spec: { side: 518, warm: 14, grid: 14, mean: IMAGENET.mean, std: IMAGENET.std, sides: [266, 392, 518] },
-      about: { model: 'Depth Anything V2 Small, 8-bit weights (made by JustEdit), 14-pixel grid, up to 518 px', licence: 'Apache-2.0 (code and weights)', source: 'huggingface.co/depth-anything/Depth-Anything-V2-Small', notes: 'Larger than the repository file limit: lives on S3, produced by labs/maps/tools/derive.py.' } },
+      about: { model: 'Depth Anything V2 Small, 8-bit weights (made by Kanva), 14-pixel grid, up to 518 px', licence: 'Apache-2.0 (code and weights)', source: 'huggingface.co/depth-anything/Depth-Anything-V2-Small', notes: 'Larger than the repository file limit: lives on S3, produced by labs/maps/tools/derive.py.' } },
     { id: 'depth-small-fp32', kind: 'depth', label: 'Depth map (reference)', bestFor: 'Evaluation only', quality: 2, speed: 'slow', downloadMB: 99,
       supportId: 'maps.depth', tier: 'eval', runtime: 'wasm', memoryMB: 900,
       files: { depth: { path: 'assets/models/maps/local/depth_anything_v2_small_fp32.onnx', bytes: 99060839 } },

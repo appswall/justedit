@@ -1,4 +1,4 @@
-/* JustEdit recipe packs: curated looks by occasion (wedding, holidays, travel, corporate, party, family).
+/* Kanva recipe packs: curated looks by occasion (wedding, holidays, travel, corporate, party, family).
    Plain .jerecipe data (docs/FORMAT-WORKFLOW.md), checked by LE.recipes.check and added to LE.recipes.builtins,
    so the recipes landing (/recipes/), the recipe studio (/recipes/studio/), the studio's Recipes panel and Batch all
    read the same list. Each recipe's cover is its own photo in assets/photos/pages/recipes/ (cover ids rcp-<pack>-NN);
@@ -18,7 +18,7 @@
     return {
       format: 'justedit-recipe',
       version: '1.1',
-      metadata: { id: id, name: name, description: description, author: 'JustEdit', category: pack, difficulty: 'beginner', tags: tags, license: 'Free to use and share', cover: 'rcp-' + pack + '-0' + n },
+      metadata: { id: id, name: name, description: description, author: 'Kanva', category: pack, difficulty: 'beginner', tags: tags, license: 'Free to use and share', cover: 'rcp-' + pack + '-0' + n },
       compatibility: { mobileSupported: true },
       parameters: [{ id: 'intensity', label: 'Strength', type: 'slider', min: 0, max: 100, default: strength }],
       steps: steps,

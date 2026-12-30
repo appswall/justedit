@@ -1,4 +1,4 @@
-/* JustEdit mini app: Bingo card maker (docs/MINIAPPS.md). Page: /bingo-card-maker/.
+/* Kanva mini app: Bingo card maker (docs/MINIAPPS.md). Page: /bingo-card-maker/.
    A different card for every player: from a person's own words, classic numbers 1 to 75, tambola (housie) tickets 1 to 90,
    or maths sums. Plus a call sheet to tick off and cut-out calling slips.
    Every card is dealt from its own seeded random run (env.rng), so the same settings always give the same cards and the

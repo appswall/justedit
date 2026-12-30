@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: the Legal pack panels (item 18 of docs/research/ICP-AND-ROADMAP-2026-11.md).
+/* Kanva PDF Studio: the Legal pack panels (item 18 of docs/research/ICP-AND-ROADMAP-2026-11.md).
    Five panels, each reachable by ?panel=<id> and from the inspector's Legal category:
      bates      Bates numbering across one or many PDFs, with a preview and a production index (CSV)
      exhibits   exhibit stamps and slip-sheets; a bundle with an index (table of contents) and bookmarks

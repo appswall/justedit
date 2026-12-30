@@ -1,4 +1,4 @@
-/* JustEdit: the first-run welcome in the Design Studio and the PDF Studio (styles in le-welcome.css, loaded when it opens).
+/* Kanva: the first-run welcome in the Design Studio and the PDF Studio (styles in le-welcome.css, loaded when it opens).
    - Shown once per device, the first time a studio opens (localStorage le-welcome, set when it is closed), and again from
      the Design Studio's Menu › Help › "Show the welcome again" or the PDF Studio's Settings.
    - Three short steps: the privacy line; where photos come from (Design: opens the photo sources setup) or where files go
@@ -49,7 +49,7 @@
   function photoState() {
     var v = consent();
     if (v === 'allow') return 'Online libraries are on. Searches you type in Photos also go to Openverse and any library you connected.';
-    if (v === 'deny') return 'Online libraries are off. Photos searches only the JustEdit collection on this device.';
+    if (v === 'deny') return 'Online libraries are off. Photos searches only the Kanva collection on this device.';
     return 'Not set up yet. Photos asks the first time you open it.';
   }
   function steps() {
@@ -74,14 +74,14 @@
         '</ul>'
     } : {
       icon: 'photos', title: 'Where photos come from',
-      body: '<p class="lw-lede">Photos starts with the JustEdit collection, kept on this device. You can also search free online libraries such as Openverse. Nothing is searched online until you turn it on.</p>' +
+      body: '<p class="lw-lede">Photos starts with the Kanva collection, kept on this device. You can also search free online libraries such as Openverse. Nothing is searched online until you turn it on.</p>' +
         '<div class="lw-box"><p class="lw-state" data-lw-photo-state>' + esc(photoState()) + '</p>' +
         '<button type="button" class="btn btn-ghost lw-act" data-lw-photos>' + ic('gear') + '<span>Set up photo sources</span></button></div>' +
         '<p class="lw-fine">Change it any time in Menu › Settings › Online photo libraries.</p>'
     };
     var three = {
       icon: 'offline', title: 'Use it offline',
-      body: '<p class="lw-lede">Add JustEdit to your device to open it like an app, even with no connection.</p>' +
+      body: '<p class="lw-lede">Add Kanva to your device to open it like an app, even with no connection.</p>' +
         '<div class="lw-box" data-lw-install></div>' +
         '<div class="lw-box" data-lw-keep></div>'
     };

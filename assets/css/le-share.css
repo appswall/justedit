@@ -1,4 +1,4 @@
-/* JustEdit sharing (le-share.js) and print-shop handoff (le-printshop.js). The sheets reuse le-pwa.css
+/* Kanva sharing (le-share.js) and print-shop handoff (le-printshop.js). The sheets reuse le-pwa.css
    (.lp-sheet, .lp-head, .lp-btn, .lp-actions); everything here is prefixed lsh- / lps- and reads app.css tokens. */
 .lsh-sheet .lp-sheet-in { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 .lsh-files { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }

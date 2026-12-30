@@ -1,4 +1,4 @@
-/* JustEdit: the PaddleOCR text reader (PP-OCRv6 and v5 script readers, Apache-2.0), on this device.  window.LE.ocrPaddle
+/* Kanva: the PaddleOCR text reader (PP-OCRv6 and v5 script readers, Apache-2.0), on this device.  window.LE.ocrPaddle
  * Spec: docs/superpowers/specs/2026-11-23-paddle-ocr-editable-office-design.md sections 2 and 3; contract C1 in
  * docs/superpowers/plans/2026-11-23-paddle-ocr-editable-office.md. LE.ocr (le-pdf-ocr.js) dispatches to this module.
  *

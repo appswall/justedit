@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: pages (docs/PANEL-UX.md "Pages").
+/* Kanva Design Studio: pages (docs/PANEL-UX.md "Pages").
    The page strip under the canvas (live thumbnails, numbers, titles, the current page marked), the Pages panel (the grid
    view; on a phone it is the bottom sheet), one menu per page (right-click, the "…" button, a long press, Shift+F10),
    reordering by drag (mouse at once, touch after a long press) or Alt+arrows, several pages at once (Shift, Ctrl / Cmd),

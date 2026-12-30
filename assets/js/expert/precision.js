@@ -1,4 +1,4 @@
-/* JustEdit Expert: precision.
+/* Kanva Expert: precision.
  *   X.calc('100+20', cur) -> 120. Maths in number fields: + - * / ( ) and %, and a leading operator works on the current
  *     value ('*2' doubles it, '+10' adds 10, '50%' is half of it). No eval: a small parser.
  *   X.precision.box(ids) -> { x, y, w, h } of the selection; .setBox(ids, { x, y, w, h }) moves or scales them together;

@@ -1,4 +1,4 @@
-/* JustEdit effect renderer, WebGL2 back end: context, pools, the pass builder, the merged colour pass, masks, tiling and
+/* Kanva effect renderer, WebGL2 back end: context, pools, the pass builder, the merged colour pass, masks, tiling and
    the two entry points the scene uses (a cached layer bitmap, and draw-time processing). Contract: docs/FX-AUTHORING.md.
    Main thread by design: the compositor needs results synchronously inside a frame (see tools/fx-bench for the measurement). */
 (function (global) {
@@ -774,7 +774,7 @@
       var map = needsMap ? self.mapFor(part) : null;
       /* An asset that is not there selects nothing; a subject, depth or face map that is not there selects everything, as the reference does. */
       if (k === 'asset' && !map) { note('mask-asset', 'A mask image is missing; that part was skipped.'); return; }
-      if (needsMap && !map) note('mask-' + k, 'A ' + k + ' mask has no map to read yet; it selects everything.');
+      if (needsMap && !map) note('mask-' + k, k === 'subject' ? 'A subject mask has no cut-out to read; it selects everything.' : 'A ' + k + ' mask has no map to read yet; it selects everything.');
       var mp = new Float32Array(8);
       if (k === 'linear') mp.set([part.x0, part.y0, part.x1, part.y1, part.feather]);
       else if (k === 'radial') mp.set([part.cx, part.cy, part.rx, part.ry, part.rotation, part.feather]);

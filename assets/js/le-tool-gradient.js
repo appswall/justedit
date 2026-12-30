@@ -1,4 +1,4 @@
-/* JustEdit: the Gradient maker on its own page (/gradient-maker/). Linear, radial, conic and mesh gradients plus the
+/* Kanva: the Gradient maker on its own page (/gradient-maker/). Linear, radial, conic and mesh gradients plus the
    studio's other shapes, drawn by the studio's own engine (le-gradients.js, LE.grad), edited with the shared controls
    (le-grad-editor.js). Download a PNG, an SVG (linear and radial) or copy the CSS. "Open in Design Studio" hands the
    same gradient to the studio (IndexedDB "localeditor" / "kv" / "handoff", meta.kind 'gradient'), which opens it as a

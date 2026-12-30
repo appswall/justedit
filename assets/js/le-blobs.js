@@ -1,4 +1,4 @@
-/* JustEdit: blurry gradient blobs. Soft decorative shapes (an organic blob, a cloud, a swoosh, a ring or loop, a dome,
+/* Kanva: blurry gradient blobs. Soft decorative shapes (an organic blob, a cloud, a swoosh, a ring or loop, a dome,
    wisps, a mesh orb, a glow) filled with a 2â€“4 colour gradient, blurred to nothing at the edges, with optional fading and
    fine film grain, on a see-through background. A blob is plain data on an SVG layer (layer.gen):
      { kind: 'blob', v: 1, shape, seed, colors: [2â€“4 hex], grad: 'linear' | 'radial' | 'pieces', angle,

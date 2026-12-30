@@ -1,4 +1,4 @@
-/* JustEdit: Cool shapes (Elements → "Cool shapes — Grainy" and "Cool shapes — Solid"). Loads on demand through le-studio-lazy.js
+/* Kanva: Cool shapes (Elements → "Cool shapes — Grainy" and "Cool shapes — Solid"). Loads on demand through le-studio-lazy.js
    (id "coolshapes"); nothing here runs on first paint and none of the data is precached. Licence: MIT, docs/licenses/illustrations.md.
    The files are Coolshapes by Vijay Verma as published (blurred colour blobs behind an alpha mask; the Grainy set adds an feTurbulence
    film-grain overlay). tools/coolshapes/build.js writes the manifest, assets/data/illustrations/coolshapes/sets.json.

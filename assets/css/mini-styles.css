@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the design styles (docs/MINIAPPS.md, "Design styles"). Fetched with assets/js/le-mini-styles.js the
+/* Kanva mini apps: the design styles (docs/MINIAPPS.md, "Design styles"). Fetched with assets/js/le-mini-styles.js the
    first time a page uses a style. A page in a style has the classes `mp-look mp-look-<id> mp-decor-<full|quiet|none>` and
    these variables, set on the page by the core: --mp-head-font, --mp-body-font, --mp-hand-font, --mp-paper, --mp-ink,
    --mp-muted, --mp-soft, --mp-line, and from the person's colour --mp-accent, --mp-accent-2, --mp-accent-3 (two

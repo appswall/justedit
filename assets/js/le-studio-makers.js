@@ -27,10 +27,10 @@
     return n;
   }
   function el(html) { var t = document.createElement('template'); t.innerHTML = String(html).trim(); return tame(t.content.firstChild); }
-  /* A short help-centre clip for the first screen of a maker (fetched only when opened). */
-  var CLIPS = { certificate: ['quick-makers', 'certificate'], calendar: ['print-makers', 'calendar-and-planner'], movieposter: ['print-makers', 'movie-poster'] };
+  /* A short help-centre clip for the first screen of a maker (fetched only when opened). Every maker shares the one
+     quick-makers clip in this module. */
   function makerClip(m) {
-    var k = CLIPS[m.id] || ['quick-makers', 'quick-makers'], label = 'Watch how it works', rootp = (document.documentElement.getAttribute('data-root') || '../').replace(/\/?$/, '/');
+    var k = ['quick-makers', 'quick-makers'], label = 'Watch how it works', rootp = (document.documentElement.getAttribute('data-root') || '../').replace(/\/?$/, '/');
     var d = el('<details class="mk-clip" data-clip="' + k[0] + '/' + k[1] + '"><summary>' + label + '</summary></details>');
     d.addEventListener('toggle', function () {
       if (!d.open || d.querySelector('video')) return;
@@ -2363,6 +2363,8 @@
     var orig = P._start;
     if (typeof orig !== 'function') return;
     var add = function (c, host) {
+      /* Yandex Games: the home is a clean screen (four icons and the saved designs); no quick makers row. */
+      if (window.LE_YANDEX) return;
       var inner = host.querySelector('.sx-start-inner');
       /* Not on the home's results page (le-studio-home.js, /studio/?q=): it has no makers row. */
       if (!inner || inner.querySelector('.sh-sr')) return;
@@ -2380,7 +2382,7 @@
       var start = M.START || [];
       var quick = start.length && start.every(function (id) { return THUMBS[id]; });
       (quick ? Promise.resolve(start.map(function (id) { return { id: id, name: THUMBS[id][1] }; })) : M.ready(start.length ? start : null)).then(function (list) {
-        list.slice(0, 6).forEach(function (m) { row.appendChild(card(c, m, true)); });   /* one row of six, as on the studio home (WP5) */
+        list.slice(0, 8).forEach(function (m) { row.appendChild(card(c, m, true)); });   /* one row of eight, as on the studio home (WP5) */
         lazyThumbs(row);
       });
     };
@@ -2389,11 +2391,11 @@
        back to its home view: fillStart(ctx, #sx-start). cards(ctx, host, n) fills host with n maker cards (0: all) and
        resolves with how many makers there are (the home's "Quick makers" view). */
     homeApi.fillStart = add;
-    homeApi.cards = function (c, host, n) {
+    homeApi.cards = function (c, host, n, full) {
       return M.ready().then(function (list) { 
         host.innerHTML = '';
-        if (n) list.slice(0, n).forEach(function (m) { host.appendChild(card(c, m, true)); });
-        else byJob(list).forEach(function (g) { host.appendChild(jobHead(g.name)); g.makers.forEach(function (m) { host.appendChild(card(c, m, true)); }); });
+        if (n) list.slice(0, n).forEach(function (m) { host.appendChild(card(c, m, !full)); });
+        else byJob(list).forEach(function (g) { host.appendChild(jobHead(g.name)); g.makers.forEach(function (m) { host.appendChild(card(c, m, !full)); }); });
         lazyThumbs(host); return list.length; });
     };
     var cx = window.LEStudio;
@@ -2568,7 +2570,7 @@
     fieldSamples: fieldSamples,
     sampleLeft: function () { return sampleLeft(window.LEStudio); },
     fillStart: function (c, host) { return homeApi.fillStart && homeApi.fillStart(c, host); },
-    cards: function (c, host, n) { return homeApi.cards(c, host, n); },
+    cards: function (c, host, n, full) { return homeApi.cards(c, host, n, full); },
     renderGallery: renderGallery,
     normalize: normalize,
     /* scripts/maker-thumbs.js: the live picture of a maker's card, and the ready-made ones this copy ships. */

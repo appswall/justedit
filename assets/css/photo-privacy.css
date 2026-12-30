@@ -1,4 +1,4 @@
-/* JustEdit: photo privacy check page (/photo-privacy/). Tokens from app.css; page chrome from tools.css. */
+/* Kanva: photo privacy check page (/photo-privacy/). Tokens from app.css; page chrome from tools.css. */
 .pp-main { display: grid; gap: var(--s-4); min-width: 0; }
 .pp-total { text-wrap: pretty; }
 /* The quiet "Start over" keeps a 44 px target on phones too (tools.css shrinks quiet bar buttons). */

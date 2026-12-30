@@ -1,8 +1,9 @@
-/* JustEdit studio panels. Each panel renders into the side panel or phone sheet. */
+/* Kanva studio panels. Each panel renders into the side panel or phone sheet. */
 (function () {
   'use strict';
   var P = window.LEStudioPanels = {};
   var LE = window.LE;
+  var OFF = window.LE_YANDEX_OFF || {};   /* Yandex Games build: features left out of the archive */
 
   function tabs(c, body, list, active, onPick) {
     var bar = c.h('<div class="sx-tabs-row" role="tablist"></div>');
@@ -850,6 +851,7 @@
           var box = c.h('<div class="sx-acts" role="group" aria-label="' + g[0] + '"><p class="sx-acts-h">' + g[0] + '</p><div class="sx-quick ' + g[1] + '"></div></div>');
           var q = box.querySelector('.sx-quick');
           g[2].forEach(function (x) {
+            if (OFF.cutout && x[0] === 'wand') return;
             var b = c.h('<button type="button" class="sx-quick-btn" data-le-help="edit.' + x[0] + '" title="' + c.esc(x[2]) + '" aria-label="' + c.esc(x[2]) + '">' + c.ic(x[0]) + '<span>' + x[1] + '</span></button>');
             b.onclick = x[3];
             q.appendChild(b);
@@ -890,8 +892,10 @@
       sb.appendChild(c.ui.slider({ label: 'Tolerance', min: 0, max: 100, value: rb.tolerance == null ? 28 : rb.tolerance, reset: 28, onInput: function (v, key) { var cur = c.L(img.id); c.patch(img.id, { removeBg: Object.assign({}, cur.removeBg, { tolerance: v }) }, key); } }));
     }
     /* The AI remover is its own panel (le-studio-cutout.js); this used to say it was not available, which was never true. */
-    sb.appendChild(btn(c, 'Remove any background with AI', 'wand', 'btn btn-ghost btn-sm sx-block', function () { c.openPanel('cutout'); }));
-    sb.appendChild(note(c, 'For people, products and busy scenes. Runs on this device; the first use downloads about 6 MB once.', 'is-muted'));
+    if (!OFF.cutout) {
+      sb.appendChild(btn(c, 'Remove any background with AI', 'wand', 'btn btn-ghost btn-sm sx-block', function () { c.openPanel('cutout'); }));
+      sb.appendChild(note(c, 'For people, products and busy scenes. Runs on this device; the first use downloads about 6 MB once.', 'is-muted'));
+    }
     body.appendChild(s);
   }
   function guessBg(c, img) {
@@ -929,7 +933,7 @@
     ['palette', 'Palette', 'palette', 'Extract brand colors'], ['metadata', 'Metadata', 'metadata', 'EXIF & location'], ['compare', 'Before / after', 'compare', 'Side-by-side image'],
     ['batch', 'Batch', 'batch', 'Apply a look to many'], ['upscale', 'Upscale', 'upscale', 'Bigger exports'], ['erase', 'Remove objects', 'eraser', 'Take things out of a photo'], ['enhance', 'Enhance photo', 'wand', 'Clearer, brighter, sharper'], ['contact', 'Contact sheet', 'sheet', 'All uploads on one page'],
     ['make', 'Make', 'wand', 'A form in, a finished design out']
-  ];
+  ].filter(function (a) { return !OFF[a[0]]; });
   var APPS_TOP = P._appsTop = { make: 1, collage: 1, thumbnail: 1, chart: 1, watermark: 1, batch: 1 };
   P.apps = {
     title: function (c, o) { var a = APPS.filter(function (x) { return x[0] === o.app; })[0]; return a ? a[1] : 'Apps'; }, eyebrow: 'Extra tools',
@@ -941,6 +945,7 @@
         var g2 = grid('sx-grid-2 sx-apps');
         more.querySelector('.sx-sec-body').appendChild(g2);
         APPS.forEach(function (a) {
+          if (OFF[a[0]]) return;
           var b = c.h('<button type="button" class="sx-app" data-le-help="apps.' + a[0] + '"><span class="ic ic-' + ['violet', 'rose', 'sapphire', 'jade', 'copper', 'gold'][APPS.indexOf(a) % 6] + '">' + c.ic(a[2]) + '</span><b>' + a[1] + '</b><small>' + a[3] + '</small></button>');
           b.onclick = function () { c.openPanel('apps', { app: a[0], back: 'apps' }); };
           (APPS_TOP[a[0]] ? g : g2).appendChild(b);

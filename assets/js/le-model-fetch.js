@@ -1,4 +1,4 @@
-/* JustEdit: download an on-device AI model from its pinned public sources, verify it, keep it.  window.LE.modelFetch
+/* Kanva: download an on-device AI model from its pinned public sources, verify it, keep it.  window.LE.modelFetch
  *
  * Owner's rule (18 Nov 2026, Dec 2026): every AI model comes from Hugging Face first (a resolve URL pinned to a commit,
  * never `main`; Evergrow's own repository withevergrow/justedit-models for files with no copy from their publisher), then
@@ -145,8 +145,12 @@
         await cache.delete(key);   /* a stored copy that no longer matches is thrown away */
       }
     }
-    if (navigator.onLine === false) throw coded('You are offline, and this model has not been downloaded yet.', 'offline');
     var errors = [], bad = false, sources = await sourcesFor(entry, root);
+    if (navigator.onLine === false) {
+      /* Offline: files that travel with the app (relative paths) still open; remote sources are skipped. */
+      sources = sources.filter(function (s) { return !/^https?:/i.test(String(s.url || '')); });
+      if (!sources.length) throw coded('You are offline, and this model has not been downloaded yet.', 'offline');
+    }
     for (var i = 0; i < sources.length; i++) {
       var src = sources[i];
       if (src.gz && !(global.DecompressionStream && global.TransformStream)) continue;

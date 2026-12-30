@@ -1,4 +1,4 @@
-/* JustEdit: studio font library (assets/js/le-studio-fonts.js). Tokens from app.css; see docs/DESIGN.md. */
+/* Kanva: studio font library (assets/js/le-studio-fonts.js). Tokens from app.css; see docs/DESIGN.md. */
 .sf { position: relative; }
 .sf [hidden] { display: none !important; }
 .sf-note { margin: 8px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }

@@ -1,4 +1,4 @@
-/* JustEdit text PDF writer (QA-010). Flows sanitised HTML onto PDF pages as real, selectable text in embedded,
+/* Kanva text PDF writer (QA-010). Flows sanitised HTML onto PDF pages as real, selectable text in embedded,
    subsetted fonts: headings, paragraphs with inline styles, lists, quotes, code, tables, images, links and an outline.
    The HTML is only parsed (DOMParser gives an inert document: nothing runs, nothing loads). Callers still pass it
    through DOMPurify first. Faces: Plus Jakarta Sans (sans), Lora (serif), JetBrains Mono (mono), Manrope for Greek and
@@ -1789,8 +1789,8 @@
     if (title) doc.setTitle(title, { showInWindowTitleBar: true });
     if (opts.author) doc.setAuthor(String(opts.author).slice(0, 200));
     if (opts.subject) doc.setSubject(String(opts.subject).slice(0, 300));
-    doc.setCreator('JustEdit');
-    doc.setProducer('JustEdit (pdf-lib)');
+    doc.setCreator('Kanva');
+    doc.setProducer('Kanva (pdf-lib)');
     try { doc.setLanguage(String(opts.lang || 'en')); } catch (e) {}
     var fonts = new FontBox(doc);
     if (opts.standardFonts) fonts.std = true;

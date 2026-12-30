@@ -1,4 +1,4 @@
-/* JustEdit Mockup studio (docs/MOCKUPS.md): pick a scene photo, put a design on its screen, poster or card, download.
+/* Kanva Mockup studio (docs/MOCKUPS.md): pick a scene photo, put a design on its screen, poster or card, download.
    Built on the shared studio-dialog shell (LE.lab, le-studio-lab.js and studio-lab.css; docs/STUDIO-LAB.md): scenes in
    the library on the left, the picture on the stage, settings on the right, actions in the head and the footer.
 
@@ -155,7 +155,7 @@
       h.classList.add('mu', 'mu-page');
       h.innerHTML = '';
       var top = el('header', 'mu-top');
-      top.innerHTML = '<a class="mu-brand" href="' + root() + '" aria-label="JustEdit home"><img src="' + root() + 'assets/icons/icon.svg" alt="" width="28" height="28"></a>' +
+      top.innerHTML = '<a class="mu-brand" href="' + root() + '" aria-label="Kanva home"><img src="' + root() + 'assets/icons/icon.svg" alt="" width="28" height="28"></a>' +
         '<nav class="mu-crumb" aria-label="You are here"><a href="' + root() + 'mockup-generator/">Mockup generator</a><span aria-hidden="true">/</span><strong>Mockup studio</strong></nav>' +
         '<p class="mu-scene-name" data-mu="scene-name" aria-live="polite"></p><span class="mu-grow"></span>';
       var acts = el('div', 'mu-acts'); top.appendChild(acts);

@@ -1,5 +1,5 @@
 {
- "about": "Copies of model files that JustEdit hosts on Hugging Face (scripts/build.js adds them as the first source of a pinned model whose sha256 matches). Files keep their path under assets/models/. English text-reader data and the reader dictionaries are part of the app itself, so they stay this site first and are not listed.",
+ "about": "Copies of model files that Kanva hosts on Hugging Face (scripts/build.js adds them as the first source of a pinned model whose sha256 matches). Files keep their path under assets/models/. English text-reader data and the reader dictionaries are part of the app itself, so they stay this site first and are not listed.",
  "repo": "withevergrow/justedit-models",
  "revision": "fb80ea0d7d0139576b03805c6d8ba8c4571eda02",
  "files": {

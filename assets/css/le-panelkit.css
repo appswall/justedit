@@ -1,4 +1,4 @@
-/* JustEdit panel kit: the shared panel primitives of both studios (Design Studio #sx-panel, PDF Studio .ps-panel).
+/* Kanva panel kit: the shared panel primitives of both studios (Design Studio #sx-panel, PDF Studio .ps-panel).
    Loaded with the first paint after studio.css / pdf-studio.css, so it settles the look before any panel draws.
    Tokens only (docs/DESIGN.md); the rules, the class names and the JS API (le-panelkit.js, LE.pk) are in
    docs/PANEL-UX.md. The component spec is docs/research/UI-REDESIGN-SPEC-2026-11.md section 6.

@@ -1,4 +1,4 @@
-/* JustEdit: background and shape generators (Waves & shapes). Thirteen generators that turn a few numbers into SVG:
+/* Kanva: background and shape generators (Waves & shapes). Thirteen generators that turn a few numbers into SVG:
    layered waves and peaks, a blob, a blob scene, blurry blobs, flowing lines, topography, circle scatter, stacked steps,
    low-poly, halftone dots, squiggles and a sunburst. A generator is plain data on its layer (layer.gen):
      { kind: 'gen', type, colors: [backdrop, colour 1, ...], fill: 'flat' | 'gradient', clear: bool, seed, p: { control: value } }

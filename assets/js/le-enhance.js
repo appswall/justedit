@@ -1,4 +1,4 @@
-/* JustEdit photo enhancer: makes a photo clearer, brighter and sharper, on this device.  window.LE.enhance
+/* Kanva photo enhancer: makes a photo clearer, brighter and sharper, on this device.  window.LE.enhance
  *
  * Loaded on demand (studio module "enhancelib" in le-studio-lazy.js). Nothing here runs or downloads before that.
  *
@@ -153,7 +153,7 @@
     var out = { 1: { ok: true, width: w, height: h, why: '' } }, cap = MAX_PX[device()], edge = LE.upscale.limits(w, h);
     [2, 4].forEach(function (f) {
       var px = w * f * h * f, why = edge[f].ok ? '' : edge[f].why;
-      if (!why && px > cap) why = 'That would be ' + Math.round(px / 1e6) + ' megapixels. JustEdit makes up to ' + Math.round(cap / 1e6) + ' here.';
+      if (!why && px > cap) why = 'That would be ' + Math.round(px / 1e6) + ' megapixels. Kanva makes up to ' + Math.round(cap / 1e6) + ' here.';
       out[f] = { ok: !why, width: w * f, height: h * f, why: why };
     });
     return out;

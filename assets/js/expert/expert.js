@@ -1,4 +1,4 @@
-/* JustEdit Expert mode: core. Namespace, helpers, the effect-registry adapter and every document write the workspace makes.
+/* Kanva Expert mode: core. Namespace, helpers, the effect-registry adapter and every document write the workspace makes.
  * Loaded on the first switch to Expert (docs/EXPERT-UI.md). The control kit (controls/*) also works on its own with this file. */
 (function (global) {
   'use strict';
@@ -41,7 +41,7 @@
   }
   function cancelIdle(id) { if (global.cancelIdleCallback) global.cancelIdleCallback(id); else clearTimeout(id); }
 
-  /* Expert icons: 24x24 strokes drawn for JustEdit (no product artwork). Shell icons (LEStudio.I) are used as a fallback. */
+  /* Expert icons: 24x24 strokes drawn for Kanva (no product artwork). Shell icons (LEStudio.I) are used as a fallback. */
   var I = {
     move: '<path d="M5 3.5l12.5 7.2-5.4 1.4 3.5 6.1-2.4 1.4-3.5-6.1-4 3.9z"/>',
     crop: '<path d="M6.5 2.5v13a2 2 0 0 0 2 2h13"/><path d="M17.5 21.5v-13a2 2 0 0 0-2-2h-13"/>',

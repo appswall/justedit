@@ -1,4 +1,4 @@
-/* JustEdit mini app: question paper maker (docs/MINIAPPS.md).
+/* Kanva mini app: question paper maker (docs/MINIAPPS.md).
    A test or exam paper from a list of sections and questions: a heading block, numbered questions with a marks column,
    multiple choice, fill in the blank, true or false, match the following, passages and OR alternatives; up to four
    shuffled sets and an answer key. The heading and the questions are flowed block by block, so any length of text stays

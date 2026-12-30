@@ -1,4 +1,4 @@
-/* JustEdit: the controls of Photo to art, shared by the tool pages (le-tool-art.js) and the Design Studio panel
+/* Kanva: the controls of Photo to art, shared by the tool pages (le-tool-art.js) and the Design Studio panel
    (le-studio-art.js). Style (small pictures made from the person's own photo), Strength, Detail, at most two
    controls that fit the style, Keep faces clearer, Shuffle and Reset. No engine code here: it asks LE.art
    (le-art.js) for the list of styles and a session for the pictures. Styles: assets/css/le-art.css (prefix art-).

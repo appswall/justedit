@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Search words for the JustEdit stock collection (le-studio-stock.js). Each group is a set of words a designer may type for the same idea; any word finds photos tagged with the others. Single words only, lower case. 'colors' maps a colour filter to words found in alt text and tags. 'people' lists words that mean a person is in the photo. 'stop' words are ignored in searches. 'suggest' seeds the suggested-search chips (only those that find photos are shown).",
+  "about": "Search words for the Kanva stock collection (le-studio-stock.js). Each group is a set of words a designer may type for the same idea; any word finds photos tagged with the others. Single words only, lower case. 'colors' maps a colour filter to words found in alt text and tags. 'people' lists words that mean a person is in the photo. 'stop' words are ignored in searches. 'suggest' seeds the suggested-search chips (only those that find photos are shown).",
   "groups": [
     ["coffee", "cafe", "café", "latte", "espresso", "cappuccino", "barista", "mocha", "americano", "flatwhite"],
     ["tea", "matcha", "chai", "teacup", "teapot"],

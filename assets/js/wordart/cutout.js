@@ -1,4 +1,4 @@
-/* JustEdit: Word art style "cutout" (Photo in text). Heavy letters work as a window onto a photo: one photo across
+/* Kanva: Word art style "cutout" (Photo in text). Heavy letters work as a window onto a photo: one photo across
    all the words, a fresh crop in each line or in each letter, or the words knocked out of a photo panel. Lines are fitted to
    a common width like a stacked headline. Finishing: outline, inner shadow (letters cut out of card), drop shadow, a tint or
    duotone, and a soft copy of the photo as a backdrop. Contract: docs/WORDART.md. Our own code. */

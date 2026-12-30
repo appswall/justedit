@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio office tools: every-page stamps, bookmarks, blank page colour, compare two PDFs, send checklist. */
+/* Kanva PDF Studio office tools: every-page stamps, bookmarks, blank page colour, compare two PDFs, send checklist. */
 (function (global) {
   'use strict';
 

@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the school or college profile editor (docs/MINIAPPS.md, "The profile"). Loaded by the studio the
+/* Kanva mini apps: the school or college profile editor (docs/MINIAPPS.md, "The profile"). Loaded by the studio the
    first time a person opens it (LE.miniShell.parts.profile).
 
    The profile is one small record shared by every maker, kept on this device in localStorage "le-mini-profile":

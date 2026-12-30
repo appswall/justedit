@@ -1,4 +1,4 @@
-/* JustEdit effect renderer, image statistics: the numbers an agent grades by. CPU only, on a reduced copy.
+/* Kanva effect renderer, image statistics: the numbers an agent grades by. CPU only, on a reduced copy.
    LE.fx.analyze(target, { region }) loads this file on first use. See docs/FX-AUTHORING.md. */
 (function (global) {
   'use strict';

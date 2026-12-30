@@ -1,5 +1,5 @@
 {
-  "brand.home": "JustEdit హోమ్",
+  "brand.home": "Kanva హోమ్",
   "nav.photo": "Design",
   "nav.pdf": "PDF",
   "nav.convert": "మార్చండి",
@@ -109,7 +109,7 @@
   "offline.title": "ఈ పేజీ ఇంకా ఈ పరికరంలో లేదు",
   "offline.lead": "మీరు ఆఫ్‌లైన్‌లో ఉన్నారు, ఈ పేజీ ఈ పరికరంలో సేవ్ కాలేదు. కింద ఉన్నవన్నీ ఈ పరికరంలో సేవ్ అయ్యాయి, ఇంటర్నెట్ లేకుండా పనిచేస్తాయి.",
   "lang.label": "భాష",
-  "lang.suggest": "JustEdit ను {lang} లో ఉపయోగించాలా?",
+  "lang.suggest": "Kanva ను {lang} లో ఉపయోగించాలా?",
   "lang.yes": "అవును, మార్చండి",
   "lang.no": "వద్దు, ధన్యవాదాలు",
   "help.title": "ఇది ఎలా చేయాలి?",

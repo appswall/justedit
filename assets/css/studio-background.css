@@ -1,4 +1,4 @@
-/* JustEdit studio: background styles (photo background panel + edit-background mode). */
+/* Kanva studio: background styles (photo background panel + edit-background mode). */
 
 /* ---------- Edit background mode ---------- */
 .sxb-edit {
@@ -94,7 +94,7 @@
 .sxb-panel .btn-gold { color: var(--on-primary); }
 .sx-tb.sxb-tb .sx-ic { color: var(--amethyst); }
 
-/* ---------- Photos tab: the JustEdit collection, focal point, tint ---------- */
+/* ---------- Photos tab: the Kanva collection, focal point, tint ---------- */
 .sxb-tabs button { padding-left: 6px; padding-right: 6px; }
 .sxb-cats { margin-bottom: 10px; }
 .sxb-coll-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 96px; }

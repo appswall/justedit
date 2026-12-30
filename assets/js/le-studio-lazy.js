@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the loader map (docs/LOADING.md). After le-studio-panels.js, before le-studio.js. Data and tiny
+/* Kanva Design Studio: the loader map (docs/LOADING.md). After le-studio-panels.js, before le-studio.js. Data and tiny
    stubs only: what each deferred module is and what loads it. scripts/build.js follows the paths below (offline parts). */
 (function () {
   'use strict';
@@ -6,6 +6,21 @@
   var M = LE && LE.modules;
   var P = window.LEStudioPanels;
   if (!M || !P) return;
+  /* Yandex Games build: window.LE_YANDEX_OFF lists modules left out of the archive (AI tools, heavy libraries). */
+  var OFF = window.LE_YANDEX_OFF || {};
+  if (Object.keys(OFF).length) {
+    var _leDefer = M.defer;
+    M.defer = function (o) {
+      if (!o) return _leDefer.apply(M, arguments);
+      if (OFF[o.id]) return;
+      /* Modules left out of the archive: drop them from the deps of the modules that stay (a missing dep would block the module). */
+      if (o.deps) {
+        var deps = Object.prototype.toString.call(o.deps) === '[object Array]' ? o.deps : String(o.deps).split(/[\s,]+/);
+        o.deps = deps.filter(function (d) { return d && !OFF[d]; });
+      }
+      return _leDefer.apply(M, arguments);
+    };
+  }
   var JS = '../assets/js/', CSS = '../assets/css/';
   function layersOf(pages) { var out = []; (pages || []).forEach(function (p) { (p && p.layers || []).forEach(function (l) { if (l) out.push(l); }); }); return out; }
   function anyLayer(pages, fn) { return layersOf(pages).some(fn); }
@@ -100,9 +115,9 @@
     wv.job = job;
     return wv;
   };
-  (P._rail = P._rail || []).push({ id: 'ai', label: 'AI tools', icon: 'sparkle', order: 65 });
+  if (!OFF.ai) (P._rail = P._rail || []).push({ id: 'ai', label: 'AI tools', icon: 'sparkle', order: 65 });
   M.defer({ id: 'stock', src: JS + 'le-stock.js', label: 'stock photos', rerender: ['apps', 'uploads'] /* (not Elements: it shows no stock photos; a redraw there lost the keyboard place) */, wrap: { uploads: function (o) { return o.tab === 'stock'; } }, idle: 9, features: ['studio.uploads'] });
-  /* The stock gallery (le-studio-stock.js): the JustEdit collection, connected libraries, lightbox, connect guides. */
+  /* The stock gallery (le-studio-stock.js): the Kanva collection, connected libraries, lightbox, connect guides. */
   M.defer({ id: 'stockui', src: JS + 'le-studio-stock.js', css: CSS + 'studio-stock.css', label: 'stock photos', deps: ['stock'], cmds: ['stockGallery', 'photoSetup'], wrap: { uploads: function (o) { return o.tab === 'stock'; } }, idle: 9, features: ['studio.uploads'] });
   /* The Photos panel (le-studio-photos.js): one search over your photos and the free photos, grouped results, See all pages;
      also Elements › Photos (registered below). The panel's own render is the stub P._photos until it arrives. */
@@ -626,6 +641,7 @@
      pet lives here. It is a few lines of this file; the pet's own code loads on its click. renderHead replaces the
      header's children, so the paw is put back whenever that happens. */
   (function () {
+    if (OFF.pets) return;
     var paw = null;
     function make() {
       paw = document.createElement('button');
@@ -656,6 +672,7 @@
   })();
   /* Settings › Pet companion: on (opens the picker), switch, smarter answers, off. */
   P._petSettings = function (c, body) {
+    if (OFF.pets) return;
     var s = c.ui.section('Pet companion');
     s.classList.add('sx-pet-set');
     var b = s.querySelector('.sx-sec-body'), on = P._petOn(), saved = petSaved();
@@ -750,6 +767,7 @@
       b('more', 'More options', 'more', { pri: 0, cls: 'sx-tb-more', popup: 'menu' });
   });
   /* Elements: a card with a few of them, until the Elements panel lists categories itself (LE.elementsCategories). */
+  if (!OFF.threed && !OFF['3d']) {
   var elRender3d = P.elements.render;
   P.elements.render = function (c, body) {
     elRender3d.apply(this, arguments);
@@ -760,12 +778,15 @@
     var top = body.querySelector('.sx-sticky');
     body.insertBefore(card, top ? top.nextSibling : body.firstChild);
   };
+  }
   /* Sneak-peek kit (le-wf-sneak.js): one look, a watermark, teaser collages and every size for 10-60 photos, in one zip.
      Apps → Sneak peek, the start-screen card, or /studio/?workflow=sneak-peek. */
   M.defer({ id: 'sneak', src: JS + 'le-wf-sneak.js', css: CSS + 'wf-kit.css', label: 'sneak peek kit', deps: ['recipes', 'lookslib', 'collagelib'], wrap: { apps: function (o) { return o.app === 'sneak'; } },
     when: function () { try { return new URLSearchParams(location.search).get('workflow') === 'sneak-peek'; } catch (e) { return false; } } });
-  P._apps.push(['sneak', 'Sneak peek', 'sparkle', 'Same-day previews: look, mark, collages, every size']);
-  if (P._appsTop) P._appsTop.sneak = 1;
+  if (!OFF.sneak) {
+    P._apps.push(['sneak', 'Sneak peek', 'sparkle', 'Same-day previews: look, mark, collages, every size']);
+    if (P._appsTop) P._appsTop.sneak = 1;
+  }
   (function () {
     var s0 = P._start;
     if (typeof s0 !== 'function') return;
@@ -889,8 +910,9 @@
       search: function (q, n) { return onlineAllowed() ? real().then(function (X) { return X.elVectors(q, n); }, function () { return []; }) : Promise.resolve([]); } });
   })();
   /* Online libraries (le-stock.js LE.stock.consent): asked once, kept in localStorage le-online-libs, changed here in Settings. */
-  function onlineAllowed() { try { return JSON.parse(localStorage.getItem('le-online-libs') || 'null') === 'allow'; } catch (e) { return false; } }
+  function onlineAllowed() { if (window.LE_YANDEX) return false; try { return JSON.parse(localStorage.getItem('le-online-libs') || 'null') === 'allow'; } catch (e) { return false; } }
   P._onlineLibs = function (c, body) {
+    if (window.LE_YANDEX) return;   /* Yandex build: no online photo libraries in Settings */
     var v = '';
     try { v = JSON.parse(localStorage.getItem('le-online-libs') || 'null') || ''; } catch (e) {}
     var s = c.ui.section('Online photo libraries');
@@ -900,7 +922,7 @@
     b.appendChild(c.ui.seg([['allow', 'On'], ['deny', 'Off']], v, function (x) {
       try { localStorage.setItem('le-online-libs', JSON.stringify(x)); } catch (e) {}
       try { window.dispatchEvent(new CustomEvent('le-online-libs', { detail: { value: x } })); } catch (e2) {}
-      c.toast(x === 'allow' ? 'Online libraries are on: searches you type also go to them.' : 'Online libraries are off: only the JustEdit collection is searched.');
+      c.toast(x === 'allow' ? 'Online libraries are on: searches you type also go to them.' : 'Online libraries are off: only the Kanva collection is searched.');
       c.renderPanel(true);
     }));
     var n = document.createElement('p');
@@ -1028,6 +1050,7 @@
   if (typeof start0 === 'function') {
     P._start = function (c, host) {
       start0.apply(this, arguments);
+      if (window.LE_YANDEX) return;   /* Yandex Games: clean home, no makers row */
       if (M.loaded('makers')) return;
       var inner = host.querySelector('.sx-start-inner');
       if (!inner || inner.querySelector('.mk-start')) return;
@@ -1057,7 +1080,7 @@
   /* The badge and the Start button are drawn with the header; the trust module follows after the first paint (like the
      explainers), so opening its panel requests nothing. The first visit's start screen leads with the job tiles. */
   M.defer({ id: 'trustbrief', src: JS + 'le-trust-brief.js', label: 'privacy' });
-  M.defer({ id: 'trust', src: JS + 'le-trust.js', css: CSS + 'le-trust.css', label: 'privacy', deps: ['trustbrief'], cmds: ['trustPanel'] });
+  M.defer({ id: 'trust', src: JS + 'le-trust.js', css: CSS + 'le-trust.css', label: 'privacy', deps: ['trustbrief'], cmds: ['trustPanel', 'eraseAll'] });
   M.defer({ id: 'start', src: JS + 'le-start.js', css: CSS + 'le-start.css', label: 'start screens', param: ['start'], cmds: ['startChooser', 'startJob'] });
   (function () {
     var asked = false;
@@ -1091,6 +1114,7 @@
   if (typeof start1 === 'function') {
     P._start = function (c, host) {
       start1.apply(this, arguments);
+      if (window.LE_YANDEX) return;   /* Yandex Games: clean home, no welcome tiles */
       var inner = host.querySelector('.sx-start-inner');
       if (!inner || inner.querySelector('.ls-first') || startSeen() || /[?&]start=/.test(location.search)) return;
       var sec = document.createElement('section');

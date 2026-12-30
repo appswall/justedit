@@ -1,4 +1,4 @@
-/* JustEdit studio: open design format dialogs (save, share as template link, shared template sheet, import problems). Prefix: sxd-. */
+/* Kanva studio: open design format dialogs (save, share as template link, shared template sheet, import problems). Prefix: sxd-. */
 .sxd-ask, .sxd-save, .sxd-share, .sxd-sheet { display: grid; gap: 12px; min-width: 0; }
 .sxd-lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
 .sxd-ask .sx-note, .sxd-save .sx-note, .sxd-share .sx-note, .sxd-sheet .sx-note { margin: 0; }

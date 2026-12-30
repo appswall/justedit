@@ -1,4 +1,4 @@
-/* JustEdit: Photo to art. Turns a photo into a drawing, a painting or a print, on this device.
+/* Kanva: Photo to art. Turns a photo into a drawing, a painting or a print, on this device.
    No DOM in the engine: it takes pixels, runs in a Web Worker made from this same file, or in slices on the page
    when workers are not available. Nothing is fetched or stored; there is no model. The panels are
    le-studio-art.js (Design Studio) and le-tool-art.js (the tool pages). Notes: docs/ART.md.

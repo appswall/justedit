@@ -1,4 +1,4 @@
-/* JustEdit font library (LE.fonts). See docs/FONTS.md.
+/* Kanva font library (LE.fonts). See docs/FONTS.md.
    This file carries only the family names (for list()/css() at once); everything else loads on demand:
      assets/data/fonts-index.json    slim index: styles, feel, scripts, faces, sizes, previews (first use of the picker or a font)
      assets/data/fonts-cjk.json      slice table of the Chinese/Japanese/Korean families (first CJK use)
@@ -118,7 +118,7 @@
     }, function (err) { indexP = null; throw err; });
     return indexP;
   }
-  /* register(list, { collection, source }): families whose files live outside the library (JustEdit originals,
+  /* register(list, { collection, source }): families whose files live outside the library (Kanva originals,
      assets/js/le-fonts-originals.js). Kept in memory; list() and css() know them at once, and they join the index
      when it loads. Registering never fetches anything. */
   var registered = [];
@@ -144,7 +144,7 @@
         family: e.family, slug: slug, style: e.category || e.style || 'sans', kind: e.kind || 'original', feel: (e.feel || []).slice(0, 3),
         scripts: e.scripts || ['latin'], subsets: ['all'], faces: faces, weights: (e.weights || faces.map(function (k) { return parseInt(k, 10); })).slice(),
         italic: faces.some(function (k) { return /i$/.test(k); }), tags: (e.tags || []).slice(), genre: e.genre || '',
-        rank: 900 + registered.length, bytes: bytes || faces.length * 18 * 1024, rev: '', license: e.license || 'JustEdit',
+        rank: 900 + registered.length, bytes: bytes || faces.length * 18 * 1024, rev: '', license: e.license || 'Kanva',
         source: opts.source || e.source || 'justedit', dir: '', files: files, intent: e.intent || '', description: e.description || '',
         collection: opts.collection || e.collection || ''
       };
@@ -305,7 +305,7 @@
       var m = find(family);
       if (!m) throw new Error('Unknown font ' + family);
       var pre = m.cjk ? Promise.all([cjk(), cjkAvailable()]).then(function (r) {
-        if (r[1].indexOf(m.slug) < 0) { var e = new Error(m.family + ' is not available on this copy of JustEdit'); e.code = 'not-available'; throw e; }
+        if (r[1].indexOf(m.slug) < 0) { var e = new Error(m.family + ' is not available on this copy of Kanva'); e.code = 'not-available'; throw e; }
       }) : Promise.resolve();
       return pre.then(function () {
         var weights = opts.weights || [opts.weight || 400];
@@ -524,7 +524,7 @@
     }
     var fams = index.families.filter(function (f) { return !f.cjk; });
     add('essentials', 'Essentials', ESSENTIALS.map(find).filter(Boolean));
-    add('originals', 'JustEdit originals', index.families.filter(function (f) { return f.source === 'justedit'; }));
+    add('originals', 'Kanva originals', index.families.filter(function (f) { return f.source === 'justedit'; }));
     Object.keys(STYLE_LABEL).forEach(function (s) { add('style-' + s, STYLE_LABEL[s], fams.filter(function (f) { return f.style === s; })); });
     Object.keys(FEEL).forEach(function (k) { add('feel-' + k, FEEL[k], fams.filter(function (f) { return f.feel.indexOf(k) >= 0; })); });
     Object.keys(SCRIPT_LABEL).forEach(function (s) { add('script-' + s, SCRIPT_LABEL[s], index.families.filter(function (f) { return f.scripts.indexOf(s) >= 0 && (s !== 'latin' || !f.cjk); })); });

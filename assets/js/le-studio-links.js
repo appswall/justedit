@@ -1,4 +1,4 @@
-/* JustEdit studio: links on layers. Deferred module 'links' (le-studio-lazy.js: cmds link and unlink, Ctrl+K, and
+/* Kanva studio: links on layers. Deferred module 'links' (le-studio-lazy.js: cmds link and unlink, Ctrl+K, and
    P._pdfLinks, which waits for this module when a PDF download has a link). docs/FORMAT-DESIGN.md "Links".
    - layer.link = { url }: a web address, mailto:, tel:, #page-<page id> or one whole {{field}}. LE.Scene.linkOf is the one
      check (le-project.js keeps its own copy for files). What people type is tidied first: example.com becomes https://,

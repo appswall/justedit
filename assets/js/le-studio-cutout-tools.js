@@ -1,4 +1,4 @@
-/* JustEdit: "Precise tools" for the subject cut-out (loaded on first use from the Remove background panel).
+/* Kanva: "Precise tools" for the subject cut-out (loaded on first use from the Remove background panel).
  *
  * The same engine as agent mode (assets/js/le-cutout-kit.js), so a person gets what an agent gets:
  *   Objects   the photo's people and things are found (LE.detect, in its worker) and outlined; tap one, or drag a box round

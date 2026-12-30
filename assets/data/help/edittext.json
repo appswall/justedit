@@ -21,7 +21,7 @@
   "edittext-retype": {
     "title": "Retyped in a matching font",
     "short": "The old words are removed; the font lacked a letter, so the closest font is used.",
-    "long": "PDF files often include only the letters a document used. When your change needs a letter the file does not have, the old words are still taken out, and the paragraph is typed again in the closest font that ships with JustEdit: serif, sans or monospaced, bold or italic to match. Fonts made to measure the same as Helvetica and Times are used where they fit.",
+    "long": "PDF files often include only the letters a document used. When your change needs a letter the file does not have, the old words are still taken out, and the paragraph is typed again in the closest font that ships with Kanva: serif, sans or monospaced, bold or italic to match. Fonts made to measure the same as Helvetica and Times are used where they fit.",
     "where": ["Adding a letter or accent the original never used", "Files with heavily trimmed fonts"]
   },
   "edittext-cover": {
@@ -99,7 +99,7 @@
   },
   "edittext-font": {
     "title": "Font",
-    "short": "Match original keeps the look of the file; or pick any font that comes with JustEdit.",
+    "short": "Match original keeps the look of the file; or pick any font that comes with Kanva.",
     "long": "Match original uses the file's own font where it has the letters, and otherwise the closest font we have. Pick another font to type the selected words, or the paragraph, in it. Only the letters you use are put in the file, so it stays small. Fonts are grouped by kind: sans, serif, display, handwriting and monospaced.",
     "where": ["Replacing a font that looks out of place", "A heading in a different typeface"],
     "tip": "Changing the font means the text is typed again, so the chip above the text says Retype."
@@ -203,7 +203,7 @@
   "edittext-chosen-font": {
     "title": "Font for edits",
     "short": "The font every edit is typed in while Always use a chosen font is on.",
-    "long": "Any font that comes with JustEdit. Only the letters you use are put in the file.",
+    "long": "Any font that comes with Kanva. Only the letters you use are put in the file.",
     "where": ["A house font for every change"]
   },
   "edittext-replace-style": {

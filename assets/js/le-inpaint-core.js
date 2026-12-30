@@ -1,4 +1,4 @@
-/* JustEdit object remover: the pixel work around the AI model (no model, no DOM).  self.LEInpaintCore / module.exports
+/* Kanva object remover: the pixel work around the AI model (no model, no DOM).  self.LEInpaintCore / module.exports
  *
  * Used by le-inpaint-worker.js (importScripts), le-inpaint.js (regions) and tests/inpaint.test.js (node). Everything is plain
  * typed arrays. A mask is one byte per pixel: above 127 means "remove this".

@@ -1,4 +1,4 @@
-/* JustEdit: the gradient editing controls shared by the studio's Gradient maker (le-studio-gradients.js) and the
+/* Kanva: the gradient editing controls shared by the studio's Gradient maker (le-studio-gradients.js) and the
    /gradient-maker/ page (le-tool-gradient.js). No studio context needed: every part takes plain options and LE.grad.
 
    window.LEGradEditor

@@ -1,4 +1,4 @@
-/* JustEdit mini app: Timetable maker (docs/MINIAPPS.md). Pages are scoped under .mp-timetable; classes start tt-.
+/* Kanva mini app: Timetable maker (docs/MINIAPPS.md). Pages are scoped under .mp-timetable; classes start tt-.
    --tt-k is 1 on A4 and Letter and larger on A3, so a poster-size sheet keeps the same proportions.
    The settings' own grid editor (.tt-ed, at the end) lives outside the page and takes its colours from the app. */
 .mp-timetable {

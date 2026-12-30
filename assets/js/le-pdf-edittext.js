@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: edit the existing text of a PDF (roadmap item 14, ICP 1 and 7).
+/* Kanva PDF Studio: edit the existing text of a PDF (roadmap item 14, ICP 1 and 7).
    Loaded on demand by le-pdf-studio-lazy.js (panel "edittext", ?panel=edittext, the "Edit text" quick tool, an inspector card).
 
    The engine (LE.pdfEditText, pure functions on bytes) works in three tiers, best first:

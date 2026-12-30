@@ -305,7 +305,7 @@
   }
 
   /* Font picker: the current family shown in its own face; a click opens a searchable list of every family in the font
-     library (the bundled set, the library and JustEdit originals), grouped by style, each name drawn in its face as it
+     library (the bundled set, the library and Kanva originals), grouped by style, each name drawn in its face as it
      scrolls into view. */
   function fontPicker(parent, o) {
     o = o || {};

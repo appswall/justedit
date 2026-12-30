@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: Legal pack hooks (small; loads with the inspector or with Protect, before any redaction runs).
+/* Kanva PDF Studio: Legal pack hooks (small; loads with the inspector or with Protect, before any redaction runs).
    1. The redaction log recorder (LE.legalLog): where redactions are applied it writes one entry per box (page, area,
       method, verified), never the removed text. Two places apply redactions:
         - Protect, "Redact and verify" (LE.pdfSecurity.redact, which removes what is under the boxes and re-reads the file);

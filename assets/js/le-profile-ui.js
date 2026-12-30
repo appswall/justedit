@@ -1,4 +1,4 @@
-/* JustEdit: the Business profile editor (LE.profileUI), opened by LE.profile.open() from the studio's Settings and
+/* Kanva: the Business profile editor (LE.profileUI), opened by LE.profile.open() from the studio's Settings and
    makers gallery, the PDF Studio's Documents and Settings, and the first-run card. Fields in folds, a live preview of the
    logo and colours, format checks for tax numbers (Documents' own validators when they are loaded), autosave on this
    device, export and import as a small .json file. Styles: assets/css/le-profile.css. */

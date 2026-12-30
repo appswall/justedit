@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: 3D objects (docs/3D.md). The catalogue (Elements → 3D, the "3D objects" panel), the Edit panel of a
+/* Kanva Design Studio: 3D objects (docs/3D.md). The catalogue (Elements → 3D, the "3D objects" panel), the Edit panel of a
    selected object (views, angles, camera, light, finish, colours, shadow), and turning it on the canvas: the round 3D
    handle under the selection, or a double-click, starts "Rotate in 3D", where dragging the object orbits it in place.
    The layer is an image layer with model3d (le-objects.js); le-3d.js draws it. Loaded by the studio's loader map. */

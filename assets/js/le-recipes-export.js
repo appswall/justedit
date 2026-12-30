@@ -1,4 +1,4 @@
-/* JustEdit recipe studio: the Download panel (format, quality with an estimated size, size, camera details, file name,
+/* Kanva recipe studio: the Download panel (format, quality with an estimated size, size, camera details, file name,
    Download, Copy image, Share) and the same choices for Batch. Loaded on demand, the first time Download or Batch is used
    (le-recipes-ui.js). Encoding goes through the engine's LE.exportImage, as the Design Studio's export does; camera details
    are copied back only on request (LE.metaCarry, le-meta-carry.js), otherwise the file carries none. Choices are kept on

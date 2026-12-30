@@ -1,4 +1,4 @@
-/* JustEdit mini app: Bingo card maker pages (assets/js/mini/bingo.js, docs/MINIAPPS.md).
+/* Kanva mini app: Bingo card maker pages (assets/js/mini/bingo.js, docs/MINIAPPS.md).
    Scope .mp-bingo, class prefix bg-. Sizes in mm and pt. Colours come from variables set on each page by the app. */
 .mp-bingo {
   --bg-a: #1971C2; --bg-b: #F08C00; --bg-a-on: #FFFFFF; --bg-b-on: #16131C; --bg-a-text: #1971C2; --bg-b-text: #8A5000;

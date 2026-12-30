@@ -1,4 +1,4 @@
-/* JustEdit: the photo upscaler on its own page (/upscale-image/). The same engine as the studio's Upscale app
+/* Kanva: the photo upscaler on its own page (/upscale-image/). The same engine as the studio's Upscale app
    (le-upscale.js, LE.upscale: AI detail with Real-ESRGAN, about 5 MB from Hugging Face first then this site, kept for
    offline use; or Standard, with no download), loaded only when a photo is chosen. The download rules are the studio's:
    nothing is fetched before the Upscale button is pressed, and the button names the size of a download first.

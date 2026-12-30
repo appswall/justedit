@@ -1,4 +1,4 @@
-/* JustEdit: the Campaign kit. Original vector art (CC0, made for JustEdit; docs/licenses/campaign-kit.md) and
+/* Kanva: the Campaign kit. Original vector art (CC0, made for Kanva; docs/licenses/campaign-kit.md) and
    editable components for ad and social posters, as plain open-format layers (docs/FORMAT-DESIGN.md).
    One file for both sides: the studio's Elements › Campaign kit (le-studio-campaign.js) and the template builder
    (scripts/design-templates/campaign-*.js, in Node). No DOM needed.

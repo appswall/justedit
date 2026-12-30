@@ -1,4 +1,4 @@
-/* JustEdit: "Send to print shop". A print-ready PDF a local print shop accepts without questions:
+/* Kanva: "Send to print shop". A print-ready PDF a local print shop accepts without questions:
      1. a spec page first: finished size, bleed, pages and sides, quantity and sheets, a paper suggestion, fold lines
         (table tents), a resolution check per page and photo, and an honest colour note (the file is RGB; bright colours
         that CMYK presses cannot match are named, with swatches);
@@ -337,7 +337,7 @@
     y -= 30;
     var title = ansi(o.name) || 'Design';
     wrap(title, FB, 20, W - 2 * M - 150).slice(0, 2).forEach(function (l) { text(l, M, y, 20, FB); y -= 24; });
-    text('Prepared with JustEdit on ' + (o.date || new Date().toISOString().slice(0, 10)) + '. Made on the customer’s device; nothing was uploaded.', M, y, 8.5, F, muted);
+    text('Prepared with Kanva on ' + (o.date || new Date().toISOString().slice(0, 10)) + '. Made on the customer’s device; nothing was uploaded.', M, y, 8.5, F, muted);
     y -= 14;
     /* Preview of the first page, trim box outlined, top right */
     var pvW = 120, pvH = pvW * (first.trim.h + 2 * first.bleed) / (first.trim.w + 2 * first.bleed);
@@ -389,7 +389,7 @@
       if (v.level !== 'ok') report.warnings.push('low-dpi');
     });
     var worst = pages.reduce(function (m, pg) { return pg.gamut && pg.gamut.ratio > m.ratio ? pg.gamut : m; }, { ratio: 0, swatches: [] });
-    var colourMsg = 'Colour: this file is RGB (sRGB). JustEdit cannot make true CMYK; please convert with your usual press profile.';
+    var colourMsg = 'Colour: this file is RGB (sRGB). Kanva cannot make true CMYK; please convert with your usual press profile.';
     if (worst.ratio > 0.01) {
       colourMsg += ' About ' + Math.max(1, Math.round(worst.ratio * 100)) + ' % of the design uses bright screen colours CMYK cannot match; expect them a little duller in print:';
       report.warnings.push('gamut');
@@ -473,8 +473,8 @@
     }
     pdf.setTitle(title + ' (print)');
     pdf.setSubject('Print-ready file with specification');
-    pdf.setCreator('JustEdit');
-    pdf.setProducer('JustEdit');
+    pdf.setCreator('Kanva');
+    pdf.setProducer('Kanva');
     return pdf.save({ useObjectStreams: false }).then(function (bytes) {
       return { bytes: bytes, pages: pdf.getPageCount(), report: report, layout: lay };
     });

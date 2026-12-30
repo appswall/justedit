@@ -1,4 +1,4 @@
-/* JustEdit panel kit (both studios): the panel primitives as a small API on LE.pk. The look is le-panelkit.css; the
+/* Kanva panel kit (both studios): the panel primitives as a small API on LE.pk. The look is le-panelkit.css; the
    rules, class names and examples are in docs/PANEL-UX.md; the spec is docs/research/UI-REDESIGN-SPEC-2026-11.md §6.
 
    Loaded with the first paint (a plain tag before the panels), so any panel can call it while it draws. On its own it:

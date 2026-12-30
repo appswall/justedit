@@ -1,4 +1,4 @@
-/* JustEdit layered scene. Document units stay independent of zoom.
+/* Kanva layered scene. Document units stay independent of zoom.
 
    Calls for hosts that want to stay out of the way of a gesture (all additive):
 
@@ -942,6 +942,8 @@
   LE.threeBoot = LE.threeBoot || {
     src: VAR_SRC.replace(/le-variables\.js$/, 'le-3d.js'),
     load: function () {
+      /* Yandex Games build: 3D objects are not in the archive (window.LE_YANDEX_OFF.threed). */
+      if (window.LE_YANDEX_OFF && (window.LE_YANDEX_OFF.threed || window.LE_YANDEX_OFF['3d'])) return Promise.reject(new Error('3D is not available'));
       if (!m3Job) { m3Job = LE.lazy(LE.threeBoot.src).then(function () { return LE.three3d; }); m3Job.catch(function () { m3Job = null; }); }
       return m3Job;
     },

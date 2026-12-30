@@ -1,4 +1,4 @@
-/* JustEdit: blur and pixelate redaction, drawn for le-objects.js paintRedact (see "Redaction (privacy)" there). Loaded
+/* Kanva: blur and pixelate redaction, drawn for le-objects.js paintRedact (see "Redaction (privacy)" there). Loaded
    on first use: until it is here a blur or pixelate redaction is drawn as a solid cover, which never hides less. Reads the
    pixels already painted on the target canvas, so the preview and every export scale match. */
 (function (global) {

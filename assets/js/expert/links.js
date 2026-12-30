@@ -1,4 +1,4 @@
-/* JustEdit Expert: deep links (docs/EXPERT-UI.md "Links"). The studio's boot hook reads the address once, opens Expert
+/* Kanva Expert: deep links (docs/EXPERT-UI.md "Links"). The studio's boot hook reads the address once, opens Expert
  * for the visit and hands the rest here:
  *   /studio/?mode=expert&tab=develop|mask|layers|scopes     bring that panel forward (a pane on desktop, a tab elsewhere)
  *   /studio/?mode=expert&tool=heal|clone|patch|redeye|dodge|liquify|light|brush|gradient

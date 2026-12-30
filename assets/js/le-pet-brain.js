@@ -1,4 +1,4 @@
-/* JustEdit pet brain (LE.petBrain): smarter answers for the pet companion's Ask box. Opt-in: this file loads only
+/* Kanva pet brain (LE.petBrain): smarter answers for the pet companion's Ask box. Opt-in: this file loads only
  * when the person turns "Smarter answers" on, and the model downloads only on that click.
  *   LE.petBrain.state()            -> 'off' | 'downloading' | 'starting' | 'ready' | 'error'
  *   LE.petBrain.start({ onProgress }) -> Promise (downloads once, SHA-256 checked, cached in le-models-v1)

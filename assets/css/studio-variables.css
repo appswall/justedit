@@ -1,4 +1,4 @@
-/* JustEdit: Fields and Create many (le-studio-variables.js). Phone first (360 px), 44 px targets, tokens only. */
+/* Kanva: Fields and Create many (le-studio-variables.js). Phone first (360 px), 44 px targets, tokens only. */
 .vx-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .vx-body code { font: 600 0.92em/1 var(--font-mono, ui-monospace, monospace); padding: 1px 5px; border-radius: var(--r-xs); background: var(--fill); color: var(--ink); }
 .vx-empty h3 { margin: 0 0 6px; font: 700 var(--text-lg, 17px)/1.25 var(--font); color: var(--ink); }

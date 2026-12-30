@@ -15,7 +15,7 @@
     "long": "Aqua follows the macOS desktop. The title bar, toolbars and sidebar are translucent glass with hairline edges, the tool panel floats as an inset sheet, controls are compact 13 px segmented buttons and pill switches, and one blue marks the main action. It uses your device's own typeface (no downloads) and its own set of line icons. The area around your canvas stays neutral grey so colours read true.",
     "where": [
       "Everyday editing on a laptop or desktop",
-      "When you want JustEdit to feel like a native Mac app"
+      "When you want Kanva to feel like a native Mac app"
     ]
   },
   "theme-clear": {
@@ -30,7 +30,7 @@
   "theme-lapis": {
     "title": "Lapis",
     "short": "Deep lapis blue and brass, with serif headings like a fine edition.",
-    "long": "Lapis keeps the first JustEdit design: Plus Jakarta Sans, a serif accent word in headlines, pill buttons and Lapis blue for the main action. The home page keeps its original layout too.",
+    "long": "Lapis keeps the first Kanva design: Plus Jakarta Sans, a serif accent word in headlines, pill buttons and Lapis blue for the main action. The home page keeps its original layout too.",
     "where": [
       "If you liked the original look",
       "Friendly, rounded type for presentations"

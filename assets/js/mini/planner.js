@@ -1,4 +1,4 @@
-/* JustEdit mini app: Planner maker (docs/MINIAPPS.md). Pages people print and fill in by hand: a day, a week, a month,
+/* Kanva mini app: Planner maker (docs/MINIAPPS.md). Pages people print and fill in by hand: a day, a week, a month,
    habits, lists, meals, study, homework, a budget, a lesson plan, meeting notes, Cornell notes, a reading log, a goal.
    Every page is one sheet whose boxes share the room left under the heading. Rulings are real elements, counted from the
    measured size of each writing area, so lines are evenly spaced, run edge to edge and print sharp.

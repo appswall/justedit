@@ -1,4 +1,4 @@
-/* JustEdit: the embed viewer (embed/index.html). A read-only view of one design, from a template link
+/* Kanva: the embed viewer (embed/index.html). A read-only view of one design, from a template link
    (#d=<payload>) or a design file on this site (?src=<path>.json). The renderer is the studio's own, loaded after the
    first paint. Nothing in the design is run: it is parsed as data by LE.design and drawn on a canvas. Requests go to
    this origin only. docs/EMBED.md */
@@ -115,7 +115,7 @@
       S.project = res.project; S.blobs = res.assets || {}; S.canvases = {}; S.page = 0;
       var name = String(res.project.name || 'Design').slice(0, 160);
       title.textContent = name;
-      doc.title = name + ' · JustEdit';
+      doc.title = name + ' · Kanva';
       var studio = new URL(ROOT + 'studio/', location.href).href;
       if (payload) { open.href = studio + '#d=' + payload; open.hidden = false; }
       else LE.design.toLink(res.project, { base: studio }).then(function (l) { if (gen === S.gen && l && l.fits) { open.href = l.url; open.hidden = false; } }, function () {});

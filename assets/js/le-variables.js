@@ -1,4 +1,4 @@
-/* JustEdit: template variables and bulk create (roadmap 2.6). LE.variables — the model, the filler and the bulk engine.
+/* Kanva: template variables and bulk create (roadmap 2.6). LE.variables — the model, the filler and the bulk engine.
    Docs: docs/VARIABLES.md. Pure data in, pixels and files out; nothing leaves the device.
 
    - {{name}} anywhere in a text layer, with a closed set of declarative pipes ({{price|currency:INR}}, {{date|date:long}},
@@ -917,7 +917,7 @@
     this.obj(2, '<< /Type /Pages /Kids [' + this.kids.map(function (k) { return k + ' 0 R'; }).join(' ') + '] /Count ' + this.kids.length + ' >>');
     this.obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
     var info = this.next++;
-    this.obj(info, '<< /Producer (JustEdit) /Title (' + String(title || 'Designs').replace(/[^\x20-\x7E]/g, '').replace(/[()\\]/g, '') .slice(0, 80) + ') >>');
+    this.obj(info, '<< /Producer (Kanva) /Title (' + String(title || 'Designs').replace(/[^\x20-\x7E]/g, '').replace(/[()\\]/g, '') .slice(0, 80) + ') >>');
     var x = this.offset, n = this.next;
     var s = 'xref\n0 ' + n + '\n0000000000 65535 f \n';
     for (var i = 1; i < n; i++) s += ('0000000000' + (this.xref[i] || 0)).slice(-10) + ' 00000 n \n';

@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the Word art studio inside the editor (module "wordartlab", loaded by le-studio-lazy.js; docs/WORDART.md).
+/* Kanva Design Studio: the Word art studio inside the editor (module "wordartlab", loaded by le-studio-lazy.js; docs/WORDART.md).
    - cmd wordArt            opens the Word art studio (le-wordart-studio.js) in the shared studio dialog (LE.lab, docs/STUDIO-LAB.md),
                             on the style used last; with a text layer selected it starts from that layer's words.
    - cmd wordArt:<style>    opens it on one style (rebus, water, brush, cutout, quote, shapefit, neon, block3d, foil, sticker).

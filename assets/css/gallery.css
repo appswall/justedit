@@ -1,4 +1,4 @@
-/* JustEdit Gallery page (/gallery/): shell, sidebar, toolbar, selection bar, viewer, dialogs. Grid tiles: gallery-grid.css.
+/* Kanva Gallery page (/gallery/): shell, sidebar, toolbar, selection bar, viewer, dialogs. Grid tiles: gallery-grid.css.
    Tokens only (app.css). 4/8 px spacing, concentric radii, motion 120 to 200 ms, hover inside @media (hover: hover). */
 
 .ga-body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font); }

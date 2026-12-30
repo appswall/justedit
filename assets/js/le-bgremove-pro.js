@@ -1,4 +1,4 @@
-/* JustEdit background remover: the large "pro" options (graphics-card models). window.LE.bgRemovePro
+/* Kanva background remover: the large "pro" options (graphics-card models). window.LE.bgRemovePro
  *
  * Loaded by the studio's cut-out chooser only when the person opens "Other quality options"; nothing here is fetched or
  * probed before that. Registers three options with the LE.bgRemove registry (see the contract in le-bgremove.js) and
@@ -30,7 +30,7 @@
       /* Our export is hosted on Evergrow's Hugging Face repository (pinned commit), then this site, then the backup on agents.justedit.io. */
       sha256: '8bd8aa562e19aa76df4d34cd8c935c25471bd030d17fc66dfd10f8c48f841642',
       sources: [{ host: 'huggingface', url: 'https://huggingface.co/withevergrow/justedit-models/resolve/fb80ea0d7d0139576b03805c6d8ba8c4571eda02/pro/birefnet-lite-1024-fp16.onnx' }, { host: 'site', url: 'assets/models/pro/birefnet-lite-1024-fp16.onnx' }, { host: 'site', url: 'https://agents.justedit.io/models/8bd8aa562e19aa76df4d34cd8c935c25471bd030d17fc66dfd10f8c48f841642/birefnet-lite-1024-fp16.onnx' }],
-      about: { model: 'BiRefNet lite (Swin-T backbone), 1024 px input, half precision; exported by JustEdit', licence: 'MIT (code and weights)', source: 'github.com/ZhengPeng7/BiRefNet', notes: 'Trained on DIS5K, DUTS, HRSOD, UHRSD, P3M and others; some of these datasets are for research use only. Needs a graphics card (WebGPU).' }
+      about: { model: 'BiRefNet lite (Swin-T backbone), 1024 px input, half precision; exported by Kanva', licence: 'MIT (code and weights)', source: 'github.com/ZhengPeng7/BiRefNet', notes: 'Trained on DIS5K, DUTS, HRSOD, UHRSD, P3M and others; some of these datasets are for research use only. Needs a graphics card (WebGPU).' }
     },
     {
       /* Not an option of its own: the one lighter try when a large model above runs out of memory or stops
@@ -54,7 +54,7 @@
       /* Our export is hosted on Evergrow's Hugging Face repository (pinned commit), then this site, then the backup on agents.justedit.io. */
       sha256: 'a54aed0d803540a32019fabb3d2b0503a702e189d76ace0ef60a0ec2c8164f88',
       sources: [{ host: 'huggingface', url: 'https://huggingface.co/withevergrow/justedit-models/resolve/fb80ea0d7d0139576b03805c6d8ba8c4571eda02/pro/birefnet-1024-fp16.onnx' }, { host: 'site', url: 'assets/models/pro/birefnet-1024-fp16.onnx' }, { host: 'site', url: 'https://agents.justedit.io/models/a54aed0d803540a32019fabb3d2b0503a702e189d76ace0ef60a0ec2c8164f88/birefnet-1024-fp16.onnx' }],
-      about: { model: 'BiRefNet (Swin-L backbone), 1024 px input, half precision; exported by JustEdit', licence: 'MIT (code and weights)', source: 'github.com/ZhengPeng7/BiRefNet', notes: 'Trained on DIS5K, DUTS, HRSOD, UHRSD, P3M and others; some of these datasets are for research use only. Needs a graphics card (WebGPU).' }
+      about: { model: 'BiRefNet (Swin-L backbone), 1024 px input, half precision; exported by Kanva', licence: 'MIT (code and weights)', source: 'github.com/ZhengPeng7/BiRefNet', notes: 'Trained on DIS5K, DUTS, HRSOD, UHRSD, P3M and others; some of these datasets are for research use only. Needs a graphics card (WebGPU).' }
     },
     {
       id: 'ben2', label: 'Best for people', level: 'best', rank: 5, quality: 3,
@@ -67,7 +67,7 @@
       sha256: '22cea62108ff53b7ccc20f7a008bf30494228d84b1687f29ecbe76936a998101',
       sources: [{ host: 'huggingface', url: 'https://huggingface.co/PramaLLC/BEN2/resolve/e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f/BEN2_Base.onnx' }, { host: 'site', url: 'assets/models/pro/ben2-1024-fp16.onnx' }, { host: 'site', url: 'https://agents.justedit.io/models/22cea62108ff53b7ccc20f7a008bf30494228d84b1687f29ecbe76936a998101/ben2-1024-fp16.onnx' }],
       norm: { mean: [0, 0, 0], std: [1, 1, 1] },
-      about: { model: 'BEN2 base (Background Erase Network), 1024 px input, half precision; converted by JustEdit', licence: 'MIT (code and weights)', source: 'huggingface.co/PramaLLC/BEN2', notes: 'Trained on DIS5K and a private dataset of the authors; DIS5K is for research use only. Needs a graphics card (WebGPU).' }
+      about: { model: 'BEN2 base (Background Erase Network), 1024 px input, half precision; converted by Kanva', licence: 'MIT (code and weights)', source: 'huggingface.co/PramaLLC/BEN2', notes: 'Trained on DIS5K and a private dataset of the authors; DIS5K is for research use only. Needs a graphics card (WebGPU).' }
     }
   ];
   /* Exact artefact sizes (scripts/fetch-models.js writes these files; keep both in step). */

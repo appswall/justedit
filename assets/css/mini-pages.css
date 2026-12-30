@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the page (docs/MINIAPPS.md). A .mp-page is one sheet of paper at its real size. Everything on it
+/* Kanva mini apps: the page (docs/MINIAPPS.md). A .mp-page is one sheet of paper at its real size. Everything on it
    is set in mm and pt, with its own colours, so it looks the same in every theme, in print and in a downloaded picture.
    App styles live in assets/css/mini/<id>.css and are scoped under .mp-<id>. */
 .mp-page {

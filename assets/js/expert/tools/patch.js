@@ -1,4 +1,4 @@
-/* JustEdit Expert: Patch (P) and Red-eye (R), the on-canvas tools for two records of the retouching pack
+/* Kanva Expert: Patch (P) and Red-eye (R), the on-canvas tools for two records of the retouching pack
  * (assets/js/fx/le-fx-retouch.js) that were data-only before.
  * Patch: draw around the area (a freehand lasso, or click corner by corner and close on the first one), then drag the
  *   outline onto a clean area and release. The drag writes one polygon record into a "spot-heal" entry under one gesture

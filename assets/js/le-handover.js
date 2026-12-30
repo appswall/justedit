@@ -1,4 +1,4 @@
-/* JustEdit: "Open in my studio" hand-over between justedit.io and agents.justedit.io, both ways.
+/* Kanva: "Open in my studio" hand-over between justedit.io and agents.justedit.io, both ways.
    Deferred studio module 'handover' (le-studio-lazy.js: cmd handoverSend, ?handover=1).
 
    Transport (user click only): the sender opens the other studio with window.open(peer + '/studio/?handover=1').
@@ -347,7 +347,7 @@
     try { text = JSON.stringify(design); } catch (e) { return Promise.resolve(fail(R, 'The design could not be read.')); }
     if (!text || !isObj(design)) return Promise.resolve(fail(R, 'No design in the message.'));
     if (text.length > CAPS.json) return Promise.resolve(fail(R, 'The design is larger than ' + Math.round(CAPS.json / 1048576) + ' MB.'));
-    if (!LE.files.is(design, 'design') || design.version !== 1) return Promise.resolve(fail(R, 'Not a JustEdit design, version 1.'));
+    if (!LE.files.is(design, 'design') || design.version !== 1) return Promise.resolve(fail(R, 'Not a Kanva design, version 1.'));
     if (!Array.isArray(design.pages) || !design.pages.length || design.pages.length > CAPS.pages) return Promise.resolve(fail(R, 'A design has 1 to ' + CAPS.pages + ' pages.'));
     var total = 0, tooMany = false;
     design.pages.forEach(function (p) { var n = isObj(p) && Array.isArray(p.layers) ? p.layers.length : 0; total += n; if (n > CAPS.layersPerPage) tooMany = true; });
@@ -459,7 +459,7 @@
   }
   function fromLine(origin) {
     var host = String(origin || '').replace(/^https?:\/\//, '');
-    var who = /^agents\./i.test(host) ? 'your agent studio' : /^(?:www\.)?(?:justedit\.io|justedit\.net)$/i.test(host) ? 'your JustEdit studio' : 'another studio';
+    var who = /^agents\./i.test(host) ? 'your agent studio' : /^(?:www\.)?(?:justedit\.io|justedit\.net)$/i.test(host) ? 'your Kanva studio' : 'another studio';
     var p = el('p', null, 'From ' + who + ', ');
     p.appendChild(el('span', 'leho-from', host || 'unknown site'));
     return p;

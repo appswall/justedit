@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the shared core (docs/MINIAPPS.md).
+/* Kanva mini apps: the shared core (docs/MINIAPPS.md).
    A mini app makes printable pages from a few settings: a calendar, a worksheet, a question paper. Each app is one file
    under assets/js/mini/<id>.js that calls LE.mini.define({ id, defaults, templates, controls, render }). Its render()
    returns real page elements sized in millimetres (ordinary HTML and CSS, so every script and language sets correctly and

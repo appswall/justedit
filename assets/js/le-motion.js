@@ -1,4 +1,4 @@
-/* JustEdit motion helpers (LE.motion): one sheet driver, one settle helper, one skeleton set.
+/* Kanva motion helpers (LE.motion): one sheet driver, one settle helper, one skeleton set.
 
    Rules this file keeps (docs/UI-CRAFT.md section 4):
    - Only `transform` and `opacity` move. A sheet keeps one box height while it moves; the page is laid out once, at rest.
@@ -624,7 +624,8 @@
        LE.motion.tall(el, { mq: '(max-width: 760px)', grip: node, head: node, on: function () {}, close: function () {} }) */
   function tall(el, o) {
     if (!global.matchMedia) return;
-    var mq = global.matchMedia(o.mq || '(max-width: 760px)'), at = 'full', grip = o.grip;
+    o = o || {};
+    var mq = global.matchMedia(o.mq || '(max-width: 760px)'), at = (o.openAt === 'half' ? 'half' : 'full'), grip = o.grip;
     if (!grip) {
       grip = document.createElement('div');
       grip.className = 'le-grip';
@@ -648,6 +649,8 @@
       go: function (name, fl) { at = name; drv.snap(sizes()[name], { velocity: fl.velocity }); },
       close: function (fl) { drv.snap(0, { velocity: fl.velocity, done: function () { el.style.visibility = 'hidden'; o.close(); } }); }
     });
+    if (o.openAt === 'half' && mq.matches) { try { drv.jump(sizes().half); at = 'half'; } catch (e) {} }
+    return drv;
   }
 
   /* ---------- Skeletons: the shape of what arrives (assets/css/le-motion.css) ---------- */

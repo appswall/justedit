@@ -1,4 +1,4 @@
-/* JustEdit: Word art style "Words in a shape" (shapefit). Reference: docs/WORDART.md.
+/* Kanva: Word art style "Words in a shape" (shapefit). Reference: docs/WORDART.md.
 
    Words are stretched to fill a shape, row by row: a ready-made outline, a made shape (polygon or blob) or one the person
    draws. How it works:
@@ -451,7 +451,7 @@
     };
   }
 
-  /* ---------- Every shape JustEdit has, as an outline the fitter can fill ----------
+  /* ---------- Every shape Kanva has, as an outline the fitter can fill ----------
      Sources, gathered when the shape picker opens (nothing here is fetched before then):
        Drawn      the twenty outlines above, a made shape (straight sides or a soft blob) and draw your own
        Basic      the Elements shapes (LE.assets.shapes, le-assets.js) that are not photo frames
@@ -1295,7 +1295,7 @@
         { id: 'text', type: 'text', label: 'Words', group: 'Words', rows: 3, max: 600, placeholder: 'Type the words to fit in the shape', help: 'A few words are repeated to fill the shape. Many words are drawn smaller.' },
         { id: 'upper', type: 'toggle', label: 'Capital letters', group: 'Words' },
         { id: 'order', type: 'select', label: 'Word order', group: 'Words', options: [['typed', 'As typed'], ['fit', 'Longest in widest rows']] },
-        { id: 'shape', type: 'custom', label: 'Shape', group: 'Shape', help: 'Every shape in JustEdit: drawn outlines, Elements shapes, photo frames, generated shapes and icons. Or make or draw your own.', mount: mountShapes },
+        { id: 'shape', type: 'custom', label: 'Shape', group: 'Shape', help: 'Every shape in Kanva: drawn outlines, Elements shapes, photo frames, generated shapes and icons. Or make or draw your own.', mount: mountShapes },
         poly && { id: 'sides', type: 'range', label: 'Sides', group: 'Shape', min: 3, max: 12, step: 1 },
         poly && { id: 'round', type: 'range', label: 'Round corners', group: 'Shape', min: 0, max: 100, step: 1, unit: '%' },
         poly && { id: 'star', type: 'range', label: 'Star points', group: 'Shape', min: 0, max: 100, step: 1, unit: '%', help: 'Pulls the sides in to make a star. Very thin points are eased back so words still fit.' },

@@ -1,4 +1,4 @@
-/* JustEdit: QR stickers (LE.qr.stickers). Docs: docs/QR.md "Stickers".
+/* Kanva: QR stickers (LE.qr.stickers). Docs: docs/QR.md "Stickers".
    A sticker is a designed treatment around a code: a "Scan me" speech bubble, a die-cut sticker with a white border
    and a soft shadow, a phone frame, an arrow call-out, a ribbon, a seal, a ticket stub, a table tent, "Pay here",
    "Follow us", "Wi-Fi", "Review us", "Menu", "Order here" and more. Plain data in, SVG or open-format layers out:

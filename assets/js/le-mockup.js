@@ -1,4 +1,4 @@
-/* JustEdit mockups (docs/MOCKUPS.md): LE.mockup puts a design onto the screen, poster or card of a scene photo.
+/* Kanva mockups (docs/MOCKUPS.md): LE.mockup puts a design onto the screen, poster or card of a scene photo.
 
    A scene is a photo (assets/photos/mockups/<id>.webp) with one or more surfaces. Each surface has four corners
    (`quad`, in scene pixels: top-left, top-right, bottom-right, bottom-left), its real proportions (`aspect`) and a mask

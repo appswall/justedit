@@ -1,4 +1,4 @@
-/* JustEdit fillable worksheets for teachers (roadmap item 24). Eight designs, each a real PDF with form fields:
+/* Kanva fillable worksheets for teachers (roadmap item 24). Eight designs, each a real PDF with form fields:
    short answers, a multiple-choice quiz, maths practice with digit boxes, vocabulary, a reading response, exit
    tickets, a spelling test and a trip permission slip. LE.pdfWorksheets.make(id, options) → PDF bytes (content drawn
    with pdf-lib, fields written by LE.pdfForms so they behave like every other field the builder makes).
@@ -387,8 +387,8 @@
     DRAW[d0.id](S, o);
     S.doc.setTitle(str(o.title, 120) || d0.title);
     S.doc.setSubject(str(o.subject, 120));
-    S.doc.setCreator('JustEdit');
-    S.doc.setProducer('JustEdit');
+    S.doc.setCreator('Kanva');
+    S.doc.setProducer('Kanva');
     var bytes = await S.doc.save();
     var out = await LE.pdfForms.writeFields(bytes, S.fields, { replace: false });
     return out;

@@ -1,4 +1,4 @@
-/* JustEdit shared contents list for long reading pages (/about/, /licenses/, /tools/), and the lazy hero clips
+/* Kanva shared contents list for long reading pages (/about/, /licenses/, /tools/), and the lazy hero clips
    ([data-le-video], see heroVideos below; used by /photo/ and /pdf/). Styles: assets/css/le-page-nav.css.
    Markup: nav[data-le-toc] > details[data-le-toc-box] > summary.le-toc-bar + .le-toc-panel > .le-toc-group[data-le-toc-group]
    (button.le-toc-g[aria-controls] + .le-toc-fold > ol.le-toc-list > li > a[href="#id"]). Full example: docs/SITE.md.

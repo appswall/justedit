@@ -1,4 +1,4 @@
-/* JustEdit: "Understand the business", the setup questions for a business profile (LE.profileSetup), opened by
+/* Kanva: "Understand the business", the setup questions for a business profile (LE.profileSetup), opened by
    LE.profile.setup(). One question per screen with big answers and progress dots: kind of business, country, tax
    registration (the country's own name for it and its threshold in one line), currency, what they make most, then name,
    logo and contact. Every question can be skipped; "Skip setup" fills smart defaults. Answers save as they are given.

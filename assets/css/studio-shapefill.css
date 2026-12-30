@@ -1,4 +1,4 @@
-/* JustEdit studio: a shape's Fill control (Edit shape → Fill, le-studio-shapefill.js). Panel-kit tokens only. */
+/* Kanva studio: a shape's Fill control (Edit shape → Fill, le-studio-shapefill.js). Panel-kit tokens only. */
 .sxf-fill .pk-seg { margin-bottom: 12px; }
 .sxf-pane { display: grid; gap: 12px; min-width: 0; }
 .sxf-pane[hidden] { display: none; }

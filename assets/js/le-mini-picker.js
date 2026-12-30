@@ -1,8 +1,8 @@
-/* JustEdit mini apps: the picture picker (docs/MINIAPPS.md, "The picture picker"). Loaded by the studio the first time a
+/* Kanva mini apps: the picture picker (docs/MINIAPPS.md, "The picture picker"). Loaded by the studio the first time a
    person chooses a picture (LE.miniShell.parts.picker). One dialog for every `image` control and every picture element:
 
      Your photos    a picture from this device, and the ones chosen before (kept in IndexedDB "le-mini" / "pics")
-     Samples        the sample photos and the JustEdit collection (assets/data/stock-local.json), all part of the site
+     Samples        the sample photos and the Kanva collection (assets/data/stock-local.json), all part of the site
      Stock photos   LE.stock (le-stock.js): Openverse needs no key; Pixabay, Pexels and Unsplash when the person has added
                     a key in the Design Studio. Nothing is searched until the person says yes to online libraries
                     (the same one question the Design Studio asks, remembered in localStorage "le-online-libs").
@@ -172,7 +172,7 @@
               h('p', { class: 'mpk-fine', text: 'We ask once. The same choice applies in the Design Studio, where you can change it in Settings.' })
             ]);
             yes.addEventListener('click', function () { LE.stock.setConsent('allow'); panel.textContent = ''; build(); });
-            no.addEventListener('click', function () { panel.textContent = ''; panel.appendChild(note('Online libraries stay off. Samples, Illustrations, Icons and Stickers are all part of JustEdit and work offline.')); panel.appendChild(card); });
+            no.addEventListener('click', function () { panel.textContent = ''; panel.appendChild(note('Online libraries stay off. Samples, Illustrations, Icons and Stickers are all part of Kanva and work offline.')); panel.appendChild(card); });
             panel.appendChild(card);
           }
           function build() {

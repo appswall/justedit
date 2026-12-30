@@ -1,4 +1,4 @@
-/* JustEdit engine.
+/* Kanva engine.
    Recipes are data. Imported files never run script, HTML, or unknown operations. */
 (function (global) {
   'use strict';
@@ -647,7 +647,7 @@
       ctx.textAlign = 'center';
       var step = canvas.width * 0.32;
       for (var y2 = -canvas.height; y2 < canvas.height; y2 += step) {
-        for (var x2 = -canvas.width; x2 < canvas.width; x2 += step) ctx.fillText(p.text || 'JustEdit', x2, y2);
+        for (var x2 = -canvas.width; x2 < canvas.width; x2 += step) ctx.fillText(p.text || 'Kanva', x2, y2);
       }
     } else {
       ctx.font = '700 ' + Math.round(canvas.width * clamp(num(p.scale, 0.045), 0.02, 0.2)) + 'px Segoe UI, sans-serif';
@@ -1395,7 +1395,7 @@
     if (!isObj(step)) { errors.push(where + ' is not readable.'); return null; }
     var op = step.operation;
     if (typeof op !== 'string' || !Object.prototype.hasOwnProperty.call(FIELD, op)) {
-      errors.push(where + ': “' + cleanStr(op, 40) + '” is not a JustEdit edit.');
+      errors.push(where + ': “' + cleanStr(op, 40) + '” is not a Kanva edit.');
       return null;
     }
     var label = cleanStr(step.label || OP_LABEL[op] || op, 60) || op;
@@ -1470,7 +1470,7 @@
     var ver = typeof data.version === 'number' ? (data.version % 1 ? String(data.version) : data.version + '.0') : String(data.version || '');
     var major = /^(\d+)\.\d+$/.exec(ver);
     if (!major) return fail('This recipe has no readable version.');
-    if (Number(major[1]) > 1) return fail('This recipe needs a newer JustEdit.');
+    if (Number(major[1]) > 1) return fail('This recipe needs a newer Kanva.');
     if (Number(major[1]) < 1) return fail('This recipe has no readable version.');
     if (data.metadata != null && !isObj(data.metadata)) errors.push('metadata must be an object.');
     var meta = isObj(data.metadata) ? data.metadata : {};
@@ -1769,7 +1769,7 @@
     var v11 = steps.some(function (s) { return stepUses11(s.operation, s.parameters); });
     return {
       format: WF_FORMAT, version: v11 ? '1.1' : '1.0',
-      metadata: { id: id, name: name, description: description, author: 'JustEdit', category: category, difficulty: 'beginner', tags: tags, license: 'Free to use and share', cover: cover },
+      metadata: { id: id, name: name, description: description, author: 'Kanva', category: category, difficulty: 'beginner', tags: tags, license: 'Free to use and share', cover: cover },
       compatibility: { minimumEditorVersion: v11 ? '1.1' : '1.0', mobileSupported: true },
       parameters: [{ id: 'intensity', label: 'Strength', type: 'slider', min: 0, max: 100, default: strength }],
       steps: steps,
@@ -2401,7 +2401,7 @@
       var copy = JSON.parse(JSON.stringify(workflow));
       copy.metadata.name = String(copy.metadata.name || 'Recipe').slice(0, 74) + ' copy';
       copy.metadata.id = this.freeId(copy.metadata.name);
-      if (copy.metadata.author === 'JustEdit' || copy.metadata.author === 'Local' + 'Editor') copy.metadata.author = 'You';   /* built-in recipes from before the rename */
+      if (copy.metadata.author === 'Kanva' || copy.metadata.author === 'Local' + 'Editor') copy.metadata.author = 'You';   /* built-in recipes from before the rename */
       return this.save(copy);
     },
     votes: function () {

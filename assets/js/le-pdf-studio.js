@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: workspace, viewer, pages, history, save. Panels live in le-pdf-studio-panels.js. */
+/* Kanva PDF Studio: workspace, viewer, pages, history, save. Panels live in le-pdf-studio-panels.js. */
 (function (global) {
   'use strict';
 

@@ -1,4 +1,4 @@
-/* JustEdit tool pages: the shared tool-page system (docs/redesign/tools-system.md).
+/* Kanva tool pages: the shared tool-page system (docs/redesign/tools-system.md).
    Load order on a tool page: app.css, le-skins.css (right after app.css), le-kit.css, tools.css. body.tl-page.
    Every class here starts with tl-. Kit classes (k-*, from le-kit.css, owned by the skins session) are used
    straight in the markup where they fit: k-label, k-cta, k-versus, k-callout, k-card, k-stat, k-meter, k-frame.

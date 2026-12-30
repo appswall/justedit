@@ -1,4 +1,4 @@
-/* JustEdit: the "done" card shown after a file is saved to the device (docs/DOWNLOADS.md "The done card").
+/* Kanva: the "done" card shown after a file is saved to the device (docs/DOWNLOADS.md "The done card").
    Replaces the bare "Download started" toast with reassurance and next steps.
 
    LE.done.show({ name, blob, size, note, share })  → the card element (or null with no name)
@@ -63,7 +63,7 @@
   }
   function shareLinks(name) {
     var n = String(name || 'my file');
-    var body = 'I saved "' + n + '" with JustEdit. Please attach it from your Downloads folder: the file is not attached to this message.';
+    var body = 'I saved "' + n + '" with Kanva. Please attach it from your Downloads folder: the file is not attached to this message.';
     return { email: 'mailto:?subject=' + encodeURIComponent(n) + '&body=' + encodeURIComponent(body), whatsapp: 'https://wa.me/?text=' + encodeURIComponent(body) };
   }
   function mkFile(blob, name) {
@@ -89,7 +89,7 @@
     clearTimeout(timer);
     var el = cur; cur = null;
     d.removeEventListener('keydown', onKey, true);
-    if (!el) return;
+    if (!el) { try { global.dispatchEvent(new CustomEvent('le-done:hidden')); } catch (e) {} return; }
     el.classList.remove('is-in');
     try { global.dispatchEvent(new CustomEvent('le-done:hidden')); } catch (e) {}   /* le-pwa.js: the moment an install may be offered */
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200);
@@ -128,6 +128,10 @@
     o = o || {};
     var name = String(o.name || '').trim();
     if (!name) return null;
+    /* The done card (share / email / WhatsApp / "saved" notification) is turned off: no popup after a download.
+       The events still fire so the PWA install nudge and other listeners keep working. */
+    try { global.dispatchEvent(new CustomEvent('le-done:shown')); } catch (e) {}
+    return null;
     style();
     if (cur) { clearTimeout(timer); if (cur.parentNode) cur.parentNode.removeChild(cur); cur = null; }
     var blob = o.blob || null, size = o.size != null ? o.size : (blob && blob.size) || 0;
@@ -167,6 +171,7 @@
     /* Its place is looked for a moment later, after a frame: the file was just written, and the two together held a slow phone. */
     setTimeout(function () { if (cur !== el) return; place(el); void el.offsetWidth; el.classList.add('is-in'); }, 32);
     d.addEventListener('keydown', onKey, true);
+    try { global.dispatchEvent(new CustomEvent('le-done:shown')); } catch (e) {}
     return el;
   }
 

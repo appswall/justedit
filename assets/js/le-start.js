@@ -207,7 +207,7 @@
     var app = job ? job.app : (a && (a.maker || a.templates || a.panel || a.workflow) ? 'design' : 'pdf');
     if (here() !== app) { navigate(job ? jobUrl(job.id) : appUrl(app)); return Promise.resolve({ used: 'navigate' }); }
     return resolve(a).then(function (r) {
-      if (!r) { toast('That is not part of this copy of JustEdit yet.'); return { used: 'none' }; }
+      if (!r) { toast('That is not part of this copy of Kanva yet.'); return { used: 'none' }; }
       closeAll();
       var run = app === 'design' ? runDesign(r.action) : runPdf(r.action);
       return Promise.resolve(run).then(function () { return { used: r.used, action: r.action }; }, function () { toast('That did not open. Check your connection and try again.'); return { used: 'error' }; });

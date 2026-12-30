@@ -1,4 +1,4 @@
-/* JustEdit Expert mode: layout per size class, the right column (scopes, develop, layers), the tool strip, the
+/* Kanva Expert mode: layout per size class, the right column (scopes, develop, layers), the tool strip, the
  * tablet and phone panel, before/after, mask overlays, keyboard routing, and the asset helpers the tools use.
  *   desktop (>= 1024 px): tool strip | canvas | right column (scopes on top, develop, layers), resizable and collapsible
  *   tablet (768–1023 px): tool strip | canvas; develop, layers and scopes in the studio's floating panel

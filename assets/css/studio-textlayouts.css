@@ -1,4 +1,4 @@
-/* JustEdit: text layout library in the Text panel (assets/js/le-studio-textlayouts.js). Tokens from app.css; see docs/DESIGN.md.
+/* Kanva: text layout library in the Text panel (assets/js/le-studio-textlayouts.js). Tokens from app.css; see docs/DESIGN.md.
    The card art is a miniature of the page, so it is painted in the page's own colour by the script, not by a theme token. */
 .tl-lib { margin-top: var(--pk-section-gap, 20px); }
 .tl-lib [hidden] { display: none !important; }

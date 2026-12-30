@@ -1,4 +1,4 @@
-/* JustEdit studio: background module. Photo backgrounds that can be framed, fitted, flipped, blurred, dimmed and
+/* Kanva studio: background module. Photo backgrounds that can be framed, fitted, flipped, blurred, dimmed and
    colour-adjusted on the canvas. Registers window.LEStudioPanels.background (replacing the colour module's panel, whose
    Solid / Gradients / Patterns tabs it reuses) and window.LEStudioBackground. The data lives in doc.background; see
    "Photo backgrounds" in le-objects.js for the shape. */
@@ -720,7 +720,7 @@
   }
 
   /* ---------- Panel ----------
-     The panel always opens on Photos (the JustEdit collection, your uploads, stock search), then Colour, Gradient,
+     The panel always opens on Photos (the Kanva collection, your uploads, stock search), then Colour, Gradient,
      Patterns (icon and emoji patterns, le-studio-patterns.js, plus the geometric ones) and Textures. */
   var TABS = [['photos', 'Photos'], ['solid', 'Colour'], ['gradients', 'Gradient'], ['patterns', 'Patterns'], ['textures', 'Textures']];
   var VIEW = null;
@@ -987,7 +987,7 @@
     host.appendChild(card);
   }
 
-  /* ---------- The JustEdit collection (generated library, docs: brief contract 1) ----------
+  /* ---------- The Kanva collection (generated library, docs: brief contract 1) ----------
      LE.stockLocal when present, else the manifest itself, else the bundled collage photos for each category. */
   function root() { var r = document.documentElement.getAttribute('data-root') || ''; if (r && r.charAt(r.length - 1) !== '/') r += '/'; return r; }
   var CATS = [
@@ -1019,7 +1019,7 @@
       var by = {};
       a[0].forEach(function (im) {
         if (!im || typeof im.file !== 'string' || !/^assets\/photos\/[\w\/.-]+$/.test(im.file)) return;
-        (by[im.cat] = by[im.cat] || []).push({ id: String(im.id || im.file), file: im.file, thumb: typeof im.thumb === 'string' && /^assets\/photos\/[\w\/.-]+$/.test(im.thumb) ? im.thumb : im.file, alt: String(im.alt || ''), w: im.w, h: im.h, source: { provider: 'JustEdit collection', license: 'Included with JustEdit' } });
+        (by[im.cat] = by[im.cat] || []).push({ id: String(im.id || im.file), file: im.file, thumb: typeof im.thumb === 'string' && /^assets\/photos\/[\w\/.-]+$/.test(im.thumb) ? im.thumb : im.file, alt: String(im.alt || ''), w: im.w, h: im.h, source: { provider: 'Kanva collection', license: 'Included with Kanva' } });
       });
       var pics = {};
       a[1].forEach(function (p) { if (p && p.id) pics[p.id] = p; });
@@ -1038,7 +1038,7 @@
   }
   var collCat = null;
   function collection(c, host, bg) {
-    var s = sec(c, 'JustEdit collection');
+    var s = sec(c, 'Kanva collection');
     s.classList.add('sxb-coll');
     s.setAttribute('data-le-help', 'background.collection');
     var b = secBody(s);

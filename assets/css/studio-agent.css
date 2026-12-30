@@ -1,4 +1,4 @@
-/* JustEdit: agent mode styles (banner, pointer, highlights, pins, activity panel, console). Phone first; light and dark. */
+/* Kanva: agent mode styles (banner, pointer, highlights, pins, activity panel, console). Phone first; light and dark. */
 :root { --sxa-agent: var(--agent, #B3510B); }
 
 .sxa-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

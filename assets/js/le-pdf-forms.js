@@ -1,4 +1,4 @@
-/* JustEdit fillable form builder: the engine (LE.pdfForms). No interface here; le-pdf-forms-studio.js is the panel.
+/* Kanva fillable form builder: the engine (LE.pdfForms). No interface here; le-pdf-forms-studio.js is the panel.
    - readFields(bytes)            the AcroForm fields of a PDF as plain design data (what the builder edits)
    - writeFields(bytes, fields)   real AcroForm fields written with pdf-lib, with appearance streams, in tab order
    - flatten(bytes)               answers drawn into the page, fields removed

@@ -1,4 +1,4 @@
-/* JustEdit: precise manual cut-out engine (loaded on first use).
+/* Kanva: precise manual cut-out engine (loaded on first use).
  *
  * One engine for three callers, so agents and people get the same results:
  *   - agent mode (le-agent.js): image.crop, cutout.shape, cutout.brush, cutout.points, cutout.color, cutout.refine and

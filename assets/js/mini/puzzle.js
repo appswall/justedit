@@ -1,4 +1,4 @@
-/* JustEdit mini app: word search and puzzle maker (docs/MINIAPPS.md).
+/* Kanva mini app: word search and puzzle maker (docs/MINIAPPS.md).
    One spec makes one kind of puzzle: a word search, a crossword, a word scramble, missing vowels, a cryptogram, sudoku or
    a maze. Every puzzle is made here, from the spec's seed, so the same settings always give the same pages:
      word search  every word is tried in every place and direction; filler letters come from the words' own letters, so

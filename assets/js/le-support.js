@@ -1,4 +1,4 @@
-/* JustEdit: device and browser support checks (LE.support). Loaded on every page by the loader at the end
+/* Kanva: device and browser support checks (LE.support). Loaded on every page by the loader at the end
    of app.js. See docs/SUPPORT.md for how features declare what they need, the capability ids, the verdict
    rules and how to update the browser matrix.
 
@@ -278,7 +278,7 @@
     'camera': { live: true, kind: 'browser', test: function () { return !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function'); }, can: 'use the camera', lack: 'This browser cannot use the camera here.' },
     'file-system-access': { live: true, kind: 'browser', test: function () { return typeof window.showSaveFilePicker === 'function' && typeof window.showOpenFilePicker === 'function'; }, can: 'save straight back to a file you opened', lack: 'This browser cannot save straight back to a file you opened; it saves a new copy instead.' },
     'directory-picker': { live: true, kind: 'browser', test: function () { return typeof window.showDirectoryPicker === 'function'; }, can: 'open a folder and keep it in sync', lack: 'This browser cannot open a folder and keep it in sync.' },
-    'launch-queue': { kind: 'browser', test: function () { return 'launchQueue' in window; }, can: 'receive files when the app opens', lack: 'This browser cannot hand files to JustEdit when it opens.' },
+    'launch-queue': { kind: 'browser', test: function () { return 'launchQueue' in window; }, can: 'receive files when the app opens', lack: 'This browser cannot hand files to Kanva when it opens.' },
     'file-handling': {
       kind: 'browser', inferred: true,
       test: function () {
@@ -287,7 +287,7 @@
         /* Browsers register file handlers for installed apps on desktop systems only. */
         return !env().mobile;
       },
-      can: 'open files from the file manager', lack: 'This browser cannot open files from the file manager in JustEdit.'
+      can: 'open files from the file manager', lack: 'This browser cannot open files from the file manager in Kanva.'
     },
     'share-target': {
       kind: 'browser', inferred: true,
@@ -314,7 +314,7 @@
       async: function () { return caches.keys().then(function () { return true; }, function () { return false; }); },
       can: 'keep app files for offline use', lack: 'This browser cannot keep app files for offline use. Private browsing can cause this.'
     },
-    'service-worker': { kind: 'browser', test: function () { return 'serviceWorker' in navigator && !!navigator.serviceWorker; }, can: 'run the app with no connection', lack: 'This browser cannot run JustEdit with no connection.' },
+    'service-worker': { kind: 'browser', test: function () { return 'serviceWorker' in navigator && !!navigator.serviceWorker; }, can: 'run the app with no connection', lack: 'This browser cannot run Kanva with no connection.' },
     'persistent-storage': { kind: 'browser', test: function () { return !!(navigator.storage && typeof navigator.storage.persist === 'function'); }, can: 'protect saved work from automatic clean-up', lack: 'This browser cannot protect saved work from automatic clean-up.' },
     'storage-estimate': { kind: 'browser', test: function () { return !!(navigator.storage && typeof navigator.storage.estimate === 'function'); }, can: 'say how much space is free', lack: 'This browser does not say how much space is free.' },
     'eyedropper': { live: true, kind: 'browser', test: function () { return typeof window.EyeDropper === 'function'; }, can: 'pick colours from anywhere on screen', lack: 'This browser can only pick colours from inside the page.' },
@@ -366,7 +366,7 @@
         if (window.LEPwa && LEPwa.canInstall) { try { return !!(LEPwa.isInstalled() || LEPwa.canInstall()); } catch (x) { return null; } }
         return matrixValue('installable', e.os, e.browser);
       },
-      can: 'install JustEdit as an app', lack: 'This browser cannot install JustEdit as an app.'
+      can: 'install Kanva as an app', lack: 'This browser cannot install Kanva as an app.'
     },
     'touch': { kind: 'device', test: function () { return (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window; }, can: 'use touch', lack: 'This device has no touch screen.' },
     'pointer-fine': { kind: 'device', test: function () { return window.matchMedia ? mq('(any-pointer: fine)') : null; }, can: 'use a mouse or trackpad', lack: 'This device has no mouse or trackpad, so fine placement is by touch.' },
@@ -374,7 +374,7 @@
     'cpu-cores': { kind: 'device', test: function () { var n = cpuCores(); return n == null ? null : n >= 4; }, can: 'work on several things at once', guess: true, lack: experimentalText },
     'secure-context': { kind: 'site', test: function () { return window.isSecureContext === true; }, can: 'use protected features', lack: 'This page is not on a secure connection, so some features are switched off.' },
     'in-app-browser': { kind: 'site', inferred: true, test: function () { return env().inApp; }, can: '', lack: 'This is an app’s built-in browser, which switches some features off.' },
-    'standalone': { live: true, kind: 'site', test: function () { return mq('(display-mode: standalone)') || mq('(display-mode: minimal-ui)') || mq('(display-mode: fullscreen)') || mq('(display-mode: window-controls-overlay)') || navigator.standalone === true; }, can: 'run as an installed app', lack: 'JustEdit is not installed on this device.' },
+    'standalone': { live: true, kind: 'site', test: function () { return mq('(display-mode: standalone)') || mq('(display-mode: minimal-ui)') || mq('(display-mode: fullscreen)') || mq('(display-mode: window-controls-overlay)') || navigator.standalone === true; }, can: 'run as an installed app', lack: 'Kanva is not installed on this device.' },
     'online': { live: true, kind: 'site', inferred: true, test: function () { return navigator.onLine !== false; }, can: 'reach the internet', lack: 'You are offline. This needs a connection.' },
     'canvas-2d': { kind: 'browser', test: function () { return !!canvas2d(); }, can: 'draw images', lack: 'This browser cannot draw images.' },
     'canvas-filter': { kind: 'browser', test: function () { var c = canvas2d(); if (!c || !('filter' in c)) return false; c.filter = 'blur(2px)'; return c.filter === 'blur(2px)'; }, can: 'blur and filter quickly', lack: 'This browser draws blur and filters a simpler way, so they look slightly different.' },
@@ -556,8 +556,8 @@
     { id: 'offline.app', name: 'Works offline', group: 'Offline and install', needs: ['service-worker', 'cache-storage'], wants: ['persistent-storage'] },
     { id: 'offline.install', name: 'Install as an app', group: 'Offline and install', needs: ['installable'], wants: [] },
     { id: 'offline.storage-manager', name: 'Storage manager', group: 'Offline and install', needs: [], wants: ['storage-estimate', 'persistent-storage', 'cache-storage', 'indexeddb'] },
-    { id: 'os.share-target', name: 'Receive photos from other apps', group: 'Offline and install', needs: ['share-target'], wants: ['standalone'], note: 'Works once JustEdit is installed.' },
-    { id: 'os.file-handlers', name: 'Open files from the file manager', group: 'Offline and install', needs: ['file-handling'], wants: ['standalone'], note: 'Works once JustEdit is installed.' },
+    { id: 'os.share-target', name: 'Receive photos from other apps', group: 'Offline and install', needs: ['share-target'], wants: ['standalone'], note: 'Works once Kanva is installed.' },
+    { id: 'os.file-handlers', name: 'Open files from the file manager', group: 'Offline and install', needs: ['file-handling'], wants: ['standalone'], note: 'Works once Kanva is installed.' },
     /* On-device AI */
     { id: 'ai.background-remover', name: 'Background remover', group: 'On-device AI', url: 'studio/?tool=cutout', needs: ['wasm', 'wasm-simd', 'worker', 'offscreen-canvas', 'createimagebitmap'], wants: ['cache-storage'], memoryMB: 400, downloadMB: 5, engineMB: 2, note: 'Larger, sharper options are in the studio.' },
     /* Tools */
@@ -1056,7 +1056,7 @@
   function reportText() {
     return Promise.all([probeAll(), storageInfo()]).then(function (x) {
       var rs = checkAll();
-      var lines = ['JustEdit device check', 'Date: ' + new Date().toISOString().slice(0, 10), 'Address: ' + location.origin + location.pathname, ''];
+      var lines = ['Kanva device check', 'Date: ' + new Date().toISOString().slice(0, 10), 'Address: ' + location.origin + location.pathname, ''];
       deviceSummary(x[1]).forEach(function (r) { lines.push(r[0] + ': ' + r[1]); });
       var c = counts(rs);
       lines.push('', 'Summary: ' + c.ok + ' run well, ' + c.limited + ' with limits, ' + (c.experimental + c.unknown) + ' experimental, ' + c.unsupported + ' not available');

@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the flashcard maker (docs/MINIAPPS.md). Print-and-cut cards with a front and a back.
+/* Kanva mini apps: the flashcard maker (docs/MINIAPPS.md). Print-and-cut cards with a front and a back.
    Three ways to print: two-sided (a sheet of fronts, then a sheet of backs mirrored so each back lands behind its front),
    fold in half (front and back next to each other with a fold line, for a one-sided printer) and fronts only.
    Cards are equal, placed in millimetres, and every word is fitted to its card. Dots and shapes are drawn here in SVG,

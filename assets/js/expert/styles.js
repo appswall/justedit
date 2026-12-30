@@ -1,4 +1,4 @@
-/* JustEdit Expert: named colour and text styles, kept in the brand kit (le-project.js cleanKit: kit.styles).
+/* Kanva Expert: named colour and text styles, kept in the brand kit (le-project.js cleanKit: kit.styles).
  * A layer links to a style by id (fillStyle on shapes, colorStyle and textStyle on text, see le-objects.js normalize).
  * Changing a style updates every linked layer in the open design, and linked layers are brought up to date when Expert
  * opens a design. Editing a linked property by hand keeps the link; "Update style" pushes the change to the rest.

@@ -1,4 +1,4 @@
-/* JustEdit: the Documents cards in the PDF Studio's right-hand inspector (category "Create"): the panel, and the three
+/* Kanva: the Documents cards in the PDF Studio's right-hand inspector (category "Create"): the panel, and the three
    most used types preselected. Loaded by le-pdf-studio-lazy.js when the inspector arrives; Documents itself loads on use. */
 (function (global) {
   'use strict';

@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: Make text editable (spec docs/superpowers/specs/2026-11-23-paddle-ocr-editable-office-design.md,
+/* Kanva PDF Studio: Make text editable (spec docs/superpowers/specs/2026-11-23-paddle-ocr-editable-office-design.md,
    sections 4.3 to 4.5; plan unit U5). Loaded after Edit text (le-pdf-studio-lazy.js, module 'editable').
 
    A page is read into paragraphs that Edit text shows and opens like its own (PS.editText.registerProvider):

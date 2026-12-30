@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio colour picker: Solid (HSV, hex, RGB, eyedropper, document, recent, brand) and Palettes (LE.assets.colorSets). */
+/* Kanva PDF Studio colour picker: Solid (HSV, hex, RGB, eyedropper, document, recent, brand) and Palettes (LE.assets.colorSets). */
 (function (global) {
   'use strict';
 
@@ -10,7 +10,7 @@
 
   var BRAND = ['#17131F', '#4E36C9', '#7457F0', '#B79CFF', '#E0668E', '#D33B4A', '#B8862F', '#F2D594', '#17A37A', '#2F6BFF'];
   var FALLBACK_SETS = [
-    { id: 'brand', name: 'JustEdit', group: 'Brand', colors: BRAND },
+    { id: 'brand', name: 'Kanva', group: 'Brand', colors: BRAND },
     { id: 'office', name: 'Office ink', group: 'Business', colors: ['#111111', '#1B2A4A', '#2346C8', '#1F5135', '#7A1F2B', '#5B3A21', '#4B2A7A', '#C62828'] },
     { id: 'corporate', name: 'Corporate navy', group: 'Business', colors: ['#0B1F3A', '#14325C', '#1F4E8C', '#3A73B8', '#7FA6D6', '#C9DAF0', '#E8EEF7'] },
     { id: 'greys', name: 'Greys', group: 'Neutrals', colors: ['#000000', '#262626', '#404040', '#595959', '#737373', '#A3A3A3', '#D4D4D4', '#F5F5F5', '#FFFFFF'] },

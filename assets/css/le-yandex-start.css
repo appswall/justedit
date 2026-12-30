@@ -1,0 +1,162 @@
+/* Yandex Games build only: the pre-start screen (assets/js/le-yandex-start.js).
+   It shows at once, before the studio's own styles and scripts load (they come behind it, scripts/build-yandex.js):
+   the clean start screen (four icons, the designs kept on this device) and the inspiration feed at half height.
+   Own tokens, light and dark, so no studio stylesheet is needed to draw it. */
+html.lys-locked,
+html.lys-locked body { overflow: hidden !important; }
+
+.lys {
+  position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--lys-bg); color: var(--lys-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  --lys-bg: #EFEFF1; --lys-surface: #FFFFFF; --lys-surface-2: #F2F2F4; --lys-line: #E2E2E6;
+  --lys-muted: #6B6B70; --lys-ink: #1D1D1F; --lys-primary: #0071E3; --lys-on-primary: #FFFFFF;
+  --lys-shadow: 0 -14px 50px rgba(0, 0, 0, 0.22);
+}
+html[data-theme="dark"] .lys {
+  --lys-bg: #0F0F10; --lys-surface: #1C1C1E; --lys-surface-2: #2A2A2D; --lys-line: #35353A;
+  --lys-muted: #A1A1A6; --lys-ink: #F2F2F3; --lys-shadow: 0 -14px 50px rgba(0, 0, 0, 0.55);
+}
+.lys[hidden], .lys [hidden] { display: none !important; }
+.lys.is-out { opacity: 0; pointer-events: none; transition: opacity 0.16s ease; }
+.lys button { font: inherit; color: inherit; }
+.lys button:focus-visible { outline: 2px solid var(--lys-primary); outline-offset: 2px; }
+
+/* ---------- The clean start screen ---------- */
+.lys-home { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; display: block; }
+.lys-inner { max-width: 1120px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top, 0px)) 32px 40px; }
+.lys-starts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 10px; max-width: 420px; margin: 0 auto; justify-items: center; }
+.lys-start {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 2px; border: 0; background: none;
+  cursor: pointer; transition: transform 0.12s ease;
+}
+.lys-start:active { transform: scale(0.94); }
+.lys-start-ic {
+  display: grid; place-items: center; width: 40px; height: 40px; color: var(--lys-primary);
+}
+.lys-start svg { width: 28px; height: 28px; }
+.lys-start b { font-size: 13px; font-weight: 500; line-height: 1.25; text-align: center; max-width: 96px; }
+
+.lys-designs { margin-top: 28px; }
+.lys-designs h2 { margin: 0 0 12px; font-size: 15px; line-height: 1.3; font-weight: 700; }
+.lys-drow { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 8px; margin: -2px -2px 0; scrollbar-width: none; }
+.lys-drow::-webkit-scrollbar { display: none; }
+.lys-dcard { flex: none; width: 132px; display: grid; gap: 4px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.lys-dart { display: block; position: relative; aspect-ratio: 4 / 3; border: 1px solid var(--lys-line); border-radius: 12px; background: var(--lys-surface-2); overflow: hidden; margin-bottom: 2px; }
+.lys-dart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.lys-dcard b { font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lys-dcard small { font-size: 11px; line-height: 1.2; color: var(--lys-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lys-mcard { display: grid; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; width: 100%; }
+.lys-mart { display: block; position: relative; aspect-ratio: 1 / 1; border: 1px solid var(--lys-line); border-radius: 12px; background: var(--lys-surface-2); overflow: hidden; }
+.lys-mart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.lys-mcard b { font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- The feed (full, half, or folded to its panel) ----------
+   The sheet is glass with no frame: edge to edge, square, and its top is fully transparent at the header and the panel,
+   fading in from the top of the templates. When it folds, only the panel stays at the bottom. ---------- */
+.lys-feed { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; }
+.lys-sheet {
+  position: relative; pointer-events: auto; display: flex; flex-direction: column; flex: none;
+  width: 100%; height: 60dvh; min-height: 0;
+  --lys-glass: rgba(255, 255, 255, 0.72);
+  background: transparent; border: 0; border-radius: 0;
+  box-shadow: none; overflow: hidden;
+  transition: height 0.36s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+.lys-sheet::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: var(--lys-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35); backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 82px, #000 180px);
+  mask-image: linear-gradient(to bottom, transparent 0, transparent 82px, #000 180px);
+}
+/* Folded: the panel alone keeps the glass, so its buttons stay readable over the start screen. */
+.lys-feed.is-closed .lys-sheet::before { -webkit-mask-image: none; mask-image: none; }
+html[data-theme="dark"] .lys-sheet { --lys-glass: rgba(28, 28, 30, 0.68); }
+.lys-head, .lys-panel, .lys-body { position: relative; z-index: 1; }
+.lys-sheet.is-drag { transition: none; }
+.lys-head { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px 4px; flex: none; touch-action: none; cursor: grab; transition: opacity 0.2s ease; }
+.lys-head:active { cursor: grabbing; }
+.lys-grip { width: 38px; height: 4px; border-radius: 999px; background: var(--lys-muted); opacity: 0.45; }
+/* Folded: only the panel is shown; the rest fades away as the sheet slides down. */
+.lys-feed.is-closed .lys-head,
+.lys-feed.is-closed .lys-body,
+.lys-feed.is-closed .lys-totop { opacity: 0; pointer-events: none; }
+.lys-feed.is-closed .lys-head { visibility: hidden; }
+.lys-brand { font-size: 17px; line-height: 1.2; font-weight: 720; letter-spacing: -0.015em; white-space: nowrap; }
+.lys-close {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 36px; padding: 0 14px 0 10px;
+  border: 1px solid var(--lys-line); border-radius: 999px; background: var(--lys-surface-2); cursor: pointer;
+  font-size: 13px; font-weight: 600; line-height: 1;
+}
+.lys-close svg { width: 16px; height: 16px; }
+.lys-panel {
+  display: flex; align-items: center; gap: 6px; flex: none; padding: 6px 12px 8px 20px; overflow-x: auto; scrollbar-width: none;
+  touch-action: pan-x;
+}
+.lys-panel::-webkit-scrollbar { display: none; }
+.lys-panel-btn {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  border: 1px solid var(--lys-line); background: var(--lys-surface-2); cursor: pointer; color: var(--lys-ink);
+}
+.lys-panel-btn svg { width: 20px; height: 20px; }
+.lys-panel-btn:active { transform: scale(0.96); }
+.lys-tab {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+  border: 1px solid var(--lys-line); border-radius: 999px; background: var(--lys-surface-2); cursor: pointer;
+  font-size: 13px; font-weight: 600; color: var(--lys-ink); white-space: nowrap;
+}
+.lys-tab.is-on { background: var(--lys-primary); color: var(--lys-on-primary); border-color: var(--lys-primary); }
+.lys-tab-ic { display: grid; place-items: center; width: 18px; height: 18px; }
+.lys-tab-ic svg { width: 16px; height: 16px; }
+.lys-totop {
+  position: absolute; right: 16px; bottom: 16px; z-index: 6; width: 44px; height: 44px;
+  display: grid; place-items: center; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--lys-primary); color: var(--lys-on-primary); box-shadow: 0 6px 16px rgba(0,0,0,0.22);
+}
+.lys-totop svg { width: 20px; height: 20px; }
+.lys-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 6px 24px 28px; transition: opacity 0.2s ease; }
+.lys-grid { display: flex; align-items: flex-start; gap: 14px; }
+.lys-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.lys-card {
+  position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden;
+  background: var(--lys-surface-2); cursor: pointer;
+  box-shadow: 0 0 0 1px var(--lys-line); transition: transform 0.16s ease;
+}
+.lys-card:active { transform: scale(0.98); }
+.lys-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+
+/* ---------- The splash: a blur and one horizontal bar ---------- */
+.lys-progress {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px;
+  background: rgba(15, 15, 16, 0.28); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+}
+.lys-pbar { position: relative; width: min(300px, 62vw); height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
+/* The inner fill: how much is left (0–100%). */
+.lys-pbar .lys-pfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: rgba(255, 255, 255, 0.78); transition: width 0.2s linear; }
+/* The fast bar: a bright streak that runs along the track all the time. */
+.lys-pbar .lys-prun { position: absolute; top: 0; bottom: 0; left: 0; width: 36%; border-radius: inherit; background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff 50%, rgba(255, 255, 255, 0)); animation: lys-run 1s linear infinite; }
+@keyframes lys-run { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+
+@media (max-width: 760px) {
+  .lys-inner { padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 20px; }
+  .lys-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 10px; }
+  .lys-start-ic { width: 60px; height: 60px; border-radius: 14px; }
+  .lys-start svg { width: 28px; height: 28px; }
+  .lys-designs { margin-top: 20px; }
+  .lys-dcard { width: 116px; }
+  .lys-mcard { width: 100%; }
+  .lys-sheet::before { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 82px, #000 170px); mask-image: linear-gradient(to bottom, transparent 0, transparent 82px, #000 170px); }
+  .lys-feed.is-closed .lys-sheet::before { -webkit-mask-image: none; mask-image: none; }
+  .lys-head { padding: 12px 12px 4px; }
+  .lys-panel { padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 16px; }
+  .lys-body { padding: 4px 12px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .lys-grid { gap: 10px; }
+  .lys-col { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lys-sheet, .lys.is-out, .lys-card, .lys-start, .lys-head, .lys-body { transition: none; }
+  .lys-pbar .lys-prun { animation: none; opacity: 0; }
+  .lys-progress.is-wait .lys-pbar .lys-pfill { width: 40% !important; }
+}

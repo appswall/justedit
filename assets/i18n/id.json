@@ -1,5 +1,5 @@
 {
-  "brand.home": "Beranda JustEdit",
+  "brand.home": "Beranda Kanva",
   "nav.photo": "Design",
   "nav.pdf": "PDF",
   "nav.convert": "Konversi",
@@ -109,7 +109,7 @@
   "offline.title": "Halaman ini belum ada di perangkat ini",
   "offline.lead": "Anda sedang offline dan halaman ini tidak tersimpan di perangkat ini. Semua yang ada di bawah tersimpan di perangkat ini dan berfungsi tanpa koneksi.",
   "lang.label": "Bahasa",
-  "lang.suggest": "Gunakan JustEdit dalam bahasa {lang}?",
+  "lang.suggest": "Gunakan Kanva dalam bahasa {lang}?",
   "lang.yes": "Ya, ganti",
   "lang.no": "Tidak, terima kasih",
   "help.title": "Bagaimana caranya?",

@@ -1,4 +1,4 @@
-/* JustEdit: the template catalog client (docs/TEMPLATE-CATALOG.md), module "tplcatalog" (a dependency of "templates").
+/* Kanva: the template catalog client (docs/TEMPLATE-CATALOG.md), module "tplcatalog" (a dependency of "templates").
    Reads assets/data/templates/gallery/catalog.json (the pointer, always from the network) and the content-addressed shards it
    names; downloads only the shards it does not hold, verifies each one's size and sha256 (Web Crypto) and schema, and swaps
    the whole list in at once. The last good catalog lives in Cache Storage (le-templates-v1) for offline use; with nothing

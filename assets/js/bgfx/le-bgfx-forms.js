@@ -1,4 +1,4 @@
-/* JustEdit background looks (LE.bgfx): forms drawn from colours and maths.
+/* Kanva background looks (LE.bgfx): forms drawn from colours and maths.
      echo  Echo glow: a rounded motif echoed outward on a dark ground, as stepped rings, glowing rotated trails or a fan.
      tube  Soft tube: a thick shaded tube scribbling over paper, coloured along its length, with soft contact shadows.
    Registers with LE.bgfx.add (assets/js/le-bgfx.js); docs/BGFX.md is the guide. Lengths are in units of 1/1000 of the

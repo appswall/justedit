@@ -1,4 +1,4 @@
-/* JustEdit studio icons (docs/HANDOFF.md "withicons data", docs/PANEL-UX.md "Icons"). Elements → Icons: a quick style strip
+/* Kanva studio icons (docs/HANDOFF.md "withicons data", docs/PANEL-UX.md "Icons"). Elements → Icons: a quick style strip
    and a grouped style picker, recently used, popular, a row per category with See all (drill-in pages), Lucide and Phosphor;
    a typo-tolerant search (this style, the same icons in other styles, Lucide, Phosphor, emoji); a larger preview on hover;
    colour and line weight for selected icons; and the style switcher: select icons, see THAT icon in all 34 styles,

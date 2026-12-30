@@ -1,4 +1,4 @@
-/* JustEdit: studio export and share styles (le-studio-export.js). Phone first; hairlines over cards; one gold action. */
+/* Kanva: studio export and share styles (le-studio-export.js). Phone first; hairlines over cards; one gold action. */
 
 /* Tabs: solid amethyst underline (no aurora). */
 .sxe-tabs { position: sticky; top: 0; z-index: 3; background: var(--surface); box-shadow: 0 -14px 0 var(--surface); }

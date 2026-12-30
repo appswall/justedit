@@ -1,4 +1,4 @@
-/* JustEdit studio: panels most sessions never open, loaded on demand (docs/LOADING.md, module "panels2" in
+/* Kanva studio: panels most sessions never open, loaded on demand (docs/LOADING.md, module "panels2" in
    le-studio-lazy.js): Design (text layouts, Resize, Size history), Position (arrange and layers), Your designs, Version history,
    Performance, and the small Apps (watermark, meme, palette, metadata, before/after, upscale, contact sheet).
    The code is moved from le-studio-panels.js unchanged; helpers come from P._u. */
@@ -994,6 +994,8 @@
   }
   var SKIP = /^(make|a|an|the|my|some|to|and|of|for|in|with|50|100|me|i|want|need|new|create)$/;
   function queryWords(text) { return String(text || '').toLowerCase().split(/[^a-z0-9-]+/).filter(function (w) { return w.length > 1 && !SKIP.test(w); }).map(function (w) { return w.length > 3 ? w.replace(/s$/, '') : w; }); }
+  /* Yandex Games build: window.LE_YANDEX_OFF lists features left out of the archive (AI tools, heavy libraries). */
+  var OFF = window.LE_YANDEX_OFF || {};
   /* How well a row's text matches: the number of words found, name hits counting double. */
   function score(words, name, text) {
     var n = 0, nm = name.toLowerCase();
@@ -1007,11 +1009,11 @@
     if (!words.length) return [];
     var c = window.LEStudio;
     var all = [];
-    APP_ROWS.concat(GEN_ROWS).forEach(function (r) {
+    APP_ROWS.concat(GEN_ROWS).filter(function (r) { return !OFF[r.id]; }).forEach(function (r) {
       all.push({ name: r.name, desc: r.desc, group: r.run ? 'Generate' : 'Apps', text: (r.name + ' ' + r.desc + ' ' + (r.words || '')).toLowerCase(),
         run: r.run || function (cx) { if (r.panel) cx.openPanel(r.panel); else cx.openPanel('apps', { app: r.id, back: 'apps' }); } });
     });
-    MAKER_ROWS.forEach(function (m) { all.push({ name: m[1], desc: 'Quick maker', group: 'Quick makers', text: (m[1] + ' ' + m[2]).toLowerCase(), run: function (cx) { openMaker(cx, m[0]); } }); });
+    if (!OFF.makers && !OFF.make && !OFF.makerslib) MAKER_ROWS.forEach(function (m) { all.push({ name: m[1], desc: 'Quick maker', group: 'Quick makers', text: (m[1] + ' ' + m[2]).toLowerCase(), run: function (cx) { openMaker(cx, m[0]); } }); });
     return all.map(function (r) { r.score = score(words, r.name, r.text); return r; })
       .filter(function (r) { return r.score > 0; })
       .sort(function (a, b) { return b.score - a.score; })
@@ -1039,11 +1041,11 @@
      ranks them with the rest of the studio: [{ id, name, desc, group, words, run(c) }]. */
   function studioRows() {
     var out = [];
-    APP_ROWS.concat(GEN_ROWS).forEach(function (r) {
+    APP_ROWS.concat(GEN_ROWS).filter(function (r) { return !OFF[r.id]; }).forEach(function (r) {
       out.push({ id: r.id, name: r.name, desc: r.desc, group: r.run ? 'Generate' : 'Apps', words: r.words || '',
         run: r.run || function (cx) { if (r.panel) cx.openPanel(r.panel); else cx.openPanel('apps', { app: r.id, back: 'apps' }); } });
     });
-    MAKER_ROWS.forEach(function (m) { out.push({ id: 'maker-' + m[0], name: m[1], desc: 'Quick maker', group: 'Quick makers', words: m[2], run: function (cx) { openMaker(cx, m[0]); } }); });
+    if (!OFF.makers && !OFF.make && !OFF.makerslib) MAKER_ROWS.forEach(function (m) { out.push({ id: 'maker-' + m[0], name: m[1], desc: 'Quick maker', group: 'Quick makers', words: m[2], run: function (cx) { openMaker(cx, m[0]); } }); });
     return out;
   }
   window.LEStudioApps = { search: studioSearch, rows: studioRows, wordart: function () { return WORDART_ROWS.map(function (r) { return r.slice(0, 3); }); }, makers: function () { return MAKER_ROWS.map(function (m) { return m[0]; }); }, bgfx: function () { return BGFX_ROWS.map(function (r) { return r[0]; }); } };
@@ -1051,10 +1053,10 @@
     var pk = LE.pk;
     var known = {};
     (P._apps || []).forEach(function (a) { known[a[0]] = 1; });
-    var rows = APP_ROWS.filter(function (r) { return r.panel ? !!P[r.panel] : (known[r.id] || r.id === 'make'); });
-    (P._apps || []).forEach(function (a) { if (!rows.some(function (r) { return r.id === a[0]; })) rows.push({ id: a[0], name: a[1], desc: a[3] || '', icon: [a[2]], words: a[1] + ' ' + (a[3] || '') + ' ' + (a[4] || '') }); });
-    GEN_ROWS.forEach(function (g) { rows.push(Object.assign({ group: 'gen' }, g)); });
-    MAKER_ROWS.forEach(function (m) { rows.push({ id: 'maker-' + m[0], name: m[1], desc: 'Quick maker', icon: ['wand'], group: 'makers', searchOnly: true, run: function (cx) { openMaker(cx, m[0]); }, words: m[2] }); });
+    var rows = APP_ROWS.filter(function (r) { if (OFF[r.id]) return false; return r.panel ? !!P[r.panel] : (known[r.id] || r.id === 'make'); });
+    (P._apps || []).forEach(function (a) { if (OFF[a[0]]) return; if (!rows.some(function (r) { return r.id === a[0]; })) rows.push({ id: a[0], name: a[1], desc: a[3] || '', icon: [a[2]], words: a[1] + ' ' + (a[3] || '') + ' ' + (a[4] || '') }); });
+    GEN_ROWS.forEach(function (g) { if (OFF[g.id]) return; rows.push(Object.assign({ group: 'gen' }, g)); });
+    if (!OFF.makers && !OFF.make && !OFF.makerslib) MAKER_ROWS.forEach(function (m) { rows.push({ id: 'maker-' + m[0], name: m[1], desc: 'Quick maker', icon: ['wand'], group: 'makers', searchOnly: true, run: function (cx) { openMaker(cx, m[0]); }, words: m[2] }); });
     function iconFor(r) { for (var i = 0; i < r.icon.length; i++) if (!c.I || c.I[r.icon[i]]) return c.ic(r.icon[i]); return c.ic('apps'); }
     var st = pk.sticky(body);
     var host = c.h('<div class="sxm-apps"></div>');

@@ -1201,9 +1201,8 @@
     body.appendChild(wrap);
     var search = c.h('<div class="sx-search sx-cg-search">' + c.ic('search') + '<input type="search" placeholder="Search styles, e.g. polaroid, heart, travel" aria-label="Search collage styles" value="' + c.esc(state.q) + '"></div>');
     var input = search.querySelector('input');
-    wrap.appendChild(search);
     var chips = c.h('<div class="sx-cg-filters"></div>');
-    wrap.appendChild(chips);
+    if (!opts.bare) { wrap.appendChild(search); wrap.appendChild(chips); }
     var list = c.h('<div class="sx-cg-list"></div>');
     wrap.appendChild(list);
     var idx = null;
@@ -1297,9 +1296,10 @@
       var q = state.q.toLowerCase();
       if (surface === 'design') {
         var featured = all().filter(function (t) { return t.featured && (state.chip === 'classic' ? isClassic(t) : !isClassic(t)) && matches(t, q); });
+        if (opts.limit) featured = featured.slice(0, opts.limit);
         if (!featured.length) { list.appendChild(c.ui.empty('No templates match', 'Try another word.', [])); return; }
         list.appendChild(grid(featured, function (t) { return templateCard(c, t); }));
-        list.appendChild(c.h('<p class="sx-note">More variations of every style are in Apps → Collage → Styles.</p>'));
+        if (!opts.bare) list.appendChild(c.h('<p class="sx-note">More variations of every style are in Apps → Collage → Styles.</p>'));
         return;
       }
       if (state.style) return drawStyleVariations(state.style);
@@ -1339,8 +1339,7 @@
         }));
       });
     }
-    input.addEventListener('input', c.debounce(function () { state.q = input.value.trim(); if (state.q) state.style = ''; draw(); }, 140));
-    drawChips();
+    if (!opts.bare) { input.addEventListener('input', c.debounce(function () { state.q = input.value.trim(); if (state.q) state.style = ''; draw(); }, 140)); drawChips(); }
     draw();
     loadIndex().then(function (data) {
       idx = data;
@@ -1625,7 +1624,7 @@
   function providerName(id) {
     var p = provider(id);
     if (p) return p.name;
-    if (id === 'pool') return 'JustEdit samples';
+    if (id === 'pool') return 'Kanva samples';
     return nice(id || '');
   }
   function creditText(s) {

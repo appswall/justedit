@@ -1,4 +1,4 @@
-/* JustEdit: agent control API (window.LEAgent). One operation vocabulary for every agent:
+/* Kanva: agent control API (window.LEAgent). One operation vocabulary for every agent:
    - in the browser, where a person watches each change (le-studio-agent.js draws the live view), and
    - headless, where a CLI / MCP server / local API drives the same engine with no UI (window.LE_AGENT_HEADLESS = true).
    Every change goes through LE.design.parse (shorthand, safety scan) and LE.project.validate (the one safety gate).
@@ -2548,7 +2548,7 @@
         '5. await LEAgent.end({ summary: "…" })'
       ],
       needsSession: 'begin() first. Without a session apply, undo and resolveNote answer "no-session"; state, find, check, notes, export and save answer "consent" while agent mode is off. help, catalog and toLink work any time.',
-      what: 'JustEdit studio control API. One design = pages of layers, back to front, each with a readable id. You change it with batches of operations; each batch is one undo step, applied completely or not at all, and checked by the same safety gate as file imports. A person may be watching and can pause, stop, take over, undo, edit and leave you notes.',
+      what: 'Kanva studio control API. One design = pages of layers, back to front, each with a readable id. You change it with batches of operations; each batch is one undo step, applied completely or not at all, and checked by the same safety gate as file imports. A person may be watching and can pause, stop, take over, undo, edit and leave you notes.',
       happyPath: [
         'await LEAgent.begin({ name: "Claude", task: "Launch post for the repo" })   // the person is asked once',
         'const s = await LEAgent.state({ image: true })   // design (open format), problems, notes, rev; image = PNG data URL',

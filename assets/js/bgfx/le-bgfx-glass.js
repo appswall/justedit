@@ -1,4 +1,4 @@
-/* JustEdit background looks: glass and light (LE.bgfx). Reeded glass, Fluted glass, Sliced glow and Pixel stretch.
+/* Kanva background looks: glass and light (LE.bgfx). Reeded glass, Fluted glass, Sliced glow and Pixel stretch.
    Each look draws from colours alone or refracts / stretches a photo (env.src). The heavy lifting happens in a "frame":
    a small work canvas turned to the strip angle, so s runs across the strips and t along them. The source (a photo or
    shapes drawn from the colours) is drawn into that frame, blurred along t with plain box passes, then every output pixel

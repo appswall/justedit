@@ -1,4 +1,4 @@
-/* JustEdit studio: the "Christmas & winter" collection in Elements. A seasonal shelf at the top of Elements from
+/* Kanva studio: the "Christmas & winter" collection in Elements. A seasonal shelf at the top of Elements from
    15 November to 6 January (by the device's date), the full collection grouped by art style (Elements, tab "xmas"),
    results in Elements search, ready-made holiday patterns for the page background, and recolouring by colour role
    (Colours on the toolbar, the Edit panel, palettes, the brand kit).

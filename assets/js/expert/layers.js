@@ -1,4 +1,4 @@
-/* JustEdit Expert: layers panel. Thumbnails, visibility, lock, blend mode, opacity, mask thumbnail (enable, disable,
+/* Kanva Expert: layers panel. Thumbnails, visibility, lock, blend mode, opacity, mask thumbnail (enable, disable,
  * invert), clipping indicator, effect rows per layer (on/off, drag to reorder, amount, expand for settings and mask),
  * adjustment layers as first-class rows, drag to reorder layers, context menus (right-click, long-press, Shift+F10).
  * Rows are keyed by id and updated in place; nothing re-renders the whole list on a value change. */

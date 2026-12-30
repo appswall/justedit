@@ -1,4 +1,4 @@
-/* JustEdit: rich gradients (docs/FORMAT-DESIGN.md "Rich gradients"). Twenty gradient shapes (mesh, aurora, conic,
+/* Kanva: rich gradients (docs/FORMAT-DESIGN.md "Rich gradients"). Twenty gradient shapes (mesh, aurora, conic,
    liquid, grain, silk, holographic, glass orbs, dunes, arches, sunburst, rings, ribbons, glow edges, vignette frames,
    light leaks, clouds, metallic sheens, plus modern linear and radial), 100 curated palettes and 134 ready-made presets.
    A gradient is plain data ({ kind: "rich", type, colors, stops?, angle, spread, soft, grain, scale, seed, points? }, checked by

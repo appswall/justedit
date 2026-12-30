@@ -1,4 +1,4 @@
-/* JustEdit Expert: the Light tool (K), X6. On-canvas handles for the relight pack's lights (assets/js/fx/le-fx-relight.js):
+/* Kanva Expert: the Light tool (K), X6. On-canvas handles for the relight pack's lights (assets/js/fx/le-fx-relight.js):
  * each light's position (ring sized by its softness), the aim of a spot (with a direction line), the direction line of a sun,
  * the light-rays source and the catchlight eye points. The options bar: Add light, Depth map (makes one on this device when the
  * layer has none), Show depth (an overlay of the depth map), and a small top-down lighting diagram. Writes go through

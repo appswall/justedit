@@ -1,4 +1,4 @@
-/* JustEdit studio: the pattern maker (3.0). Repeating backgrounds and shape fills built from the icon packs and their
+/* Kanva studio: the pattern maker (3.0). Repeating backgrounds and shape fills built from the icon packs and their
    34 styles, in the shared studio dialog (LE.lab, docs/STUDIO-LAB.md): a library (ready-made patterns, icon sets, icons),
    a live stage (Shuffle, Undo, Redo, zoom) and settings (Your icons, Layout, Spacing, Size, Rotation, Colours, More).
    Everything it makes is the plain motif pattern (LE.Scene.motifOf, docs/FORMAT-DESIGN.md "Motif patterns") plus a small

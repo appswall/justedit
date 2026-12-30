@@ -1,4 +1,4 @@
-/* JustEdit Gallery: the virtualised photo grid (G.Grid). Contract in docs/GALLERY.md.
+/* Kanva Gallery: the virtualised photo grid (G.Grid). Contract in docs/GALLERY.md.
    Built for 10,000+ photos on a budget phone: only the rows near the screen have elements, those elements are
    recycled from a pool and moved with transforms, and all scroll work happens once per animation frame.
    Structure inside the scroll element the page gives us:

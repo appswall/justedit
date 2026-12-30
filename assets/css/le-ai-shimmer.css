@@ -1,4 +1,4 @@
-/* JustEdit: the "working on this device" overlay (le-ai-shimmer.js). Loaded with it, on demand. Prefix: le-shim.
+/* Kanva: the "working on this device" overlay (le-ai-shimmer.js). Loaded with it, on demand. Prefix: le-shim.
    Only transform and opacity are animated, every moving layer is at most the overlay's size, and nothing uses a blend mode
    or a backdrop filter: the compositor runs all of it, also while the page's thread is busy (the file's notes say why). */
 .le-shim { --s: 8px; --h: calc(var(--s) * 1.7320508); position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; border-radius: inherit; contain: strict; opacity: 0; }

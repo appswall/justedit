@@ -18,6 +18,8 @@
   'use strict';
   try { importScripts('le-ai-engine.js'); } catch (e) { /* the engine then comes from its full file */ }
   try { importScripts('le-ai-lean.js'); } catch (e) { /* the model then starts the plain way */ }
+  /* The light runner of the Yandex Games archive (paperwall's ONNX reader and runners, no ort wasm files). */
+  try { importScripts('le-ort-lite.js'); } catch (e) { /* the full onnxruntime-web is used instead */ }
 
   var ort = null, session = null, spec = null, ep = 'wasm', inName = '', outName = '', gpuDevice = null;
   function step(id, stage) { try { self.postMessage({ type: 'progress', id: id, stage: stage }); } catch (e) { /* closing */ } }
@@ -105,18 +107,24 @@
         ort = null; wantGpu = false;
       }
     }
+    var lite = !ort && !!self.LE_ORT_LITE;
     if (!ort) {
-      importScripts(m.ortBase + 'ort.wasm.min.js');
-      ort = self.ort;
-      /* The loader is hosted as .module.js (not .mjs) so every static host sends a JavaScript MIME type for it. */
-      ort.env.wasm.wasmPaths = { mjs: m.ortBase + 'ort-wasm-simd-threaded.module.js', wasm: m.ortBase + 'ort-wasm-simd-threaded.wasm' };
-      ep = 'wasm';
+      if (lite) {
+        ort = self.LE_ORT_LITE;
+        ep = 'wasm';
+      } else {
+        importScripts(m.ortBase + 'ort.wasm.min.js');
+        ort = self.ort;
+        /* The loader is hosted as .module.js (not .mjs) so every static host sends a JavaScript MIME type for it. */
+        ort.env.wasm.wasmPaths = { mjs: m.ortBase + 'ort-wasm-simd-threaded.module.js', wasm: m.ortBase + 'ort-wasm-simd-threaded.wasm' };
+        ep = 'wasm';
+      }
     }
     ort.env.wasm.simd = true;
     ort.env.wasm.proxy = false;
     var threads = (self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined') ? Math.max(1, m.threads || 1) : 1;
     ort.env.wasm.numThreads = threads;
-    if (self.LEAiEngine) await self.LEAiEngine.ready(ort.env.wasm.wasmPaths.wasm);   /* the compressed copy of the engine, when there is a good one */
+    if (self.LEAiEngine && !lite) await self.LEAiEngine.ready(ort.env.wasm.wasmPaths.wasm);   /* the compressed copy of the engine, when there is a good one */
     var t1 = now();
     step(m.id, 'session');
     try {
@@ -131,7 +139,7 @@
       };
       if (m.session) Object.keys(m.session).forEach(function (k2) { so[k2] = m.session[k2]; });
       /* le-ai-lean.js: the weights are read from this buffer where they are, not copied into the engine's memory */
-      session = self.LEAiLean ? await self.LEAiLean.create(ort, u8, so) : await ort.InferenceSession.create(u8, so);
+      session = (self.LEAiLean && !lite) ? await self.LEAiLean.create(ort, u8, so) : await ort.InferenceSession.create(u8, so);
       u8 = null;
     } catch (e) { throw new Error('session create failed: ' + explain(e)); }
     if (ep === 'webgpu') watchDevice();
@@ -141,7 +149,7 @@
     /* Warm-up: the first run pays one-off kernel set-up, so keep it out of the "inference" number. Large models skip it
        (m.warmup === false): one of their runs costs as much as the photo itself. */
     var s = spec.size, tw = now();
-    if (m.warmup !== false) {
+    if (m.warmup !== false && !lite) {
       step(m.id, 'warmup');
       var zero = new ort.Tensor('float32', new Float32Array(3 * s * s), [1, 3, s, s]);
       var feeds = {}; feeds[inName] = zero;

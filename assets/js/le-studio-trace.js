@@ -1,4 +1,4 @@
-/* JustEdit studio: Trace to vector (LE.trace traces, le-trace.js; docs/VECTOR.md). The "trace" panel turns the selected
+/* Kanva studio: Trace to vector (LE.trace traces, le-trace.js; docs/VECTOR.md). The "trace" panel turns the selected
    photo (a logo, a sketch, a signature, any picture) into vector shapes, one per colour, that can be recoloured, combined
    and point-edited like any other shape.
      Opened from: the Trace button on a selected photo's toolbar and the Apps row (both in le-studio-lazy.js and

@@ -1,4 +1,4 @@
-/* JustEdit projects: versioned documents, content-addressed assets, a local ledger, and design packs
+/* Kanva projects: versioned documents, content-addressed assets, a local ledger, and design packs
    (.jepack; .leproject still opens). Everything from a file goes through the file gate, le-files.js. */
 (function () {
   'use strict';
@@ -27,7 +27,7 @@
       var s = document.createElement('script');
       s.src = HERE.replace(/le-project\.js.*$/, 'le-files.js');
       s.onload = function () { res(); };
-      s.onerror = function () { gating = null; rej(new Error('Part of JustEdit did not load. Check your connection and try again.')); };
+      s.onerror = function () { gating = null; rej(new Error('Part of Kanva did not load. Check your connection and try again.')); };
       document.head.appendChild(s);
     });
   }
@@ -129,7 +129,7 @@
   var CARDS_DB = 'le-project-cards', CARDS_VERSION = 1;
   var CARD_STORES = { cards: 1, vcards: 1 };
   var OPEN_WAIT = 8000;
-  var BLOCKED = 'JustEdit is open in another tab. Close or reload that tab, then try again.';
+  var BLOCKED = 'Kanva is open in another tab. Close or reload that tab, then try again.';
   function upgrade(d) {
     if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' });
     if (!d.objectStoreNames.contains('assets')) d.createObjectStore('assets', { keyPath: 'id' });
@@ -1617,9 +1617,9 @@
       if (!read.ok) return { ok: false, errors: [read.errors[0].message] };
       raw = read.data;
     }
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['This is not a JustEdit file.'] };
-    if (raw.schema !== SCHEMA && raw.schema !== OLD_SCHEMA) return { ok: false, errors: ['This is not a JustEdit file.'] };
-    if (!(Number(raw.v) >= 1 && Number(raw.v) <= VERSION)) return { ok: false, errors: ['This file needs a newer JustEdit.'] };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['This is not a Kanva file.'] };
+    if (raw.schema !== SCHEMA && raw.schema !== OLD_SCHEMA) return { ok: false, errors: ['This is not a Kanva file.'] };
+    if (!(Number(raw.v) >= 1 && Number(raw.v) <= VERSION)) return { ok: false, errors: ['This file needs a newer Kanva.'] };
     var pages = Array.isArray(raw.pages) ? raw.pages : [];
     if (!pages.length) return { ok: false, errors: ['This project has no pages.'] };
     if (pages.length > LIMITS.pages) errors.push('Only the first ' + LIMITS.pages + ' pages were kept.');

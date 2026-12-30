@@ -1,4 +1,4 @@
-/* JustEdit studio: recipes panel, recipe editor, share and import dialogs, batch app. Prefix: sxr-. */
+/* Kanva studio: recipes panel, recipe editor, share and import dialogs, batch app. Prefix: sxr-. */
 
 .sxr { display: grid; gap: 14px; }
 .sxr > * { margin: 0; min-width: 0; }

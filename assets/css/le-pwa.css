@@ -1,4 +1,4 @@
-/* JustEdit install, update and storage manager styles. Phone first: sheets rise from the bottom at
+/* Kanva install, update and storage manager styles. Phone first: sheets rise from the bottom at
    narrow widths and become a centred panel from 720px. Everything is prefixed lp- and uses app.css tokens
    with fallbacks, so it also works on pages that do not load app.css. */
 :root {

@@ -1,4 +1,4 @@
-/* JustEdit studio: Blurry blobs (le-studio-blobs.js). Preset tiles, the creator's preview and controls. Tokens only. */
+/* Kanva studio: Blurry blobs (le-studio-blobs.js). Preset tiles, the creator's preview and controls. Tokens only. */
 /* The Background panel's host also carries .sxb-panel (le-studio-background.js): it stays a block, or this grid's auto
    column grows to its longest chip row once this file has loaded and the panel runs past its right edge. */
 .sxb-panel:not(.sx-bg-host) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }

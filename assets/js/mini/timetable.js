@@ -1,4 +1,4 @@
-/* JustEdit mini app: Timetable maker (docs/MINIAPPS.md).
+/* Kanva mini app: Timetable maker (docs/MINIAPPS.md).
    One spec, six kinds of page:
      class, teacher, room   a week grid: days across and periods down (or turned). A break is one band across the week.
      study                  the same grid with a checklist column at the side.

@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: folders on this device as a photo source (module "folders" in le-studio-lazy.js; styles in
+/* Kanva Design Studio: folders on this device as a photo source (module "folders" in le-studio-lazy.js; styles in
    studio-folders.css). The Photos panel (le-studio-photos.js) and the large gallery (le-studio-stock.js) call in here.
    - Add folder: the File System Access API (showDirectoryPicker, read-only) where there is one. The folder's handle is kept
      in IndexedDB (database "le-folders"), so the folder is remembered; after a restart the browser may ask once more, and
@@ -416,7 +416,7 @@
       return Promise.resolve(f);
     }
     return perm(f.handle, true).then(function (s) {
-      if (s !== 'granted') { f.state = 'ask'; emit(false); toast('JustEdit still cannot open ' + q(f.name) + '.'); return f; }
+      if (s !== 'granted') { f.state = 'ask'; emit(false); toast('Kanva still cannot open ' + q(f.name) + '.'); return f; }
       return scan(f, true).then(function () {
         if (f.state === 'gone') toast('Could not find ' + q(f.name) + '. It may have moved. Choose it again to see its photos.');
         else if (f.state === 'ready') toast(q(f.name) + ': ' + photos(countOf(f)) + heicNote(f));
@@ -431,11 +431,11 @@
       if (s === 'granted') { scan(f); return true; }
       f.state = 'ask';
       emit(false);
-      toast('JustEdit still cannot open ' + q(f.name) + '. Your browser keeps the choice in its site settings.');
+      toast('Kanva still cannot open ' + q(f.name) + '. Your browser keeps the choice in its site settings.');
       return false;
     });
   }
-  /* Remove from JustEdit (the folder and its files are untouched). Undo puts it back; its thumbnails go after a moment. */
+  /* Remove from Kanva (the folder and its files are untouched). Undo puts it back; its thumbnails go after a moment. */
   function remove(id, quiet) {
     var f = byId(id);
     if (!f) return;
@@ -445,7 +445,7 @@
     dbDel(f.id);
     emit(true, f.id);
     var back = false;
-    if (!quiet) toast('Removed ' + q(f.name) + ' from JustEdit. The folder and its photos are untouched.', { action: { label: 'Undo', fn: function () { back = true; folders.push(f); setFlag(); persist(f); emit(true, f.id); } } });
+    if (!quiet) toast('Removed ' + q(f.name) + ' from Kanva. The folder and its photos are untouched.', { action: { label: 'Undo', fn: function () { back = true; folders.push(f); setFlag(); persist(f); emit(true, f.id); } } });
     setTimeout(function () { if (!back && !byId(f.id)) { dbPurge(f.id); f.files.forEach(function (e) { forgetUrl(e); }); } }, quiet ? 0 : 9000);
   }
 
@@ -523,7 +523,7 @@
     };
     if (!ask || !f.handle || f.state !== 'ask') return go();
     return perm(f.handle, true).then(function (s) {
-      if (s !== 'granted') throw Object.assign(new Error('JustEdit needs your OK to open ' + q(f.name) + '.'), { name: 'NotAllowedError' });
+      if (s !== 'granted') throw Object.assign(new Error('Kanva needs your OK to open ' + q(f.name) + '.'), { name: 'NotAllowedError' });
       f.state = 'ready';
       emit(false);
       return go();
@@ -955,7 +955,7 @@
     host.textContent = '';
     list().forEach(function (f) {
       if (f.state === 'ask') {
-        var n = el('<div class="fo-note" role="group"><span class="fo-note-t">' + ic('lock') + '<span>Your browser asks again before JustEdit opens ' + esc(q(f.name)) + '.</span></span></div>');
+        var n = el('<div class="fo-note" role="group"><span class="fo-note-t">' + ic('lock') + '<span>Your browser asks again before Kanva opens ' + esc(q(f.name)) + '.</span></span></div>');
         n.appendChild(btn('btn btn-secondary btn-sm fo-allow', 'Allow access again', '', function () { allow(f.id); }, ' data-folder="' + esc(f.id) + '"'));
         host.appendChild(n);
       } else if (f.state === 'lost' || f.state === 'gone') {
@@ -978,7 +978,7 @@
     if (f.state === 'ask') acts.appendChild(btn('btn btn-secondary btn-sm fo-allow', 'Allow', '', function () { allow(f.id); }));
     if (f.state === 'lost' || f.state === 'gone') acts.appendChild(btn('btn btn-secondary btn-sm fo-choose', 'Choose', '', addAction(f)));
     acts.appendChild(iconBtn('refresh', 'Read ' + f.name + ' again', function () { refresh(f.id); }, 'fo-refresh'));
-    acts.appendChild(iconBtn('x', 'Remove ' + f.name + ' from JustEdit', function () { remove(f.id); }, 'fo-remove'));
+    acts.appendChild(iconBtn('x', 'Remove ' + f.name + ' from Kanva', function () { remove(f.id); }, 'fo-remove'));
     return r;
   }
   function manage(c, host, o) {
@@ -1018,7 +1018,7 @@
       row.appendChild(b);
       var acts = el('<span class="fo-side-acts"></span>');
       acts.appendChild(iconBtn('refresh', 'Read ' + f.name + ' again', function () { refresh(f.id); }, 'fo-refresh'));
-      acts.appendChild(iconBtn('x', 'Remove ' + f.name + ' from JustEdit', function () { remove(f.id); }, 'fo-remove'));
+      acts.appendChild(iconBtn('x', 'Remove ' + f.name + ' from Kanva', function () { remove(f.id); }, 'fo-remove'));
       row.appendChild(acts);
       host.appendChild(row);
     });
@@ -1045,18 +1045,18 @@
     var f = byId(id);
     if (!f) return { title: 'That folder was removed', text: 'Add it again to see its photos.', actions: supported().any ? [{ label: 'Add folder', primary: true, fn: function () { add(C()); } }] : [], icon: ic('folder') };
     if (f.state === 'scanning' || f.state === 'check') return { wait: true };
-    if (f.state === 'ask') return { title: 'Allow access to ' + q(f.name), text: 'Your browser asks once more after a restart. JustEdit only reads the folder. Nothing is uploaded.', actions: [{ label: 'Allow access again', primary: true, fn: function () { allow(id); } }], icon: ic('lock') };
+    if (f.state === 'ask') return { title: 'Allow access to ' + q(f.name), text: 'Your browser asks once more after a restart. Kanva only reads the folder. Nothing is uploaded.', actions: [{ label: 'Allow access again', primary: true, fn: function () { allow(id); } }], icon: ic('lock') };
     if (f.state === 'lost' || f.state === 'gone') return { title: f.state === 'gone' ? q(f.name) + ' was not found' : 'Choose ' + q(f.name) + ' again', text: 'It may have moved. Choose it again to see its photos.', actions: [{ label: 'Choose folder', primary: true, fn: addAction(f) }], icon: ic('folder') };
     if (query) return { title: 'No photos called “' + query + '” in ' + q(f.name), text: 'This searches file and folder names. Try part of a name.', actions: [], icon: ic('folder') };
     if (f.heicSkipped) return { title: 'No photos this browser can show in ' + q(f.name), text: heicEmpty(f), actions: [], icon: ic('folder') };
-    return { title: 'No photos in ' + q(f.name), text: 'JustEdit shows JPG, PNG, WebP, GIF, AVIF and SVG files under 60 MB' + (heicNo() ? '' : ', and HEIC where the browser can open it') + '.', actions: [], icon: ic('folder') };
+    return { title: 'No photos in ' + q(f.name), text: 'Kanva shows JPG, PNG, WebP, GIF, AVIF and SVG files under 60 MB' + (heicNo() ? '' : ', and HEIC where the browser can open it') + '.', actions: [], icon: ic('folder') };
   }
   /* The gallery's folder view: a line above the photos when something needs a click or is being read. */
   function notice(box, id) {
     var f = byId(id);
     if (!f) return;
     if (f.state === 'ask' && f.files.length) {
-      var n = el('<p class="lsg-notice fo-gnote"><span>Your browser asks again before JustEdit opens ' + esc(q(f.name)) + '.</span></p>');
+      var n = el('<p class="lsg-notice fo-gnote"><span>Your browser asks again before Kanva opens ' + esc(q(f.name)) + '.</span></p>');
       var b = el('<button type="button" class="sx-link fo-allow">Allow access again</button>');
       b.onclick = function () { allow(id); };
       n.appendChild(b);

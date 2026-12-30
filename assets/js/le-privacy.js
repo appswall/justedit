@@ -1,4 +1,4 @@
-/* JustEdit: photo privacy. LE.privacy reads what a photo file reveals (EXIF, GPS, XMP, IPTC, PNG text, WebP
+/* Kanva: photo privacy. LE.privacy reads what a photo file reveals (EXIF, GPS, XMP, IPTC, PNG text, WebP
    chunks, ICC, embedded previews, Content Credentials, data after the image) and writes a clean copy without
    re-encoding the image data. Everything runs on this device; nothing is fetched.
 
@@ -1387,7 +1387,7 @@
     x.fillStyle = muted; x.font = '500 32px ' + font;
     x.fillText(removed + ' detail' + (removed === 1 ? '' : 's') + ' removed. Image quality unchanged.', 144, 900);
     x.fillStyle = ink; x.font = '700 32px ' + font;
-    x.fillText('Checked on my device with JustEdit', 144, 950);
+    x.fillText('Checked on my device with Kanva', 144, 950);
     return c;
   }
 

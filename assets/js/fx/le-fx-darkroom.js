@@ -1,4 +1,4 @@
-/* JustEdit effect pack "darkroom" (Expert, RAW workflow round). Contract: docs/FX-AUTHORING.md. */
+/* Kanva effect pack "darkroom" (Expert, RAW workflow round). Contract: docs/FX-AUTHORING.md. */
 (function (global) {
   'use strict';
   var LE = global.LE, FX = LE && LE.fx;

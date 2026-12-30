@@ -1,4 +1,4 @@
-/* JustEdit upscaler: worker (loaded by assets/js/le-upscale.js only when someone upscales a photo).
+/* Kanva upscaler: worker (loaded by assets/js/le-upscale.js only when someone upscales a photo).
  *
  * Two methods, both off the page's thread:
  *   'ai'       Real-ESRGAN general x4v3 (BSD-3-Clause) on onnxruntime-web: WebGPU when the device has a usable graphics adapter,

@@ -1,4 +1,4 @@
-/* JustEdit recipes, format 2.0: Expert looks (docs/FORMAT-WORKFLOW.md, "Version 2.0").
+/* Kanva recipes, format 2.0: Expert looks (docs/FORMAT-WORKFLOW.md, "Version 2.0").
    A 2.0 recipe carries an `fx` list: plain effect entries as in layer.fx (type, on, amount, blend, mask, p). Nothing in it
    runs: this file checks the shape (types, sizes, forbidden keys, no markup) and the effect registry checks every entry
    against its effect's schema before anything is drawn (LE.recipes2.resolve). An effect this build does not know is kept
@@ -147,7 +147,7 @@
       ((r.entry.mask && r.entry.mask.parts) || []).forEach(function (p) { var m = MAP_OF[p.kind]; if (m && out.maps.indexOf(m) < 0) out.maps.push(m); });
       ['areas', 'depth'].forEach(function (m) { if (effectNeeds(r.entry.type, m) && out.maps.indexOf(m) < 0) out.maps.push(m); });
     });
-    if (out.inert.length) out.notes.push(out.inert.length === 1 ? 'One effect (' + out.inert[0].type + ') is not known to this JustEdit and was left out.' : out.inert.length + ' effects are not known to this JustEdit and were left out.');
+    if (out.inert.length) out.notes.push(out.inert.length === 1 ? 'One effect (' + out.inert[0].type + ') is not known to this Kanva and was left out.' : out.inert.length + ' effects are not known to this Kanva and were left out.');
     return out;
   }
   /* The entries of a mask that needs `map` ('depth', 'face', 'segments'). */
@@ -215,7 +215,7 @@
   }
   function decodeLink(text) {
     return decode1(text).then(function (r) {
-      if (r.ok || !/newer JustEdit/.test((r.errors || [])[0] || '')) return r;
+      if (r.ok || !/newer Kanva/.test((r.errors || [])[0] || '')) return r;
       var payload = R.linkPayload(text), bytes;
       try { bytes = unb64url(payload.slice(1)); } catch (e) { return r; }
       var raw = payload.charAt(0) === 'j' ? Promise.resolve(bytes) : pipe(bytes, new DecompressionStream('deflate-raw'), R.limits.linkBytes);
@@ -260,7 +260,7 @@
      The values are LE.fx.grade.presets and LE.fx.creative.presets; `fill` copies them in once the renderer is there. */
   function look(id, pack, preset, name, category, cover, strength, description, tags) {
     return { format: 'justedit-recipe', version: '2.0', expert: { pack: pack, preset: preset },
-      metadata: { id: id, name: name, description: description, author: 'JustEdit', category: category, difficulty: 'intermediate', tags: tags, license: 'Free to use and share', cover: cover },
+      metadata: { id: id, name: name, description: description, author: 'Kanva', category: category, difficulty: 'intermediate', tags: tags, license: 'Free to use and share', cover: cover },
       compatibility: { minimumEditorVersion: '2.0', mobileSupported: true },
       parameters: [{ id: 'intensity', label: 'Strength', type: 'slider', min: 0, max: 100, default: strength }], steps: [], fx: [], export: { format: 'jpeg', quality: 90 } };
   }
@@ -300,7 +300,7 @@
     if (!LE.fxBoot) return Promise.reject(new Error('Open this look in the studio to use it.'));
     return LE.fxBoot.load().then(function (FX) {
       var fx = presetFx(FX, wf.expert);
-      if (!fx) throw new Error('This look is not available in this JustEdit.');
+      if (!fx) throw new Error('This look is not available in this Kanva.');
       var copy = clone(wf);
       delete copy.expert;
       copy.fx = fx.map(function (e) { var r = FX.validate(e).entry; delete r.id; return r; });

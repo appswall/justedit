@@ -123,7 +123,7 @@
   }
   function ics(events, o) {
     o = o || {};
-    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JustEdit//Invitations//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kanva//Invitations//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
     if (o.name) L.push('X-WR-CALNAME:' + esc(o.name));
     (events || []).forEach(function (ev) { var v = veventLines(ev, true); if (v) L = L.concat(v); });
     L.push('END:VCALENDAR');

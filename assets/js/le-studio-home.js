@@ -31,6 +31,7 @@
   var d = document;
   var KEY = 'le-home';
   var M = LE.modules;
+  var OFF = window.LE_YANDEX_OFF || {};   /* Yandex Games build: features left out of the archive */
 
   /* ---------- Small helpers ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -212,19 +213,20 @@
   function jobsIndex(c) {
     var out = [
       { type: 'job', t: 'Open a photo', k: 'edit picture upload image', sub: 'Design Studio', run: function () { openPhoto(c); } },
-      { type: 'job', t: 'Remove a background', k: 'cut out cutout transparent background remover erase', sub: 'Design Studio', run: function () { removeBackground(c); } },
       { type: 'job', t: 'Custom size', k: 'width height pixels dimensions', sub: 'Design Studio', run: function () { customSize(c); } }
     ];
-    JOB_EXTRA.forEach(function (j) { out.push({ type: 'job', t: j.t, k: j.k, sub: j.sub, run: function () { location.href = pdfUrl(j.href); } }); });
+    if (!OFF.cutout) out.splice(1, 0, { type: 'job', t: 'Remove a background', k: 'cut out cutout transparent background remover erase', sub: 'Design Studio', run: function () { removeBackground(c); } });
+    if (!OFF.studioOnly) JOB_EXTRA.forEach(function (j) { out.push({ type: 'job', t: j.t, k: j.k, sub: j.sub, run: function () { location.href = pdfUrl(j.href); } }); });
     /* The eight "What are you making?" jobs (le-studio-lazy.js START_TILES; tests/trust.test.js keeps the lists in step). */
     (LE.startTiles || []).forEach(function (t) {
       var id = t[0], pdf = t[1] === 'pdf';
+      if (OFF.studioOnly && pdf) return;
       out.push({ type: 'job', t: t[2], k: t[3] + ' ' + id + ' ' + (JOB_WORDS[id] || ''), sub: pdf ? 'PDF Studio' : 'Design Studio', run: function () {
         if (pdf) { location.href = pdfUrl('start=' + id); return; }
         need('start').then(function () { LE.start.job(id); }, function () { c.toast('That did not download. Check your connection and try again.'); });
       } });
     });
-    out.push({ type: 'job', t: 'Sneak peek kit', k: 'photographer wedding preview photos teaser', sub: 'Design Studio', run: function () {
+    if (!OFF.sneak && !OFF.makers) out.push({ type: 'job', t: 'Sneak peek kit', k: 'photographer wedding preview photos teaser', sub: 'Design Studio', run: function () {
       need('sneak').then(function () { LE.sneakPeek.open(c); }, function () { c.toast('That did not download. Check your connection and try again.'); });
     } });
     return out;
@@ -313,6 +315,7 @@
       got('template')();
     }, got('template'));
     fetch(root() + 'assets/data/search.json', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : []; }).then(function (j) {
+      if (OFF.studioOnly) { got('tool')(); return; }
       if (!Array.isArray(j)) return;
       ix.tool = j.filter(function (p) { return p && p[0] && p[1] && !/^studio\/?$/.test(p[1]); }).map(function (p) { return { type: 'tool', t: p[0], k: (p[2] || '') + ' ' + (p[3] || ''), sub: p[2] || 'Tool page', page: true, run: function () { location.href = root() + p[1]; } }; });
       got('tool')();
@@ -459,7 +462,7 @@
   /* ---------- Starts ---------- */
   function starts(c) {
     var coarse = c.coarse && c.coarse();
-    return [
+    var list = [
       { id: 'open', s: 'open', icon: 'photo', t: 'Open a photo', l: "Edit, crop, share", primary: true, help: 'home.start.open', run: function () { openPhoto(c); } },
       { id: 'social', s: 'sizes', icon: 'tpl', t: 'Social post', l: 'Pick a size', help: 'home.start.social', run: function () { sizeSheet(c); } },
       { id: 'cutout', s: 'cutout', icon: 'cut', t: 'Remove a background', l: 'One tap', help: 'home.start.cutout', run: function () { removeBackground(c); } },
@@ -467,10 +470,16 @@
       { id: 'sign', icon: 'sign', t: 'Sign a PDF', l: 'Draw, type or upload', help: 'home.start.sign', href: pdfUrl('panel=sign') },
       { id: 'custom', s: 'custom', icon: 'plus', t: 'Custom size', l: 'Any width × height', help: 'home.start.custom', run: function () { customSize(c); } }
     ];
+    /* Yandex Games: four starts only (Open a photo, Pick a size, Remove a background, Custom size); the feed is the start. */
+    if (window.LE_YANDEX) {
+      list = list.filter(function (s) { return s.id === 'open' || s.id === 'social' || s.id === 'cutout' || s.id === 'custom'; });
+      list.forEach(function (s) { if (s.id === 'social') { s.t = 'Pick a size'; s.l = 'Social post'; s.icon = 'size'; } });
+    }
+    return list.filter(function (s) { if (OFF.cutout && s.id === 'cutout') return false; if (OFF.studioOnly && (s.id === 'invoice' || s.id === 'sign')) return false; return true; });
   }
   function startsHtml(c) {
     return starts(c).map(function (s) {
-      var inner = '<span class="sh-start-ic">' + ic(s.icon) + '</span><b>' + esc(s.t) + '</b><small>' + esc(s.l) + '</small>';
+      var inner = '<span class="sh-start-ic">' + ic(s.icon) + '</span><b>' + esc(s.t) + '</b>' + (window.LE_YANDEX ? '' : '<small>' + esc(s.l) + '</small>');
       var cls = 'sh-start' + (s.primary ? ' is-primary' : '');
       var help = ' data-le-help="' + s.help + '" data-le-help-at="none"';
       return s.href ? '<a class="' + cls + '" href="' + esc(s.href) + '" data-start="' + s.id + '"' + help + '>' + inner + '</a>'
@@ -697,16 +706,16 @@
   /* ---------- The page ---------- */
   function navHtml(view) {
     var it = function (id, icon, label, extra) { return '<button type="button" class="sh-nav-it" data-view="' + id + '"' + (view === id ? ' aria-current="page"' : '') + ' title="' + esc(label) + '">' + ic(icon) + '<span>' + esc(label) + '</span></button>'; };
-    return '<nav class="sh-side" aria-label="Start">' + it('home', 'home', 'Start') + it('templates', 'tpl', 'Templates') + it('makers', 'wand', 'Quick makers') + it('designs', 'folder', 'Your designs') +
+    return '<nav class="sh-side" aria-label="Start">' + it('home', 'home', 'Start') + it('templates', 'tpl', 'Templates') + (OFF.makers ? '' : it('makers', 'wand', 'Quick makers')) + it('designs', 'folder', 'Your designs') +
       '<span class="sh-nav-h">Studios</span>' +
       '<button type="button" class="sh-nav-it" title="Design Studio" data-act="photo">' + ic('photo') + '<span>Design Studio</span></button>' +
-      '<a class="sh-nav-it" href="' + esc(pdfUrl()) + '" title="PDF Studio">' + ic('doc') + '<span>PDF Studio</span></a>' +
+      (OFF.studioOnly ? '' : '<a class="sh-nav-it" href="' + esc(pdfUrl()) + '" title="PDF Studio">' + ic('doc') + '<span>PDF Studio</span></a>') +
       '<span class="sh-nav-h">On this device</span>' +
-      '<a class="sh-nav-it" href="' + root() + 'brand-kit/" title="Brand kit">' + ic('layers') + '<span>Brand kit</span></a>' +
+      (OFF.studioOnly ? '' : '<a class="sh-nav-it" href="' + root() + 'brand-kit/" title="Brand kit">' + ic('layers') + '<span>Brand kit</span></a>') +
       '<button type="button" class="sh-nav-it" data-act="privacy" title="Privacy proof">' + ic('shield') + '<span>Privacy proof</span></button>' +
       '<button type="button" class="sh-nav-it sh-nav-quiet" data-s="import" title="A design you saved to your device as a file (.jepack): the design and its photos together">' + ic('file') + '<span>Open a saved file</span></button>' +
-      /* Powered by Evergrow (withevergrow.com), in a new tab so the studio stays open. */
-      '<a class="sh-nav-it sh-nav-eg" href="https://withevergrow.com/" target="_blank" rel="noopener" title="Powered by Evergrow: get your business recommended on ChatGPT"><img class="sh-ic" data-src="' + root() + 'assets/img/evergrow/evergrow-mark-64.webp" width="18" height="18" alt="" decoding="async"><span>Powered by Evergrow</span></a></nav>';
+      /* Powered by Evergrow (withevergrow.com), in a new tab so the studio stays open. Not on Yandex Games: no links off the game page. */
+      (OFF.studioOnly ? '' : '<a class="sh-nav-it sh-nav-eg" href="https://withevergrow.com/" target="_blank" rel="noopener" title="Powered by Evergrow: get your business recommended on ChatGPT"><img class="sh-ic" data-src="' + root() + 'assets/img/evergrow/evergrow-mark-64.webp" width="18" height="18" alt="" decoding="async"><span>Powered by Evergrow</span></a>') + '</nav>';
   }
   function searchHtml() {
     return '<div class="sh-search" data-le-help="home.search" data-le-help-at="none"><label class="sh-search-box">' + ic('search', 'sh-ic sh-search-ic') +
@@ -778,16 +787,19 @@
   /* Six cards' worth of skeleton, the same boxes as the cards that replace them (nothing below moves when they arrive). */
   var TPL_SKEL = new Array(7).join('<span class="sh-card sh-skel sh-tpl-skel" aria-hidden="true"><span class="sh-card-art"></span><b>&nbsp;</b></span>');
   function drawHome(c, main) {
+    /* Yandex Games: a clean screen of four icons and the designs kept on this device (the pre-start layer of
+       assets/js/le-yandex-start.js draws the same screen while the studio loads); no search, templates or makers. */
+    var clean = !!window.LE_YANDEX;
     /* The Your designs row is drawn at its final size before the cards arrive when the last visit had designs (placeholder
        cards in the same boxes), so the templates below it never jump. */
     var known = knownDesigns(), skel = known ? Math.min(6, known) : 0;
-    main.innerHTML = '<h1>What are you making?</h1>' + '<div class="sh-resume" hidden></div>' + searchHtml() +
+    main.innerHTML = (clean ? '' : '<h1>What are you making?</h1>' + '<div class="sh-resume" hidden></div>' + searchHtml()) +
       '<section class="sh-sec sh-starts-sec" aria-label="Start"><div class="sh-starts">' + startsHtml(c) + '</div></section>' +
-      '<section class="sh-sec sh-designs-sec" aria-labelledby="sh-h-designs"' + (skel ? '' : ' hidden') + '>' + secHead('Your designs', 'sh-h-designs', 'See all', 'designs') +
+      '<section class="sh-sec sh-designs-sec" aria-labelledby="sh-h-designs"' + (skel ? '' : ' hidden') + '>' + secHead('Your designs', 'sh-h-designs', clean ? '' : 'See all', 'designs') +
         '<div class="sh-row sh-designs-row"' + (skel ? ' aria-busy="true"' : '') + '>' + skelCards(skel) + '</div></section>' +
-      '<section class="sh-sec sh-tpl-sec" aria-labelledby="sh-h-tpl">' + secHead('Templates for this week', 'sh-h-tpl', 'All', 'templates') + '<div class="sh-chips" role="group" aria-label="Template groups"></div><div class="sh-row sh-tpl-row" aria-busy="true">' + TPL_SKEL + '</div></section>' +
-      '<div class="sx-start-sec mk-start le-load-stub" aria-busy="true"><div class="sx-sec-head"><h2>Quick makers</h2></div><div class="mk-row-cards"><span class="skel skel-cards"></span></div></div>';
-    wireSearch(c, main.querySelector('.sh-search'));
+      (clean ? '' : '<section class="sh-sec sh-tpl-sec" aria-labelledby="sh-h-tpl">' + secHead('Templates for this week', 'sh-h-tpl', 'All', 'templates') + '<div class="sh-chips" role="group" aria-label="Template groups"></div><div class="sh-row sh-tpl-row" aria-busy="true">' + TPL_SKEL + '</div></section>' +
+      (OFF.makers ? '' : '<div class="sx-start-sec mk-start le-load-stub" aria-busy="true"><div class="sx-sec-head"><h2>Quick makers</h2></div><div class="mk-row-cards"><span class="skel skel-cards"></span></div></div>'));
+    if (!clean) wireSearch(c, main.querySelector('.sh-search'));
     var dsec = main.querySelector('.sh-designs-sec'), drow = dsec.querySelector('.sh-row'), dmore = dsec.querySelector('.sh-link');
     if (dmore && known != null && known <= 6) dmore.hidden = true;
     designs().then(function (list) {
@@ -810,6 +822,7 @@
       dsec.hidden = false;
       dsec.appendChild(errorBox(err));
     });
+    if (clean) return;
     /* The template row waits until the studio is idle (docs/LOADING.md: few requests before it is interactive); it no longer
        waits a further 1.2 s, as it is the largest picture on the start screen. */
     new Promise(function (res) { idle(res); }).then(function () { return need('templates'); }).then(function () { return LE.templates.index(); }).then(function (ix) {

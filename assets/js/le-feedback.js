@@ -1,4 +1,4 @@
-/* JustEdit feedback: nothing a person presses ever looks dead. How it works, the API and the rules: docs/FEEDBACK.md.
+/* Kanva feedback: nothing a person presses ever looks dead. How it works, the API and the rules: docs/FEEDBACK.md.
    Loaded by app.js on every page after the first paint. Styles: assets/css/le-feedback.css. ES2018, no dependencies.
    LE.fb.busy(el, promise, { label, stop }) / run(el, fn) / track(promise, el) / progress(el, 0..1, text) / ok(el, word) /
    fail(el, words, retry) / stale(el, promise) / pop(el) / ring(rect) / clear(el). data-fb makes an element pressable; data-fb="off" opts out. */

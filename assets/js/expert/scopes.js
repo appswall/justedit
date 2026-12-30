@@ -1,4 +1,4 @@
-/* JustEdit Expert scopes: histogram (per channel + luminance, clipping), waveform, vectorscope with a skin-tone line.
+/* Kanva Expert scopes: histogram (per channel + luminance, clipping), waveform, vectorscope with a skin-tone line.
  * Computed from the rendered preview at reduced size in an idle callback, so they never stall a drag.
  *
  *   var s = LE.expert.scopes.create(host, { mode: 'histogram' | 'waveform' | 'vectorscope' })

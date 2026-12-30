@@ -1,4 +1,4 @@
-/* JustEdit mini apps: elements on the page (docs/MINIAPPS.md, "Elements on the page"). Loaded by the studio the first
+/* Kanva mini apps: elements on the page (docs/MINIAPPS.md, "Elements on the page"). Loaded by the studio the first
    time a page has an element or a person opens "Add" (LE.miniShell.parts.elements).
 
    An element is plain data kept beside the app's spec: { id, page, x, y, w, h, rot, kind, props, every }, in millimetres

@@ -1,4 +1,4 @@
-/* JustEdit home page (index.html only). The site-wide hp-* parts (heads, start tiles, tool directory, FAQ, footer)
+/* Kanva home page (index.html only). The site-wide hp-* parts (heads, start tiles, tool directory, FAQ, footer)
    live in app.css and pages.css; this file is the landing composition on top of them: the kinetic headline, the
    live editor demo, the template marquee, the bento of studios, the privacy story and the closing call.
    Motion rules: transforms and opacity only (no layout shift); everything is static under prefers-reduced-motion
@@ -1067,7 +1067,7 @@ html:not(.lh-still) .lh-demo:not(.is-saved) .lh-d-saved { opacity: 0; }
 /* ---------- Fifth pass: the corgi fits its tile ---------- */
 :root:not([data-lh-plain]) .lh-home .lh-sart-cut img { width: auto; height: 100%; right: 7%; bottom: 0; top: auto; }
 :root:not([data-lh-plain]) .lh-home .lh-sart-cut .lh-chip { right: calc(7% + 0.62 * var(--lh-cut-w, 170px)); top: 20%; }
-/* ---------- Start from the job: picture cards. The objects are cut-outs (Pixabay, cut with JustEdit); they sit in CSS
+/* ---------- Start from the job: picture cards. The objects are cut-outs (Pixabay, cut with Kanva); they sit in CSS
    keyed on each link, so the build can regenerate the list, and they load only when the tools section comes near. ---------- */
 :root:not([data-lh-plain]) .lh-home .lh-tools .hp-hubs-row { margin-top: 4.5rem; }
 :root:not([data-lh-plain]) .lh-home .lh-tools .hp-hubs-lead { margin: 0 0 1.25rem; font: 780 clamp(1.5rem, 1.1rem + 1vw, 2.1rem)/1.1 var(--font); letter-spacing: -0.025em; color: var(--ink); text-transform: none; }
@@ -2096,7 +2096,7 @@ html:not(.lh-still) .lh-demo:not(.is-saved) .lh-d-saved { opacity: 0; }
 .lh-vs-path i { position: absolute; top: 50%; left: 0; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--muted); animation: lh-vs-go 2.6s cubic-bezier(0.5, 0, 0.5, 1) infinite; }
 .lh-vs-row:nth-of-type(3) .lh-vs-path i { animation-delay: -1.1s; }
 @keyframes lh-vs-go { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
-/* JustEdit's row: the path is a short solid link and the file's dot stays put, breathing. */
+/* Kanva's row: the path is a short solid link and the file's dot stays put, breathing. */
 .lh-vs-here { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); }
 .lh-vs-here .lh-vs-who { color: var(--ink); font-weight: 750; }
 .lh-vs-here .lh-vs-path { background: color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 2px; }

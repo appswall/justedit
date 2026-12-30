@@ -1,4 +1,4 @@
-/* JustEdit: everyday business documents for 14 countries (docs/DOCUMENTS.md). Part 1 of 3: LE.docs.
+/* Kanva: everyday business documents for 14 countries (docs/DOCUMENTS.md). Part 1 of 3: LE.docs.
    Countries (currency, number and date style, tax scheme, registration ids, local-language labels), document types,
    exact integer money and tax maths, amounts in words (international, Indian lakh/crore, Chinese capitals),
    a requirements check per country, numbering, and the on-device store. No DOM, no network.

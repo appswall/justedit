@@ -1,4 +1,4 @@
-/* JustEdit: gradient editing controls (assets/js/le-grad-editor.js), shared by the studio's Gradient maker and the
+/* Kanva: gradient editing controls (assets/js/le-grad-editor.js), shared by the studio's Gradient maker and the
    /gradient-maker/ page. Tokens only, so every theme and the dark mode work. */
 [class^="lge-"][hidden], [class*=" lge-"][hidden] { display: none !important; }
 .lge-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

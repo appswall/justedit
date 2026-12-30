@@ -1,4 +1,4 @@
-/* JustEdit Convert to PDF page: file list, page options, live preview, download and hand-off to PDF Studio. */
+/* Kanva Convert to PDF page: file list, page options, live preview, download and hand-off to PDF Studio. */
 (function (global) {
   'use strict';
 

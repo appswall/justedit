@@ -1,4 +1,4 @@
-/* JustEdit: working tools on feature pages (scripts/build-pages.js toolHTML, site.json "tool"): the Gradient maker
+/* Kanva: working tools on feature pages (scripts/build-pages.js toolHTML, site.json "tool"): the Gradient maker
    (le-tool-gradient.js) and the background remover (le-tool-remover.js). Kit and theme tokens only. */
 .tw { --tw-ease: cubic-bezier(0.23, 1, 0.32, 1); margin: 24px 0 0; scroll-margin-top: 88px; }
 .tw [hidden] { display: none !important; }

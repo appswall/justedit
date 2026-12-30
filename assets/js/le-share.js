@@ -1,4 +1,4 @@
-/* JustEdit: one-tap sharing of finished files (Web Share API level 2: navigator.share({ files })), with honest
+/* Kanva: one-tap sharing of finished files (Web Share API level 2: navigator.share({ files })), with honest
    fallbacks. Used by the Design Studio's Download panel, the PDF Studio's Save & export panel and Documents.
    See docs/DOWNLOADS.md "Sharing files".
 
@@ -42,7 +42,7 @@
     var b = String(base == null ? '' : base).replace(/\.[A-Za-z0-9]{2,4}$/, '');
     b = b.replace(/[\\/:*?"<>|#%{}^~[\]`\u0000-\u001F\u007F]+/g, ' ').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '');
     if (b.length > 90) b = b.slice(0, 90).replace(/\s+\S*$/, '') || b.slice(0, 90);
-    return (b || 'JustEdit file') + '.' + String(ext || 'pdf').replace(/^\./, '').toLowerCase();
+    return (b || 'Kanva file') + '.' + String(ext || 'pdf').replace(/^\./, '').toLowerCase();
   }
   function extOf(name) { var m = /\.([A-Za-z0-9]{2,4})$/.exec(String(name || '')); return m ? m[1].toLowerCase() : ''; }
   function typeOf(name, type) { return type || MIME[extOf(name)] || 'application/octet-stream'; }
@@ -57,7 +57,7 @@
     var list = items == null ? [] : Array.isArray(items) ? items : [items];
     return list.filter(Boolean).map(function (it, i) {
       var blob = it.blob || it;
-      var name = it.name || blob.name || fileName((base || 'JustEdit') + (list.length > 1 ? ' ' + (i + 1) : ''), EXT[blob.type] || 'bin');
+      var name = it.name || blob.name || fileName((base || 'Kanva') + (list.length > 1 ? ' ' + (i + 1) : ''), EXT[blob.type] || 'bin');
       var type = typeOf(name, blob.type);
       if (global.File && blob instanceof File && blob.name === name && blob.type === type) return blob;
       return new File([blob], name, { type: type, lastModified: Date.now() });
@@ -214,7 +214,7 @@
   }
   function saveAll(files, opts) {
     if (files.length === 1) { download(opts, files[0], files[0].name); return Promise.resolve(files[0].name); }
-    var zn = fileName(opts.zipName || opts.title || 'JustEdit files', 'zip');
+    var zn = fileName(opts.zipName || opts.title || 'Kanva files', 'zip');
     return zip(files).then(function (z) { download(opts, z, zn); return zn; }, function () { files.forEach(function (f) { download(opts, f, f.name); }); return files.length + ' files'; });
   }
   function report(id) { if (LE.support && LE.support.reportSuccess) tryOr(function () { LE.support.reportSuccess(id); }); }

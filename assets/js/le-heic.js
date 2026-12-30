@@ -112,8 +112,10 @@
       return policy().then(function (D) {
         if (D) return D.request({ id: DL_ID, name: 'HEIC photo support', bytes: BYTES, kind: 'feature', reason: 'Opens iPhone photos (HEIC) in this browser, which cannot open them by itself.' });
         /* No download policy on this page: never download without asking. */
+        var q = 'Download HEIC photo support (1.4 MB) to open this iPhone photo? It is kept on this device.';
+        if (global.LE && LE.appUI && LE.appUI.confirm) return LE.appUI.confirm(q).then(function (yes) { return { ok: !!yes }; });
         var yes = false;
-        try { yes = global.confirm('Download HEIC photo support (1.4 MB) to open this iPhone photo? It is kept on this device.'); } catch (e) {}
+        try { yes = global.confirm(q); } catch (e) {}
         return { ok: yes };
       });
     });

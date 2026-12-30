@@ -1,4 +1,4 @@
-/* JustEdit: lines, arrows and textured ink (round 5, Draw). Loaded on demand: by le-objects.js the first time a page or an
+/* Kanva: lines, arrows and textured ink (round 5, Draw). Loaded on demand: by le-objects.js the first time a page or an
    export draws a line layer or a pencil / calligraphy stroke, and by the studio's Draw module (le-studio-draw.js).
 
    A line is an ordinary shape layer, so it moves, resizes, groups, saves and exports like any other:

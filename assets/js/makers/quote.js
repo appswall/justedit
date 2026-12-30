@@ -116,7 +116,7 @@
   var LATIN = /^[\u0000-ɏḀ-ỿ -⁯]*$/;
 
   /* A sample photo for each look, from our own stock library (assets/data/stock-local.json, all CC0 or made for
-     JustEdit): chosen for the look's mood (stock:<category>.<n> is the n-th photo of that category in the manifest). null: the look is
+     Kanva): chosen for the look's mood (stock:<category>.<n> is the n-th photo of that category in the manifest). null: the look is
      drawn without a photo. The first look, which every new form opens with, keeps a bundled sample photo: it needs no
      stock list, so its first real drawing is not held up on a slow line. */
   var SAMPLES = {

@@ -1,4 +1,4 @@
-/* JustEdit: brand file (brand.jebrand.json). Colours with roles, fonts by role, logos, spacing, tone and do / don't
+/* Kanva: brand file (brand.jebrand.json). Colours with roles, fonts by role, logos, spacing, tone and do / don't
    notes as plain data: read (validate + normalise), lint a design against it with fixes an agent can apply, and convert
    to and from the studio's Brand kit. No DOM in the core, so the command line loads the same file. docs/FORMAT-BRAND.md */
 (function (root) {
@@ -79,7 +79,7 @@
     if (!isObj(raw)) { fail('', 'A brand is one JSON object.'); return done(); }
     var se = []; scan(raw, '', se);
     if (se.length) { se.slice(0, 20).forEach(function (e) { fail(e.path, e.message); }); return done(); }
-    if (raw.version != null && Number(raw.version) > VERSION) { fail('/version', 'This brand file needs a newer JustEdit (version ' + plain(raw.version, 8) + ').'); return done(); }
+    if (raw.version != null && Number(raw.version) > VERSION) { fail('/version', 'This brand file needs a newer Kanva (version ' + plain(raw.version, 8) + ').'); return done(); }
     Object.keys(raw).forEach(function (k) { if (TOP.indexOf(k) < 0) warn(ptr('', k), 'unknown-key', 'The key "' + plain(k, 40) + '" is not part of the brand format and was ignored.'); });
 
     var brand = { $schema: SCHEMA_URL, format: FORMAT, version: VERSION, name: plain(raw.name, 80) || 'Brand' };
@@ -120,7 +120,7 @@
       var lib = root.LE && root.LE.fonts;
       var known = true;
       try { if (lib && typeof lib.list === 'function') known = lib.list().some(function (x) { return x.family.toLowerCase() === o.family.toLowerCase(); }); } catch (e3) { known = true; }
-      if (!known) warn(p + '/family', 'unknown-font', 'The font "' + o.family + '" does not ship with JustEdit; pick one from the font list.');
+      if (!known) warn(p + '/family', 'unknown-font', 'The font "' + o.family + '" does not ship with Kanva; pick one from the font list.');
       brand.fonts[role] = o;
     });
 

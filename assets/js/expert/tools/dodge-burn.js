@@ -1,4 +1,4 @@
-/* JustEdit Expert: Dodge and burn (O) for the retouching pack. Paints the mask of a "dodge-burn" entry on the selected
+/* Kanva Expert: Dodge and burn (O) for the retouching pack. Paints the mask of a "dodge-burn" entry on the selected
  * photo: one entry per mode (dodge, burn, sponge + / −), each with its own painted map (an asset mask part, the workspace's
  * supported brush form). X swaps dodge and burn. One stroke = one asset = one undo step. The photo itself is never painted. */
 (function (global) {

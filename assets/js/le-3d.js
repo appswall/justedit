@@ -1,4 +1,4 @@
-/* JustEdit 3D objects (docs/3D.md): the catalogue, views and the layer renderer. Loaded on first use by LE.threeBoot
+/* Kanva 3D objects (docs/3D.md): the catalogue, views and the layer renderer. Loaded on first use by LE.threeBoot
    (le-objects.js) or the studio's 3D panel; it loads the WebGL part (le-3d-gl.js, an ES module with three.js) only when a
    model is drawn. Without WebGL a layer keeps its still picture. */
 (function () {

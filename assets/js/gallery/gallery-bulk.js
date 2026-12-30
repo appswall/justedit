@@ -1,4 +1,4 @@
-/* JustEdit Gallery: bulk edits (G.bulk). docs/GALLERY.md has the contract.
+/* Kanva Gallery: bulk edits (G.bulk). docs/GALLERY.md has the contract.
    One photo at a time: decode upright (LE.load), run the chosen steps on one canvas, encode once, write through G.files.
    Nothing here replaces a file unless the job says output.mode 'replace' AND confirmed === true (the page asks first).
    Engines (looks, background removal, privacy, camera details) load on first use with script tags; a script that does not
@@ -101,7 +101,7 @@
       return null;
     }, function () { return null; });
   }
-  var TOO_BIG = 'This photo could not be opened. JustEdit edits photos up to 50 megapixels here.';
+  var TOO_BIG = 'This photo could not be opened. Kanva edits photos up to 50 megapixels here.';
   function decode(file, item, st) {
     var known = item && item.w > 0 && item.h > 0 ? Promise.resolve({ w: item.w, h: item.h }) : headerSize(file);
     return known.then(function (d) {
@@ -177,7 +177,7 @@
     if (p.noUpscale && f > 1) f = 1;
     var nw = Math.max(1, Math.round(sw * f)), nh = Math.max(1, Math.round(sh * f));
     if (nw === sw && nh === sh) return;
-    if (nw * nh > limits.pixels) throw coded('That size is over 50 megapixels, the largest JustEdit makes here.', 'memory');
+    if (nw * nh > limits.pixels) throw coded('That size is over 50 megapixels, the largest Kanva makes here.', 'memory');
     swap(st, scale(cv, nw, nh));
   }
   function opRotate(st, p) {
@@ -439,7 +439,7 @@
   function validate(spec) {
     if (!spec || !Array.isArray(spec.keys) || !spec.keys.length) return coded('Choose at least one photo.', 'invalid');
     if (!Array.isArray(spec.ops)) return coded('Choose what to do with the photos.', 'invalid');
-    for (var i = 0; i < spec.ops.length; i++) if (!spec.ops[i] || !OPS[spec.ops[i].op]) return coded('One of the steps is not known to this JustEdit.', 'invalid');
+    for (var i = 0; i < spec.ops.length; i++) if (!spec.ops[i] || !OPS[spec.ops[i].op]) return coded('One of the steps is not known to this Kanva.', 'invalid');
     var o = spec.output || {};
     if (!MODES[o.mode]) return coded('Choose where the edited photos go.', 'invalid');
     if (o.mode === 'folder' && !o.folder) return coded('Choose a folder for the edited photos.', 'invalid');
@@ -518,7 +518,7 @@
           var parts = [];
           while (run.files.length) { var fl = run.files.shift(); parts.push({ name: fl.name, data: new Uint8Array(await fl.blob.arrayBuffer()) }); }
           result.blob = LE.zip(parts);
-          result.name = (typeof spec.output.name === 'string' && G.util.validName(spec.output.name) ? spec.output.name.replace(/\.zip$/i, '') : 'JustEdit photos') + '.zip';
+          result.name = (typeof spec.output.name === 'string' && G.util.validName(spec.output.name) ? spec.output.name.replace(/\.zip$/i, '') : 'Kanva photos') + '.zip';
         }
       }
       /* Models hold a lot of memory; the job is over. */

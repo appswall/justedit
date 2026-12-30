@@ -1,4 +1,4 @@
-/* JustEdit: PDF to Word (.docx), Excel (.xlsx) and PowerPoint (.pptx), on this device (docs/LOADING.md, "to-office").
+/* Kanva: PDF to Word (.docx), Excel (.xlsx) and PowerPoint (.pptx), on this device (docs/LOADING.md, "to-office").
    Part 1 is LE.pdfToOffice. It reads every page with pdf.js: the text with its font, size, colour, render mode and links
    (text content matched to the operator list), ruled lines and filled boxes, and the pictures with where they are drawn.
    It then rebuilds the layout: rows and fragments, side-by-side text columns, paragraphs (baseline gaps, indents, short

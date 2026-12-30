@@ -1,4 +1,4 @@
-/* JustEdit documents: premium designs (LE.docsDesigns), loaded on demand by le-docs-render.js.
+/* Kanva documents: premium designs (LE.docsDesigns), loaded on demand by le-docs-render.js.
    What a top agency, a luxury boutique, a SaaS company, a chartered accountant, an architect or a creative studio would
    actually send. Each design is still data on the shared layout engine, so every legal field, tax table and total is
    exactly where the other designs put it. This file adds the media:

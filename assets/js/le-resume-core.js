@@ -1,4 +1,4 @@
-/* JustEdit CV and résumé, part 1 of 4: data (docs/RESUME.md).
+/* Kanva CV and résumé, part 1 of 4: data (docs/RESUME.md).
    LE.resume: the résumé document (plain data, no markup), sections and their standard headings, a sample, sanitising,
    rich text (a tiny markup: lines, "- " bullets, **bold**, *italic*), dates, the ATS check, job-description keyword
    match, plain-text and JSON Resume export/import, and the on-device store (localStorage "le-resume-v1").

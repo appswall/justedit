@@ -1,4 +1,4 @@
-/* JustEdit: agent mode in the studio — the watching experience for window.LEAgent (le-agent.js).
+/* Kanva: agent mode in the studio — the watching experience for window.LEAgent (le-agent.js).
    Banner with Pause / Stop / Take over and speed, a labelled pointer that shows each change happen, the activity feed
    with per-change undo, notes for the agent (pins on the canvas), the typed console, the readable outline and the
    consent sheets. Nothing here runs in headless mode. See docs/AGENT-GUIDE.md. */
@@ -555,7 +555,7 @@
   }
   function fillTask(req) { var t = document.querySelector('.sxa-task'); if (t) t.textContent = req.task; }
   function askRemote(host, name) {
-    var p = ask('Download an image?', '<p class="sxa-lead">' + esc(name) + ' wants to use an image from <b>' + esc(host) + '</b>.</p><p class="sx-note">JustEdit downloads it only if you agree. That site will see your IP address, like any visit. If you say no, the assistant is told and nothing changes.</p>', 'Download from ' + host, 'Not now');
+    var p = ask('Download an image?', '<p class="sxa-lead">' + esc(name) + ' wants to use an image from <b>' + esc(host) + '</b>.</p><p class="sx-note">Kanva downloads it only if you agree. That site will see your IP address, like any visit. If you say no, the assistant is told and nothing changes.</p>', 'Download from ' + host, 'Not now');
     return p;
   }
   function askFile(path, name) {

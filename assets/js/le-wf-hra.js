@@ -1,4 +1,4 @@
-/* JustEdit: the HRA proof pack (docs/FORMAT-PDF-WORKFLOW.md, "rent-receipts" and "compress-to"). One form makes the financial
+/* Kanva: the HRA proof pack (docs/FORMAT-PDF-WORKFLOW.md, "rent-receipts" and "compress-to"). One form makes the financial
    year's rent receipts with the Documents rent receipt (le-docs-render.js), adds the proofs a person drops in (rent agreement,
    landlord's PAN card, bank statements), joins everything behind a cover and contents page, numbers the pages and makes the
    file smaller than an HR portal's limit. The whole job is a declarative PDF workflow, saved on this device, so next year it

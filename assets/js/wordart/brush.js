@@ -1,4 +1,4 @@
-/* JustEdit: Word art style "brush" (Brush lettering). Contract: docs/WORDART.md.
+/* Kanva: Word art style "brush" (Brush lettering). Contract: docs/WORDART.md.
 
    Painted words from our own stroke alphabet. Every letter is a short list of centreline strokes, written the way a
    brush letterer writes it (stems down, bars across, bowls clockwise). Three hands share the skeletons and change

@@ -1,4 +1,4 @@
-/* JustEdit tool pages: shared behaviour for the tool-page system (assets/css/tools.css, docs/redesign/tools-system.md).
+/* Kanva tool pages: shared behaviour for the tool-page system (assets/css/tools.css, docs/redesign/tools-system.md).
    Load after app.js (it uses window.IT). Exposes window.LETool. ES2018, no dependencies.
 
    LETool.app(el)            -> a controller for one .tl-app: state(), step(), status(), progress(), done(), error(), clear()

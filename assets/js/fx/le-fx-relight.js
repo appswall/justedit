@@ -1,4 +1,4 @@
-/* JustEdit effect pack X6: relighting and depth effects (docs/FX-REFERENCE.md, section "Relight").
+/* Kanva effect pack X6: relighting and depth effects (docs/FX-REFERENCE.md, section "Relight").
  *
  * Effects (all in linear light):
  *   relight      one light per entry (directional, point or spot, with a gobo pattern), diffuse + subtle specular from

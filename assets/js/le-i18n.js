@@ -240,12 +240,18 @@
     list.forEach(function (el) {
       var key = el.getAttribute('data-i18n');
       if (key && lookup(dict, key) != null) el.textContent = t(key, parseVars(el));
+      else if (key && window.LE_COLLECT && window.LE_COLLECT.enabled && window.LE_COLLECT.enabled() && cur === 'ru' && lookup(dict, key) == null && lookup(EN, key) != null) {
+        try { window.LE_COLLECT.add('i18n:' + key + ' = ' + lookup(EN, key), { src: 'i18n-missing' }); } catch (e) {}
+      }
       var spec = el.getAttribute('data-i18n-attr');
       if (spec) spec.split(';').forEach(function (pair) {
         var i = pair.indexOf(':');
         if (i < 1) return;
         var name = pair.slice(0, i).trim(), k = pair.slice(i + 1).trim();
         if (ATTRS[name] && lookup(dict, k) != null) el.setAttribute(name, t(k, parseVars(el)));
+        else if (ATTRS[name] && window.LE_COLLECT && window.LE_COLLECT.enabled && window.LE_COLLECT.enabled() && cur === 'ru' && lookup(dict, k) == null && lookup(EN, k) != null) {
+          try { window.LE_COLLECT.add('i18n:' + k + ' = ' + lookup(EN, k), { src: 'i18n-attr-missing' }); } catch (e) {}
+        }
       });
     });
     return scope;
@@ -375,7 +381,11 @@
       var go = function () { set(saved); };
       if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', go); else go();
     } else if (!saved) {
-      var ask = function () { suggest(); };
+      var ask = function () {
+        /* A browser in Russian gets Russian at once, with no question. Other languages still get the one-time offer. */
+        if (browserLang() === 'ru') { set('ru'); return; }
+        suggest();
+      };
       if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', ask); else ask();
     }
   }

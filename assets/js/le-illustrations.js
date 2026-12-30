@@ -1,4 +1,4 @@
-/* JustEdit: vector illustrations (Elements → Illustrations). Loads on demand through le-studio-lazy.js (id "illus"); nothing here
+/* Kanva: vector illustrations (Elements → Illustrations). Loads on demand through le-studio-lazy.js (id "illus"); nothing here
    runs on first paint. The packs and their licences: docs/licenses/illustrations.md. The files are built by tools/illustrations/build.js.
 
    LE.illus.list({ pack, group, q, tag, limit }) → Promise<items>      search by title and tags, forgives typos, knows synonyms

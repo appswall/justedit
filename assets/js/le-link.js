@@ -1,4 +1,4 @@
-/* JustEdit: live link between a design file on disk and an open studio tab.
+/* Kanva: live link between a design file on disk and an open studio tab.
    Two halves in one file:
    1. LE.link core (pure, no DOM): applyOps / diff / merge on open-format documents (.jedesign.json). The command-line
       tools (tools/le-cli) load the same file in Node, so the tab, the CLI, the MCP server and the local API share one
@@ -1336,12 +1336,12 @@
     var fallback = function () {
       if (self.connected || self.ended) return;
       self.fellBack = true;
-      notice(win, 'Could not reach JustEdit on this computer from this page.', { href: self.origin + '/studio/?link=' + encodeURIComponent(self.id) + '#lt=' + self.tok, text: 'Open on this computer', act: 'open-local' });
+      notice(win, 'Could not reach Kanva on this computer from this page.', { href: self.origin + '/studio/?link=' + encodeURIComponent(self.id) + '#lt=' + self.tok, text: 'Open on this computer', act: 'open-local' });
     };
     var t = setTimeout(fallback, 3000);
     var fail = function (msg) { clearTimeout(t); self.ended = true; self.wipe(); notice(win, msg); };
     return win.fetch(self.origin + '/api/health', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
-      if (!h || (h.name !== 'justedit' && h.name !== 'localeditor') || String(h.id) !== f.ln) { fail('The program at ' + f.la + ' is not the JustEdit that made this link, so nothing was sent to it. Open the link again from the terminal.'); return false; }
+      if (!h || (h.name !== 'justedit' && h.name !== 'localeditor') || String(h.id) !== f.ln) { fail('The program at ' + f.la + ' is not the Kanva that made this link, so nothing was sent to it. Open the link again from the terminal.'); return false; }
       return win.fetch(self.origin + '/api/' + self.tok + '/hello' + (f.lo ? '?lo=' + f.lo : ''), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) {
         if (r.status === 401) { fail('This link has ended. Open it again from the terminal.'); return false; }
         return r.json().then(function (j) {
@@ -1349,7 +1349,7 @@
           self.connected = true;
           var nb = win.document.getElementById('le-link-notice'); if (nb && self.fellBack) nb.remove();
           self.hello = j;
-          if (j.protocol !== core.PROTOCOL) self.skew = notice(win, 'This page and your JustEdit command line are different versions (' + j.protocol + ' vs ' + core.PROTOCOL + '). Update the command line, or use the local studio.', { href: self.origin + '/studio/?link=' + encodeURIComponent(self.id) + '#lt=' + self.tok, text: 'Open on this computer', act: 'open-local' });
+          if (j.protocol !== core.PROTOCOL) self.skew = notice(win, 'This page and your Kanva command line are different versions (' + j.protocol + ' vs ' + core.PROTOCOL + '). Update the command line, or use the local studio.', { href: self.origin + '/studio/?link=' + encodeURIComponent(self.id) + '#lt=' + self.tok, text: 'Open on this computer', act: 'open-local' });
           if (self.skew) self.skew.setAttribute('data-kind', 'skew');
           if (j.cliOpened === true) return true;
           return self.askConnect();
@@ -1367,7 +1367,7 @@
       el.style.cssText = 'position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:70;width:min(420px,calc(100vw - 32px));box-sizing:border-box;background:var(--surface,#fff);color:var(--ink,#141414);' +
         'border:1px solid var(--line,rgba(0,0,0,.15));border-radius:16px;padding:16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.22)';
       var p = doc.createElement('p'); p.style.margin = '0 0 12px';
-      p.textContent = 'This page wants to open a design from JustEdit on this computer (' + self.frag.la + '). Connect only if you just ran justedit link.';
+      p.textContent = 'This page wants to open a design from Kanva on this computer (' + self.frag.la + '). Connect only if you just ran justedit link.';
       var row = doc.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
       var mk = function (txt, act, primary) { var b = doc.createElement('button'); b.type = 'button'; b.textContent = txt; b.setAttribute('data-act', act); b.style.cssText = 'min-height:44px;padding:0 16px;border-radius:999px;font:600 14px system-ui,sans-serif;cursor:pointer;border:1px solid var(--line,rgba(0,0,0,.2));' + (primary ? 'background:var(--primary,#3F67D9);color:#fff' : 'background:transparent;color:inherit'); return b; };
       var no = mk('Cancel', 'refuse'), yes = mk('Connect', 'connect', true);

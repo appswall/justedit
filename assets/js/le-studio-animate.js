@@ -1,4 +1,4 @@
-/* JustEdit studio: Animate. Entrance animations stored as plain data (layer.anim { in, delay, dur, ease } and page.anim
+/* Kanva studio: Animate. Entrance animations stored as plain data (layer.anim { in, delay, dur, ease } and page.anim
    { length, style }, docs/FORMAT-DESIGN.md "Animation"), a live preview on the canvas, and Download › Video & GIF.
 
    - The Animate panel (LE.pk): Whole page (six one-tap styles, length, None) and Selected (entrance tiles with a looping

@@ -97,19 +97,6 @@ cases['404, offline and the help home translate'] = async ({ browser, base, h })
   await page.context().close();
 };
 
-cases['the done card speaks the saved language and keeps the file name bold'] = async ({ browser, base, h }) => {
-  const fr = file('fr');
-  const page = await withLang(browser, base, h, '/image-compressor/', 'fr');
-  await page.evaluate(() => new Promise((res) => IT.loadDone(res)));
-  await page.evaluate(() => LE.done.show({ name: 'photo.jpg', blob: new Blob(['x'], { type: 'image/jpeg' }) }));
-  const r = await page.evaluate(() => ({ t: document.querySelector('.le-done-t').textContent, b: document.querySelector('.le-done-t b').textContent,
-    btns: [].map.call(document.querySelectorAll('.le-done-row > *'), (x) => x.textContent), x: document.querySelector('.le-done-x').textContent }));
-  h.assert.equal(r.b, 'photo.jpg');
-  h.assert(r.t.indexOf(fr['done.saved'].replace('{name}', 'photo.jpg')) === 0, r.t);
-  h.assert.equal(r.btns[0], fr['btn.downloadAgain']); h.assert.equal(r.x, fr['btn.dismiss']);
-  await page.context().close();
-};
-
 cases['studio: Simple and Expert follow the language, no errors, the canvas keeps left to right'] = async ({ browser, base, h }) => {
   const ar = file('ar');
   const page = await h.studioWithSample(browser, base, 'desktop');

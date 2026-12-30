@@ -1,4 +1,4 @@
-/* JustEdit recipe studio (/recipes/studio/): a full-screen photo editor built on recipes.
+/* Kanva recipe studio (/recipes/studio/): a full-screen photo editor built on recipes.
    One photo on a large canvas (zoom, fit, a before/after split and hold to compare), and a panel with tabs:
    Looks (every recipe drawn on the person's photo, grouped), Adjust (the engine's `adjust` operation), Crop and rotate,
    Steps (the recipe as it stands: switch, reorder, strength), Save and share (.jerecipe file, link, device, Design Studio)
@@ -1288,7 +1288,7 @@
     if (!cur) { say('Choose a look or make an adjustment first.'); return; }
     var copy = clone(cur);
     copy.metadata.name = String($('rx-name').value || '').trim().slice(0, 80) || copy.metadata.name;
-    if (copy.metadata.author === 'JustEdit') copy.metadata.author = 'You';
+    if (copy.metadata.author === 'Kanva') copy.metadata.author = 'You';
     var ext = ST.mode === 'shared' || ST.mode === 'import';
     if (ST.mode === 'mine' && ST.savedId) copy.metadata.id = ST.savedId;
     else if (ext && !R.isBuiltin(copy.metadata.id) && !LE.userRecipes.get(copy.metadata.id)) { /* a friend's recipe keeps its own id */ }
@@ -1346,7 +1346,7 @@
       });
       if ($('rx-native')) $('rx-native').addEventListener('click', function () {
         var file = new File([R.stringify(cur)], LE.files.nameFor(cur.metadata.id, 'recipe'), { type: 'application/json' });
-        var data = { title: cur.metadata.name, text: 'A JustEdit recipe: ' + cur.metadata.name };
+        var data = { title: cur.metadata.name, text: 'A Kanva recipe: ' + cur.metadata.name };
         if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file]; else data.url = link.url;
         navigator.share(data).catch(function () {});
       });

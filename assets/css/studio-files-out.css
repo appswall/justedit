@@ -1,4 +1,4 @@
-/* JustEdit studio: "What goes in this file" (le-files-out.js), in the design pack dialog and the design file dialog. Prefix: sxo-. */
+/* Kanva studio: "What goes in this file" (le-files-out.js), in the design pack dialog and the design file dialog. Prefix: sxo-. */
 .sxo-save { display: grid; gap: 12px; min-width: 0; }
 .sxo-lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
 .sxo { display: grid; gap: 8px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-sm, 10px); background: var(--surface-2); }

@@ -1,4 +1,4 @@
-/* JustEdit studio: styles for the panels in le-studio-panels-more.js (moved from studio.css unchanged; docs/LOADING.md). */
+/* Kanva studio: styles for the panels in le-studio-panels-more.js (moved from studio.css unchanged; docs/LOADING.md). */
 .sx-form.sx-inline { display: flex; gap: 8px; }
 .sx-form.sx-inline .sx-input { flex: 1; min-width: 0; }
 .sx-ratio-lock { margin-bottom: 1px; }

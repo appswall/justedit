@@ -1,4 +1,4 @@
-/* JustEdit: texture and photo looks for LE.bgfx (assets/js/le-bgfx.js): Woven, Motion streaks and Dot lens grid.
+/* Kanva: texture and photo looks for LE.bgfx (assets/js/le-bgfx.js): Woven, Motion streaks and Dot lens grid.
    Each works as a photo filter (env.src) and as a background built from colours (a soft generated scene or gradient
    stands in for the photo). Lengths are in units of env.u (1/1000 of the short side), so threads, streaks and dots look
    the same in a preview and a full-size export. docs/BGFX.md is the guide. */

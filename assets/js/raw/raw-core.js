@@ -1,4 +1,4 @@
-/* JustEdit RAW core: our own code, written from public specifications only (TIFF 6.0, TIFF/EP, Adobe DNG 1.6 specification,
+/* Kanva RAW core: our own code, written from public specifications only (TIFF 6.0, TIFF/EP, Adobe DNG 1.6 specification,
  * ITU T.81 lossless mode, Malvar-He-Cutler 2004 and Hamilton-Adams 1997 demosaicing papers, CIE colour formulae).
  * No third-party code. Reads DNG (phones and cameras) and the embedded previews of other RAW formats.
  *

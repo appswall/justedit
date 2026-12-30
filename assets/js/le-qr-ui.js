@@ -1,4 +1,4 @@
-/* JustEdit: the QR maker's interface (LE.qr.ui), shared by the tool page (/qr-code-generator/) and the studio's QR
+/* Kanva: the QR maker's interface (LE.qr.ui), shared by the tool page (/qr-code-generator/) and the studio's QR
    dialog. Docs: docs/QR.md. One editor (content, looks, shapes and colours, picture, frame, the scannability line),
    the exports (PNG, SVG, PDF, clipboard, hand-over to the studio) and "Make many" from a list. Styles: assets/css/qr.css.
    Everything stays on the device: pictures are read with FileReader-free canvas calls, lists with LE.variables. */

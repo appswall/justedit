@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: Make text editable (le-pdf-editable.js), a section of the Edit text panel. Tokens from app.css;
+/* Kanva PDF Studio: Make text editable (le-pdf-editable.js), a section of the Edit text panel. Tokens from app.css;
    the language picker and reading quality use the Scan & read text styles (pdf-ocr.css). Targets are at least 44 px. */
 .ped { display: grid; gap: 12px; }
 .ped-lead { margin: 0; }

@@ -1,4 +1,4 @@
-/* JustEdit: a small animated GIF encoder (GIF89a), written for JustEdit, no outside code. Loaded on demand by the
+/* Kanva: a small animated GIF encoder (GIF89a), written for Kanva, no outside code. Loaded on demand by the
    Video & GIF export (le-studio-animate.js, module id 'gif').
 
    LE.gif.encoder(width, height, { loop }) → { add(rgba, delayCs), frames(), bytes(), finish() → Blob }

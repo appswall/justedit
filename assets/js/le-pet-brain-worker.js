@@ -1,4 +1,4 @@
-/* JustEdit pet brain: sentence-embedding worker (assets/js/le-pet-brain.js starts it).
+/* Kanva pet brain: sentence-embedding worker (assets/js/le-pet-brain.js starts it).
  * Owns onnxruntime-web (the WASM build in assets/vendor/ort/), the BERT WordPiece tokenizer (uncased, vocab.txt) and
  * all-MiniLM-L6-v2 (sentence-transformers, Apache-2.0; ONNX 8-bit by Xenova). Turns short texts into 384-number unit
  * vectors (mean pooling over tokens, then L2 normalised), the same recipe sentence-transformers uses.

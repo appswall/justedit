@@ -1,4 +1,4 @@
-/* JustEdit studio: the premium looks in the Filters panel (Portrait, Scene, Product), with live thumbnails of the selected
+/* Kanva studio: the premium looks in the Filters panel (Portrait, Scene, Product), with live thumbnails of the selected
    photo, and the photo's "Applied" stack. Loaded through the loader map (le-studio-lazy.js, module "looks") before the Filters
    panel renders; it wraps LEStudioPanels.filters.render and keeps the classic filters under a "Classic" heading.
 

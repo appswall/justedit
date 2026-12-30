@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: AI tools, one place for every tool that runs a model on this device.
+/* Kanva Design Studio: AI tools, one place for every tool that runs a model on this device.
  * Loaded on demand ("aitools" in le-studio-lazy.js): the rail's AI tools item on desktop, the More sheet on a phone.
  *
  * The panel lists real tools only, grouped by what people want to do (Photos, People, Design, Text), never by the

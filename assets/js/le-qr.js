@@ -1,4 +1,4 @@
-/* JustEdit: styled QR codes. LE.qr — one engine for the tool page, the studio, makers, agents and the command line.
+/* Kanva: styled QR codes. LE.qr — one engine for the tool page, the studio, makers, agents and the command line.
    Docs: docs/QR.md. Plain data in (a style spec), SVG / canvas / design layers out. Nothing leaves the device.
 
    - matrix(text, { ec })        the modules, from the vendored encoder (assets/vendor/qrcode.js)

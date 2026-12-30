@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the batch maker (Apps → Batch, ?tool=batch). A full-screen step wizard over the studio:
+/* Kanva Design Studio: the batch maker (Apps → Batch, ?tool=batch). A full-screen step wizard over the studio:
 
      1 Import   files or whole folders (folder chooser, File System Access API, drag and drop of folders), HEIC through LE.load;
                 every photo found is shown in a grid to select or leave out, with filters by type, size, orientation and name.

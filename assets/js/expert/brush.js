@@ -1,4 +1,4 @@
-/* JustEdit Expert brush engine.
+/* Kanva Expert brush engine.
  *
  *   var b = LE.expert.Brush.attach(el, {
  *     toDoc(clientX, clientY) -> { x, y }       pointer to document space (required)

@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: find in the document and the settings popover (top bar). Deferred (docs/LOADING.md):
+/* Kanva PDF Studio: find in the document and the settings popover (top bar). Deferred (docs/LOADING.md):
    le-pdf-studio-lazy.js loads it at the first Find (button, Ctrl+F) or settings tap, or when idle after a document opens.
    Moved out of le-pdf-studio-panels.js unchanged, to keep the first load inside its budget. */
 (function (global) {

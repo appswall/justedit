@@ -1,4 +1,4 @@
-/* JustEdit studio: recipes module.
+/* Kanva studio: recipes module.
    Replaces the Recipes panel (window.LEStudioPanels.recipes) and the Apps → Batch app.
    A recipe applied to a photo lives in the document: its look is written into the layer's
    `adjust` and `filter` fields, and `adjust.recipe` remembers what was added so it can be
@@ -516,7 +516,7 @@
     if (navigator.share) {
       share.hidden = false;
       share.onclick = function () {
-        var data = { title: wf.metadata.name, text: 'A JustEdit recipe: ' + wf.metadata.name };
+        var data = { title: wf.metadata.name, text: 'A Kanva recipe: ' + wf.metadata.name };
         var withFile = navigator.canShare && navigator.canShare({ files: [file] });
         if (withFile) data.files = [file]; else if (url) data.url = url;
         navigator.share(data).catch(function () {});
@@ -1222,7 +1222,7 @@
     optLook.value = 'look'; optLook.textContent = 'This photo’s current look';
     if (!layer || !hasLook(fullLook(layer))) optLook.disabled = true;
     sel.appendChild(optLook);
-    [['Yours', mine], ['From JustEdit', R.builtins], ['Expert looks', R2 ? R2.builtins : []]].forEach(function (g) {
+    [['Yours', mine], ['From Kanva', R.builtins], ['Expert looks', R2 ? R2.builtins : []]].forEach(function (g) {
       if (!g[1].length) return;
       var og = document.createElement('optgroup');
       og.label = g[0];

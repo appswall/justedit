@@ -1,4 +1,4 @@
-/* JustEdit motion: the tokens, the loading shapes and the small helpers that assets/js/le-motion.js uses.
+/* Kanva motion: the tokens, the loading shapes and the small helpers that assets/js/le-motion.js uses.
    Rules (docs/UI-CRAFT.md section 4): only transform and opacity move; 120 to 200 ms for interface changes, sheets up to
    340 ms on the drawer curve; nothing starts from scale(0); reduced motion keeps every state and removes the travel. */
 :root {

@@ -1,4 +1,4 @@
-/* JustEdit word art: Sticker letters. Bubble letters with a die-cut edge, for name labels, party invitations, classroom
+/* Kanva word art: Sticker letters. Bubble letters with a die-cut edge, for name labels, party invitations, classroom
    displays, planner pages and posts. Reference: docs/WORDART.md.
 
    Every letter is placed on its own (a small seeded turn, bounce and size change, a slight overlap with its neighbour), then

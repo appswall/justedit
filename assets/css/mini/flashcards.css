@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the flashcard maker's pages (assets/js/mini/flashcards.js, docs/MINIAPPS.md).
+/* Kanva mini apps: the flashcard maker's pages (assets/js/mini/flashcards.js, docs/MINIAPPS.md).
    A sheet is a grid of equal cards placed in millimetres by the script. Each card (.fc-cell) holds one face (.fc-face):
    a front or a back. Lengths in mm and pt only; colours come from the script as --fc-* on each face. */
 .mp-flashcards .fc-sheet { position: relative; }

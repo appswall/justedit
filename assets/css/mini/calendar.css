@@ -1,4 +1,4 @@
-/* JustEdit mini app: Calendar maker pages (docs/MINIAPPS.md). Scoped under .mp-calendar, prefix cal-.
+/* Kanva mini app: Calendar maker pages (docs/MINIAPPS.md). Scoped under .mp-calendar, prefix cal-.
    Lengths in mm and pt. Type sizes that depend on the paper are set by assets/js/mini/calendar.js as inline styles. */
 .mp-calendar {
   --cal-a: #C2410C;            /* the accent, dark enough to read on white */

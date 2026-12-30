@@ -1,4 +1,4 @@
-/* JustEdit RAW lens reader: our own code. Reads camera and lens metadata from the bytes of a RAW file and turns the
+/* Kanva RAW lens reader: our own code. Reads camera and lens metadata from the bytes of a RAW file and turns the
  * lens-correction data the camera embedded into one uniform radial profile.
  *
  * Pure functions on ArrayBuffers: runs in a Worker, a page or Node (UMD). Never throws on bad input: what could be read

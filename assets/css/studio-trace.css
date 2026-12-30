@@ -1,4 +1,4 @@
-/* JustEdit studio: Trace to vector (le-studio-trace.js). The preview, the colours found, the photo chooser. Tokens only. */
+/* Kanva studio: Trace to vector (le-studio-trace.js). The preview, the colours found, the photo chooser. Tokens only. */
 .trc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .trc-head { display: grid; gap: 8px; min-width: 0; }
 /* the checker shows what is empty (a removed background, a see-through photo) */

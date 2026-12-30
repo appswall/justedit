@@ -1,4 +1,4 @@
-/* JustEdit appearance picker: theme cards with live miniatures, Light / Dark / Auto, and the Appearance sheet.
+/* Kanva appearance picker: theme cards with live miniatures, Light / Dark / Auto, and the Appearance sheet.
    Loaded on first use by LE.appearance.load() (app.js keeps only the tiny core that applies the choice). */
 (function () {
   'use strict';
@@ -22,7 +22,7 @@
               return '<button type="button" class="ap-card" role="radio" aria-checked="' + (st.skin === k.id) + '" data-ap-skin="' + k.id + '" data-le-help="theme-' + k.id + '">' +
                 /* A miniature of the editor in the theme's own tokens: title bar, rail, panel (title, text, segmented control,
                    primary button) and the canvas with a floating toolbar (assets/css/le-skins.css, section 4). */
-                '<span class="ap-prev ap-mock" data-skin-preview="' + k.id + '" aria-hidden="true"><i class="ap-bar"><i></i><i></i><i></i></i>' +
+                '<span class="ap-prev ap-mock" data-skin-preview="' + k.id + '" aria-hidden="true" data-le-ru-skip><i class="ap-bar"><i></i><i></i><i></i></i>' +
                   '<i class="ap-rail"><i></i><i></i><i></i><i></i></i>' +
                   '<i class="ap-panel"><b class="ap-title">Aa</b><i class="ap-line"></i><i class="ap-line ap-short"></i><i class="ap-seg"><i></i><i></i></i><i class="ap-pri"></i></i>' +
                   '<i class="ap-canvas"><i class="ap-hud"></i><i class="ap-art"></i></i></span>' +
@@ -53,13 +53,6 @@
         d.setAttribute('aria-labelledby', 'le-appearance-title');
         d.innerHTML = '<div class="ap-head"><h2 id="le-appearance-title" data-i18n="appearance.title">Appearance</h2><button type="button" class="le-icon" data-ap-close aria-label="Close" data-i18n-attr="aria-label:btn.close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>';
         d.appendChild(LEX.appearance.picker());
-        /* The language picker (docs/I18N.md): the runtime loads the first time this dialog opens. */
-        var lang = document.createElement('div');
-        lang.className = 'ap-lang';
-        d.appendChild(lang);
-        if (window.IT && IT.loadI18n) IT.loadI18n(function () {
-          if (window.LE && LE.i18n) { LE.i18n.mountPicker(lang); IT.tr(d); }
-        });
         d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-ap-close]')) d.close(); });
         document.body.appendChild(d);
       }

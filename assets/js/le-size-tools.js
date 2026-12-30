@@ -1,4 +1,4 @@
-/* JustEdit upload-size and photo tools: the pages written by scripts/build-seo-tools.js
+/* Kanva upload-size and photo tools: the pages written by scripts/build-seo-tools.js
    (compress-image-to-<n>kb, <a>-to-<b> converters, resize-signature, passport-size-photo-maker).
    Load after app.js and le-tool-ui.js. Exposes window.LESize. ES2018, no dependencies.
 

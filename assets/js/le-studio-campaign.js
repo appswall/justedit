@@ -1,4 +1,4 @@
-/* JustEdit studio: Elements › Campaign kit (module "campaignkit", loaded when the tile is opened or searched).
+/* Kanva studio: Elements › Campaign kit (module "campaignkit", loaded when the tile is opened or searched).
    Two kinds of item, both from le-campaign-parts.js (original art, CC0, docs/licenses/campaign-kit.md):
    - components: review cards, chat bubbles, social stickers (question box, emoji slider, link, search bar, @mention),
      badges with ring text, sale bursts and receipts, added as a group of real layers: the words are text, avatars are

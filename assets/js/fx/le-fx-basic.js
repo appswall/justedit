@@ -1,4 +1,4 @@
-/* JustEdit effect renderer, starter effects: the basic tone and colour controls (merged into one pass), Gaussian blur,
+/* Kanva effect renderer, starter effects: the basic tone and colour controls (merged into one pass), Gaussian blur,
    grain and drop shadow. Each is one registration; see docs/FX-AUTHORING.md. Feature packs follow this file's pattern. */
 (function (global) {
   'use strict';

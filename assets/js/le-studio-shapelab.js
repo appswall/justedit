@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the Shape studio inside the editor (module "shapelab", loaded by le-studio-lazy.js).
+/* Kanva Design Studio: the Shape studio inside the editor (module "shapelab", loaded by le-studio-lazy.js).
    - cmd shapeLab           opens the Shape studio (le-shape-studio.js, the same studio as /svg-shape-generator/studio/) in the shared
                             dialog shell (LE.lab.open, docs/STUDIO-LAB.md): library, stage, settings, footer, phone tabs.
      Its Add to design puts the drawing on the page as one svg layer (assetId "shapegen:<family>" or "shapegen:mix"), sanitised first.

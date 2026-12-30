@@ -1,4 +1,4 @@
-/* JustEdit: studio privacy tools. See docs/ROADMAP.md (2.7).
+/* Kanva: studio privacy tools. See docs/ROADMAP.md (2.7).
    Redact: a shape layer with `redact: { mode: 'solid' | 'pixelate' | 'blur', amount, color }` (rendered by
    LE.Scene, see "Redaction" in le-objects.js) that hides whatever is beneath it, in the preview and in every export.
    Entry points: Elements panel card, a "Redact" button on the photo toolbar, a toolbar for a selected redaction and

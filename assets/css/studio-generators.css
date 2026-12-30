@@ -1,4 +1,4 @@
-/* JustEdit studio: Waves & shapes (le-studio-generators.js). Tiles, the editor's head, outputs. Tokens only. */
+/* Kanva studio: Waves & shapes (le-studio-generators.js). Tiles, the editor's head, outputs. Tokens only. */
 .sxw-sec .sx-sec-body { display: grid; gap: 10px; }
 .sxw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
 .sxw-tile {

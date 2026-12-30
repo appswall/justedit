@@ -1,4 +1,4 @@
-/* JustEdit effect renderer, creative pack (X2): film and analog looks, optics, the blur gallery, detail, stylise and
+/* Kanva effect renderer, creative pack (X2): film and analog looks, optics, the blur gallery, detail, stylise and
    atmosphere effects, plus named looks (LE.fx.creative.presets). The contract is docs/FX-AUTHORING.md; the reference for
    agents and people is docs/FX-REFERENCE.md ("Creative pack").
 

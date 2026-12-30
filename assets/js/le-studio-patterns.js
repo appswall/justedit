@@ -1,4 +1,4 @@
-/* JustEdit studio: icon and emoji patterns. The Patterns tab of the Background panel (ready-made patterns, My
+/* Kanva studio: icon and emoji patterns. The Patterns tab of the Background panel (ready-made patterns, My
    patterns, the pattern maker, patterned shapes) and "Edit pattern" for a shape filled with one. The pattern is plain
    data (LE.Scene.motifOf, le-objects.js) drawn by le-motif.js; see docs/FORMAT-DESIGN.md "Motif patterns". */
 (function () {

@@ -1,4 +1,4 @@
-/* JustEdit icon motion: names every interface icon so assets/css/le-icon-motion.css can give it its gesture.
+/* Kanva icon motion: names every interface icon so assets/css/le-icon-motion.css can give it its gesture.
    The renderers (studio, PDF Studio, shell, generated pages) already write <svg data-icon="name">; this names the rest
    (hand-written icons in pages and panels) from what their control says: its data-cmd, data-panel-btn, aria-label,
    title or text. It runs on the first hover, focus or touch of a control, and once when idle, so it never costs the

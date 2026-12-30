@@ -1,4 +1,4 @@
-/* JustEdit: Business profile editor and first-run card (le-profile-ui.js). Design tokens only; phone first. */
+/* Kanva: Business profile editor and first-run card (le-profile-ui.js). Design tokens only; phone first. */
 
 .bp-sheet {
   position: fixed; inset: 0; z-index: 1400; display: flex; align-items: stretch; justify-content: center;

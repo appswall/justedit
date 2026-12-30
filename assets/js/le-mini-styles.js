@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the design styles (docs/MINIAPPS.md, "Design styles").
+/* Kanva mini apps: the design styles (docs/MINIAPPS.md, "Design styles").
    le-mini.js holds the catalogue (LE.mini.STYLES) and fetches this file, with assets/css/mini-styles.css, the first time a
    page uses a style. Here: what a style does to a page. It sets the page's variables (faces and colours), raises the
    margin to what its frame needs, and draws the decoration layer `.mp-decor` behind the content.

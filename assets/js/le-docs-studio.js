@@ -1,4 +1,4 @@
-/* JustEdit documents, part 3 of 3: the "Documents" area of the PDF Studio.
+/* Kanva documents, part 3 of 3: the "Documents" area of the PDF Studio.
    A panel (PS.panels.documents) with a country picker (suggested from the browser's language), the document types
    and saved drafts; each opens a full-height workbench: form on the left, live preview on the right (a tab on phones),
    a gallery of every design drawn with the person's own data, the requirements check, save and PDF export.

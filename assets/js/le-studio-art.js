@@ -1,4 +1,4 @@
-/* JustEdit studio: "Turn into art" (docs/ART.md). Turns the selected photo into a sketch, a painting or another
+/* Kanva studio: "Turn into art" (docs/ART.md). Turns the selected photo into a sketch, a painting or another
    style with the engine in le-art.js (LE.art) and the shared controls in le-art-ui.js (LE.artUI). Loaded on
    first use by le-studio-lazy.js; nothing is uploaded and no model is downloaded.
 

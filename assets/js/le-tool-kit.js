@@ -1,4 +1,4 @@
-/* JustEdit: shared parts for the working tools on feature pages (site.json "tool", scripts/build-pages.js toolHTML).
+/* Kanva: shared parts for the working tools on feature pages (site.json "tool", scripts/build-pages.js toolHTML).
    window.LETW:
      h(html), esc(s), bytes(n), say(el, msg)
      drop(o) -> { el, reset() }     a drop zone: o { title, sub, button, accept, multiple, onFiles(files), samples: [{ src, thumb?, alt }] }

@@ -1,4 +1,4 @@
-/* JustEdit: PDF tools for agents. ES2018 IIFE, no network.
+/* Kanva: PDF tools for agents. ES2018 IIFE, no network.
 
    1. LE.pdfAgent.run(action, files, opts) -> { ok, action, outputs: [{ name, bytes, pages }], report }
       The PDF Studio's own functions, bytes in, bytes out: info, merge, split, extract, delete, rotate, compress, fill,

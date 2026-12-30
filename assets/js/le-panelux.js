@@ -22,6 +22,7 @@
   var ROOT = (function () { try { return new URL('../../', me || location.href).href; } catch (e) { return '../'; } })();
   var HELP = ROOT + 'assets/data/help/';
   var DATA = {};          /* id -> entry */
+  var RU = null;          /* Russian help overlay (assets/data/help/ru.json), loaded when the interface is in Russian */
   var loaded = null;      /* Promise of the help files */
   var started = false;
   var mo = null;
@@ -433,16 +434,30 @@
   }
 
   /* ---------------------------------------------------------------- Help data */
+  function getJson(u) { return fetch(u, { credentials: 'same-origin', priority: 'low' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  /* The Russian help overlay. The language can arrive after the help files (the Yandex SDK answers late): then the
+     overlay is fetched on the le-i18n event, so the cards' titles AND descriptions are Russian from then on. */
+  var ruP = null;
+  function ruActive() { return !!(global.LE && LE.i18n && LE.i18n.lang && LE.i18n.lang() === 'ru'); }
+  function loadRu() {
+    if (RU) return Promise.resolve();
+    if (!ruActive()) return Promise.resolve();
+    if (ruP) return ruP;
+    ruP = getJson(HELP + 'ru.json').then(function (o) { RU = o && typeof o === 'object' ? o : null; applyRu(); }, function () { ruP = null; /* no Russian overlay yet: English stays */ });
+    return ruP;
+  }
+  d.addEventListener('le-i18n', function () { if (loaded) loadRu(); });
   function loadHelp() {
     if (loaded) return loaded;
-    var get = function (u) { return fetch(u, { credentials: 'same-origin', priority: 'low' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); };
+    var get = getJson;
     loaded = get(HELP + 'index.json').then(function (ix) {
       /* "present" (written by scripts/build.js) lists the shipped files: a missing one is never requested. */
       var files = (ix && Array.isArray(ix.present) ? ix.present : ['core.json']).filter(function (f) { return typeof f === 'string' && /^[\w-]+\.json$/.test(f); });
       /* The studio's own controls first (core: the toolbar and panels; shell: the rail and header), shown at once; the rest six
          at a time (about 1.7 MB in all, so the page's own files still get room on a slow link), then shown together. */
       var FIRST = ['core.json', 'shell.json'];
-      var first = Promise.all(FIRST.filter(function (f) { return files.indexOf(f) >= 0; }).map(function (f) { return get(HELP + f).then(add, function () {}); }))
+      var ruReady = loadRu();
+      var first = Promise.all([ruReady].concat(FIRST.filter(function (f) { return files.indexOf(f) >= 0; }).map(function (f) { return get(HELP + f).then(add, function () {}); })))
         .then(scanPage);
       files = files.filter(function (f) { return FIRST.indexOf(f) < 0; });
       var at = 0;
@@ -469,12 +484,25 @@
       var e = obj[id];
       if (!e || typeof e !== 'object' || !e.title) return;
       DATA[id] = {
-        title: str(e.title, 120), short: str(e.short, 300), long: str(e.long, 2400),
+        title: str(e.title, 200), short: str(e.short, 600), long: str(e.long, 6000),
         where: Array.isArray(e.where) ? e.where.filter(function (w) { return typeof w === 'string'; }).slice(0, 8).map(function (w) { return w.slice(0, 200); }) : [],
-        demo: str(e.demo, 400), before: str(e.before, 300), after: str(e.after, 300), tip: str(e.tip, 400)
+        demo: str(e.demo, 400), before: str(e.before, 300), after: str(e.after, 300), tip: str(e.tip, 800)
       };
+      applyRuOne(id);
     });
   }
+  /* Russian help: the same fields, translated; text, pictures and demo keep the English ones when a field is absent. */
+  function applyRuOne(id) {
+    if (!RU) return;
+    var e = DATA[id], r = RU[id];
+    if (!e || !r || typeof r !== 'object') return;
+    if (typeof r.title === 'string' && r.title) e.title = r.title.slice(0, 200);
+    if (typeof r.short === 'string') e.short = r.short.slice(0, 600);
+    if (typeof r.long === 'string') e.long = r.long.slice(0, 6000);
+    if (typeof r.tip === 'string') e.tip = r.tip.slice(0, 800);
+    if (Array.isArray(r.where) && r.where.length) e.where = r.where.filter(function (w) { return typeof w === 'string' && w; }).slice(0, 8);
+  }
+  function applyRu() { if (!RU) return; Object.keys(DATA).forEach(applyRuOne); }
   function entry(id) { return id && Object.prototype.hasOwnProperty.call(DATA, id) ? DATA[id] : null; }
   function imgUrl(p) {
     if (!p || /^(javascript|data|blob|https?):/i.test(p) || /\.\./.test(p)) return '';
@@ -662,6 +690,7 @@
     nb.appendChild(i);
   }
   function decorate(host) {
+    if (host && host.closest && host.closest('.ap')) return;
     var id = host.getAttribute('data-le-help');
     var e = entry(id);
     if (!e) return;
@@ -826,7 +855,7 @@
     closeModal(true);
     lastFocus = d.activeElement && d.activeElement !== d.body ? d.activeElement : host;
     var titleId = nid('le-help-t-');
-    modal = el('div', 'le-help-modal', null, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, 'data-help-id': id });
+    modal = el('dialog', 'le-help-modal', null, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, 'data-help-id': id });
     var canTry = !!host.isConnected && !host.closest('[hidden]') && !host.hasAttribute('disabled') && host.getAttribute('aria-disabled') !== 'true';
     modal.innerHTML = '<div class="le-help-scrim" data-close></div>' +
       '<div class="le-help-sheet" tabindex="-1">' +
@@ -843,9 +872,12 @@
       (canTry ? '<button type="button" class="btn btn-primary le-help-try">Try it</button>' : '') + '</footer>' +
       '</div>';
     d.body.appendChild(modal);
+    /* A native modal dialog sits in the top layer: above the Appearance sheet and every other modal window. */
+    try { if (modal.showModal) modal.showModal(); else modal.setAttribute('open', ''); } catch (e) { modal.setAttribute('open', ''); }
     d.documentElement.classList.add('le-help-open');
     var sheet = modal.querySelector('.le-help-sheet');
     modal.addEventListener('click', function (ev) { if (ev.target.closest('[data-close]')) closeModal(); });
+    modal.addEventListener('cancel', function (ev) { ev.preventDefault(); closeModal(); });
     modal.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeModal(); return; }
       if (ev.key === 'Tab') {
@@ -906,8 +938,8 @@
     var m = modal;
     modal = null;
     d.documentElement.classList.remove('le-help-open');
-    if (reduced() || silent) m.parentNode && m.parentNode.removeChild(m);
-    else { m.classList.remove('is-in'); m.classList.add('is-out'); setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 200); }
+    if (reduced() || silent) { try { if (m.close) m.close(); } catch (e) {} if (m.parentNode) m.parentNode.removeChild(m); }
+    else { m.classList.remove('is-in'); m.classList.add('is-out'); setTimeout(function () { try { if (m.close) m.close(); } catch (e) {} if (m.parentNode) m.parentNode.removeChild(m); }, 200); }
     /* the focus goes back to the "i" that opened it: that is not a person asking for the short card again (on a phone the
        card stayed over the panel after Close, with nothing to take it away) */
     if (!silent && lastFocus && lastFocus.isConnected) { backAt = Date.now(); try { lastFocus.focus({ preventScroll: true }); } catch (e) {} }
@@ -1093,10 +1125,11 @@
   /* ---------------------------------------------------------------- Scanning */
   function scanOne(root) {
     if (!root || !root.querySelectorAll) return;
+    if (root.closest && root.closest('.ap')) return;
     if (root.matches && root.matches('details.le-fold')) enhanceFold(root);
     [].forEach.call(root.querySelectorAll('details.le-fold'), enhanceFold);
-    if (root.matches && root.matches('[data-le-help]')) decorate(root);
-    [].forEach.call(root.querySelectorAll('[data-le-help]'), decorate);
+    if (root.matches && root.matches('[data-le-help]') && !(root.closest && root.closest('.ap'))) decorate(root);
+    [].forEach.call(root.querySelectorAll('[data-le-help]'), function (h) { if (!(h.closest && h.closest('.ap'))) decorate(h); });
   }
   /* Corner "i"s: all reads first, then all writes (one style pass for the whole scan). */
   var cornerQ = [];
@@ -1113,7 +1146,7 @@
     return new Promise(function (done) {
       calm(function () {
         [].forEach.call(d.querySelectorAll('details.le-fold'), enhanceFold);
-        var hosts = [].filter.call(d.querySelectorAll('[data-le-help]'), function (h) { return h.__leHelp !== h.getAttribute('data-le-help') && entry(h.getAttribute('data-le-help')); });
+                 var hosts = [].filter.call(d.querySelectorAll('[data-le-help]'), function (h) { return !(h.closest && h.closest('.ap')) && h.__leHelp !== h.getAttribute('data-le-help') && entry(h.getAttribute('data-le-help')); });
         var flat = hosts.map(function (h) { return getComputedStyle(h).position === 'static'; }), at = 0;
         (function some() {
           var end = performance.now() + 8;
@@ -1158,7 +1191,7 @@
         if (t.nodeType !== 1 || (t.closest && t.closest('.le-help-card, .le-help-modal, canvas, #sx-scene, #pv-stack, .pv-page'))) continue;
         for (var j = 0; j < r.addedNodes.length; j++) {
           var n = r.addedNodes[j];
-          if (n.nodeType === 1 && !(n.classList && (n.classList.contains('le-help-i') || n.classList.contains('le-fold-n') || n.classList.contains('le-help-sr')))) queue(n);
+          if (n.nodeType === 1 && !(n.closest && n.closest('.ap')) && !(n.classList && (n.classList.contains('le-help-i') || n.classList.contains('le-fold-n') || n.classList.contains('le-help-sr')))) queue(n);
         }
         var f = t.closest && t.closest('details.le-fold');
         if (f && r.addedNodes.length && dirtyFolds.indexOf(f) < 0) { dirtyFolds.push(f); if (!raf) raf = requestAnimationFrame(flush); }

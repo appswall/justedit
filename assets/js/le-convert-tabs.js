@@ -1,4 +1,4 @@
-/* JustEdit convert pages: the "Convert to PDF" / "Convert PDF to anything" switcher (convert-to-pdf/, convert-pdf/).
+/* Kanva convert pages: the "Convert to PDF" / "Convert PDF to anything" switcher (convert-to-pdf/, convert-pdf/).
    The tabs are plain links between two real pages, so each URL is its own indexable page and works without script.
    With script, a copy of the tabs drawn in the active style sits on top, clipped to the active tab (clip-path inset);
    moving the clip slides the highlight and its text colour together. A click slides it to the tab you chose, and the

@@ -260,14 +260,32 @@
       el.querySelector('[data-act="clear"]').disabled = !mask.parts.length;
       el.querySelector('[data-act="paste"]').disabled = !X.clip.has();
     }
+    /* Parts that read a map (Subject, Depth, Face) need that map on this layer; without it they would select everything. */
+    var NEEDS = {
+      subject: 'Remove the background first, then add Subject.',
+      depth: 'Make a depth map with the Light tool first, then add Depth range.',
+      face: 'Find a face with Liquify first, then add Face area.'
+    };
+    function whyOff(k) {
+      if (!NEEDS[k]) return '';
+      var id = spec.layerId && spec.layerId(), l = id && X.doc && X.doc.layer ? X.doc.layer(id) : null;
+      if (!l) return '';
+      if (k === 'subject') return (l.type === 'image' && l.cutout && l.cutout.asset) ? '' : 'remove the background first';
+      if (k === 'depth') return (l.maps && l.maps.depth && l.maps.depth.asset) ? '' : 'make a depth map first';
+      return (l.maps && l.maps.face) ? '' : 'find a face first';
+    }
     /* Add menu */
     var addBtn = el.querySelector('.xp-mask-add');
     addBtn.addEventListener('click', function () {
       var kinds = spec.kinds || ['linear', 'radial', 'luma', 'color', 'subject', 'asset', 'depth', 'face'];
-      var items = kinds.map(function (k) { return { label: KINDS[k].label, icon: KINDS[k].icon, fn: function () { add(k); } }; });
+      var items = kinds.map(function (k) {
+        var off = whyOff(k);
+        return { label: KINDS[k].label + (off ? ' · ' + off : ''), title: off ? KINDS[k].label + ': ' + off : '', icon: KINDS[k].icon, fn: function () { add(k); } };
+      });
       X.menu(addBtn, items);
     });
     function add(kind) {
+      if (whyOff(kind)) { if (global.LEStudio && global.LEStudio.toast) global.LEStudio.toast(NEEDS[kind]); return; }
       mask.parts.push(newPart(kind));
       open = mask.parts.length - 1;
       send(false, X.gesture());
@@ -294,7 +312,7 @@
   /* ---------- A small keyboard menu, used by the kit when the studio's openPop is not there ---------- */
   X.menu = X.menu || function (anchor, items, opts) {
     var c = global.LEStudio;
-    var html = '<div class="sx-menu xp-menu">' + items.map(function (it, i) { return it.sep ? '<hr>' : '<button type="button" data-i="' + i + '"' + (it.disabled ? ' disabled' : '') + (it.danger ? ' class="is-danger"' : '') + '>' + (it.icon ? X.ic(it.icon) : '') + '<span>' + esc(it.label) + '</span>' + (it.kbd ? '<kbd>' + esc(it.kbd) + '</kbd>' : '') + '</button>'; }).join('') + '</div>';
+    var html = '<div class="sx-menu xp-menu">' + items.map(function (it, i) { return it.sep ? '<hr>' : '<button type="button" data-i="' + i + '"' + (it.disabled ? ' disabled' : '') + (it.title ? ' title="' + esc(it.title) + '"' : '') + (it.danger ? ' class="is-danger"' : '') + '>' + (it.icon ? X.ic(it.icon) : '') + '<span>' + esc(it.label) + '</span>' + (it.kbd ? '<kbd>' + esc(it.kbd) + '</kbd>' : '') + '</button>'; }).join('') + '</div>';
     function pick(e) { var b = e.target.closest('[data-i]'); if (!b || b.disabled) return; var it = items[Number(b.getAttribute('data-i'))]; close(); if (it && it.fn) it.fn(); }
     var node, close;
     if (c && c.openPop) {

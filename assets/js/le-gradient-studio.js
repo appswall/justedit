@@ -1,4 +1,4 @@
-/* JustEdit: the Gradient studio, the page /gradient-maker/studio/. One of the studio family: it stands on the shared lab
+/* Kanva: the Gradient studio, the page /gradient-maker/studio/. One of the studio family: it stands on the shared lab
    shell (LE.lab, le-studio-lab.js and studio-lab.css, docs/STUDIO-LAB.md) like the Shape studio, draws with the gradient
    engine (LE.grad, le-gradients.js) and edits with the shared gradient controls (LEGradEditor, le-grad-editor.js), the
    same ones the /gradient-maker/ page and the Design Studio's Gradient maker use. Nothing is rewritten here.
@@ -136,7 +136,7 @@
   host.innerHTML = '';
   host.classList.add('gst-page');
   var top = el('header', 'gst-top');
-  top.innerHTML = '<a class="gst-brand" href="' + ROOT + '" aria-label="JustEdit home"><img src="' + ROOT + 'assets/icons/icon.svg" alt="" width="28" height="28"></a>' +
+  top.innerHTML = '<a class="gst-brand" href="' + ROOT + '" aria-label="Kanva home"><img src="' + ROOT + 'assets/icons/icon.svg" alt="" width="28" height="28"></a>' +
     '<nav class="gst-crumb" aria-label="Breadcrumb"><a href="../">Gradient maker</a><span aria-hidden="true">/</span><b class="gst-title">Gradient studio</b></nav>' +
     '<p class="gst-top-sub">Pick a look, make it yours, then download it or add it to a design.</p><span class="gst-grow"></span>';
   var acts = el('div', 'gst-top-acts');

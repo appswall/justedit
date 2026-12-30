@@ -1,4 +1,4 @@
-/* JustEdit: the Shape studio. One UI for two homes, built on the studio dialog shell (LE.lab, le-studio-lab.js and
+/* Kanva: the Shape studio. One UI for two homes, built on the studio dialog shell (LE.lab, le-studio-lab.js and
    studio-lab.css, docs/STUDIO-LAB.md):
    - the page /svg-shape-generator/studio/ (mounts itself on #ss with its own header and footer), and
    - the Design Studio's big dialog (le-studio-shapelab.js passes the panes LE.lab.open made: mount(null, { lab })).
@@ -182,7 +182,7 @@
     host.innerHTML = '';
     host.classList.add('ss-page');
     var top = el('header', 'ss-top');
-    top.innerHTML = '<a class="ss-brand" href="../../" aria-label="JustEdit home"><img src="../../assets/icons/icon.svg" alt="" width="28" height="28"></a>' +
+    top.innerHTML = '<a class="ss-brand" href="../../" aria-label="Kanva home"><img src="../../assets/icons/icon.svg" alt="" width="28" height="28"></a>' +
       '<nav class="ss-crumb" aria-label="Breadcrumb"><a href="../">Shape generator</a><span aria-hidden="true">/</span><b class="ss-title">Shape studio</b></nav>' +
       '<p class="ss-top-sub">Shapes made from maths. Pick one, change it, then download it or add it to a design.</p><span class="ss-grow"></span>';
     var theme = button('Dark theme', { icon: 'moon', kind: 'ghost', cls: 'ss-theme' });

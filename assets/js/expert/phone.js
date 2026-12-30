@@ -415,7 +415,10 @@
     if (!id) { empty(body, 'Open a photo to mask it.'); return null; }
     var wrap = h('<div class="xp-ph xp-ph-mask"></div>'), top = h('<div data-sheet-row class="xp-ph xp-ph-masktop"></div>'), row = scroller('xp-ph-tilerow', 'Add to the mask'), ctl = null;
     function mask() { return X.doc.getMask(id, null); }
+    /* A Subject mask needs a cut-out on this layer; without one it would cover everything. */
+    function subjectReady() { var lay = X.doc.layer(id); return !!(lay && lay.type === 'image' && lay.cutout && lay.cutout.asset); }
     function add(kind) {
+      if (kind === 'subject' && !subjectReady()) { if (c && c.toast) c.toast('Remove the background first, then add Subject.'); return; }
       var m = X.clone(mask()) || { parts: [] };
       m.parts.push(X.maskPart(kind));
       X.doc.setMask(id, null, m, X.gesture());

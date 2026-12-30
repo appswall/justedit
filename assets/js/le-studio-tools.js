@@ -1,4 +1,4 @@
-/* JustEdit studio tools: format painter, text & photo effects, grids, QR, rulers & guides, pages. */
+/* Kanva studio tools: format painter, text & photo effects, grids, QR, rulers & guides, pages. */
 (function () {
   'use strict';
   var P = window.LEStudioPanels = window.LEStudioPanels || {};

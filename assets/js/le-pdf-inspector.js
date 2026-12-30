@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: the tool directory. It used to be the right-hand inspector (a second rail of 12 categories);
+/* Kanva PDF Studio: the tool directory. It used to be the right-hand inspector (a second rail of 12 categories);
  * the PDF Studio now has one rail of seven (PS.IA in le-pdf-studio.js), so this file draws nothing. It keeps what other
  * modules and the tools search rely on: every tool as a card with words to find it by, grouped in the old categories, each
  * mapped to the rail item that holds it (PS.inspector.home), search, favourites and recently used kept on this device.

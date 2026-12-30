@@ -1,14 +1,14 @@
 {
-  "$comment": "One copy-paste block per coding agent: what JustEdit is, how to connect, the tools, the file formats, the rules and the ask-first ending. Rendered by assets/js/le-agent-quick.js on the home page, the recipes page and agents.justedit.io (scripts/build-agent-quick.js). \"download\" is the npm package size: check it with npm pack. The setup lines match assets/js/le-agent-setup.js (tests/agent-quick.test.js checks that). Plain words, no em dashes (docs/UI-CRAFT.md).",
+  "$comment": "One copy-paste block per coding agent: what Kanva is, how to connect, the tools, the file formats, the rules and the ask-first ending. Rendered by assets/js/le-agent-quick.js on the home page, the recipes page and agents.justedit.io (scripts/build-agent-quick.js). \"download\" is the npm package size: check it with npm pack. The setup lines match assets/js/le-agent-setup.js (tests/agent-quick.test.js checks that). Plain words, no em dashes (docs/UI-CRAFT.md).",
   "v": 1,
   "studio": "https://justedit.io/studio/?agent=1",
   "agentsSite": "https://agents.justedit.io/",
   "package": "@withevergrow/justedit",
   "run": "npx -y @withevergrow/justedit",
-  "download": "The first run downloads JustEdit (about 27 MB, no AI models) and can take a few minutes; later runs do not.",
+  "download": "The first run downloads Kanva (about 27 MB, no AI models) and can take a few minutes; later runs do not.",
   "askFirst": "Before doing anything, ask the user what they want to make or edit first, and offer 3 or 4 example choices.",
   "examples": "For example: a social media post, a poster or flyer, a photo with the background removed, or a PDF job such as merging or signing.",
-  "about": "JustEdit (https://justedit.io) is a free design, photo and PDF studio that runs on this computer. It makes and edits social posts, posters, flyers, slides, thumbnails, invitations, certificates, photo looks and PDFs. Nothing is uploaded.",
+  "about": "Kanva (https://justedit.io) is a free design, photo and PDF studio that runs on this computer. It makes and edits social posts, posters, flyers, slides, thumbnails, invitations, certificates, photo looks and PDFs. Nothing is uploaded.",
   "tools": [
     [
       "design_new",

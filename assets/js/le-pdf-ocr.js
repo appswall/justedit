@@ -1,4 +1,4 @@
-/* JustEdit: read the text in scanned PDFs (D9, "Make searchable"). See docs/PDF-OCR-SCAN.md.
+/* Kanva: read the text in scanned PDFs (D9, "Make searchable"). See docs/PDF-OCR-SCAN.md.
  *
  * Part 1, window.LE.ocr: the on-device text reader, usable on any page (the lab at labs/pdf-ocr/ uses it too). Two engines:
  * the standard reader (LE.ocrPaddle, assets/js/le-ocr-paddle.js, loaded on first need) and the classic reader (Tesseract,
@@ -393,7 +393,7 @@
       } });
     } catch (e) {
       if (isAbort(e) || (signal && signal.aborted)) throw abortErr('Stopped');
-      if (e && e.code === 'missing') throw coded('The text reader for ' + p.label + ' is not on this copy of JustEdit.', 'missing');
+      if (e && e.code === 'missing') throw coded('The text reader for ' + p.label + ' is not on this copy of Kanva.', 'missing');
       if (e && e.code === 'integrity') throw coded('The text reader download was damaged. Try again later.', 'integrity');
       throw e;
     }

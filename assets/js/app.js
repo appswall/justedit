@@ -298,9 +298,11 @@
 
   var root = document.documentElement;
   try {
-    /* One rule on every page, error pages included: light unless this person chose Dark, or chose Auto (which follows the
-       system). A dark system alone never turns a page dark. The head snippet on each page applies the same rule before the first frame. */
+    /* One rule on every page, error pages included: the studio follows the system when this person has not chosen a theme
+       (Auto); other pages stay light unless Dark or Auto is chosen. A dark system alone never turns the other pages dark.
+       The head snippet on each studio page applies the same rule before the first frame. */
     var saved = localStorage.getItem('le-theme') || localStorage.getItem('it-theme');
+    if (!saved && (document.body.classList.contains('sx-body') || document.body.classList.contains('ps-body'))) saved = 'auto';
     if (saved === 'auto') saved = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     root.setAttribute('data-theme', saved === 'dark' ? 'dark' : 'light');
     /* Aqua is the default for anyone who has not chosen; Clear is the one theme with no attribute (the base token set). */
@@ -409,8 +411,13 @@
   LEX.appearance = {
     skins: SKINS,
     skin: function () { var k = lsGetA('le-skin'); return SKINS.some(function (x) { return x.id === k; }) ? k : DEFAULT_SKIN; },
-    /* Nothing stored means Light. Auto is a choice and is stored as "auto", so it holds on every page. */
-    mode: function () { var m = lsGetA('le-theme') || lsGetA('it-theme'); return m === 'dark' || m === 'auto' ? m : 'light'; },
+    /* Nothing stored means Auto on the studio pages (they follow the system) and Light on the other pages. Auto is a choice and
+       is stored as "auto", so it holds on every page. */
+    mode: function () {
+      var m = lsGetA('le-theme') || lsGetA('it-theme');
+      if (!m) return document.body && (document.body.classList.contains('sx-body') || document.body.classList.contains('ps-body')) ? 'auto' : 'light';
+      return m === 'dark' || m === 'auto' ? m : 'light';
+    },
     state: function () { return { skin: LEX.appearance.skin(), mode: LEX.appearance.mode(), dark: root.getAttribute('data-theme') === 'dark' }; },
     setSkin: function (id) {
       if (!SKINS.some(function (x) { return x.id === id; })) return;
@@ -1584,7 +1591,7 @@
   /* The everyday jobs offered when nothing matches (here and in the search window). */
   var TRY = [['Edit a photo', 'studio/?tool=photo'], ['Make a photo smaller', 'image-compressor/'], ['Remove a background', 'background-remover/'], ['Sign a PDF', 'pdf-studio/?panel=sign'], ['Make a collage', 'collage-maker/'], ['Every tool', 'tools/']];
   IT._search.TRY = TRY;
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  if (!window.LE_YANDEX && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     /* After the load event and the first idle moment: the offline download (the whole editor on a first visit) starts once
        the page has finished starting, not while it still is. */
     var swReg = null;
@@ -1744,6 +1751,7 @@
   'use strict';
   if (window.__lePwaLoader) return;
   window.__lePwaLoader = true;
+  if (window.LE_YANDEX) return;   /* Yandex Games build: no install prompt, no offline worker */
   var early = window.__lePwaEarly = { prompt: null, installed: false };
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); early.prompt = e; });
   window.addEventListener('appinstalled', function () { early.installed = true; early.prompt = null; });
@@ -1948,4 +1956,24 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { scan(document.documentElement); });
   scan(document.documentElement);
+})();
+
+/* Horizontal scroll with the mouse wheel: containers that scroll sideways (rows, chips, filters) move horizontally
+   when the wheel turns over them, so a mouse can reach what overflows. */
+(function () {
+  document.addEventListener('wheel', function (e) {
+    var el = e.target;
+    while (el && el !== document.documentElement) {
+      var cs = (window.getComputedStyle ? getComputedStyle(el) : null);
+      if (cs && (cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2) {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          var before = el.scrollLeft;
+          el.scrollLeft += e.deltaY;
+          if (el.scrollLeft !== before) e.preventDefault();
+        }
+        return;
+      }
+      el = el.parentElement;
+    }
+  }, { passive: false });
 })();

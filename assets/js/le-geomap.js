@@ -1,4 +1,4 @@
-/* JustEdit maps (docs/MAPS.md): the map themes and the MapLibre style made from them. Plain data and pure functions; the
+/* Kanva maps (docs/MAPS.md): the map themes and the MapLibre style made from them. Plain data and pure functions; the
    studio part is le-studio-maps.js. Every theme is a palette plus a few effects, run through one style builder, so a new
    theme is one entry in THEMES. The tiles are OpenStreetMap data in the OpenMapTiles schema from OpenFreeMap (no key);
    labels are drawn on this device in a studio font (the style has no "glyphs" URL, so MapLibre draws every glyph locally),
@@ -243,7 +243,7 @@
     var empty = { type: 'FeatureCollection', features: [] };
     return {
       version: 8,
-      name: 'JustEdit ' + theme.name,
+      name: 'Kanva ' + theme.name,
       metadata: { 'le:theme': theme.id, 'le:font': font },
       sources: {
         openmaptiles: { type: 'vector', url: opts.sourceUrl || SOURCE_URL, attribution: ATTRIBUTION },

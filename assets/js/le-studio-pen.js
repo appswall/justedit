@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the pen tool and Edit points (docs/VECTOR.md). Deferred module "pen" (le-studio-lazy.js);
+/* Kanva Design Studio: the pen tool and Edit points (docs/VECTOR.md). Deferred module "pen" (le-studio-lazy.js);
    styles studio-pen.css (prefix sxv-). The geometry is le-vector.js (LE.vector); a drawn shape is an ordinary shape layer
    { type: 'shape', shape: 'vector', params: { d, vw, vh } } that le-objects.js draws.
 

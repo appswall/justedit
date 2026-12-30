@@ -1,4 +1,4 @@
-/* JustEdit: Photo to art on its own pages (/photo-to-sketch/, /photo-to-painting/, /photo-to-cartoon/). One script;
+/* Kanva: Photo to art on its own pages (/photo-to-sketch/, /photo-to-painting/, /photo-to-cartoon/). One script;
    each page opens on its own group of styles (data-tw-opts). The engine (le-art.js, LE.art) and the controls
    (le-art-ui.js) load when a photo is chosen. Nothing is uploaded and there is no model: it is all worked out on
    this device. The picture shown is the result; holding the chip shows the original. Download makes the full

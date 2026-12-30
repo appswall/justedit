@@ -1,4 +1,4 @@
-/* JustEdit: poster type effects for text layers (layer.tfx), drawn for le-objects.js once loaded. It loads on the first
+/* Kanva: poster type effects for text layers (layer.tfx), drawn for le-objects.js once loaded. It loads on the first
    draw of a text layer that has one and before any export of one (le-objects.js `part('le-text-fx.js')`).
 
    layer.tfx (cleaned by LE.Scene.tfxOf, docs/FORMAT-DESIGN.md "Poster type"):

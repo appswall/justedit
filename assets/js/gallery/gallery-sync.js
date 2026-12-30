@@ -1,4 +1,4 @@
-/* JustEdit Gallery: folders, the index of every photo, and every change to a file (docs/GALLERY.md has the contracts).
+/* Kanva Gallery: folders, the index of every photo, and every change to a file (docs/GALLERY.md has the contracts).
    G.index   every item of every folder, in memory.
    G.folders add a folder, read it again, forget it, ask for access.
    G.files   read, write, rename, move, copy, delete. Every write in the gallery goes through here.

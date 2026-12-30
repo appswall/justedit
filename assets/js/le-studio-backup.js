@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: where your work is kept, and backups (loaded on first use, the "backup" module in le-studio-lazy.js).
+/* Kanva Design Studio: where your work is kept, and backups (loaded on first use, the "backup" module in le-studio-lazy.js).
    The save status ("Saved on this device") opens a popover: your work is kept in this browser on this device, it is not uploaded,
    clearing this browser's data removes it. Actions: Save a backup file (a design pack, .jepack), Open a backup, See what this page has sent.
    Also the commands: saveInfo (the popover) and backupAll (every design in one .zip, via LEPwa.saveBackup, le-restore.js; used by Your designs). */

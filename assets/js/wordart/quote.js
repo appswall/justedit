@@ -1,4 +1,4 @@
-/* JustEdit word art: Poster quote (LE.wordart style "quote"). Reference: docs/WORDART.md.
+/* Kanva word art: Poster quote (LE.wordart style "quote"). Reference: docs/WORDART.md.
 
    A lettered slogan: big words in a fat script, short joining words (or, and, the, your...) set small in spaced
    capitals and tucked into the pockets between the big lines, our own curls and swashes joined to the first and

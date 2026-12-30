@@ -1,4 +1,4 @@
-/* JustEdit studio: the full-screen photo workspace used by Remove objects (le-studio-eraser.js) and Enhance photo
+/* Kanva studio: the full-screen photo workspace used by Remove objects (le-studio-eraser.js) and Enhance photo
  * (le-studio-enhance.js). Module "bench" in le-studio-lazy.js.  window.LEBench
  *
  * On a phone the panel is a sheet over the bottom of the photo: its grip and its content drag it to a peek, half or the whole

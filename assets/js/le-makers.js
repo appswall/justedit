@@ -308,8 +308,8 @@
     readyP = Promise.all(FILES.map(loadFile)).then(function () { return list(); });
     return readyP;
   }
-  /* The makers on the start screen's row: the ones most people come for. */
-  var START = ['businesscard', 'flyer', 'menu', 'certificate', 'qrinvite', 'quote'];
+  /* The makers on the start screen's row (the first eight in FILES, as list() orders them). */
+  var START = FILES.filter(function (f) { return HELPERS.indexOf(f) < 0; }).slice(0, 8);
 
   /* ---------- Values ---------- */
   var DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;

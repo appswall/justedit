@@ -2,30 +2,30 @@
   "stock-gallery-open": {
     "title": "Open media gallery",
     "short": "Open every photo in a wide gallery with collections, filters and a big preview. It keeps your search.",
-    "long": "The large gallery shows the whole JustEdit collection and any photo library you connected in one wide, scrolling grid. Collections sit on the left, filters above the photos. Choose any photo to see it big, read its credit and edit it before it goes on the page.",
+    "long": "The large gallery shows the whole Kanva collection and any photo library you connected in one wide, scrolling grid. Collections sit on the left, filters above the photos. Choose any photo to see it big, read its credit and edit it before it goes on the page.",
     "where": ["Browsing for the right mood before you start a design", "Comparing several photos side by side", "Finding a photo for a background or a frame"]
   },
   "stock-search": {
     "title": "Search photos",
     "short": "Results as you type, even offline; it understands synonyms and small typos.",
-    "long": "Type what you need, such as “coffee on marble” or “woman in a suit”. The JustEdit collection answers as you type, even offline, and understands what designers mean: “latte” finds coffee, “corporate” finds office, “cofee” offers “Did you mean coffee?”. Several words narrow the results. Enter opens the first photo, the arrow keys move between photos, Esc clears. Openverse and libraries you connected add their photos after a short pause; nothing is sent anywhere before you type.",
+    "long": "Type what you need, such as “coffee on marble” or “woman in a suit”. The Kanva collection answers as you type, even offline, and understands what designers mean: “latte” finds coffee, “corporate” finds office, “cofee” offers “Did you mean coffee?”. Several words narrow the results. Enter opens the first photo, the arrow keys move between photos, Esc clears. Openverse and libraries you connected add their photos after a short pause; nothing is sent anywhere before you type.",
     "where": ["Finding a photo that matches your headline", "Narrowing a big collection to one subject"]
   },
   "stock-source-chips": {
     "title": "Photo sources",
     "short": "Show all sources together, or just one library.",
-    "long": "“All” mixes the JustEdit collection with every library you connected. Pick one name to see only its photos. A name with a plus sign is not connected yet: choosing it opens a short guide to connect it for free.",
+    "long": "“All” mixes the Kanva collection with every library you connected. Pick one name to see only its photos. A name with a plus sign is not connected yet: choosing it opens a short guide to connect it for free.",
     "where": ["Keeping to photos that need no credit line", "Seeing only Unsplash or only Pexels results"]
   },
   "stock-source-local": {
-    "title": "JustEdit collection",
-    "short": "Photos made for JustEdit designs. Offline, no key, no credit needed.",
-    "long": "The JustEdit collection is a library of photographs made for this studio, in collections such as business portraits, food, interiors and luxury backdrops. It is part of the app, so it works offline and needs no key or credit line.",
+    "title": "Kanva collection",
+    "short": "Photos made for Kanva designs. Offline, no key, no credit needed.",
+    "long": "The Kanva collection is a library of photographs made for this studio, in collections such as business portraits, food, interiors and luxury backdrops. It is part of the app, so it works offline and needs no key or credit line.",
     "where": ["Working offline or on a plane", "Designs where a credit line would not fit", "Quick mood boards and templates"]
   },
   "stock-collections": {
     "title": "Collections",
-    "short": "Browse the JustEdit collection by subject.",
+    "short": "Browse the Kanva collection by subject.",
     "long": "Each collection groups photos for one kind of design: portraits, products, food, interiors, travel, textures, seasonal and more. Choose one to see only those photos; choose Featured to see everything.",
     "where": ["Finding a backdrop for a product shot", "Picking a portrait for a business card or CV"]
   },
@@ -38,13 +38,13 @@
   "stock-filter-color": {
     "title": "Colour",
     "short": "Photos with a main colour.",
-    "long": "Pick a colour to keep JustEdit photos whose descriptions name it (“turquoise sea” is teal, “walnut table” is brown), and to ask Pexels, Pixabay and Unsplash for photos dominated by it.",
+    "long": "Pick a colour to keep Kanva photos whose descriptions name it (“turquoise sea” is teal, “walnut table” is brown), and to ask Pexels, Pixabay and Unsplash for photos dominated by it.",
     "where": ["Matching a brand colour", "Building a calm, single-colour mood board"]
   },
   "stock-filter-people": {
     "title": "People",
     "short": "Only photos with people, or only photos without.",
-    "long": "Uses the descriptions of the JustEdit collection: portraits, teams, families and anyone named in a photo count as people. Handy when a design needs a human face, or a clean product or backdrop with nobody in it.",
+    "long": "Uses the descriptions of the Kanva collection: portraits, teams, families and anyone named in a photo count as people. Handy when a design needs a human face, or a clean product or backdrop with nobody in it.",
     "where": ["A testimonial card that needs a face", "A product page that must not show people"]
   },
   "stock-size": {
@@ -87,7 +87,7 @@
     "title": "Connect a photo library",
     "short": "Add Pexels, Pixabay, Unsplash or Openverse to your searches, free.",
     "long": "Each library gives you a free personal key in two or three minutes. The guide shows each step with links to the right pages and a video if you prefer. Keys are stored only on this device and are sent only to their own library when you search.",
-    "where": ["When the JustEdit collection does not have the subject you need", "Searching millions of extra photos"]
+    "where": ["When the Kanva collection does not have the subject you need", "Searching millions of extra photos"]
   },
   "stock-connect-pexels": {
     "title": "Pexels",
@@ -134,7 +134,7 @@
   "stock-attribution": {
     "title": "Credit line",
     "short": "Who took the photo and where it comes from.",
-    "long": "Online libraries ask you to name the photographer and the library when you share a design, and some licences require it. The credit line is kept with the photo; Design → Credits lists every credit in your design. JustEdit collection photos need no credit.",
+    "long": "Online libraries ask you to name the photographer and the library when you share a design, and some licences require it. The credit line is kept with the photo; Design → Credits lists every credit in your design. Kanva collection photos need no credit.",
     "where": ["Posting a design that uses an Openverse or Unsplash photo", "Client work that must list its sources"]
   },
   "stock-edit": {
@@ -214,7 +214,7 @@
   "photos-search": {
     "title": "Search photos",
     "short": "One search over your photos and the free photos.",
-    "long": "Type once and see your own photos (by name) and the free photos together, in two groups. The JustEdit collection answers as you type, even offline. Openverse and any library you connected join after a short pause, and only for a search you typed: nothing is sent anywhere before that. The arrow keys move into the results; Esc clears.",
+    "long": "Type once and see your own photos (by name) and the free photos together, in two groups. The Kanva collection answers as you type, even offline. Openverse and any library you connected join after a short pause, and only for a search you typed: nothing is sent anywhere before that. The arrow keys move into the results; Esc clears.",
     "where": ["Finding a photo that matches your headline", "Checking whether you already used a photo"]
   },
   "photos-yours": {
@@ -226,13 +226,13 @@
   "photos-free": {
     "title": "Free photos",
     "short": "Photos you may use in your designs: click to add, drag to place.",
-    "long": "The JustEdit collection is free to use with no credit line; photos from online libraries show their author and licence when you point at them. Click to add one, drag it where you want it, or drop it on a frame. See all opens the whole gallery with filters, favourites and the large preview.",
+    "long": "The Kanva collection is free to use with no credit line; photos from online libraries show their author and licence when you point at them. Click to add one, drag it where you want it, or drop it on a frame. See all opens the whole gallery with filters, favourites and the large preview.",
     "where": ["A backdrop for a quote", "A product shot for a sale post"]
   },
   "photos-chips": {
     "title": "Collections",
     "short": "Narrow the free photos to one subject.",
-    "long": "Each chip is a collection of the JustEdit library: nature, people, food, business, textures, backgrounds and more. Choose one to see only those photos; choose it again to see everything.",
+    "long": "Each chip is a collection of the Kanva library: nature, people, food, business, textures, backgrounds and more. Choose one to see only those photos; choose it again to see everything.",
     "where": ["Finding a texture for a background", "A portrait for a business card"]
   },
   "photos-drop": {
@@ -244,7 +244,7 @@
   "photos-folders": {
     "title": "Add folder",
     "short": "Use the photos in a folder on this device.",
-    "long": "Choose a folder and its photos show up in Your photos and in the large gallery, found by file and folder names. JustEdit only reads the folder, never changes it, and nothing is uploaded. A photo you use is copied into your design, so it still works if the folder moves. Chrome and Edge remember the folder; after a restart they may ask once more (Allow access again). Firefox and Safari bring the photos in for this tab only.",
+    "long": "Choose a folder and its photos show up in Your photos and in the large gallery, found by file and folder names. Kanva only reads the folder, never changes it, and nothing is uploaded. A photo you use is copied into your design, so it still works if the folder moves. Chrome and Edge remember the folder; after a restart they may ask once more (Allow access again). Firefox and Safari bring the photos in for this tab only.",
     "where": ["A shoot sorted into folders", "Your brand photos folder", "A folder of logos and SVG icons"]
   },
   "photos-background": {
@@ -268,7 +268,7 @@
   "stock-consent": {
     "title": "Online photo libraries",
     "short": "Set up once: may a search you type also go to online libraries?",
-    "long": "The JustEdit collection is part of the app and works offline. Online libraries such as Openverse (and Pexels, Pixabay or Unsplash once you connect them with a key) have many more photos and vectors, but to search them the words you type are sent to them. JustEdit asks once, in Set up photo libraries (it opens the first time you open Photos), and remembers your answer on this device. Openverse is on by default; connect it or add Pixabay, Pexels or Unsplash there too. Nothing is sent before you type, and nothing else leaves the device. Change it here any time.",
+    "long": "The Kanva collection is part of the app and works offline. Online libraries such as Openverse (and Pexels, Pixabay or Unsplash once you connect them with a key) have many more photos and vectors, but to search them the words you type are sent to them. Kanva asks once, in Set up photo libraries (it opens the first time you open Photos), and remembers your answer on this device. Openverse is on by default; connect it or add Pixabay, Pexels or Unsplash there too. Nothing is sent before you type, and nothing else leaves the device. Change it here any time.",
     "where": ["Finding more photos than the built-in collection has", "Keeping every search on this device"]
   },
   "photos-vectors": {

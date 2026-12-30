@@ -1,4 +1,4 @@
-/* JustEdit: phones get the basic edits' files before editing starts, with our pets racing while they download.
+/* Kanva: phones get the basic edits' files before editing starts, with our pets racing while they download.
    docs/LOADING.md "Phones: the basic edits first". Owner, 15 December 2026: "Mobile version should at least download all
    the required files for the basic edits before allowing the users to do the edits".
 

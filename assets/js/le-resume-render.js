@@ -1,4 +1,4 @@
-/* JustEdit CV and résumé, part 2 of 4: layout, designs and painters (docs/RESUME.md).
+/* Kanva CV and résumé, part 2 of 4: layout, designs and painters (docs/RESUME.md).
    LE.resumeRender: 30 designs (data), a layout engine that measures every word with the real font files (fontkit, the
    same bytes pdf-lib embeds, so the preview and the PDF wrap identically), an SVG painter for the preview and the
    gallery, and a PDF painter (pdf-lib, vector text in embedded subset fonts, clickable email and links).
@@ -1437,7 +1437,7 @@
             var kw = [];
             (doc.sections || []).forEach(function (s) { if (s.type === 'skills' && !s.hidden) s.items.forEach(function (it) { String(it.items || '').split(',').forEach(function (k) { k = k.trim(); if (k && kw.length < 40) kw.push(k); }); }); });
             pdf.setKeywords(['résumé', 'CV'].concat(B.title ? [B.title] : [], kw));
-            pdf.setCreator('JustEdit'); pdf.setProducer('JustEdit CV and résumé (pdf-lib)');
+            pdf.setCreator('Kanva'); pdf.setProducer('Kanva CV and résumé (pdf-lib)');
             pdf.setCreationDate(new Date()); pdf.setModificationDate(new Date());
             pdf.setLanguage('en');
           } catch (e) {}

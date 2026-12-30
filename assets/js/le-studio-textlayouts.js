@@ -1,4 +1,4 @@
-/* JustEdit studio: the text layout library in the Text panel (on demand, le-studio-lazy.js module "textlayouts").
+/* Kanva studio: the text layout library in the Text panel (on demand, le-studio-lazy.js module "textlayouts").
    Data: assets/data/text-layouts.json (scripts/build-text-layouts.js), fetched the first time the Text panel opens.
    A layout is a typographic lockup in a 1000-unit box. It is inserted as ordinary, editable text and shape layers, grouped,
    centred and scaled to the page, in one undo step; colours are roles resolved against the page colour and the brand kit.

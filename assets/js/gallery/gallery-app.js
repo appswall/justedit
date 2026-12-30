@@ -1,4 +1,4 @@
-/* JustEdit Gallery: the page (sidebar, toolbar, grid, selection bar, viewer). Dialogs are in gallery-dialogs.js.
+/* Kanva Gallery: the page (sidebar, toolbar, grid, selection bar, viewer). Dialogs are in gallery-dialogs.js.
    docs/GALLERY.md. Everything stays on this device: the page reads and writes only the folders the person added. */
 (function () {
   'use strict';

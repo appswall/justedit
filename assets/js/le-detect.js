@@ -1,4 +1,4 @@
-/* JustEdit detect: "what is in this photo" (LE.detect). Lazy: nothing here runs or downloads until analyze() is called.
+/* Kanva detect: "what is in this photo" (LE.detect). Lazy: nothing here runs or downloads until analyze() is called.
  *   LE.detect.analyze(src, o) -> { people:[{box,score,faces}], faces:[{box,score}], objects:[{label,box,score}],
  *                                  animals:[…], kind, suggestModel, suggestModels, reasons, image, timings }
  *   Boxes are photo units 0..1 { x, y, w, h }. src: HTMLImageElement | canvas | ImageBitmap | Blob | URL string.

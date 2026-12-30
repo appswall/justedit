@@ -1,4 +1,4 @@
-/* JustEdit: Word art style "3D block letters" (block3d). Reference: docs/WORDART.md.
+/* Kanva: Word art style "3D block letters" (block3d). Reference: docs/WORDART.md.
 
    Solid letters with real-looking depth. How the depth is built, so it stays smooth at any size:
      1. The letter faces are drawn once to a mask and their edges are traced to sub-pixel polygons (marching squares on

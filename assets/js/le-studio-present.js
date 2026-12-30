@@ -1,4 +1,4 @@
-/* JustEdit studio: Present. The design's pages full screen, one after another, as a slideshow (docs/PANEL-UX.md "Present").
+/* Kanva studio: Present. The design's pages full screen, one after another, as a slideshow (docs/PANEL-UX.md "Present").
 
    - One overlay (black, the page centred and letterboxed) that asks for full screen inside the tap that opened it, and stays
      an overlay where the browser has no full screen (iPhone Safari) or says no. Everything is drawn on this device.

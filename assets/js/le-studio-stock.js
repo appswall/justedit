@@ -1,5 +1,5 @@
-/* JustEdit Design Studio: the stock photo gallery (module "stockui" in le-studio-lazy.js; styles in studio-stock.css).
-   - The JustEdit collection (assets/data/stock-local.json, read through LE.stockLocal when it is loaded) comes first and
+/* Kanva Design Studio: the stock photo gallery (module "stockui" in le-studio-lazy.js; styles in studio-stock.css).
+   - The Kanva collection (assets/data/stock-local.json, read through LE.stockLocal when it is loaded) comes first and
      works offline with no key. Online libraries (LE.stock: Pexels, Pixabay, Unsplash, Openverse) join a search only once the
      person connected them and typed a search: nothing leaves the device before that.
    - Two layouts of one gallery: inline (Uploads → Stock photos, the replace sheet) and a wide overlay (a full-height sheet on
@@ -32,7 +32,7 @@
   var ASPECTS = [['orig', 'Original', 0], ['1:1', 'Square', 1], ['4:5', '4:5', 0.8], ['3:2', '3:2', 1.5], ['16:9', '16:9', 16 / 9], ['9:16', '9:16', 9 / 16], ['2:3', '2:3', 2 / 3]];
   var LOOK_NAMES = { vivid: 'Vivid', warm: 'Warm', cool: 'Cool', cinematic: 'Cinematic', mono: 'Mono', film: 'Film', fade: 'Fade', golden: 'Golden', noir: 'Noir', portrait: 'Portrait', vintage: 'Vintage' };
   var LIGHT = [['brightness', 'Brightness', -100, 100], ['contrast', 'Contrast', -100, 100], ['saturation', 'Saturation', -100, 100], ['warmth', 'Warmth', -60, 60]];
-  var LOCAL_LICENSE = 'JustEdit library: free to use in your designs, no credit needed';
+  var LOCAL_LICENSE = 'Kanva library: free to use in your designs, no credit needed';
   var PAGE_LOCAL = 48, PER_ONLINE = 24;
   var LS_FAV = 'le-stock-favs', LS_RECENT = 'le-stock-recent', LS_SOURCES = 'le-stock-sources';
 
@@ -130,8 +130,8 @@
   /* Would a typed search ask the libraries, once allowed? (kind "vector": only the libraries that have vector search) */
   function askable(kind) { return online() && providers(kind).some(function (p) { return connected(p) && p.status !== 'rate-limited' && (!kind || (p.supports && p.supports.vector)); }); }
   function providerName(id) {
-    if (id === 'justedit') return 'JustEdit';
-    if (id === 'pool') return 'JustEdit samples';
+    if (id === 'justedit') return 'Kanva';
+    if (id === 'pool') return 'Kanva samples';
     if (id === 'folder') return 'Your folder';
     var p = provider(id);
     return p ? p.name : String(id || '');
@@ -182,7 +182,7 @@
     lsSet(LS_RECENT, a.slice(0, 60));
   }
 
-  /* ---------- The JustEdit collection ---------- */
+  /* ---------- The Kanva collection ---------- */
   function fromNappy(it) { return it && it.local && it.source && it.source.provider === 'Nappy'; }
   var libFlight = null;
   function fromLocal(m) {
@@ -196,7 +196,7 @@
     return {
       key: 'le:' + m.id, provider: 'justedit', local: true, id: m.id, cat: String(m.cat || ''), file: m.file,
       thumb: urlOf(m.thumb) ? m.thumb : m.file, preview: m.file, w: w || 1000, h: h || 1000, alt: String(m.alt || ''),
-      tags: Array.isArray(m.tags) ? m.tags.slice(0, 20).map(String) : [], author: nappy ? m.credit.author : 'JustEdit',
+      tags: Array.isArray(m.tags) ? m.tags.slice(0, 20).map(String) : [], author: nappy ? m.credit.author : 'Kanva',
       pageUrl: source.pageUrl, license: source.license || LOCAL_LICENSE,
       source: source, model: typeof m.model === 'string' ? m.model.slice(0, 120) : '',
       featured: Number(m.featured) > 0 ? Math.floor(Number(m.featured)) : 0,
@@ -232,7 +232,7 @@
   }
   function catCounts(list) { var n = {}; list.forEach(function (it) { if (it.cat) n[it.cat] = (n[it.cat] || 0) + 1; }); return n; }
   function orientOf(it) { var r = (it.w || 1) / (it.h || 1); return r > 1.08 ? 'landscape' : r < 0.92 ? 'portrait' : 'square'; }
-  /* ---------- Search over the JustEdit collection: offline, as you type ----------
+  /* ---------- Search over the Kanva collection: offline, as you type ----------
      An inverted index of stems (light English stemming) over tags (weight 3), category names (2.5), ids (2) and alt text
      (1.5). A query word matches its stem exactly (1), a synonym from assets/data/stock-synonyms.json (0.85), a prefix while
      typing (0.75) or, failing those, a near spelling (0.6, one edit up to six letters, two from seven): "cofee" finds
@@ -896,7 +896,7 @@
       chips.innerHTML = '';
       var srcRow = el('<div class="lsg-row lsg-srcs" role="group" aria-label="Photo sources" data-le-help="stock-source-chips"></div>');
       srcRow.appendChild(chip('All', st.src === 'all' && st.view === 'browse', function () { setState({ src: 'all', view: 'browse' }); }, ' data-src="all"'));
-      srcRow.appendChild(chip(svg('library') + 'JustEdit', st.src === 'local' && st.view === 'browse', function () { setState({ src: 'local', view: 'browse' }); }, ' data-src="justedit" data-le-help="stock-source-local" data-le-help-at="none"'));
+      srcRow.appendChild(chip(svg('library') + 'Kanva', st.src === 'local' && st.view === 'browse', function () { setState({ src: 'local', view: 'browse' }); }, ' data-src="justedit" data-le-help="stock-source-local" data-le-help-at="none"'));
       providers().forEach(function (p) {
         var on = connected(p);
         var b = chip((on ? '' : '<span class="lsg-plus" aria-hidden="true">+</span>') + esc(p.name) + (p.status === 'rate-limited' ? '<i class="lsg-dot is-rest" title="Resting"></i>' : on ? '<i class="lsg-dot"></i>' : ''),
@@ -944,7 +944,7 @@
         seg.appendChild(b);
       });
       fb.appendChild(seg);
-      /* People: only when the collection has both kinds (it applies to the JustEdit collection). */
+      /* People: only when the collection has both kinds (it applies to the Kanva collection). */
       if (Search.peopleKnown()) {
         var ps = el('<div class="sx-seg lsg-people" role="group" aria-label="People" data-le-help="stock-filter-people"></div>');
         [['', 'Anyone'], ['yes', 'With people'], ['no', 'No people']].forEach(function (o) {
@@ -995,15 +995,17 @@
       var g2 = el('<div class="lsg-navgroup"><h3>Collections</h3></div>');
       CATS.forEach(function (cat) { if (counts[cat[0]]) g2.appendChild(item('<span>' + esc(cat[1]) + '</span><small>' + counts[cat[0]] + '</small>', st.view === 'browse' && st.cat === cat[0] && !folderId(), function () { setState({ view: 'browse', cat: cat[0], src: folderId() ? 'all' : st.src }); }, ' data-cat="' + cat[0] + '"')); });
       if (g2.children.length > 1) side.appendChild(g2);
-      var g3 = el('<div class="lsg-navgroup"><h3>Online libraries</h3></div>');
-      providers().forEach(function (p) {
-        var on = connected(p);
-        g3.appendChild(item('<span>' + esc(p.name) + '</span><small class="' + (on ? 'is-on' : '') + '">' + (on ? 'Connected' : 'Connect') + '</small>', false, function () { openConnect(p.id, v); }, ' data-connect="' + esc(p.id) + '"'));
-      });
-      var cb = el('<button type="button" class="btn btn-ghost btn-sm lsg-connect-btn" data-le-help="stock-connect" data-le-help-at="none">' + svg('key') + '<span>Connect a photo library</span></button>');
-      cb.onclick = function () { openConnect('', v); };
-      g3.appendChild(cb);
-      side.appendChild(g3);
+      if (!window.LE_YANDEX) {
+        var g3 = el('<div class="lsg-navgroup"><h3>Online libraries</h3></div>');
+        providers().forEach(function (p) {
+          var on = connected(p);
+          g3.appendChild(item('<span>' + esc(p.name) + '</span><small class="' + (on ? 'is-on' : '') + '">' + (on ? 'Connected' : 'Connect') + '</small>', false, function () { openConnect(p.id, v); }, ' data-connect="' + esc(p.id) + '"'));
+        });
+        var cb = el('<button type="button" class="btn btn-ghost btn-sm lsg-connect-btn" data-le-help="stock-connect" data-le-help-at="none">' + svg('key') + '<span>Connect a photo library</span></button>');
+        cb.onclick = function () { openConnect('', v); };
+        g3.appendChild(cb);
+        side.appendChild(g3);
+      }
     }
     function paintFoot() {
       var foot = root.querySelector('.lsg-foot');
@@ -1015,13 +1017,13 @@
       });
       if (credits.length) foot.appendChild(el('<p class="lsg-credit" data-le-help="stock-attribution">' + credits.join(' · ') + '</p>'));
       if (used.openverse && provider('openverse') && provider('openverse').disclaimer) foot.appendChild(el('<p class="lsg-note lsg-ov-disclaimer">' + esc(provider('openverse').disclaimer) + '</p>'));
-      if (!wide) {
+      if (!wide && !window.LE_YANDEX) {
         var cb = el('<button type="button" class="btn btn-ghost btn-sm lsg-connect-btn" data-le-help="stock-connect" data-le-help-at="none">' + svg('key') + '<span>Connect a photo library</span></button>');
         cb.onclick = function () { openConnect('', v); };
         foot.appendChild(cb);
       }
       if (folderId()) foot.appendChild(el('<p class="lsg-note">Photos in your folders stay on this device. Nothing is uploaded. A photo you use is copied into your design.</p>'));
-      else foot.appendChild(el('<p class="lsg-note">The JustEdit collection works offline and needs no key. When you type a search, Openverse and any library you connect add their photos.</p>'));
+      else foot.appendChild(el('<p class="lsg-note">' + (window.LE_YANDEX ? 'The Kanva collection works offline and needs no key.' : 'The Kanva collection works offline and needs no key. When you type a search, Openverse and any library you connect add their photos.') + '</p>'));
     }
 
     /* Tiles. Nodes are kept by key so paging and resizing never reload pictures. */
@@ -1265,12 +1267,12 @@
         var line = el('<p class="lsg-count-line" data-k="count" data-le-help="stock-search" data-le-help-at="none"></p>');
         var nF = st.src === 'all' ? st.folderN || 0 : 0;
         n0 -= st.src === 'all' ? st.folderHead || 0 : 0;
-        if (n0) line.innerHTML = '<b>' + n0 + '</b> photo' + (n0 === 1 ? '' : 's') + ' in the JustEdit collection for “' + esc(st.q) + '”' + (st.partial ? ' <span>(closest matches: no photo has every word)</span>' : '');
+        if (n0) line.innerHTML = '<b>' + n0 + '</b> photo' + (n0 === 1 ? '' : 's') + ' in the Kanva collection for “' + esc(st.q) + '”' + (st.partial ? ' <span>(closest matches: no photo has every word)</span>' : '');
         else {
           /* None of ours, but the grid may be full of a library's photos: say where they come from, not "No photos". */
           var from = [], seen = {};
           st.items.forEach(function (it) { if (!it.local && it.provider && !seen[it.provider]) { seen[it.provider] = 1; from.push(providerName(it.provider)); } });
-          line.innerHTML = 'None in the JustEdit collection for “' + esc(st.q) + '”' + (from.length ? '. Showing photos from ' + esc(names(from)) + '.' : '.');
+          line.innerHTML = 'None in the Kanva collection for “' + esc(st.q) + '”' + (from.length ? '. Showing photos from ' + esc(names(from)) + '.' : '.');
         }
         if (nF) line.insertAdjacentHTML('beforeend', ' · <b>' + nF + '</b> in your folders');
         /* More folder photos than the first few shown: one click to see them all, in their folder, with this search. */
@@ -1312,7 +1314,7 @@
         setupLine(box, v.opts.c || C());
         if (box.lastElementChild) box.lastElementChild.setAttribute('data-k', 'setup');
       } else if (st.view === 'browse' && st.q && st.src === 'all' && consent() === 'deny' && askable()) {
-        var off = el('<p class="lsg-notice is-tip lsg-libs-off" data-k="off"><span>Online libraries are off, so only the JustEdit collection is searched.</span></p>');
+        var off = el('<p class="lsg-notice is-tip lsg-libs-off" data-k="off"><span>Online libraries are off, so only the Kanva collection is searched.</span></p>');
         var on = el('<button type="button" class="sx-link" data-fk="libs-on">Turn on</button>');
         on.onclick = function () { setConsent('allow'); run(true); };
         off.appendChild(on);
@@ -1410,7 +1412,7 @@
           var fnames = failed.map(function (id) { return provider(id).name; }), who = names(fnames);
           var off = !online();
           grid.appendChild(state(off ? 'You are offline' : (failed.length > 1 ? who + ' could not answer' : 'Could not reach ' + who),
-            (st.q && st.localList.length === 0 ? 'The JustEdit collection has none for “' + st.q + '”. ' : '') + (off ? 'Connect to the internet, then try again.' : SAY.maybe(fnames) + ' Check the connection and try again.'),
+            (st.q && st.localList.length === 0 ? 'The Kanva collection has none for “' + st.q + '”. ' : '') + (off ? 'Connect to the internet, then try again.' : SAY.maybe(fnames) + ' Check the connection and try again.'),
             [{ label: 'Try again', primary: true, fn: function () { failed.forEach(function (id) { retryLib(id); }); } },
               { label: 'Clear search', fn: clearAll }], svg('offline')));
           grid.lastChild.setAttribute('data-state', 'failed');
@@ -1420,7 +1422,7 @@
         /* The only other library had its key refused: that is the news, with the way to fix it. */
         if (kind === 'key') {
           var kp = keyed[0];
-          grid.appendChild(state(kp.name + ' did not accept the saved key', 'Fix the key to search ' + kp.name + ' again. Nothing in the JustEdit collection matches' + (st.q ? ' “' + st.q + '”' : '') + '.',
+          grid.appendChild(state(kp.name + ' did not accept the saved key', 'Fix the key to search ' + kp.name + ' again. Nothing in the Kanva collection matches' + (st.q ? ' “' + st.q + '”' : '') + '.',
             [{ label: 'Fix key', primary: true, fn: function () { openConnect(kp.id, v); } },
               { label: 'Clear search', fn: clearAll }], svg('key')));
           grid.lastChild.setAttribute('data-state', 'key');
@@ -1447,7 +1449,7 @@
             else if (st.q && !activeOnline().length && providers().length) acts.push({ label: 'Connect a photo library', fn: function () { openConnect('', v); } });
             var ob = ovOut ? ovBudget() : null;
             why = ovOut ? (ob && ob.day.left > 0 ? SAY.minute(api().cooldown('openverse')) : SAY.budget(0)) : restingNow.length ? names(restingNow.map(function (x) { return x.name || x.id; })) + ' asked for a short break after many searches. ' + (restingNow.length > 1 ? 'They are' : 'It is') + ' back ' + inTime(Math.max.apply(null, restingNow.map(function (x) { var a = api(); return a && a.cooldown ? a.cooldown(x.id) : 60; }))) + '. Or try one of these.'
-              : (p && !online() ? 'You are offline. The JustEdit collection still works.' : (st.fix ? 'Check the spelling, or try one of these.' : 'Try a simpler word, another collection, fewer filters, or one of these.'));
+              : (p && !online() ? 'You are offline. The Kanva collection still works.' : (st.fix ? 'Check the spelling, or try one of these.' : 'Try a simpler word, another collection, fewer filters, or one of these.'));
           }
           var empty = state(title, why, acts, ic('search'));
           if (mark) empty.setAttribute('data-state', mark);
@@ -1999,7 +2001,7 @@
     }).catch(function (e) { toast((e && e.message) || 'The enhancement did not work. The photo is unchanged.'); return null; });
   }
   /* ---------- Full size for a free photo already on the page ----------
-     A photo from the JustEdit collection usually comes in at the standard size (1400 px). Edit photo offers its full size,
+     A photo from the Kanva collection usually comes in at the standard size (1400 px). Edit photo offers its full size,
      and fetches it by itself before an edit that needs the pixels (Remove background, Upscale). The asset keeps its source,
      so the credit and licence stay with the photo. fullInfo → Promise<{ fw, fh, bytes } | null>; upgrade → Promise<boolean>
      (one undo step: the layer's picture changes, its crop, edits and size stay). */
@@ -2248,7 +2250,7 @@
       var who = item.author || '';
       if (item.provider === 'folder') return 'Your photo, from the folder ' + esc('“' + item.folderName + '”') + '. It stays on this device.';
       if (fromNappy(item)) return 'Photo by ' + esc(who) + ' on ' + link('Nappy', item.pageUrl);
-      if (item.local) return item.provider === 'pool' ? esc(item.attribution || ('Photo by ' + who)) : (isCampaign(item) ? 'Made for JustEdit with an AI image model. Free to use in your designs, no credit needed.' : 'JustEdit collection. No credit needed.');
+      if (item.local) return item.provider === 'pool' ? esc(item.attribution || ('Photo by ' + who)) : (isCampaign(item) ? 'Made for Kanva with an AI image model. Free to use in your designs, no credit needed.' : 'Kanva collection. No credit needed.');
       var p = provider(item.provider), pn = p ? p.name : item.provider;
       var home = p && safeHttps(p.creditUrl) ? p.creditUrl : '';
       if (item.provider === 'openverse') return esc(item.attribution || ('Photo by ' + who)) + (item.pageUrl ? ' ' + link('Source', item.pageUrl) : '');
@@ -2428,7 +2430,7 @@
   function cssEsc(s) { return window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'); }
 
   /* ---------- One search for the Photos panel and Elements › Photos (le-studio-photos.js) ----------
-     find(q, { cat, limit }) answers from the JustEdit collection at once, offline. findOnline(q, { perPage }) asks the
+     find(q, { cat, limit }) answers from the Kanva collection at once, offline. findOnline(q, { perPage }) asks the
      libraries the person connected (Openverse unless it was switched off, a keyed library once its key is saved), and only
      for a typed search: the same rule as the gallery, so nothing leaves the device before someone types. Hits are kept by
      key, so a drag or a menu can find the photo again. */
@@ -2555,6 +2557,7 @@
   }
   /* o: { step: 'welcome' | 'libraries' | 'guide', id, c, onDone } */
   function setup(c, o) {
+    if (window.LE_YANDEX) return;   /* Yandex build: no photo library setup */
     o = o || {};
     studio = c || studio;
     withSetup(function (X) { X.open(Object.assign({ c: c || C() }, o)); });
@@ -2572,7 +2575,7 @@
         var v = b.getAttribute('data-consent');
         n.remove();
         setConsent(v);
-        toast(v === 'allow' ? 'Online search is on. Change it in Settings.' : 'Only the JustEdit collection is searched. Change it in Settings.');
+        toast(v === 'allow' ? 'Online search is on. Change it in Settings.' : 'Only the Kanva collection is searched. Change it in Settings.');
       };
     });
     box.appendChild(n);
@@ -2606,7 +2609,7 @@
         var v = b.getAttribute('data-consent');
         setConsent(v);
         card.remove();
-        if (c && c.toast) c.toast(map ? (v === 'allow' ? 'Online maps and libraries are on. Change it in Settings.' : 'Maps stay off. Change it in Settings.') : v === 'allow' ? 'Online libraries are on. Change it in Settings.' : 'Only the JustEdit collection is searched. Change it in Settings.');
+        if (c && c.toast) c.toast(map ? (v === 'allow' ? 'Online maps and libraries are on. Change it in Settings.' : 'Maps stay off. Change it in Settings.') : v === 'allow' ? 'Online libraries are on. Change it in Settings.' : 'Only the Kanva collection is searched. Change it in Settings.');
         if (o.onDone) o.onDone(v);
       };
     });
@@ -2614,15 +2617,15 @@
     return card;
   }
   /* One plain line for a hover card: who made it and the licence. */
-  /* The 80 campaign photos were made for JustEdit with an AI image model (GPT Image); they say so. */
+  /* The 80 campaign photos were made for Kanva with an AI image model (GPT Image); they say so. */
   function isCampaign(it) { return !!(it && /^campaign-/.test(it.cat || '')); }
   function creditText(it) {
     if (!it) return '';
     if (it.local) {
       if (it.provider === 'pool') return (it.attribution || ('Photo by ' + (it.author || 'a photographer'))) + (it.license && !it.attribution ? ' · ' + licText(it) : '');
       if (fromNappy(it)) return 'Photo by ' + it.author + ' on Nappy · ' + licText(it);
-      if (isCampaign(it)) return 'Made for JustEdit with an AI image model · free to use in your designs, no credit needed';
-      return 'JustEdit collection · free to use, no credit needed';
+      if (isCampaign(it)) return 'Made for Kanva with an AI image model · free to use in your designs, no credit needed';
+      return 'Kanva collection · free to use, no credit needed';
     }
     var pn = providerName(it.provider), lic = licText(it);
     if (it.provider === 'openverse' && it.attribution) return it.attribution;

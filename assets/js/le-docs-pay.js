@@ -1,4 +1,4 @@
-/* JustEdit documents: payment codes printed on invoices, quotes and proforma invoices (LE.docsPay).
+/* Kanva documents: payment codes printed on invoices, quotes and proforma invoices (LE.docsPay).
    docs/DOCUMENTS.md "Payment codes". Three published standards, each built from the person's own details and checked:
    - India, UPI: the NPCI deep link upi://pay?pa=&pn=&am=&cu=INR&tn= (the same string as the QR tool and the
      Scan to pay maker build: LE.qr.encode('pay') / LE.makers.payPayload). Amount = what is due, tn = the number.

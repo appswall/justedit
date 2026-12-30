@@ -1,4 +1,4 @@
-/* JustEdit trust data and the one-page brief for IT teams (a PDF written here, no library).
+/* Kanva trust data and the one-page brief for IT teams (a PDF written here, no library).
    One source of truth for: the Private by design panel (le-trust.js), the /privacy-proof/ and /it-teams/ pages,
    scripts/build-it-kit.js (the IT kit zip) and tests/trust.test.js. Pure data and functions: it runs in a page
    (window.LE.trustBrief) and in Node (module.exports). It makes no request of its own.
@@ -10,7 +10,7 @@
   var DATA = {
     "version": 1,
     "updated": "2026-11-18",
-    "what": "JustEdit is a static web app (HTML, CSS, JavaScript and WebAssembly) for photo, design and PDF work. There is no account, no server-side processing and no upload endpoint: the browser opens, edits and saves every file on the device. It can be installed as a web app and keeps working offline once its files are kept on the device.",
+    "what": "Kanva is a static web app (HTML, CSS, JavaScript and WebAssembly) for photo, design and PDF work. There is no account, no server-side processing and no upload endpoint: the browser opens, edits and saves every file on the device. It can be installed as a web app and keeps working offline once its files are kept on the device.",
     "where": "In a browser tab or an installed app window on the person's own device. The static files come from justedit.io (object storage behind a content delivery network) or from your own web server. A service worker keeps a copy of the app files so the app opens without a connection.",
     "domains": [
       { "id": "self", "hosts": ["justedit.io", "or your own host"], "feature": "The app itself", "when": "Always: pages, scripts, styles, fonts, icons, templates, photos and on-device AI models. Once kept offline, most are answered from the device.", "block": "Required. Blocking it blocks the app." },
@@ -135,7 +135,7 @@
 
     /* Title band */
     ops.push(lapis + ' rg ' + num(X) + ' ' + num(y - 4) + ' 4 22 re f');
-    text('JustEdit: a one-page brief for IT teams', X + 12, y + 4, 17, true);
+    text('Kanva: a one-page brief for IT teams', X + 12, y + 4, 17, true);
     y -= 14;
     text('What the app is, where it runs, which domains it contacts and when, its headers, its storage, and how to control it.', X + 12, y - 2, size * 0.92, false, gray);
     y -= 12;
@@ -221,7 +221,7 @@
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
       '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
-      '<< /Title (JustEdit: a one-page brief for IT teams) /Producer (JustEdit, in the browser) >>'
+      '<< /Title (Kanva: a one-page brief for IT teams) /Producer (Kanva, in the browser) >>'
     ];
     var out = '%PDF-1.4\n%âãÏÓ\n', offs = [];
     objs.forEach(function (o, i) { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });

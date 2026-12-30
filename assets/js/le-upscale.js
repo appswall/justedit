@@ -1,4 +1,4 @@
-/* JustEdit upscaler: bigger photos, on this device.  window.LE.upscale
+/* Kanva upscaler: bigger photos, on this device.  window.LE.upscale
  *
  * Loaded on demand (studio module "upscale" in le-studio-lazy.js; recipes load it through LE.capabilities when a step
  * asks for "upscale-ai"). Nothing here runs or downloads before that.
@@ -77,7 +77,7 @@
     if (LE.perf && LE.perf.mode && LE.perf.mode() === 'saver') t = t === 'desktop' ? 'modern' : 'older';
     return t;
   }
-  /* Output caps JustEdit keeps to on each kind of device, so a result and its canvas stay safe to hold. */
+  /* Output caps Kanva keeps to on each kind of device, so a result and its canvas stay safe to hold. */
   var MAX_PX = { desktop: 64e6, modern: 32e6, older: 16e6 };
   var MAX_EDGE = { desktop: 16384, modern: 8192, older: 4096 };
   /* AI input: up to AUTO_PX the AI method is picked on its own; beyond that the processor takes many minutes, so it only
@@ -89,8 +89,8 @@
     var t = tier(), out = {};
     [2, 4].forEach(function (f) {
       var W = w * f, H = h * f, why = '';
-      if (Math.max(W, H) > MAX_EDGE[t]) why = 'The result (' + W + ' × ' + H + ' px) would be wider than the ' + MAX_EDGE[t] + ' px JustEdit makes here.';
-      else if (W * H > MAX_PX[t]) why = 'The result would be ' + Math.round(W * H / 1e6) + ' megapixels. JustEdit makes up to ' + Math.round(MAX_PX[t] / 1e6) + ' here.';
+      if (Math.max(W, H) > MAX_EDGE[t]) why = 'The result (' + W + ' × ' + H + ' px) would be wider than the ' + MAX_EDGE[t] + ' px Kanva makes here.';
+      else if (W * H > MAX_PX[t]) why = 'The result would be ' + Math.round(W * H / 1e6) + ' megapixels. Kanva makes up to ' + Math.round(MAX_PX[t] / 1e6) + ' here.';
       out[f] = { ok: !why, width: W, height: H, why: why };
     });
     return out;
@@ -127,7 +127,7 @@
       var ep = reasons.length ? null : r[0] ? 'webgpu' : 'wasm';
       var cached = !!r[1];
       if (reasons.length) return { ai: 'unsupported', ep: null, reasons: reasons, downloadBytes: 0, cached: cached };
-      if (!cached && !r[2]) return { ai: 'missing', ep: ep, reasons: ['This copy of JustEdit was published without the AI model file, so only the standard method can run here.'], downloadBytes: 0, cached: false };
+      if (!cached && !r[2]) return { ai: 'missing', ep: ep, reasons: ['This copy of Kanva was published without the AI model file, so only the standard method can run here.'], downloadBytes: 0, cached: false };
       return engineCached(ep === 'webgpu' ? ENGINE.gpu : ENGINE.wasm).then(function (eng) {
         var dl = (cached ? 0 : MODEL.bytes) + (eng ? 0 : ep === 'webgpu' ? ENGINE.gpuBytes : ENGINE.wasmBytes);
         return { ai: cached ? 'ready' : 'download', ep: ep, reasons: [], downloadBytes: dl, modelBytes: cached ? 0 : MODEL.bytes, engineBytes: dl - (cached ? 0 : MODEL.bytes), source: sourceName(), cached: cached };

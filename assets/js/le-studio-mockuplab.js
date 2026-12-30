@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the Mockup studio inside the editor (module "mockuplab", loaded by le-studio-lazy.js; docs/MOCKUPS.md).
+/* Kanva Design Studio: the Mockup studio inside the editor (module "mockuplab", loaded by le-studio-lazy.js; docs/MOCKUPS.md).
    - cmd mockupLab          opens the Mockup studio (le-mockup-studio.js, the same studio as /mockup-generator/studio/) in the
                             shared studio-dialog shell (LE.lab; docs/STUDIO-LAB.md): scenes, the picture, settings.
      It opens with the selection (or else the whole page) already on the first scene. "Your design" switches between This

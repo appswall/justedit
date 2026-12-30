@@ -1,4 +1,4 @@
-/* JustEdit 3D objects: the WebGL renderer (an ES module; le-3d.js loads it on first use). One shared renderer on a
+/* Kanva 3D objects: the WebGL renderer (an ES module; le-3d.js loads it on first use). One shared renderer on a
    canvas that is never in the page; a model is drawn on request only, into a transparent bitmap of the asked size.
    three.js (MIT) from assets/vendor/three/. docs/3D.md. */
 import * as THREE from '../vendor/three/three.module.min.js';

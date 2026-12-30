@@ -1,5 +1,5 @@
 {
-  "brand.home": "Главная JustEdit",
+  "brand.home": "Главная Kanva",
   "nav.photo": "Design",
   "nav.pdf": "PDF",
   "nav.convert": "Конвертер",
@@ -109,7 +109,7 @@
   "offline.title": "Этой страницы пока нет на устройстве",
   "offline.lead": "Вы не в сети, и эта страница не сохранена на этом устройстве. Всё ниже сохранено на устройстве и работает без подключения.",
   "lang.label": "Язык",
-  "lang.suggest": "Использовать JustEdit на языке: {lang}?",
+  "lang.suggest": "Использовать Kanva на языке: {lang}?",
   "lang.yes": "Да, переключить",
   "lang.no": "Нет, спасибо",
   "help.title": "Как это сделать?",

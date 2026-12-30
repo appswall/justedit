@@ -1,4 +1,4 @@
-/* JustEdit: PDF Studio security tools (reveal, safety check, redaction, find sensitive data, safe to send). See docs/ROADMAP.md, Wave 2P D1-D4, D6.
+/* Kanva: PDF Studio security tools (reveal, safety check, redaction, find sensitive data, safe to send). See docs/ROADMAP.md, Wave 2P D1-D4, D6.
    Pure functions on bytes live on LE.pdfSecurity; the studio panel is at the bottom of this file.
    Nothing here executes content from a PDF: objects are parsed with pdf-lib, pages are read and drawn by pdf.js with
    isEvalSupported: false and scripting off. Every public function catches its own errors and runs under a time limit. */
@@ -1909,7 +1909,7 @@
     var head = {
       safe: ['Looks safe to open', 'No scripts, automatic actions or hidden programs were found.'],
       caution: ['Open with care', 'It has parts that can reach the internet, open other files or carry extra files. A safe copy removes them.'],
-      danger: ['Make a safe copy before opening it elsewhere', 'It contains scripts or actions that some PDF readers run by themselves. JustEdit has not run anything.']
+      danger: ['Make a safe copy before opening it elsewhere', 'It contains scripts or actions that some PDF readers run by themselves. Kanva has not run anything.']
     }[level];
     return { ok: true, level: level, headline: head[0], sub: head[1], findings: findings, counts: { danger: count('danger'), caution: count('caution'), info: count('info') }, encrypted: !!(L && L.encrypted), pageCount: L ? pageList(L.ctx).length : 0 };
     function count(l) { return findings.filter(function (f) { return f.level === l; }).length; }

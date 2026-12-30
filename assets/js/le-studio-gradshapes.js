@@ -1,4 +1,4 @@
-/* JustEdit studio: Elements → Gradients, "Gradient shapes". Every background gradient (the 134 earlier styles and the 47 grainy
+/* Kanva studio: Elements → Gradients, "Gradient shapes". Every background gradient (the 134 earlier styles and the 47 grainy
    looks of Background → Gradient) as a real thumbnail. A tap adds it as a shape filled with it, in the middle of the page; a
    drag puts it where it is dropped. A row of chips above the grid chooses the shape the next one becomes (Rectangle, Circle,
    Blob, Arch, Star: remembered). The shape is drawn and filled by the existing code (le-studio-gradients.js addShape, a

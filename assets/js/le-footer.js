@@ -1,4 +1,4 @@
-/* JustEdit site footer behaviour (every page; loaded with defer). The footer's pictures load only when it comes near;
+/* Kanva site footer behaviour (every page; loaded with defer). The footer's pictures load only when it comes near;
    Aqua's link cards line up a pre-blurred copy of the sky instead of a live blur; and the stage: one big pet in a ring of
    tool cards. Each pet is its own file (assets/js/pets/<id>.js) and loads only when first shown. Nothing runs off
    screen, and motion stops under prefers-reduced-motion or the homepage's "Pause motion". */

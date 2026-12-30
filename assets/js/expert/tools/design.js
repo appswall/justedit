@@ -1,4 +1,4 @@
-/* JustEdit Expert: design tools (Text, Shape, Pen, Frame). They drive the scene engine's own text, shape and path
+/* Kanva Expert: design tools (Text, Shape, Pen, Frame). They drive the scene engine's own text, shape and path
  * tools (le-objects.js), so layers they make are the same as the simple studio's.
  *
  * Keys follow Figma and Photoshop where they do not clash with the photo tools:

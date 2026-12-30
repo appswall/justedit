@@ -1,4 +1,4 @@
-/* JustEdit: PDF security tools (Protect panel, redaction marks). Tokens from app.css; see docs/DESIGN.md. */
+/* Kanva: PDF security tools (Protect panel, redaction marks). Tokens from app.css; see docs/DESIGN.md. */
 
 .sec-pane { padding-bottom: 20px; }
 .sec-pane > * + * { margin-top: 12px; }

@@ -865,7 +865,7 @@
   function actions(c, body, o) {
     var bar = c.h('<div class="sxe-actions"></div>');
     var sf = shareFirst();
-    var dl = btn(c, o.downloadLabel || 'Download', 'download', 'btn ' + (sf ? '' : 'btn-gold') + ' sxe-act', null);
+    var dl = btn(c, o.downloadLabel || 'Download', 'download', 'btn btn-gold sxe-act', null);
     var sh = btn(c, o.shareLabel || 'Share', 'share', 'btn ' + (sf ? 'btn-gold' : '') + ' sxe-act', null);
     dl.setAttribute('data-act', 'download');
     sh.setAttribute('data-act', 'share');
@@ -887,7 +887,7 @@
         }, { label: 'Download instead', run: function () { dl.click(); } });
       });
     };
-    if (sf) { bar.appendChild(sh); bar.appendChild(dl); } else { bar.appendChild(dl); bar.appendChild(sh); }
+    bar.appendChild(dl);   /* Share stays out of the bar: the file is downloaded, with no share buttons */
     /* Print sits next to Download (the image panel): the same pages, sent to the print dialog instead of a file. */
     if (o.print) {
       var pb = btn(c, 'Print', 'file', 'btn sxe-act', function () { busy(pb, true, 'Preparing…'); Promise.resolve(o.print()).then(function () { busy(pb, false); }, function (err) { busy(pb, false); c.toast((err && err.message) || 'Printing did not start.'); }); });

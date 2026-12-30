@@ -1,4 +1,4 @@
-/* JustEdit: Trace to vector (docs/VECTOR.md). Turns the pixels of a logo, sketch or photo into filled vector shapes,
+/* Kanva: Trace to vector (docs/VECTOR.md). Turns the pixels of a logo, sketch or photo into filled vector shapes,
    one layer per colour, in the anchor form of le-vector.js. No DOM: it takes an ImageData (or any { width, height, data })
    and runs in a Web Worker made from this same file, or in slices on the page when workers are not available.
    Nothing is fetched or stored. The studio panel is le-studio-trace.js.

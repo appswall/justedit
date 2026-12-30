@@ -30,7 +30,7 @@
   "icons.color": {
     "title": "Colour for new icons",
     "short": "The colour or palette new icons come in.",
-    "long": "Single-colour styles (Line, Solid, Sketch, Pixel and others) take one ink colour. Colourful styles take a palette: the style's own, one of the eight JustEdit palettes, or your brand kit. This only changes icons you add next; to recolour an icon on the page, select it and choose Colours on the toolbar.",
+    "long": "Single-colour styles (Line, Solid, Sketch, Pixel and others) take one ink colour. Colourful styles take a palette: the style's own, one of the eight Kanva palettes, or your brand kit. This only changes icons you add next; to recolour an icon on the page, select it and choose Colours on the toolbar.",
     "where": [
       "Match new icons to your brand colours",
       "Keep a set of icons in one palette"
@@ -56,7 +56,7 @@
   "icons.palette": {
     "title": "Icon palette",
     "short": "The colours a colourful style is drawn in.",
-    "long": "A palette sets every colour in an icon together: main colour, highlights, shadow and shine. The style's own palette is first; the JustEdit palettes work in every colourful style, so icons in different styles still match.",
+    "long": "A palette sets every colour in an icon together: main colour, highlights, shadow and shine. The style's own palette is first; the Kanva palettes work in every colourful style, so icons in different styles still match.",
     "where": [
       "Keep icons in different styles in one family of colours",
       "Turn a playful style more premium (Champagne Gold, Obsidian)"
@@ -231,7 +231,7 @@
   "icons.style.glass": {
     "title": "Glass style",
     "short": "Soft frosted glass: a calm colour glows through a translucent pane with a fine light rim and a gentle shadow.",
-    "long": "Soft frosted glass: a calm colour glows through a translucent pane with a fine light rim and a gentle shadow. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the 3D & glass group.",
+    "long": "Soft frosted glass: a calm colour glows through a translucent pane with a fine light rim and a gentle shadow. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the 3D & glass group.",
     "where": [
       "Hero images and posters",
       "Social posts that need depth",
@@ -241,7 +241,7 @@
   "icons.style.kawaii": {
     "title": "Kawaii style",
     "short": "Chubby pastel shapes with a soft thick outline and a tiny blushing face: the cutest icons on the web.",
-    "long": "Chubby pastel shapes with a soft thick outline and a tiny blushing face: the cutest icons on the web. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Playful group.",
+    "long": "Chubby pastel shapes with a soft thick outline and a tiny blushing face: the cutest icons on the web. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Playful group.",
     "where": [
       "Kids, parties and invitations",
       "Friendly social posts",
@@ -251,7 +251,7 @@
   "icons.style.sticker": {
     "title": "Sticker style",
     "short": "Die-cut vinyl stickers in candy colours: bold ink outlines, a puffy white border, a soft drop shadow, a glossy shine and a sparkle or two.",
-    "long": "Die-cut vinyl stickers in candy colours: bold ink outlines, a puffy white border, a soft drop shadow, a glossy shine and a sparkle or two. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Playful group.",
+    "long": "Die-cut vinyl stickers in candy colours: bold ink outlines, a puffy white border, a soft drop shadow, a glossy shine and a sparkle or two. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Playful group.",
     "where": [
       "Kids, parties and invitations",
       "Friendly social posts",
@@ -261,7 +261,7 @@
   "icons.style.pixel": {
     "title": "Pixel style",
     "short": "Hand-tuned 16-bit pixel art on a 24 grid: crisp one-pixel outlines, a shaded sprite body and a highlight pixel. Pixel-perfect at 24, 48 and 72 px.",
-    "long": "Hand-tuned 16-bit pixel art on a 24 grid: crisp one-pixel outlines, a shaded sprite body and a highlight pixel. Pixel-perfect at 24, 48 and 72 px. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Playful group.",
+    "long": "Hand-tuned 16-bit pixel art on a 24 grid: crisp one-pixel outlines, a shaded sprite body and a highlight pixel. Pixel-perfect at 24, 48 and 72 px. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Playful group.",
     "where": [
       "Kids, parties and invitations",
       "Friendly social posts",
@@ -271,7 +271,7 @@
   "icons.style.retro": {
     "title": "Retro style",
     "short": "Warm 70s vibes: chunky outlines, sunset-striped fills and a hard offset shadow, like a vintage patch.",
-    "long": "Warm 70s vibes: chunky outlines, sunset-striped fills and a hard offset shadow, like a vintage patch. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Playful group.",
+    "long": "Warm 70s vibes: chunky outlines, sunset-striped fills and a hard offset shadow, like a vintage patch. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Playful group.",
     "where": [
       "Kids, parties and invitations",
       "Friendly social posts",
@@ -281,7 +281,7 @@
   "icons.style.luxe": {
     "title": "Luxe style",
     "short": "Premium multi-layered 3D: jewel enamel, polished gold and ruby set in deep extruded slabs, with soft shadows, lit chamfers and crisp highlights.",
-    "long": "Premium multi-layered 3D: jewel enamel, polished gold and ruby set in deep extruded slabs, with soft shadows, lit chamfers and crisp highlights. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the 3D & glass group.",
+    "long": "Premium multi-layered 3D: jewel enamel, polished gold and ruby set in deep extruded slabs, with soft shadows, lit chamfers and crisp highlights. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the 3D & glass group.",
     "where": [
       "Hero images and posters",
       "Social posts that need depth",
@@ -291,7 +291,7 @@
   "icons.style.bauhaus": {
     "title": "Bauhaus style",
     "short": "Bauhaus compositions in miniature: circles, arches, half and quarter discs and pills in red, yellow, blue and black.",
-    "long": "Bauhaus compositions in miniature: circles, arches, half and quarter discs and pills in red, yellow, blue and black. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Product group.",
+    "long": "Bauhaus compositions in miniature: circles, arches, half and quarter discs and pills in red, yellow, blue and black. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Product group.",
     "where": [
       "App and product marketing",
       "Feature lists and pricing tables",
@@ -301,7 +301,7 @@
   "icons.style.skeuo": {
     "title": "Skeuo style",
     "short": "Skeuomorphic: every icon is a tactile object in a real material (paper, leather, metal, brass, wood, glass), lit from above with soft shadows, inner walls and debossed detail.",
-    "long": "Skeuomorphic: every icon is a tactile object in a real material (paper, leather, metal, brass, wood, glass), lit from above with soft shadows, inner walls and debossed detail. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the 3D & glass group.",
+    "long": "Skeuomorphic: every icon is a tactile object in a real material (paper, leather, metal, brass, wood, glass), lit from above with soft shadows, inner walls and debossed detail. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the 3D & glass group.",
     "where": [
       "Hero images and posters",
       "Social posts that need depth",
@@ -311,7 +311,7 @@
   "icons.style.anime": {
     "title": "Anime style",
     "short": "Anime cel style: crisp tapered ink line art, flat cel colour with one hard shadow tone, bright specular shine and the odd sparkle, in sky blue, sakura pink and warm gold.",
-    "long": "Anime cel style: crisp tapered ink line art, flat cel colour with one hard shadow tone, bright specular shine and the odd sparkle, in sky blue, sakura pink and warm gold. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Artistic group.",
+    "long": "Anime cel style: crisp tapered ink line art, flat cel colour with one hard shadow tone, bright specular shine and the odd sparkle, in sky blue, sakura pink and warm gold. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Artistic group.",
     "where": [
       "Editorial layouts and zines",
       "Craft, vintage and hand-made looks",
@@ -321,7 +321,7 @@
   "icons.style.gothic": {
     "title": "Gothic style",
     "short": "Cathedral craft: carved limestone, stained glass in ruby, sapphire, gold and emerald set in dark lead, pointed arches, tracery and rose windows.",
-    "long": "Cathedral craft: carved limestone, stained glass in ruby, sapphire, gold and emerald set in dark lead, pointed arches, tracery and rose windows. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Artistic group.",
+    "long": "Cathedral craft: carved limestone, stained glass in ruby, sapphire, gold and emerald set in dark lead, pointed arches, tracery and rose windows. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Artistic group.",
     "where": [
       "Editorial layouts and zines",
       "Craft, vintage and hand-made looks",
@@ -331,7 +331,7 @@
   "icons.style.pastel": {
     "title": "Pastel style",
     "short": "Soft pastel colour fields in lavender, peach, mint, baby blue, butter and blush, with gentle tonal depth.",
-    "long": "Soft pastel colour fields in lavender, peach, mint, baby blue, butter and blush, with gentle tonal depth. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Playful group.",
+    "long": "Soft pastel colour fields in lavender, peach, mint, baby blue, butter and blush, with gentle tonal depth. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Playful group.",
     "where": [
       "Kids, parties and invitations",
       "Friendly social posts",
@@ -341,7 +341,7 @@
   "icons.style.coquette": {
     "title": "Coquette style",
     "short": "Ballet-pink romance: blush satin objects tied with ribbon-red bows, pearls, lace and delicate gold.",
-    "long": "Ballet-pink romance: blush satin objects tied with ribbon-red bows, pearls, lace and delicate gold. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Artistic group.",
+    "long": "Ballet-pink romance: blush satin objects tied with ribbon-red bows, pearls, lace and delicate gold. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Artistic group.",
     "where": [
       "Editorial layouts and zines",
       "Craft, vintage and hand-made looks",
@@ -351,7 +351,7 @@
   "icons.style.plush": {
     "title": "Plush style",
     "short": "Stuffed-toy icons sewn from felt: puffy panels, dark piping, running stitches, buttons and embroidered details.",
-    "long": "Stuffed-toy icons sewn from felt: puffy panels, dark piping, running stitches, buttons and embroidered details. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Playful group.",
+    "long": "Stuffed-toy icons sewn from felt: puffy panels, dark piping, running stitches, buttons and embroidered details. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Playful group.",
     "where": [
       "Kids, parties and invitations",
       "Friendly social posts",
@@ -361,7 +361,7 @@
   "icons.style.clay": {
     "title": "Clay style",
     "short": "Soft faux-3D clay: plump, inflated objects of matte clay and soft vinyl, lit from above with a visible thickness, a soft ground shadow and glossy candy badges.",
-    "long": "Soft faux-3D clay: plump, inflated objects of matte clay and soft vinyl, lit from above with a visible thickness, a soft ground shadow and glossy candy badges. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the 3D & glass group.",
+    "long": "Soft faux-3D clay: plump, inflated objects of matte clay and soft vinyl, lit from above with a visible thickness, a soft ground shadow and glossy candy badges. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the 3D & glass group.",
     "where": [
       "Hero images and posters",
       "Social posts that need depth",
@@ -371,7 +371,7 @@
   "icons.style.bento": {
     "title": "Bento style",
     "short": "Feature-grid tiles: each glyph sits on a soft gradient squircle with a hairline highlight, in a crisp duotone with a gentle lift.",
-    "long": "Feature-grid tiles: each glyph sits on a soft gradient squircle with a hairline highlight, in a crisp duotone with a gentle lift. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Product group.",
+    "long": "Feature-grid tiles: each glyph sits on a soft gradient squircle with a hairline highlight, in a crisp duotone with a gentle lift. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Product group.",
     "where": [
       "App and product marketing",
       "Feature lists and pricing tables",
@@ -381,7 +381,7 @@
   "icons.style.suite": {
     "title": "Suite style",
     "short": "Office-suite colour icons: layered flat planes in calm blues and violets with gentle gradients, folded corners and bright badges.",
-    "long": "Office-suite colour icons: layered flat planes in calm blues and violets with gentle gradients, folded corners and bright badges. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Essentials group.",
+    "long": "Office-suite colour icons: layered flat planes in calm blues and violets with gentle gradients, folded corners and bright badges. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Essentials group.",
     "where": [
       "Interfaces, menus and forms",
       "Clean business documents",
@@ -391,7 +391,7 @@
   "icons.style.dock": {
     "title": "Dock style",
     "short": "App-icon tiles: a glossy continuous-corner squircle in a rich two-tone colour carrying a raised, softly shaded glyph, so a set of icons looks like a colourful dock.",
-    "long": "App-icon tiles: a glossy continuous-corner squircle in a rich two-tone colour carrying a raised, softly shaded glyph, so a set of icons looks like a colourful dock. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Product group.",
+    "long": "App-icon tiles: a glossy continuous-corner squircle in a rich two-tone colour carrying a raised, softly shaded glyph, so a set of icons looks like a colourful dock. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Product group.",
     "where": [
       "App and product marketing",
       "Feature lists and pricing tables",
@@ -401,7 +401,7 @@
   "icons.style.liquid": {
     "title": "Liquid style",
     "short": "Clear, thick, refractive glass: a faintly tinted body with a crisp specular rim, a deep refraction edge, a soft lens highlight and a coloured caustic glow.",
-    "long": "Clear, thick, refractive glass: a faintly tinted body with a crisp specular rim, a deep refraction edge, a soft lens highlight and a coloured caustic glow. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the 3D & glass group.",
+    "long": "Clear, thick, refractive glass: a faintly tinted body with a crisp specular rim, a deep refraction edge, a soft lens highlight and a coloured caustic glow. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the 3D & glass group.",
     "where": [
       "Hero images and posters",
       "Social posts that need depth",
@@ -411,7 +411,7 @@
   "icons.style.chrome": {
     "title": "Chrome style",
     "short": "Liquid metal Y2K chrome: every icon an inflated, polished object with a mirror horizon, bevelled rim, crisp glint and soft shadow.",
-    "long": "Liquid metal Y2K chrome: every icon an inflated, polished object with a mirror horizon, bevelled rim, crisp glint and soft shadow. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the 3D & glass group.",
+    "long": "Liquid metal Y2K chrome: every icon an inflated, polished object with a mirror horizon, bevelled rim, crisp glint and soft shadow. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the 3D & glass group.",
     "where": [
       "Hero images and posters",
       "Social posts that need depth",
@@ -421,7 +421,7 @@
   "icons.style.soft-3d": {
     "title": "Soft 3D style",
     "short": "Soft studio-lit 3D: real objects in a gentle 3/4 view with volume, rounded bevels and natural materials, symbols as rounded front-facing forms, people as soft 3D busts.",
-    "long": "Soft studio-lit 3D: real objects in a gentle 3/4 view with volume, rounded bevels and natural materials, symbols as rounded front-facing forms, people as soft 3D busts. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the 3D & glass group.",
+    "long": "Soft studio-lit 3D: real objects in a gentle 3/4 view with volume, rounded bevels and natural materials, symbols as rounded front-facing forms, people as soft 3D busts. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the 3D & glass group.",
     "where": [
       "Hero images and posters",
       "Social posts that need depth",
@@ -431,7 +431,7 @@
   "icons.style.brutal": {
     "title": "Brutal style",
     "short": "Neo-brutalism: thick black outlines, flat loud colours and a hard offset shadow, like the boldest startup sites.",
-    "long": "Neo-brutalism: thick black outlines, flat loud colours and a hard offset shadow, like the boldest startup sites. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Product group.",
+    "long": "Neo-brutalism: thick black outlines, flat loud colours and a hard offset shadow, like the boldest startup sites. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Product group.",
     "where": [
       "App and product marketing",
       "Feature lists and pricing tables",
@@ -441,7 +441,7 @@
   "icons.style.utsav": {
     "title": "Utsav style",
     "short": "Indian festive craft: warm marigold forms with a plum outline, a fine gold inner line, rangoli dot-work, rosette badges and a tiny diya flame.",
-    "long": "Indian festive craft: warm marigold forms with a plum outline, a fine gold inner line, rangoli dot-work, rosette badges and a tiny diya flame. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Holidays group.",
+    "long": "Indian festive craft: warm marigold forms with a plum outline, a fine gold inner line, rangoli dot-work, rosette badges and a tiny diya flame. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Holidays group.",
     "where": [
       "Seasonal sales and greetings",
       "Festival posters and cards",
@@ -451,7 +451,7 @@
   "icons.style.rangoli": {
     "title": "Rangoli style",
     "short": "Indian festival icons for Diwali, Durga Puja and Holi: clean objects in a warm festive glow, each with one motif of its own (rangoli petals, lotus, toran, marigold, diya flame or gulal).",
-    "long": "Indian festival icons for Diwali, Durga Puja and Holi: clean objects in a warm festive glow, each with one motif of its own (rangoli petals, lotus, toran, marigold, diya flame or gulal). A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Holidays group.",
+    "long": "Indian festival icons for Diwali, Durga Puja and Holi: clean objects in a warm festive glow, each with one motif of its own (rangoli petals, lotus, toran, marigold, diya flame or gulal). A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Holidays group.",
     "where": [
       "Seasonal sales and greetings",
       "Festival posters and cards",
@@ -461,7 +461,7 @@
   "icons.style.halloween": {
     "title": "Halloween style",
     "short": "Spooky-cute Halloween: chunky pumpkin, witch-purple, midnight and bone-white forms with a dark outline, carved details glowing with candlelight, slime goo dripping from broad edges, peeking eyes, and a tiny bat, spider or moon.",
-    "long": "Spooky-cute Halloween: chunky pumpkin, witch-purple, midnight and bone-white forms with a dark outline, carved details glowing with candlelight, slime goo dripping from broad edges, peeking eyes, and a tiny bat, spider or moon. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Holidays group.",
+    "long": "Spooky-cute Halloween: chunky pumpkin, witch-purple, midnight and bone-white forms with a dark outline, carved details glowing with candlelight, slime goo dripping from broad edges, peeking eyes, and a tiny bat, spider or moon. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Holidays group.",
     "where": [
       "Seasonal sales and greetings",
       "Festival posters and cards",
@@ -471,7 +471,7 @@
   "icons.style.christmas": {
     "title": "Christmas style",
     "short": "Cosy holiday icons: cranberry, pine and gold forms with a soft warm light, a snow cap resting on every top edge, candy-cane stripes and a sprig of holly.",
-    "long": "Cosy holiday icons: cranberry, pine and gold forms with a soft warm light, a snow cap resting on every top edge, candy-cane stripes and a sprig of holly. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Holidays group.",
+    "long": "Cosy holiday icons: cranberry, pine and gold forms with a soft warm light, a snow cap resting on every top edge, candy-cane stripes and a sprig of holly. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Holidays group.",
     "where": [
       "Seasonal sales and greetings",
       "Festival posters and cards",
@@ -481,7 +481,7 @@
   "icons.style.lunar-new-year": {
     "title": "Lunar New Year style",
     "short": "Lunar New Year: lucky red lacquer with a gold-foil rim, gold and jade parts, paper-cut cloud scrolls, silk tassels and plum blossoms.",
-    "long": "Lunar New Year: lucky red lacquer with a gold-foil rim, gold and jade parts, paper-cut cloud scrolls, silk tassels and plum blossoms. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Holidays group.",
+    "long": "Lunar New Year: lucky red lacquer with a gold-foil rim, gold and jade parts, paper-cut cloud scrolls, silk tassels and plum blossoms. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Holidays group.",
     "where": [
       "Seasonal sales and greetings",
       "Festival posters and cards",
@@ -491,7 +491,7 @@
   "icons.style.valentine": {
     "title": "Valentine style",
     "short": "Cute Valentine's stickers: pink-to-red cartoon shapes in a warm berry outline, a soft shine, polka dots and sprinkles, tiny blushing faces and little floating hearts.",
-    "long": "Cute Valentine's stickers: pink-to-red cartoon shapes in a warm berry outline, a soft shine, polka dots and sprinkles, tiny blushing faces and little floating hearts. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a JustEdit palette. Part of the Holidays group.",
+    "long": "Cute Valentine's stickers: pink-to-red cartoon shapes in a warm berry outline, a soft shine, polka dots and sprinkles, tiny blushing faces and little floating hearts. A colourful style: it takes a palette, and keeps its colours when you switch between colourful styles with a Kanva palette. Part of the Holidays group.",
     "where": [
       "Seasonal sales and greetings",
       "Festival posters and cards",

@@ -1,4 +1,4 @@
-/* JustEdit effect pack "perspective" (Expert, RAW workflow round). Contract: docs/FX-AUTHORING.md.
+/* Kanva effect pack "perspective" (Expert, RAW workflow round). Contract: docs/FX-AUTHORING.md.
  *
  *   perspective        Rotate and perspective: straighten, correct converging verticals or horizontals (keystone), shear, fit.
  *   perspective.auto   The action behind the "Auto" buttons: finds straight line segments and fits the sliders to them.

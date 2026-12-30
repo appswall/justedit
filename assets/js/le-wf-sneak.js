@@ -1,4 +1,4 @@
-/* JustEdit: the photographer's sneak-peek kit (Design Studio). Same-day previews from a wedding or an event: pick 10 to
+/* Kanva: the photographer's sneak-peek kit (Design Studio). Same-day previews from a wedding or an event: pick 10 to
    60 photos, put one look on all of them (one of the thirty premium looks, or a saved recipe), add a quiet watermark or logo,
    make two or three teaser collages in the collage builder's styles, export every size at once (Instagram post and portrait,
    story, WhatsApp Status, web 2048 px) and package everything as a zip with a contact sheet PDF.
@@ -72,7 +72,7 @@
     if (bad) return fail(bad);
     if (x.kind !== 'sneak-peek') return fail('This kit is for something else (kind "' + clean(x.kind, 30) + '").');
     var ver = str(x.version); if (!/^\d+(\.\d+)?$/.test(ver)) return fail('The version is missing.');
-    if (+ver.split('.')[0] > 1) return fail('This kit needs a newer JustEdit (version ' + ver + ').');
+    if (+ver.split('.')[0] > 1) return fail('This kit needs a newer Kanva (version ' + ver + ').');
     var D = defaults(), k = defaults();
     var m = x.metadata && typeof x.metadata === 'object' ? x.metadata : {};
     k.metadata = { id: slug(m.id || m.name) || 'sneak-peek', name: clean(m.name, 80) || 'Sneak peek', event: clean(m.event, 80), created: /^\d{4}-\d{2}-\d{2}$/.test(str(m.created)) ? m.created : today() };
@@ -365,7 +365,7 @@
                 pg.drawText(title, { x: M, y: PH - M - 20, size: 18, font: F[1], color: ink });
                 pg.drawText(sub, { x: M, y: PH - M - 38, size: 9.5, font: F[0], color: soft });
                 pg.drawLine({ start: { x: M, y: PH - M - head + 12 }, end: { x: PW - M, y: PH - M - head + 12 }, thickness: 0.6, color: line });
-                pg.drawText('Contact sheet ' + (pi + 1) + ' of ' + pages + '  -  made with JustEdit', { x: M, y: M - 16, size: 7.5, font: F[0], color: soft });
+                pg.drawText('Contact sheet ' + (pi + 1) + ' of ' + pages + '  -  made with Kanva', { x: M, y: M - 16, size: 7.5, font: F[0], color: soft });
                 pgs[pi] = pg;
               }
               var page = pgs[pi], k = i % per, cx = M + (k % cols) * (cw + gap), cy = PH - M - head - Math.floor(k / cols) * (ch + gap) - ch;
@@ -380,7 +380,7 @@
               });
             });
           }, Promise.resolve([])).then(function () {
-            try { pdf.setTitle(title); pdf.setCreator('JustEdit'); pdf.setProducer('JustEdit sneak-peek kit (pdf-lib)'); } catch (e) { /* metadata is optional */ }
+            try { pdf.setTitle(title); pdf.setCreator('Kanva'); pdf.setProducer('Kanva sneak-peek kit (pdf-lib)'); } catch (e) { /* metadata is optional */ }
             return pdf.save({ useObjectStreams: true });
           });
         });

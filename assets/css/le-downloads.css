@@ -1,4 +1,4 @@
-/* JustEdit downloads (LE.downloads): the quiet progress chip, the one question, and the settings section.
+/* Kanva downloads (LE.downloads): the quiet progress chip, the one question, and the settings section.
    Sheets reuse le-pwa.css (.lp-sheet, .lp-btn); everything here is prefixed ld- and reads app.css tokens with fallbacks. */
 .ld-chip {
   position: fixed; z-index: 70;

@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: Maps (docs/MAPS.md). Elements › Maps and the "Map" panel (Edit map): find a place, pan and zoom a
+/* Kanva Design Studio: Maps (docs/MAPS.md). Elements › Maps and the "Map" panel (Edit map): find a place, pan and zoom a
    live preview, pick one of 25 themes, a shape, pins and what to show, then "Add to design" draws the view at twice its
    placed size into a picture layer with a frame shape (the studio's mask, so the shape can change later) and the map's
    settings in layer.geomap, so "Edit map" opens the same view again.

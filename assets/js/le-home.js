@@ -1,4 +1,4 @@
-/* JustEdit home page behaviour (index.html only). Loaded with defer; the page reads and works without it.
+/* Kanva home page behaviour (index.html only). Loaded with defer; the page reads and works without it.
    - One filled button in view: while a page call to action (hero or closing) is on screen the header's "Open studio" is grey.
    - The tool directory shows the twelve most used tools until "Show all", a search or a kind opens the rest.
    - Motion: the live editor demo, reveals, the template marquee, the rotating word, scroll-linked parts and the clips.

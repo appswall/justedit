@@ -1,4 +1,4 @@
-/* JustEdit: deferred modules (LE.modules). What loads when, the options and how to add a module: docs/LOADING.md. */
+/* Kanva: deferred modules (LE.modules). What loads when, the options and how to add a module: docs/LOADING.md. */
 (function () {
   'use strict';
   var LE = window.LE = window.LE || {};

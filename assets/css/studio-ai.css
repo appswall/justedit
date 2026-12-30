@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: AI tools panel (assets/js/le-studio-ai.js, loaded on demand). Tokens only; spacing on 4/8;
+/* Kanva Design Studio: AI tools panel (assets/js/le-studio-ai.js, loaded on demand). Tokens only; spacing on 4/8;
    motion 120 to 220 ms ease-out, no bounce, none with reduced motion. */
 .ai { display: grid; gap: 12px; padding: 4px 0 var(--pk-pad-b, 24px); user-select: none; }
 .ai-lead { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }

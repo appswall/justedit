@@ -1,4 +1,4 @@
-/* JustEdit studio hook for camera RAW files and HDR merges (Expert step X5). About 5 KB; the only RAW code the studio page loads up
+/* Kanva studio hook for camera RAW files and HDR merges (Expert step X5). About 5 KB; the only RAW code the studio page loads up
  * front. It downloads nothing until a RAW file is opened: then it loads assets/js/raw/le-raw-layer.js (and through it raw.js; the
  * optional Camera RAW support module only for non-DNG formats, through LE.downloads).
  *

@@ -1,4 +1,4 @@
-/* JustEdit studio: Enhance photo. Module "enhance" in le-studio-lazy.js.
+/* Kanva studio: Enhance photo. Module "enhance" in le-studio-lazy.js.
  *
  * Looks at the photo, says what it found, and makes it clearer in one press (LE.enhance, le-enhance.js). Light and colour
  * shows at once; the AI steps run when Enhance is pressed. Every step has a strength, and the strengths can be changed

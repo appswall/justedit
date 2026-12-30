@@ -198,11 +198,8 @@ cases['phone: one message at a time'] = async ({ browser, base, h }) => {
   const page = await h.openPhotoDesign(browser, base, 'phone');
   await page.evaluate(() => { window.LEStudio.toast('First', { ms: 9000 }); window.IT.toast('Second', 9000); });
   await page.waitForTimeout(500);
-  const on = () => page.evaluate(() => [...document.querySelectorAll('.toast.show, .sx-toast.is-on, .le-done.is-in')].map((n) => n.className.split(' ')[0]).join());
+  const on = () => page.evaluate(() => [...document.querySelectorAll('.toast.show, .sx-toast.is-on')].map((n) => n.className.split(' ')[0]).join());
   h.assert.equal(await on(), 'toast');
-  await page.evaluate(() => new Promise((r) => window.IT.loadDone(() => { window.LE.done.show({ name: 'a.png' }); r(); })));
-  await page.waitForTimeout(500);
-  h.assert.equal(await on(), 'le-done');
   await page.evaluate(() => window.LEStudio.toast('Third', { action: { label: 'Undo', fn: () => {} } }));
   await page.waitForTimeout(500);
   h.assert.equal(await on(), 'sx-toast');

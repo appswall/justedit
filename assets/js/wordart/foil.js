@@ -1,4 +1,4 @@
-/* JustEdit: Word art, "Foil and glitter" (LE.wordart style `foil`). Reference: docs/WORDART.md.
+/* Kanva: Word art, "Foil and glitter" (LE.wordart style `foil`). Reference: docs/WORDART.md.
 
    Metallic lettering: gold, rose gold, silver, copper, holographic and two colour foils, in five finishes
    (smooth foil, crinkled foil, fine glitter, chunky glitter, brushed metal), with an embossed edge, a thin

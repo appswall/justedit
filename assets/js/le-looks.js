@@ -1,4 +1,4 @@
-/* JustEdit premium looks: thirty studio-grade grades for portraits, scenes and products, built from the effect renderer's
+/* Kanva premium looks: thirty studio-grade grades for portraits, scenes and products, built from the effect renderer's
    own entries (assets/js/fx: curves, tone curve, colour grading, HSL, skin, clarity, glow, halation, grain, vignette, shaped
    light). Plain data, no renderer needed to read it: the Filters panel (le-studio-looks.js), the recipes catalogue
    (le-recipes-v2.js, "Expert looks") and agents (the looks.apply action, once LE.fx is loaded) all read this one list.

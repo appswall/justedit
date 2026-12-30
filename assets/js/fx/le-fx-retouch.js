@@ -1,4 +1,4 @@
-/* JustEdit effect renderer, retouching pack (X4): frequency separation, multi-band detail, skin retouching by face area,
+/* Kanva effect renderer, retouching pack (X4): frequency separation, multi-band detail, skin retouching by face area,
    dodge and burn, red-eye, spot healing / clone / patch, liquify (manual and face-aware) and a generic shape warp.
    The contract is docs/FX-AUTHORING.md; the reference for agents is docs/FX-REFERENCE.md ("Retouching").
 

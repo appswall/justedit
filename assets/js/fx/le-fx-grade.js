@@ -1,4 +1,4 @@
-/* JustEdit effect renderer, colour grading pack (Expert step X1). See docs/FX-AUTHORING.md and docs/FX-REFERENCE.md.
+/* Kanva effect renderer, colour grading pack (Expert step X1). See docs/FX-AUTHORING.md and docs/FX-REFERENCE.md.
  *
  * Every effect here is a per-pixel colour operation: it calls g.color() only, so a whole grade (with the starter effects) fuses into
  * ONE shader pass. Lookup tables (curves, hue tables, gradient maps, LUTs) are small textures built on the CPU from the parameters.
@@ -1139,7 +1139,7 @@
   G.exportCube = function (layerOrStack, o) {
     o = o || {};
     var stack = Array.isArray(layerOrStack) ? layerOrStack : (layerOrStack && layerOrStack.fx) || [];
-    var b = G.bake(stack, o.size || 33), lines = ['# Made with JustEdit from: ' + (b.used.join(', ') || 'nothing (identity)'), 'TITLE "' + String(o.title || 'JustEdit grade').replace(/[^\w #:.,()%\/+=-]/g, '').slice(0, 80) + '"', 'LUT_3D_SIZE ' + b.size, 'DOMAIN_MIN 0.0 0.0 0.0', 'DOMAIN_MAX 1.0 1.0 1.0'];
+    var b = G.bake(stack, o.size || 33), lines = ['# Made with Kanva from: ' + (b.used.join(', ') || 'nothing (identity)'), 'TITLE "' + String(o.title || 'Kanva grade').replace(/[^\w #:.,()%\/+=-]/g, '').slice(0, 80) + '"', 'LUT_3D_SIZE ' + b.size, 'DOMAIN_MIN 0.0 0.0 0.0', 'DOMAIN_MAX 1.0 1.0 1.0'];
     for (var i = 0; i < b.data.length; i += 3) lines.push(b.data[i].toFixed(6) + ' ' + b.data[i + 1].toFixed(6) + ' ' + b.data[i + 2].toFixed(6));
     return { text: lines.join('\n') + '\n', size: b.size, used: b.used, skipped: b.skipped };
   };

@@ -1,4 +1,4 @@
-/* JustEdit CV and résumé, part 4 of 4: the "CV and résumé" area of the PDF Studio (docs/RESUME.md).
+/* Kanva CV and résumé, part 4 of 4: the "CV and résumé" area of the PDF Studio (docs/RESUME.md).
    A panel (PS.panels.resume): start, pick a design, import, saved résumés. A full-height workbench with two ways to
    edit: Step by step (one topic per screen, big fields, progress) and On the page (click any part of the live page and
    edit it where it is). A rich-text editor for bullets (bold, italic, lists; pasted text arrives as plain text), photos,
@@ -117,7 +117,7 @@
         doc.id = RS.uid('cv'); doc.sampleMark = false;
         openEditor(doc, { mode: 'steps', step: 1 });
         say('Imported. Check each step, then pick a design.', 4000);
-      }).catch(function () { say('That file is not a résumé this can read (JSON Resume or a JustEdit résumé).', 5000); });
+      }).catch(function () { say('That file is not a résumé this can read (JSON Resume or a Kanva résumé).', 5000); });
     });
     inp.click();
   }

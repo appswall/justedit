@@ -1,4 +1,4 @@
-/* JustEdit batch edit (le-studio-batch.js): a full-screen step wizard over the Design Studio. Tokens only (docs/DESIGN.md). Prefix: bw-. */
+/* Kanva batch edit (le-studio-batch.js): a full-screen step wizard over the Design Studio. Tokens only (docs/DESIGN.md). Prefix: bw-. */
 
 .bw {
   width: min(1320px, calc(100vw - 32px)); max-width: none; height: calc(100dvh - 32px); max-height: none; inset: 0; margin: auto;

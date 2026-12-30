@@ -1,4 +1,4 @@
-/* JustEdit background remover: on-device subject cut-out.  window.LE.bgRemove
+/* Kanva background remover: on-device subject cut-out.  window.LE.bgRemove
  *
  * Loaded on demand (LE.lazy) the first time someone asks for a cut-out; nothing here runs or downloads before that.
  * Inference runs in assets/js/le-bgremove-worker.js on onnxruntime-web (WASM, one thread unless the page is
@@ -109,12 +109,14 @@
       about: { model: 'U\u00b2-Net small (u2netp), 320 px input', licence: 'Apache-2.0', source: 'github.com/xuebinqin/U-2-Net (ONNX export via rembg)', notes: 'Trained on DUTS-TR.' } },
     { id: 'u2net-int8', label: 'More detail', bestFor: 'Best for busy edges, groups and things with thin parts', quality: 2, speed: 'medium', downloadMB: 44, example: 'assets/img/cutout/detail.jpg',
       supportId: 'cutout.detailed', tier: 'standard', runtime: 'wasm', subject: 'general', path: 'assets/models/u2net-int8.onnx', bytes: 44212603, memoryMB: 1000,
-      about: { model: 'U\u00b2-Net (u2net), 8-bit quantised by JustEdit, 320 px input', licence: 'Apache-2.0', source: 'github.com/xuebinqin/U-2-Net', notes: 'Trained on DUTS-TR.' } },
+      about: { model: 'U\u00b2-Net (u2net), 8-bit quantised by Kanva, 320 px input', licence: 'Apache-2.0', source: 'github.com/xuebinqin/U-2-Net', notes: 'Trained on DUTS-TR.' } },
     { id: 'u2net_human_seg-int8', label: 'People and portraits', bestFor: 'Best for selfies, portraits and groups of people', quality: 3, speed: 'medium', downloadMB: 44, example: 'assets/img/cutout/people.jpg',
       supportId: 'cutout.people', tier: 'standard', runtime: 'wasm', subject: 'people', path: 'assets/models/u2net_human_seg-int8.onnx', bytes: 44212602, memoryMB: 1000,
-      about: { model: 'U\u00b2-Net human segmentation, 8-bit quantised by JustEdit, 320 px input', licence: 'Apache-2.0', source: 'github.com/xuebinqin/U-2-Net', notes: 'People only: poor on objects. Trained on the Supervisely Person dataset.' } }
+      about: { model: 'U\u00b2-Net human segmentation, 8-bit quantised by Kanva, 320 px input', licence: 'Apache-2.0', source: 'github.com/xuebinqin/U-2-Net', notes: 'People only: poor on objects. Trained on the Supervisely Person dataset.' } }
   ].forEach(addModel);
   (global.LE_BGREMOVE_MODELS || []).forEach(addModel);
+  /* Yandex Games archive: only the small model travels with the app (4.6 MB); the 44 MB options are left out. */
+  if (global.LE_YANDEX_OFF && global.LE_YANDEX_OFF.ortLite) MODELS = MODELS.filter(function (m) { return m.id === 'u2netp'; });
   global.LE_BGREMOVE_MODELS = { push: function (d) { return addModel(d); } };
   if (!global.LEPwa) global.addEventListener('le-pwa-ready', function () { MODELS.forEach(declare); }, { once: true });
 

@@ -1,4 +1,4 @@
-/* JustEdit mini app: Planner maker pages (docs/MINIAPPS.md). Scoped under .mp-planner, class prefix pl-.
+/* Kanva mini app: Planner maker pages (docs/MINIAPPS.md). Scoped under .mp-planner, class prefix pl-.
    Lengths in mm and pt. Lines are real borders of 0.25mm or more, so they print sharp and evenly spaced. */
 .mp-page.mp-planner {
   --pl-rule: #B3B0BC;      /* writing lines */

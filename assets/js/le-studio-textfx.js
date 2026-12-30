@@ -1,4 +1,4 @@
-/* JustEdit studio: Poster type (Effects → a selected text) and "Put text behind subject". Loaded on demand (module
+/* Kanva studio: Poster type (Effects → a selected text) and "Put text behind subject". Loaded on demand (module
    "textfx" in le-studio-lazy.js) when the Effects panel draws a text layer, or for the textBehind command.
 
    Poster type edits layer.tfx (drawn by le-text-fx.js): a bend (flag, wave, arch, valley, bulge, rise), fit each line to

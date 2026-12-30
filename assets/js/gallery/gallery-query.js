@@ -1,4 +1,4 @@
-/* JustEdit Gallery: sort, filter, search and group (G.query), and rename patterns (G.rename). Pure functions over items;
+/* Kanva Gallery: sort, filter, search and group (G.query), and rename patterns (G.rename). Pure functions over items;
    no storage, no DOM. docs/GALLERY.md */
 (function () {
   'use strict';

@@ -1,4 +1,4 @@
-/* JustEdit: background creators drawn from colours and maths, or from a photo (LE.bgfx). Glass, light and texture looks:
+/* Kanva: background creators drawn from colours and maths, or from a photo (LE.bgfx). Glass, light and texture looks:
    reeded and fluted glass, sliced glow, pixel stretch, dot lens grid, echo glow, soft tube, woven fabric and motion streaks.
    This file is the core: the registry, shared maths (seeded random, colour ramps, blur, grain, value noise), the palettes,
    the quality gate and Randomise with bounded retries. The looks live in assets/js/bgfx/le-bgfx-*.js and register with

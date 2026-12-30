@@ -1,5 +1,5 @@
 {
-  "brand.home": "Trang chủ JustEdit",
+  "brand.home": "Trang chủ Kanva",
   "nav.photo": "Design",
   "nav.pdf": "PDF",
   "nav.convert": "Chuyển đổi",
@@ -109,7 +109,7 @@
   "offline.title": "Trang này chưa có trên thiết bị này",
   "offline.lead": "Bạn đang ngoại tuyến và trang này chưa được lưu trên thiết bị này. Mọi thứ bên dưới đã được lưu trên thiết bị này và dùng được khi không có mạng.",
   "lang.label": "Ngôn ngữ",
-  "lang.suggest": "Dùng JustEdit bằng {lang}?",
+  "lang.suggest": "Dùng Kanva bằng {lang}?",
   "lang.yes": "Có, chuyển",
   "lang.no": "Không, cảm ơn",
   "help.title": "Làm thế nào?",

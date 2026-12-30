@@ -1,4 +1,4 @@
-/* JustEdit object remover: takes something out of a photo and fills in what was behind it, on this device.  window.LE.inpaint
+/* Kanva object remover: takes something out of a photo and fills in what was behind it, on this device.  window.LE.inpaint
  *
  * Loaded on demand (studio module "inpaintlib" in le-studio-lazy.js). Nothing here runs or downloads before that.
  *

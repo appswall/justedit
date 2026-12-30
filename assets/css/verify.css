@@ -1,4 +1,4 @@
-/* JustEdit: /verify/ page (fingerprint check), on the tool-page system (assets/css/tools.css). Tokens from app.css. */
+/* Kanva: /verify/ page (fingerprint check), on the tool-page system (assets/css/tools.css). Tokens from app.css. */
 .vf-app { display: grid; gap: var(--s-4); }
 .vf-app > .tl-steps { margin-bottom: 0; }
 .vf-expected { display: grid; gap: 4px; padding: var(--s-4); border: var(--hair-w) solid var(--line); border-radius: var(--r-lg); background: var(--surface-2); }

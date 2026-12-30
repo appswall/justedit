@@ -1,4 +1,4 @@
-/* JustEdit: open design format (.jedesign.json; .ledesign.json still opens): read, write, shorthand, lint, remix links.
+/* Kanva: open design format (.jedesign.json; .ledesign.json still opens): read, write, shorthand, lint, remix links.
    Spec: docs/FORMAT-DESIGN.md. Schema: schema/design-1.json. The one safety gate stays LE.project.validate:
    parse() turns the file into the internal project shape and hands it to that validator.
    Nothing here runs code from a file and nothing is fetched without the person agreeing. */
@@ -1087,7 +1087,7 @@
         if (!d.icon) return;
         var set = d.l.assetId.split(':')[0];
         if (!ICON_SETS[set]) {
-          if (!d.l.svg) rep.warn(d.path, 'unknown-icon', 'The icon set "' + set + '" is not one that ships with JustEdit.', d.l.id);
+          if (!d.l.svg) rep.warn(d.path, 'unknown-icon', 'The icon set "' + set + '" is not one that ships with Kanva.', d.l.id);
           return;
         }
         try {
@@ -1377,7 +1377,7 @@
     scan(raw, '', rep, 0);
     if (rep.errors.length) return Promise.resolve(done());
     if (raw.version == null) rep.err('/version', 'Add "version": 1.');
-    else if (Number(raw.version) > VERSION) { rep.err('/version', 'This design needs a newer JustEdit (version ' + plain(raw.version, 8) + ').'); return Promise.resolve(done()); }
+    else if (Number(raw.version) > VERSION) { rep.err('/version', 'This design needs a newer Kanva (version ' + plain(raw.version, 8) + ').'); return Promise.resolve(done()); }
     else if (Number(raw.version) !== VERSION) rep.err('/version', '"version" must be 1.');
     var TOP = ['$schema', 'format', 'version', 'name', 'pages', 'variables', 'values', 'remix', 'notes', 'brand'];
     Object.keys(raw).forEach(function (k) { if (TOP.indexOf(k) < 0) rep.warn(ptr('', k), 'unknown-key', 'The key "' + plain(k, 40) + '" is not part of the format and was ignored.'); });
@@ -1681,7 +1681,7 @@
         if (l.type === 'image' && l.src && !assets[l.src]) rep.warn(path, 'missing-image', 'The photo for ' + label + ' is missing.', l.id);
         if (l.type === 'shape' && l.shape === 'vector' && !(l.params && (l.params.d || l.params.nodes || l.params.polys))) rep.warn(path, 'unknown-shape', 'The vector shape ' + label + ' has no outline, so it is drawn as a plain box.', l.id);
         if (l.type === 'text') {
-          if (l.font && !knownFont(l.font)) { var nf = closest(l.font, fontNames()); rep.warn(path + '/font', 'unknown-font', 'The font "' + l.font + '" does not ship with JustEdit; a fallback font is used.' + (nf ? ' Did you mean "' + nf + '"?' : ' Pick one from the font list.'), l.id); if (nf) rep.warnings[rep.warnings.length - 1].suggest = nf; }
+          if (l.font && !knownFont(l.font)) { var nf = closest(l.font, fontNames()); rep.warn(path + '/font', 'unknown-font', 'The font "' + l.font + '" does not ship with Kanva; a fallback font is used.' + (nf ? ' Did you mean "' + nf + '"?' : ' Pick one from the font list.'), l.id); if (nf) rep.warnings[rep.warnings.length - 1].suggest = nf; }
           var m = String(l.text || '').indexOf('{{') >= 0 ? null : opts.measure ? opts.measure(l) : measureText(l);   /* template fields: LE.variables.lint measures the filled text */
           if (m) {
             if (m.height > l.h * 1.04 + 2) rep.warn(path, 'overflow', 'Text ' + label + ' needs ' + Math.ceil(m.height) + ' px but its box is ' + Math.round(l.h) + ' px tall. Make the box taller ("h": "auto" fits it to the text), the text smaller, or use "fit": "shrink".', l.id);
@@ -2334,7 +2334,7 @@
   function linkFail(msg) { return { ok: false, project: null, assets: {}, remote: [], errors: [{ path: '', message: msg }], warnings: [] }; }
   function fromLink(hash) {
     var payload = linkPayload(hash);
-    if (!payload) return Promise.resolve(linkFail('That is not a JustEdit template link.'));
+    if (!payload) return Promise.resolve(linkFail('That is not a Kanva template link.'));
     if (payload.length > LIMITS.linkChars) return Promise.resolve(linkFail('This template link is too large to open.'));
     var tag = payload.charAt(0);
     var bytes;
@@ -2344,7 +2344,7 @@
     else if (tag === 'z') {
       if (!canDeflate()) return Promise.resolve(linkFail('This browser cannot open compressed template links. Ask for the design file instead.'));
       raw = pump(bytes, new DecompressionStream('deflate-raw'), LIMITS.linkBytes);
-    } else return Promise.resolve(linkFail('This template link uses a newer format. Update JustEdit and try again.'));
+    } else return Promise.resolve(linkFail('This template link uses a newer format. Update Kanva and try again.'));
     return raw.then(function (out) {
       var text;
       try { text = new TextDecoder('utf-8', { fatal: true }).decode(out); } catch (e) { return linkFail('This template link is damaged. Ask for the link again, or for the design file.'); }
@@ -2489,7 +2489,7 @@
       chain = chain.then(function () {
         var n = res.remote.filter(function (r) { return r.host === host; }).length;
         return ask(c, 'Download images?', '<p class="sxd-lead">This design uses ' + n + ' image' + (n > 1 ? 's' : '') + ' from <b>' + esc(host) + '</b>.</p>' +
-          '<p class="sx-note">JustEdit downloads them only if you agree. That site, and any site it passes you on to, will see your IP address, like any visit. If you skip, the images stay as empty photo slots.</p>',
+          '<p class="sx-note">Kanva downloads them only if you agree. That site, and any site it passes you on to, will see your IP address, like any visit. If you skip, the images stay as empty photo slots.</p>',
           'Download from ' + host, 'Skip').then(function (yes) { if (yes) allowed.push(host); });
       });
     });
@@ -2703,7 +2703,7 @@
     var canShare = sh ? (sh.status === 'ok') : !!navigator.share;
     if (canShare && navigator.share) {
       share.hidden = false;
-      share.onclick = function () { if (current && current.fits) navigator.share({ title: p.name, text: 'A JustEdit template: ' + p.name, url: current.url }).catch(function () {}); };
+      share.onclick = function () { if (current && current.fits) navigator.share({ title: p.name, text: 'A Kanva template: ' + p.name, url: current.url }).catch(function () {}); };
     }
     copy.onclick = function () {
       if (!current) return;

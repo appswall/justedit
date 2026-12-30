@@ -1,4 +1,4 @@
-/* JustEdit photo enhancer: looking at a photo and fixing its light (no AI model, no DOM).  self.LEEnhanceCore / module.exports
+/* Kanva photo enhancer: looking at a photo and fixing its light (no AI model, no DOM).  self.LEEnhanceCore / module.exports
  *
  * Runs in a page, in a worker (le-enhance-worker.js) and in Node (tests). Pictures are { data: RGBA bytes, width, height }.
  *

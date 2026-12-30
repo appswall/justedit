@@ -1,4 +1,4 @@
-/* JustEdit studio: Apps → Upscale. Loaded on demand (module "upscale" in le-studio-lazy.js) when that app opens.
+/* Kanva studio: Apps → Upscale. Loaded on demand (module "upscale" in le-studio-lazy.js) when that app opens.
  *
  * Enlarges the selected photo 2× or 4× on this device (assets/js/le-upscale.js):
  *   AI detail   Real-ESRGAN on the graphics card (WebGPU) or the processor (WASM). Downloads about 5 MB once, then offline.

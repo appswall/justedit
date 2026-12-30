@@ -1,4 +1,4 @@
-/* JustEdit Gallery: shared core (namespace, events, the le-gallery database). docs/GALLERY.md has the whole design.
+/* Kanva Gallery: shared core (namespace, events, the le-gallery database). docs/GALLERY.md has the whole design.
    Everything the gallery keeps stays in this browser: folder access (the browser's handle), file names, sizes, dates,
    picture sizes and camera details read from the files, small thumbnails, albums and tags, and (only where a browser
    cannot keep folder access) copies of the photos the person picked. Nothing is uploaded. */

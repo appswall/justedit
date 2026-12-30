@@ -1,5 +1,5 @@
 {
-  "brand.home": "JustEdit ホーム",
+  "brand.home": "Kanva ホーム",
   "nav.photo": "Design",
   "nav.pdf": "PDF",
   "nav.convert": "変換",
@@ -109,7 +109,7 @@
   "offline.title": "このページはまだこの端末にありません",
   "offline.lead": "オフラインで、このページはこの端末に保存されていません。下のものはすべてこの端末に保存済みで、接続なしで使えます。",
   "lang.label": "言語",
-  "lang.suggest": "JustEditを{lang}で使いますか?",
+  "lang.suggest": "Kanvaを{lang}で使いますか?",
   "lang.yes": "はい、切り替える",
   "lang.no": "いいえ",
   "help.title": "どうやるの?",

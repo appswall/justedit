@@ -1,4 +1,4 @@
-/* JustEdit Gallery: dialogs (rename, bulk edit, move or copy, delete, albums, tags, view settings). docs/GALLERY.md
+/* Kanva Gallery: dialogs (rename, bulk edit, move or copy, delete, albums, tags, view settings). docs/GALLERY.md
    Nothing here deletes or replaces a file without saying so in plain words first; bulk edits save copies by default. */
 (function () {
   'use strict';

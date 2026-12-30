@@ -1,4 +1,4 @@
-/* JustEdit Expert: Heal (J) and Clone (S) brushes for the retouching pack (assets/js/fx/le-fx-retouch.js).
+/* Kanva Expert: Heal (J) and Clone (S) brushes for the retouching pack (assets/js/fx/le-fx-retouch.js).
  * A stroke (or a click) becomes one record in the layer's "spot-heal" entry: one stroke = one undo step through
  * scene.update. Alt/Option-click sets the source; Heal without a source picks one automatically (LE.fx.retouch.suggestSource).
  * Nothing is painted into the photo: the renderer replays the records. */

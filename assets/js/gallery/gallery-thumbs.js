@@ -1,4 +1,4 @@
-/* JustEdit Gallery: G.thumbs. Thumbnails and photo details, made in a small worker pool and kept in IndexedDB.
+/* Kanva Gallery: G.thumbs. Thumbnails and photo details, made in a small worker pool and kept in IndexedDB.
    docs/GALLERY.md has the contract. The aim is a budget phone scrolling thousands of photos: nothing is decoded on the
    main thread while workers exist, IndexedDB reads are batched per frame, and what is on screen always goes first. */
 (function () {

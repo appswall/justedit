@@ -1,4 +1,4 @@
-/* JustEdit motif patterns: icons and emoji arranged into a pattern (grid, brick, half-drop, diagonal, scatter,
+/* Kanva motif patterns: icons and emoji arranged into a pattern (grid, brick, half-drop, diagonal, scatter,
    radial, wave, honeycomb, spiral). Draws a page background or the inside of a shape; also draws letter and number
    shapes ("glyph"). Loaded by LE.motifBoot (le-objects.js) the first time a document uses one. The data shape is
    LE.Scene.motifOf (docs/FORMAT-DESIGN.md "Motif patterns"); nothing here is stored. */

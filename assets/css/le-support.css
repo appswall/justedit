@@ -1,4 +1,4 @@
-/* JustEdit: device support check styles (LE.support). Prefix ls-. The gate and the studio sheet reuse the
+/* Kanva: device support check styles (LE.support). Prefix ls-. The gate and the studio sheet reuse the
    lp-sheet, lp-head, lp-btn and lp-actions classes from le-pwa.css (loaded on every page); this file adds
    their contents, badges, inline states and the /device-check/ page. Tokens from app.css with fallbacks. */
 :root {

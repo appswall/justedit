@@ -1,4 +1,4 @@
-/* JustEdit: text style from page pixels, paragraph shape, and background rebuild under text
+/* Kanva: text style from page pixels, paragraph shape, and background rebuild under text
    (docs/superpowers/specs/2026-11-23-paddle-ocr-editable-office-design.md, sections 4.1 and 4.2; plan contract C2).
    Pure canvas-2D code with no dependencies. It reads the page once, works on typed arrays, and renders candidate fonts
    into one small reusable canvas. Fonts come from LE.fonts when the studio has them (ready() loads Arimo, Tinos and a

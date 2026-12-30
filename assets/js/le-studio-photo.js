@@ -1,4 +1,4 @@
-/* JustEdit studio: Edit photo (WP4, round 4 multi-step pass). One panel for the photo being edited.
+/* Kanva studio: Edit photo (WP4, round 4 multi-step pass). One panel for the photo being edited.
 
    - It opens on a home: the main tools as cards, each with a quick row that works in one tap (Remove background and Crop,
      Adjust with Auto / Brighter / Warmer / Vivid, Filters and Looks as four pictures of this photo, Effects, Retouch, then
@@ -21,6 +21,7 @@
   'use strict';
   var LE = window.LE, P = window.LEStudioPanels, M = LE && LE.modules;
   if (!LE || !P || (P.photo && P.photo._real)) return;
+  var OFF = window.LE_YANDEX_OFF || {};   /* Yandex Games build: features left out of the archive */
   var PAGES = { adjust: 'Adjust', filters: 'Filters', looks: 'Looks', effects: 'Effects', plain: 'Remove a plain colour' };
   var SEG = [['adjust', 'Adjust'], ['filters', 'Filters'], ['looks', 'Looks']];
   var QUICK_FILTERS = [['vivid', 'Vivid'], ['warm', 'Warm'], ['film', 'Film'], ['mono', 'Mono']];
@@ -428,6 +429,7 @@
       list.push(['details', 'Details', 'metadata', 'Size, camera details and credit', 'apps.metadata', function () { mine(c, id); c.cmd('tool:metadata'); }]);
     }
     list.forEach(function (t) {
+      if (OFF.upscale && t[0] === 'upscale') return;
       var b = btnEl('ph-tool', c.ic(t[2]) + '<span></span>', t[3]);
       b.querySelector('span').textContent = t[1];
       b.setAttribute('aria-label', t[1]);
@@ -452,7 +454,7 @@
     if (!s || !s.provider) return;
     var pv = null;
     try { pv = LE.stock && LE.stock.providers ? LE.stock.providers().filter(function (p) { return p.id === s.provider; })[0] : null; } catch (e) { pv = null; }
-    var text = s.provider === 'justedit' ? 'Free photo from the JustEdit collection. No credit needed.'
+    var text = s.provider === 'justedit' ? 'Free photo from the Kanva collection. No credit needed.'
       : s.attribution ? s.attribution
         : s.photographer ? 'Photo by ' + s.photographer + (pv ? ' on ' + pv.name : '') + '. Keep this credit when you share.'
           : 'From ' + (pv ? pv.name : s.provider) + (s.license ? ' (' + s.license + ')' : '') + '. Keep its credit when you share.';
@@ -566,8 +568,9 @@
     var row2 = el('div', 'ph-cards-2');
     wrap.appendChild(row2);
     var ai = function (cmd) { return function () { mine(c, id); withFull(c, id).then(function () { if (c.L(id)) { mine(c, id); c.cmd(cmd); } }); }; };
-    card(c, row2, { id: 'erase', title: 'Remove objects', icon: 'eraser', half: true, action: true, help: 'apps.erase', sub: 'People, text, marks', onOpen: ai('eraseObjects') });
-    card(c, row2, { id: 'enhance', title: 'Enhance photo', icon: 'wand', half: true, action: true, help: 'apps.enhance', sub: 'Clearer and sharper', onOpen: ai('enhancePhoto') });
+    if (!OFF.eraser) card(c, row2, { id: 'erase', title: 'Remove objects', icon: 'eraser', half: true, action: true, help: 'apps.erase', sub: 'People, text, marks', onOpen: ai('eraseObjects') });
+    if (!OFF.enhance) card(c, row2, { id: 'enhance', title: 'Enhance photo', icon: 'wand', half: true, action: true, help: 'apps.enhance', sub: 'Clearer and sharper', onOpen: ai('enhancePhoto') });
+    if (!row2.children.length) row2.remove();
 
     /* Adjust, with four one-tap fixes. */
     var n = adjustCount(img);

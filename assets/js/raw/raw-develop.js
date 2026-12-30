@@ -1,4 +1,4 @@
-/* JustEdit RAW develop reference (CPU, Float32). Our own code, written from public papers and formulae only.
+/* Kanva RAW develop reference (CPU, Float32). Our own code, written from public papers and formulae only.
  *
  * This is the reference the GPU shaders of build step X5 must match, and the slow path for devices without WebGL2.
  * It is deliberately small and readable. All images are { width, height, data: Float32Array(w*h*3) } interleaved RGB.

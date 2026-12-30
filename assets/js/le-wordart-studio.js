@@ -1,4 +1,4 @@
-/* JustEdit: the Word art studio. A dialog over LE.wordart (le-wordart.js, docs/WORDART.md) built on the shared studio
+/* Kanva: the Word art studio. A dialog over LE.wordart (le-wordart.js, docs/WORDART.md) built on the shared studio
    dialog shell (LE.lab, le-studio-lab.js, docs/STUDIO-LAB.md):
      Library (left)    the ten styles as list tiles, then the chosen style's ready-made looks as picture tiles
      Stage (middle)    the live picture; the stage bar: Shuffle the look, Undo, Redo, light or dark page, zoom

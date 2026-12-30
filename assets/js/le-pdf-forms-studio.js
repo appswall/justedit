@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: the form builder (roadmap item 24). The Forms panel gains two tabs, Fill and Build.
+/* Kanva PDF Studio: the form builder (roadmap item 24). The Forms panel gains two tabs, Fill and Build.
    Build: draw fields on any PDF (text, paragraph, number boxes, date, tick box, choice, dropdown, list, signature, and
    Reset / Print buttons with no script), let the studio suggest fields from lines, boxes, table cells and "Label:" text,
    set each field's properties and the tab order, then make the PDF fillable: real AcroForm fields written by

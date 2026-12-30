@@ -1,4 +1,4 @@
-/* Copy-paste setup for coding agents: how each one connects to JustEdit (MCP server or command line) and a ready prompt.
+/* Copy-paste setup for coding agents: how each one connects to Kanva (MCP server or command line) and a ready prompt.
    One table, used three ways: scripts/build-pages.js renders it into the agent pages and docs/AGENT-SETUP.md (node), the
    pages enhance it with Copy buttons and a "how to run it" switch, and the studio's agent panel shows it (browser).
    Formats were checked against each tool's own documentation on 2026-11-26; each entry links the page it follows. */
@@ -188,7 +188,7 @@
       docs: 'https://docs.continue.dev/customize/deep-dives/mcp',
       intro: 'MCP tools work in Continue’s agent mode.',
       steps: [
-        { title: 'Add a server block', where: '.continue/mcpServers/justedit.yaml', lang: 'yaml', code: 'name: JustEdit\nversion: 0.0.1\nschema: v1\nmcpServers:\n  - name: justedit\n    type: stdio\n    command: {cmd}\n    args: [{args}]' }
+        { title: 'Add a server block', where: '.continue/mcpServers/justedit.yaml', lang: 'yaml', code: 'name: Kanva\nversion: 0.0.1\nschema: v1\nmcpServers:\n  - name: justedit\n    type: stdio\n    command: {cmd}\n    args: [{args}]' }
       ],
       notes: ['Switch the chat to Agent mode; MCP tools are not offered in Chat mode.'],
       check: 'Continue has no server list; ask the agent to list the justedit tools.',
@@ -211,7 +211,7 @@
   /* With no brief, the agent starts by asking the person what they want (the owner's rule for every copy-paste prompt). */
   var ASK_FIRST = 'not given yet. Before doing anything, ask me what I want to make or edit first, and offer 3 or 4 example choices: ' +
     'a social media post, a poster or flyer, a photo with the background removed, or a PDF job such as merging or signing.';
-  var PROMPT_MCP = 'Use the justedit MCP server to make or edit a JustEdit design in {file}.\n' +
+  var PROMPT_MCP = 'Use the justedit MCP server to make or edit a Kanva design in {file}.\n' +
     'First read the resource justedit://docs/agent-cli. Then:\n' +
     '1. If {file} exists, call design_read and change layers by id; otherwise call design_new with a size preset.\n' +
     '2. Change it with design_apply in small batches: layout, then text, then colour.\n' +
@@ -219,7 +219,7 @@
     '4. Call design_render, look at the picture and fix spacing, alignment and contrast.\n' +
     '5. When it looks right, run `{run} link {file}` (or tell me to) so I can watch and edit it in my browser.\n' +
     'Brief: {brief}';
-  var PROMPT_CLI = 'Use the JustEdit command line to make or edit a design in {file}. Read docs/AGENT-CLI.md (or `{run} help`) first. ' +
+  var PROMPT_CLI = 'Use the Kanva command line to make or edit a design in {file}. Read docs/AGENT-CLI.md (or `{run} help`) first. ' +
     'Use `{run} show` to read it, `{run} apply` with small batches of operations, `{run} check` until there are no problems, and `{run} render -o preview.png` to look at it. ' +
     'When it looks right, run `{run} link {file}` so I can watch and edit it in my browser.\nBrief: {brief}';
 
@@ -300,7 +300,7 @@
     return '<section class="las" data-le-agent-setup aria-labelledby="las-title">' +
       '<h2 class="pg-label" id="las-title">' + esc(opts.title || 'Connect your agent') + ' <span>' + AGENTS.length + '</span></h2>' +
       '<p class="las-lead">Pick your agent, copy its setup, then paste the prompt. Every block has a Copy button.</p>' +
-      '<fieldset class="las-run"><legend>How to start JustEdit</legend>' +
+      '<fieldset class="las-run"><legend>How to start Kanva</legend>' +
       '<label><input type="radio" name="las-mode" value="clone"' + (r.mode === 'clone' ? ' checked' : '') + '> A copy of the repository</label>' +
       '<label><input type="radio" name="las-mode" value="npm"' + (r.mode === 'npm' ? ' checked' : '') + '> npm package <small>(@withevergrow/justedit)</small></label>' +
       '<label class="las-field" data-las-repo><span>Repository folder</span><input type="text" name="las-repo" spellcheck="false" autocomplete="off" value="' + esc(opts.repo || DEFAULT_REPO) + '"></label>' +
@@ -314,9 +314,9 @@
   /* Markdown for docs/AGENT-SETUP.md. */
   function markdown(opts) {
     var r = runner(opts);
-    var out = ['# Connect your agent to JustEdit', '',
+    var out = ['# Connect your agent to Kanva', '',
       'Generated from `assets/js/le-agent-setup.js` by `node scripts/build-pages.js`; edit that file, not this one. Formats checked against each tool’s documentation on ' + CHECKED + '.', '',
-      'The npm snippets use `npx -y @withevergrow/justedit`. For a source checkout, select **From a clone** on the agent pages or use `node` with the absolute path to `tools/le-cli/bin/justedit.js`. JustEdit needs Node 20+ and Chrome, Edge, Chromium or Brave. Check your setup with `' + r.run + ' doctor`.', '',
+      'The npm snippets use `npx -y @withevergrow/justedit`. For a source checkout, select **From a clone** on the agent pages or use `node` with the absolute path to `tools/le-cli/bin/justedit.js`. Kanva needs Node 20+ and Chrome, Edge, Chromium or Brave. Check your setup with `' + r.run + ' doctor`.', '',
       'Agents marked *root* run outside a project folder, so their snippet adds `--root ' + DEFAULT_ROOT + '`: change it to the folder that holds your designs.', ''];
     out.push('| Agent | Route | Where |', '|---|---|---|');
     AGENTS.forEach(function (a) { out.push('| [' + a.name + '](#' + a.id + ') | ' + (a.route === 'wraps' ? 'the agent it runs' : a.route === 'cli' ? 'command line' : 'MCP') + (a.root ? ' (root)' : '') + ' | ' + a.steps.map(function (s) { return s.where.replace(/\|/g, '/'); })[a.steps.length - 1] + ' |'); });

@@ -1,4 +1,4 @@
-/* JustEdit site footer (every page): link cards on a sky, the hubs, the stage with the studio pets in a ring of tool
+/* Kanva site footer (every page): link cards on a sky, the hubs, the stage with the studio pets in a ring of tool
    cards, and the copyright bar. Split out of home.css so the same footer works everywhere; rules are scoped to the footer
    (.lh-mega) and keep the specificity they had on the homepage. Behaviour: assets/js/le-footer.js. */
 .lh-deco { display: none; }
@@ -925,7 +925,7 @@ html { overflow-x: clip; }
 .lh-land .lh-sc-hills { top: 47%; width: max(104%, 210cqh); }
 .lh-land .lh-sc-tile { position: absolute; left: -40px; right: -40px; background-position: left top; background-repeat: repeat-x; background-size: auto 100%; }
 .lh-land .lh-sc-meadow { top: 80%; height: 30cqh; }
-/* The word: JustEdit in the wordmark face, drawn as a type designer's construction skeleton (le-footer.js drawWord): letter
+/* The word: Kanva in the wordmark face, drawn as a type designer's construction skeleton (le-footer.js drawWord): letter
    outlines over the metric lines with their names, side bearings, the round letters' circles, a dimension at the end and
    a faint grid. A far landmark behind the hills, in pale tints of the sky; its foot fades into the haze, so a valley
    shows mist, never a cut-off edge. Its baseline sits at 63% of the stage height (57% on phones, where the name label moves below the pet), so the x-height band clears most hill tops. */

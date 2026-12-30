@@ -1,4 +1,4 @@
-/* JustEdit PDF Studio: the Legal pack engine (docs/research/ICP-AND-ROADMAP-2026-11.md, item 18, ICP 7).
+/* Kanva PDF Studio: the Legal pack engine (docs/research/ICP-AND-ROADMAP-2026-11.md, item 18, ICP 7).
    LE.pdfLegal holds byte-level functions that any page or test can call; the studio panels are in le-pdf-legal-studio.js.
    - bates(files, opts): Bates numbers on one or many PDFs (per-file or continuous), with an index (CSV, Excel-ready).
    - exhibits(plan): exhibit stamps, slip-sheets, and a bundle with an index (table of contents) and bookmarks.
@@ -437,7 +437,7 @@
         var r1 = await addExhibit(one, i, F1);
         setOutline(one, [{ title: 'Exhibit ' + r1.spec.label + (r1.spec.title ? ': ' + r1.spec.title : ''), page: r1.first }]);
         one.setTitle('Exhibit ' + r1.spec.label + (r1.spec.title ? ': ' + r1.spec.title : ''));
-        one.setProducer('JustEdit'); one.setCreator('JustEdit');
+        one.setProducer('Kanva'); one.setCreator('Kanva');
         files.push({ name: 'Exhibit ' + r1.spec.label + ' - ' + baseName(items[i].name) + '.pdf', label: r1.spec.label, bytes: await one.save() });
         if (opts.onProgress) opts.onProgress(i + 1, items.length);
       }
@@ -471,7 +471,7 @@
     report.outline = nodes.map(function (nd) { return { title: nd.title, page: out.getPages().indexOf(nd.page) + 1 }; });
     if (plan.bookmarks !== false) setOutline(out, nodes);
     out.setTitle(str(plan.title) || 'Index of Exhibits');
-    out.setProducer('JustEdit'); out.setCreator('JustEdit');
+    out.setProducer('Kanva'); out.setCreator('Kanva');
     report.pages = out.getPageCount();
     report.indexPages = tocPages.length;
     return { mode: 'bundle', bytes: withReport(await out.save(), report), report: report };
@@ -589,13 +589,13 @@
     });
     pages.forEach(function (p, i) {
       var pg = geomOf(p);
-      var foot = 'Made on this device with JustEdit. The log records where and why content was removed; it never contains the removed content.';
+      var foot = 'Made on this device with Kanva. The log records where and why content was removed; it never contains the removed content.';
       text(p, pg, F.sans, foot, M, paper[1] - 24, 7.2, muted);
       var pn = 'Page ' + (i + 1) + ' of ' + pages.length;
       text(p, pg, F.sans, pn, paper[0] - M - widthOf(F.sans, pn, 7.2), paper[1] - 24, 7.2, muted);
     });
     doc.setTitle('Redaction log' + (h.document ? ': ' + h.document : ''));
-    doc.setProducer('JustEdit'); doc.setCreator('JustEdit');
+    doc.setProducer('Kanva'); doc.setCreator('Kanva');
     if (h.preparedBy) doc.setAuthor(str(h.preparedBy));
     return withReport(await doc.save(), { pages: pages.length, rows: rows.length, warnings: report.warnings });
   }
@@ -803,7 +803,7 @@
     function xyz(x, y, z) { return asc('XYZ ').concat([0, 0, 0, 0], s15(x), s15(y), s15(z)); }
     var desc = 'sRGB IEC61966-2.1';
     var descTag = asc('desc').concat([0, 0, 0, 0], u32(desc.length + 1), asc(desc), [0], u32(0), u32(0), [0, 0], [0], new Array(67).fill(0));
-    var cprt = 'No copyright. Built by JustEdit from the published sRGB primaries; free to use.';
+    var cprt = 'No copyright. Built by Kanva from the published sRGB primaries; free to use.';
     var cprtTag = asc('text').concat([0, 0, 0, 0], asc(cprt), [0]);
     var n = 1024, curve = asc('curv').concat([0, 0, 0, 0], u32(n));
     for (var i = 0; i < n; i++) {
@@ -980,7 +980,7 @@
     try { var cd = doc.getCreationDate(); if (cd && !isNaN(cd)) created = cd; } catch (e3) {}
     var meta = {
       title: str(opts.title != null ? opts.title : (doc.getTitle() || '')), author: str(doc.getAuthor() || ''), subject: str(doc.getSubject() || ''), keywords: str(doc.getKeywords() || ''),
-      creator: str(doc.getCreator() || 'JustEdit'), producer: 'JustEdit', created: xmpDate(created), modified: xmpDate(now)
+      creator: str(doc.getCreator() || 'Kanva'), producer: 'Kanva', created: xmpDate(created), modified: xmpDate(now)
     };
     if (meta.title) doc.setTitle(meta.title);
     doc.setCreator(meta.creator); doc.setProducer(meta.producer);

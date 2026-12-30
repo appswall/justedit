@@ -2,7 +2,7 @@
   "share.share": {
     "title": "Share",
     "short": "Send the finished file straight to WhatsApp, Mail, Messages or AirDrop.",
-    "long": "Share opens your phone's or computer's own share sheet with the file attached, so you can pick WhatsApp, Mail, Messages, AirDrop or any other app. The file goes from this page to the app you choose; nothing is uploaded to JustEdit. When the file took a while to make, the browser may ask for one more tap: the sheet says “Your file is ready” and Share sends it.",
+    "long": "Share opens your phone's or computer's own share sheet with the file attached, so you can pick WhatsApp, Mail, Messages, AirDrop or any other app. The file goes from this page to the app you choose; nothing is uploaded to Kanva. When the file took a while to make, the browser may ask for one more tap: the sheet says “Your file is ready” and Share sends it.",
     "where": ["Sending an invoice or quote to a customer on WhatsApp", "Posting an invitation in a family or school group", "AirDropping a design to your own phone"]
   },
   "share.download": {
@@ -26,13 +26,13 @@
   "share.whatsapp-web": {
     "title": "Sending with WhatsApp on a computer",
     "short": "Drag the downloaded file into the chat, or paste a copied image.",
-    "long": "Desktop browsers like Firefox cannot hand files to other apps, so JustEdit downloads the file instead. Open WhatsApp Web or the WhatsApp desktop app, open the chat, and drag the file from your downloads into it, or use the paperclip. For a picture, Copy image and paste it with Ctrl+V.",
+    "long": "Desktop browsers like Firefox cannot hand files to other apps, so Kanva downloads the file instead. Open WhatsApp Web or the WhatsApp desktop app, open the chat, and drag the file from your downloads into it, or use the paperclip. For a picture, Copy image and paste it with Ctrl+V.",
     "where": ["Firefox on Windows, Mac or Linux", "Office computers", "Any browser without a share sheet"]
   },
   "share.whatsapp-limits": {
     "title": "WhatsApp size limits",
     "short": "Photos up to 16 MB, documents up to 100 MB on older apps, 30 files at a time.",
-    "long": "WhatsApp sends photos and videos up to 16 MB. Documents such as PDFs can be up to 2 GB on current apps, but older apps and some WhatsApp Web sessions stop at 100 MB, so JustEdit warns above that. A PDF over 16 MB still sends, but it is slow on mobile data, so you are offered a smaller copy. At most 30 files go in one message: share many pages as one PDF instead.",
+    "long": "WhatsApp sends photos and videos up to 16 MB. Documents such as PDFs can be up to 2 GB on current apps, but older apps and some WhatsApp Web sessions stop at 100 MB, so Kanva warns above that. A PDF over 16 MB still sends, but it is slow on mobile data, so you are offered a smaller copy. At most 30 files go in one message: share many pages as one PDF instead.",
     "where": ["Before sending a big PDF", "Sharing many photos at once"]
   },
   "share.documents": {
@@ -68,7 +68,7 @@
   "printshop.bleed": {
     "title": "Bleed",
     "short": "Extra picture past the cut line, so no white edge shows after cutting.",
-    "long": "Cutting is never perfect to the millimetre. Bleed carries the background 3 mm past the cut line on every side so a slightly off cut still shows colour to the edge. Makers that design with bleed keep theirs; for other designs JustEdit can add 3 mm by extending the outermost pixels.",
+    "long": "Cutting is never perfect to the millimetre. Bleed carries the background 3 mm past the cut line on every side so a slightly off cut still shows colour to the edge. Makers that design with bleed keep theirs; for other designs Kanva can add 3 mm by extending the outermost pixels.",
     "where": ["Any design with colour or a photo to the edge", "Cards, invitations and flyers"]
   },
   "printshop.addbleed": {
@@ -128,7 +128,7 @@
   "printshop.colour": {
     "title": "Colour note",
     "short": "The file is RGB; very bright screen colours print a little duller.",
-    "long": "Screens mix light (RGB); presses mix ink (CMYK) and cannot reach the brightest blues, greens, purples and neon oranges. JustEdit cannot make true CMYK, so the spec page asks the print shop to convert with their own profile and lists any bright colours it found, with swatches, so nobody is surprised.",
+    "long": "Screens mix light (RGB); presses mix ink (CMYK) and cannot reach the brightest blues, greens, purples and neon oranges. Kanva cannot make true CMYK, so the spec page asks the print shop to convert with their own profile and lists any bright colours it found, with swatches, so nobody is surprised.",
     "where": ["Designs with neon or electric colours", "Brand colours that must match"]
   },
   "printshop.make": {

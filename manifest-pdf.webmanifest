@@ -1,8 +1,8 @@
 {
   "id": "/pdf-studio/",
-  "name": "JustEdit PDF Studio",
+  "name": "Kanva PDF Studio",
   "short_name": "PDF Studio",
-  "description": "The JustEdit PDF Studio on its own: sign, fill, organise, protect and clean PDFs. Files stay on your device and it works offline.",
+  "description": "The Kanva PDF Studio on its own: sign, fill, organise, protect and clean PDFs. Files stay on your device and it works offline.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./pdf-studio/?app=pdf",

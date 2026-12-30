@@ -1,4 +1,4 @@
-/* JustEdit word art: Neon sign (LE.wordart style "neon"). Contract: docs/WORDART.md.
+/* Kanva word art: Neon sign (LE.wordart style "neon"). Contract: docs/WORDART.md.
 
    Words drawn as bent glass tubes that are switched on: a white-hot core, a saturated tube colour, a darker glass edge,
    then glow passes that spread and fade and light the wall behind. Sign furniture: a frame tube, a clear backing board,

@@ -1,4 +1,4 @@
-/* JustEdit: the file gate. One table of our file names and format ids (old names are read for ever, new files get the new
+/* Kanva: the file gate. One table of our file names and format ids (old names are read for ever, new files get the new
    ones) and one set of safe readers: JSON, zip, picture headers, SVG and names. Every reader of a file that came from
    somewhere else goes through here. No DOM in the core, so the command line loads the same file. */
 (function (root) {
@@ -156,15 +156,15 @@
     var most = function (key) { return Math.max.apply(null, specs.map(function (k) { return k[key]; })); };
     var r = parse(input, opts.bytes || most('bytes')), data = r.data;
     if (!r.ok) { out.errors = r.errors; return out; }
-    if (!data || typeof data !== 'object' || (Array.isArray(data) && !opts.bare)) return no('', 'This is not a JustEdit file.');
+    if (!data || typeof data !== 'object' || (Array.isArray(data) && !opts.bare)) return no('', 'This is not a Kanva file.');
     var format = !Array.isArray(data) && has(data, 'format') ? data.format : null;
     if (format == null || format === '') {
-      if (!opts.bare) return no('/format', 'This is not a JustEdit file. It has no "format": "' + specs.map(function (k) { return k.id; }).join('" or "') + '".');
+      if (!opts.bare) return no('/format', 'This is not a Kanva file. It has no "format": "' + specs.map(function (k) { return k.id; }).join('" or "') + '".');
       out.bare = true;
       if (list.length === 1) out.kind = list[0];
     } else {
       var id = kindOfId(format);
-      if (!id) return no('/format', 'This is not a JustEdit file.');
+      if (!id) return no('/format', 'This is not a Kanva file.');
       out.kind = id.kind; out.legacy = id.legacy;
       if (list.indexOf(id.kind) < 0) return no('/format', 'This file holds something else (' + KINDS[id.kind].label + '), so it was not opened here.');
       if (!opts.bytes && typeof input === 'string' && input.length > KINDS[id.kind].bytes) return no('', 'This file is larger than ' + sizeText(KINDS[id.kind].bytes) + '.');
@@ -407,7 +407,7 @@
       if (seen[nm]) throw damaged();
       seen[nm] = true;
       if (flags & 0x2041) throw unsupported('is locked with a password');
-      if (method !== 0 && method !== 8) throw unsupported('is packed in a way JustEdit cannot read');
+      if (method !== 0 && method !== 8) throw unsupported('is packed in a way Kanva cannot read');
       if (method === 0 && packed !== size) throw damaged();
       total += size;
       if (size > max.entryBytes) throw fail('too-large', 'A file inside this ' + what + ' is larger than ' + sizeText(max.entryBytes) + '.');

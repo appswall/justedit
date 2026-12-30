@@ -1,4 +1,4 @@
-/* JustEdit: the embed viewer (embed/index.html, docs/EMBED.md). The only blocking style of that page, so it is small.
+/* Kanva: the embed viewer (embed/index.html, docs/EMBED.md). The only blocking style of that page, so it is small.
    Colours are the theme tokens from app.css, which le-embed.js loads after the first paint; until it arrives the
    system colours stand in. No colour is written here. */
 :root { color-scheme: light dark; }

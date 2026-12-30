@@ -1,4 +1,4 @@
-/* JustEdit: the background remover on its own page (/background-remover/). The same engine as the studio
+/* Kanva: the background remover on its own page (/background-remover/). The same engine as the studio
    (le-bgremove.js, LE.bgRemove: its models, the on-demand download from Hugging Face first then this site, the device
    checks), loaded only when a photo is chosen. Touch-ups: a brush to erase or bring back parts, soft edges, a backdrop
    (none, a colour or the photo blurred). Download a PNG (or a JPG with a backdrop). "Open in Design Studio" hands the

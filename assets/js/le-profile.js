@@ -1,4 +1,4 @@
-/* JustEdit: business profiles for Documents and the makers (docs/FORMAT-BRAND.md, "Business profiles").
+/* Kanva: business profiles for Documents and the makers (docs/FORMAT-BRAND.md, "Business profiles").
    Plain data in localStorage `le-business-profiles` (the active one mirrored to `le-business-profile`); nothing leaves the
    device. Pure data and helpers: the editor is le-profile-ui.js (LE.profile.open()), the question flow le-profile-setup.js
    (LE.profile.setup()). Also loadable from Node (no DOM needed for sanitize/fromJSON/prefill/needs/recent).

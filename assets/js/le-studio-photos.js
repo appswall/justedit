@@ -1,6 +1,6 @@
-/* JustEdit Design Studio: the Photos panel (rail "Photos", panel id "uploads") and Elements › Photos.
+/* Kanva Design Studio: the Photos panel (rail "Photos", panel id "uploads") and Elements › Photos.
    Module "photospanel" in le-studio-lazy.js (deps: stockui, stock); styles in studio-photos.css.
-   - One search box at the top. It searches this device's photos (by name), the JustEdit collection (offline, as you
+   - One search box at the top. It searches this device's photos (by name), the Kanva collection (offline, as you
      type) and, for a typed search only, the online libraries the person connected (LEStudioStock.findOnline: the gallery's
      own rule, so nothing leaves the device before someone types). Results come grouped: Your photos, Free photos, each
      with "See all", an LE.pk.drill page with Back.
@@ -199,7 +199,7 @@
     var cr = document.createElement('span');
     cr.className = 'ph-credit';
     cr.setAttribute('aria-hidden', 'true');
-    cr.textContent = kind === 'mine' ? name : kind === 'folder' ? it.path : (it.local && it.provider === 'justedit' ? 'JustEdit · free' : (it.author || '') + (it.author ? ' · ' : '') + (Sx.credit(it).split(' · ')[1] || ''));
+    cr.textContent = kind === 'mine' ? name : kind === 'folder' ? it.path : (it.local && it.provider === 'justedit' ? 'Kanva · free' : (it.author || '') + (it.author ? ' · ' : '') + (Sx.credit(it).split(' · ')[1] || ''));
     if (!cr.textContent.trim()) cr.textContent = credit;
     b.appendChild(cr);
     var busy = false;
@@ -611,7 +611,7 @@
         /* Each library's photos show as soon as it answers (a slow Openverse never holds back Pixabay); up to two rows in all. */
         var room = cols(view.host) * 2, added = {}, from = {};
         /* Where the online photos come from, said wherever they show (Pixabay and Pexels ask for it; Openverse asks to be
-           named as the source, and that it does not endorse JustEdit). */
+           named as the source, and that it does not endorse Kanva). */
         var src = document.createElement('p');
         src.className = 'ph-source';
         var credits = function () {

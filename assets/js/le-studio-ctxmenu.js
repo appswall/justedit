@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: the right-click menu and the "change all" suggestion (round 4).
+/* Kanva Design Studio: the right-click menu and the "change all" suggestion (round 4).
 
    Right-click (a long press on touch, Shift+F10 or the context-menu key) on the canvas opens a menu drawn from the same action
    registry as the mini bar's More (ctx.actions in le-studio.js), grouped, with shortcuts, submenus, full keyboard use and

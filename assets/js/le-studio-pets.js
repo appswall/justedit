@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: a pet companion. Opt-in only: this file loads when a pet was adopted (localStorage le-pet2)
+/* Kanva Design Studio: a pet companion. Opt-in only: this file loads when a pet was adopted (localStorage le-pet2)
    or the person picks one (first-visit welcome, Settings › Pet companion). See le-studio-lazy.js.
    ONE pet (our own SVG art) lives in the header's empty strip. It wanders, naps after 10 s without input, follows the
    pointer, purrs when stroked (each kind has its own trick), eats when fed, checks the design after edits settle

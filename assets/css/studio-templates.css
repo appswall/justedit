@@ -1,4 +1,4 @@
-/* JustEdit studio: the template gallery (Design → Templates). Built on the panel kit (le-panelkit.css): sticky region, search,
+/* Kanva studio: the template gallery (Design → Templates). Built on the panel kit (le-panelkit.css): sticky region, search,
    chips, sections. Only the template cards and the choice dialog are drawn here. Tokens only (docs/DESIGN.md). Phone first. */
 .tpg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; max-width: 100%; }
 .tpg-out { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
@@ -88,6 +88,7 @@
 .tpg-ask-lead { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text, var(--ink)); }
 .tpg-ask-acts { display: grid; gap: 8px; }
 .tpg-ask-acts .btn { justify-content: center; width: 100%; }
+@media (min-width: 761px) { .tpg-ask-acts { display: flex; flex-wrap: wrap; } .tpg-ask-acts .btn { width: auto; flex: 1 1 0; min-width: 0; } }
 
 /* The search and the button that opens the full-screen gallery */
 .tpg-searchrow { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -104,14 +105,19 @@
 
 /* ---------- The full-screen gallery (.tpgx) ---------- */
 html.tpgx-locked, html.tpgx-locked body { overflow: hidden; }
-.tpgx { z-index: 90; }
+.tpgx { z-index: 90; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+.tpgx-sheet { pointer-events: auto; }
+/* The mark on every card in the feed: the Brand kit icon (Edit › Brand kit), as a small round badge. */
+:root { --tpg-magic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23ffffff' fill-opacity='.94'/%3E%3Cg transform='translate(4.5 4.6) scale(.625)' fill='none' stroke='%23161616' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l2.3 4.7 5.2.8-3.8 3.6.9 5.2L12 15.4l-4.6 2.4.9-5.2-3.8-3.6 5.2-.8z'/%3E%3Cpath d='M5 21h14'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme="dark"] { --tpg-magic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%231c1c1e' fill-opacity='.94'/%3E%3Cg transform='translate(4.5 4.6) scale(.625)' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l2.3 4.7 5.2.8-3.8 3.6.9 5.2L12 15.4l-4.6 2.4.9-5.2-3.8-3.6 5.2-.8z'/%3E%3Cpath d='M5 21h14'/%3E%3C/g%3E%3C/svg%3E"); }
 .tpgx-sheet {
   position: relative; display: flex; flex-direction: column; width: min(1400px, 100%); height: min(940px, calc(100dvh - 40px)); min-height: 0;
   background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--sheet-radius, 24px); box-shadow: var(--shadow-lg);
   overflow: hidden; transform: translateY(14px) scale(0.985); transition: transform var(--dur-3, 0.3s) var(--ease-out, ease);
 }
 .tpgx.is-on .tpgx-sheet { transform: none; }
-.tpgx-head { display: flex; align-items: center; gap: 14px; padding: 14px 16px 10px 24px; flex: none; }
+.tpgx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 6px 20px; flex: none; }
+.tpgx-brand { font: 720 17px/1.2 var(--font, inherit); letter-spacing: -0.015em; color: var(--ink); white-space: nowrap; }
 .tpgx-title { display: grid; flex: none; min-width: 130px; }
 .tpgx-title h2 { margin: 0; font-size: 22px; font-weight: var(--h2-weight, 720); letter-spacing: -0.02em; }
 .tpgx-count { font-size: 12px; color: var(--muted); font-weight: 600; min-height: 15px; font-variant-numeric: tabular-nums; }
@@ -126,28 +132,61 @@ html.tpgx-locked, html.tpgx-locked body { overflow: hidden; }
 }
 .tpgx-size select:focus-visible { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; }
 .tpgx-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 24px 28px; }
-/* One grid of even cells: a template sits whole inside its square, so batches append without reflowing columns. */
-.tpgx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 18px 14px; align-items: start; }
+/* A Pinterest-like feed: masonry columns filled by the script, so a new batch goes to the shortest column and the cards
+   already on screen stay where they are. */
+.tpgx-grid { display: flex; align-items: flex-start; gap: 14px; }
 .tpgx-grid.is-empty { display: block; padding-top: 24px; }
-.tpgx-grid .tpg-art { aspect-ratio: 1; background: var(--surface-2); }
-.tpgx-grid .tpg-art img { object-fit: contain; }
-.tpgx-grid .tpg-card.is-wide { grid-column: span 2; }
+.tpgx-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.tpgx-col > .tpg-card { min-width: 0; max-width: 100%; margin: 0; width: 100%; }
+.tpgx-col > .tpgx-ph { margin: 0; width: 100%; }
+/* min-height: 0: an aspect-ratio box with a minimum height is at least that high and, for a wide card (4 : 1), that
+   wide too; in a phone's narrow column that pushed the whole feed sideways. */
+.tpgx-grid .tpg-art { aspect-ratio: var(--ar, 1); min-width: 0; min-height: 0; max-width: 100%; max-height: 420px; background: var(--surface-2); }
+.tpgx-grid .tpg-art img { object-fit: cover; max-width: 100%; }
 .tpgx-grid .tpg-card.is-wide .tpg-art { aspect-ratio: 2 / 1; }
-.tpgx-grid .tpg-name { font-size: 12.5px; }
-.tpgx-ph { display: block; }
-.tpgx-ph > .skel { aspect-ratio: 1; border-radius: var(--pk-tile-r, 10px); }
-.tpgx-body .tpg-more { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 14px; margin-top: 18px; }
+.tpgx-grid .tpg-name { font-size: 12.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* The start feed is for inspiration: pictures only, no names. */
+.tpgx-grid .tpg-name,
+.tpgx-grid .sx-cg-card b, .tpgx-grid .sx-cg-card small,
+.tpgx-grid .mk-card b, .tpgx-grid .mk-card small { display: none; }
+.tpgx-ph { display: block; break-inside: avoid; margin: 0 0 14px; }
+.tpgx-ph > .skel { display: block; aspect-ratio: 3 / 4; border-radius: var(--pk-tile-r, 10px); }
+.tpgx-body .tpg-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; margin-top: 18px; }
+/* Layouts and quick makers sit in the same masonry feed as the templates, as picture cards like the rest. */
+.tpgx-grid .tpgx-col > .sx-cg-card, .tpgx-grid .tpgx-col > .mk-card { min-width: 0; max-width: 100%; width: 100%; margin: 0; padding: 0; border: 0; background: none; border-radius: var(--pk-tile-r, 12px); overflow: hidden; }
+.tpgx-grid .sx-cg-artwrap, .tpgx-grid .mk-thumb { border-radius: var(--pk-tile-r, 12px); margin-bottom: 0; }
+.tpgx-grid .sx-cg-art { max-height: 320px; }
+/* The brand mark on every card: the card itself makes the design, so the mark is part of it. */
+.tpgx-grid .tpg-art::after,
+.tpgx-grid .sx-cg-artwrap::after,
+.tpgx-grid .mk-thumb::after {
+  content: ""; position: absolute; z-index: 3; inset: auto 6px 6px auto; width: 26px; height: 26px; border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22); pointer-events: none;
+}
+/* Templates and layouts: a purple tile, like Present in the menu. */
+.tpgx-grid .tpg-art::after,
+.tpgx-grid .sx-cg-artwrap::after {
+  background: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cg%20transform='translate(4.5%204.6)%20scale(.625)'%20fill='none'%20stroke='%238B5CF6'%20stroke-width='2.1'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='4'%20width='18'%20height='12.5'%20rx='1.8'/%3E%3Cpath%20d='M12%2016.5V20M8.5%2020h7'/%3E%3Cpath%20d='M10.5%207.8v5l4-2.5z'/%3E%3C/g%3E%3C/svg%3E") center / 26px 26px no-repeat;
+}
+/* Quick makers: a blue tile, like What are you making? in the menu. */
+.tpgx-grid .mk-thumb::after {
+  background: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cg%20transform='translate(4.5%204.6)%20scale(.625)'%20fill='none'%20stroke='%232F6BFF'%20stroke-width='2.1'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%203.5l1.8%205%205%201.8-5%201.8-1.8%205-1.8-5-5-1.8%205-1.8z'/%3E%3Cpath%20d='M18.5%2015.5l.8%202.2%202.2.8-2.2.8-.8%202.2-.8-2.2-2.2-.8%202.2-.8z'/%3E%3C/g%3E%3C/svg%3E") center / 26px 26px no-repeat;
+}
 .tpgx-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 760px) {
   .tpgx { padding: 0; align-items: end; }
   .tpgx-sheet { width: 100%; height: calc(100dvh - 8px); border-radius: var(--sheet-radius, 24px) var(--sheet-radius, 24px) 0 0; border-bottom: 0; transform: translateY(24px); }
   .tpgx-head { flex-wrap: wrap; gap: 8px 10px; padding: 16px 12px 8px 16px; touch-action: none; }
+  .tpgx-brand { font-size: 16px; }
   .tpgx-title { min-width: 0; flex: 1 1 auto; }
   .tpgx-title h2 { font-size: 20px; }
   .tpgx-search-slot { order: 3; flex: 1 1 100%; max-width: none; }
   .tpgx-filters { padding: 0 16px 10px; }
   .tpgx-body { padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
-  .tpgx-grid, .tpgx-body .tpg-more { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  .tpgx-grid { gap: 10px; }
+  .tpgx-col { gap: 10px; }
+  .tpgx-grid .sx-cg-art { max-height: 220px; }
+  .tpgx-body .tpg-more { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .tpgx-size-l { display: none; }
   .tpgx-size select { max-width: 132px; }
   .tpgx-grid .tpg-card.is-wide .tpg-art { aspect-ratio: 3 / 1; }   /* a banner (8 : 1) sat in a grey box half a screen tall: the end of the gallery was one card per screen */

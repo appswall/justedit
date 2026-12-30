@@ -1,4 +1,4 @@
-/* JustEdit recipes landing (/recipes/): the hero film and its live looks, the six moods, scroll reveals and the
+/* Kanva recipes landing (/recipes/): the hero film and its live looks, the six moods, scroll reveals and the
    before/after pairs. Deferred; the page reads and works without it (the first look shows, pairs sit at the middle).
    - The film is muted, inline and looping; it loads only with motion allowed and no Save-Data or 2G/3G, plays only while
      the hero is on screen and the tab is visible, and phones (700 px and under) get the 4:5 cut.

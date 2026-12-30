@@ -1,4 +1,4 @@
-/* JustEdit Design Studio: Draw (round 5). Lines, arrows, curves, elbows, polylines, arcs and freehand lines as editable
+/* Kanva Design Studio: Draw (round 5). Lines, arrows, curves, elbows, polylines, arcs and freehand lines as editable
    vector layers (le-lines.js draws them), plus pens: pen (pressure), marker, highlighter (multiply, straightens when held),
    pencil (grain), calligraphy (a flat nib) and an eraser for strokes. Deferred module "draw" (le-studio-lazy.js); styles
    studio-draw.css (prefix sxd-). Docs: docs/PANEL-UX.md "Draw".

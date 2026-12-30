@@ -1,7 +1,7 @@
 {
  "generated": "tools/typefoundry/build_all.py + build_display.py",
  "source": "justedit",
- "collection": "JustEdit originals",
+ "collection": "Kanva originals",
  "research": "docs/research/typeface-psychology.md",
  "families": [
   {
@@ -26,7 +26,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/loudline/loudline-400.woff2",
@@ -70,7 +70,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/wideshout/wideshout-400.woff2",
@@ -114,7 +114,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/spotlit/spotlit-400.woff2",
@@ -158,7 +158,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/headbrick/headbrick-400.woff2",
@@ -202,7 +202,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/flarepoint/flarepoint-400.woff2",
@@ -246,7 +246,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/anchorline/anchorline-400.woff2",
@@ -290,7 +290,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/northwall/northwall-400.woff2",
@@ -334,7 +334,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/plainfield/plainfield-400.woff2",
@@ -378,7 +378,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/clearwell/clearwell-400.woff2",
@@ -422,7 +422,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/hearthbook/hearthbook-400.woff2",
@@ -466,7 +466,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/sunbun/sunbun-400.woff2",
@@ -510,7 +510,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/doodlebee/doodlebee-400.woff2",
@@ -554,7 +554,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/butterleaf/butterleaf-400.woff2",
@@ -598,7 +598,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/puffpop/puffpop-400.woff2",
@@ -642,7 +642,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/breezeway/breezeway-400.woff2",
@@ -686,7 +686,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/shardcut/shardcut-400.woff2",
@@ -730,7 +730,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/frostgrid/frostgrid-400.woff2",
@@ -774,7 +774,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/quakeline/quakeline-400.woff2",
@@ -818,7 +818,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/spikemark/spikemark-400.woff2",
@@ -862,7 +862,7 @@
     700
    ],
    "italic": false,
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/wrongway/wrongway-400.woff2",
@@ -918,7 +918,7 @@
     "400": "Regular",
     "700": "Bold"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/polestack/polestack-400.woff2",
@@ -977,7 +977,7 @@
     "700": "Bold",
     "700i": "Bold Italic"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/gildmore/gildmore-400.woff2",
@@ -1051,7 +1051,7 @@
     "700": "Bold",
     "700i": "Bold Italic"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/razorquill/razorquill-400.woff2",
@@ -1124,7 +1124,7 @@
     "400": "Regular",
     "700": "Bold"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/blimpwell/blimpwell-400.woff2",
@@ -1180,7 +1180,7 @@
     "400": "Regular",
     "700": "Bold"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/cratemark/cratemark-400.woff2",
@@ -1236,7 +1236,7 @@
     "400": "Regular",
     "700": "Bold"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/deepset/deepset-400.woff2",
@@ -1292,7 +1292,7 @@
     "400": "Regular",
     "700": "Bold"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/glintwire/glintwire-400.woff2",
@@ -1348,7 +1348,7 @@
     "400": "Regular",
     "700": "Bold"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/slabhouse/slabhouse-400.woff2",
@@ -1404,7 +1404,7 @@
     "400": "Regular",
     "700": "Bold"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/nibgrave/nibgrave-400.woff2",
@@ -1459,7 +1459,7 @@
    "styles": {
     "400": "Regular"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/syrupdrop/syrupdrop-400.woff2",
@@ -1507,7 +1507,7 @@
     "400": "Regular",
     "700": "Bold"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/gatecode/gatecode-400.woff2",
@@ -1561,7 +1561,7 @@
    "styles": {
     "400": "Regular"
    },
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/jollyhop/jollyhop-400.woff2",
@@ -1582,7 +1582,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Geometric sans, hairline to black",
    "ref": [
     9,
@@ -1667,7 +1667,7 @@
      "italic": true
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "100": {
      "woff2": "assets/fonts/originals/orbitline/orbitline-100.woff2",
@@ -1736,7 +1736,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Tight Swiss grotesk",
    "ref": [
     9
@@ -1792,7 +1792,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/kantgrid/kantgrid-400.woff2",
@@ -1829,7 +1829,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Friendly rounded bold sans",
    "ref": [
     11
@@ -1887,7 +1887,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/pudgewell/pudgewell-400.woff2",
@@ -1924,7 +1924,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Ultra-tall condensed sans",
    "ref": [
     9
@@ -1974,7 +1974,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/stiltline/stiltline-400.woff2",
@@ -2003,7 +2003,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Chunky black with dot counters",
    "ref": [
     10
@@ -2053,7 +2053,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "700": {
      "woff2": "assets/fonts/originals/buttonhead/buttonhead-700.woff2",
@@ -2082,7 +2082,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Retro wide display with notched joins",
    "ref": [
     9
@@ -2133,7 +2133,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/kerfline/kerfline-400.woff2",
@@ -2162,7 +2162,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Boxy semi-condensed poster caps",
    "ref": [
     9
@@ -2213,7 +2213,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/billbox/billbox-400.woff2",
@@ -2242,7 +2242,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Woodcut notched block display",
    "ref": [
     11
@@ -2292,7 +2292,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/hewnblock/hewnblock-400.woff2",
@@ -2321,7 +2321,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Pixel monospace",
    "ref": [
     10
@@ -2372,7 +2372,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/tessbit-mono/tessbit-mono-400.woff2",
@@ -2401,7 +2401,7 @@
    "version": "1.000",
    "set": "display-2",
    "intent": "poster",
-   "collection": "JustEdit originals",
+   "collection": "Kanva originals",
    "genre": "Dot-matrix display",
    "ref": [
     10
@@ -2444,7 +2444,7 @@
      "italic": false
     }
    ],
-   "license": "JustEdit-Proprietary (pending owner decision)",
+   "license": "Kanva-Proprietary (pending owner decision)",
    "files": {
     "400": {
      "woff2": "assets/fonts/originals/tessbit-dot/tessbit-dot-400.woff2",

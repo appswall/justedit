@@ -1,4 +1,4 @@
-/* JustEdit studio: Glass and light (le-studio-bgfx.js). Look tiles, the creator's preview and controls. Tokens only. */
+/* Kanva studio: Glass and light (le-studio-bgfx.js). Look tiles, the creator's preview and controls. Tokens only. */
 .bgx-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .bgx-intro { display: grid; gap: 12px; }
 .bgx-intro-t { display: grid; gap: 2px; }

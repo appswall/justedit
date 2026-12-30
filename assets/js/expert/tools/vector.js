@@ -1,4 +1,4 @@
-/* JustEdit Expert: vector tools. Layers are scene shapes of kind 'vector' (le-objects.js), coordinates in fractions of
+/* Kanva Expert: vector tools. Layers are scene shapes of kind 'vector' (le-objects.js), coordinates in fractions of
  * the layer box.
  *   P Pen: click for a corner point, drag for a smooth point with handles. Click the first point to close; Enter or Esc
  *     ends an open path.

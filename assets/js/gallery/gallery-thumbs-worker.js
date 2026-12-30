@@ -1,4 +1,4 @@
-/* JustEdit Gallery: thumbnails and photo details, off the main thread. docs/GALLERY.md has the contract.
+/* Kanva Gallery: thumbnails and photo details, off the main thread. docs/GALLERY.md has the contract.
    In: { id, file, want: 'thumb'|'details', max, type, name?, raw? }
    Out: { id, ok, blob?, tw, th, w, h, taken, exif, mime, reason? }
    The same file also loads as a plain script where workers or OffscreenCanvas are missing (older Safari): it then

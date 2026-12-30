@@ -1,5 +1,5 @@
 {
-  "brand.home": "JustEdit 首页",
+  "brand.home": "Kanva 首页",
   "nav.photo": "Design",
   "nav.pdf": "PDF",
   "nav.convert": "转换",
@@ -109,7 +109,7 @@
   "offline.title": "此页面还没有保存到这台设备",
   "offline.lead": "您当前离线,且此页面未保存在这台设备上。下面的内容都已保存在这台设备上,无需联网即可使用。",
   "lang.label": "语言",
-  "lang.suggest": "要用{lang}使用 JustEdit 吗?",
+  "lang.suggest": "要用{lang}使用 Kanva 吗?",
   "lang.yes": "是,切换",
   "lang.no": "不用了",
   "help.title": "怎么做?",

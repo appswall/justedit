@@ -21,10 +21,10 @@
     if (!a) return [];
     var P = [];
     function add(k, s) { P.push([k, s]); }
-    var connect = a.how === 'run' ? 'Add the JustEdit MCP server once, ' + a.where + ':'
-      : a.how === 'file' ? 'Add the JustEdit MCP server to ' + a.where + ', then reload MCP:'
+    var connect = a.how === 'run' ? 'Add the Kanva MCP server once, ' + a.where + ':'
+      : a.how === 'file' ? 'Add the Kanva MCP server to ' + a.where + ', then reload MCP:'
       : 'Check the setup, ' + a.where + ':';
-    add('h1', 'JustEdit quick start for ' + a.name); add('', ''); add('p', data.about); add('', '');
+    add('h1', 'Kanva quick start for ' + a.name); add('', ''); add('p', data.about); add('', '');
     add('h2', 'Connect'); add('p', connect); add('code', a.setup);
     if (a.how === 'cli') add('p', data.download);
     if (a.note) add('p', a.note);
@@ -130,8 +130,8 @@
       '<div class="aq-head">' +
       (opts.eyebrow ? '<p class="eyebrow">' + esc(opts.eyebrow) + '</p>' : '') +
       '<h2 id="' + id + '-title">' + (opts.heading || 'Edit with your AI agent') + '</h2>' +
-      '<p class="aq-lead">' + esc(opts.lead || 'Pick your coding agent, copy its block and paste it into a new chat. It connects JustEdit, explains the tools and files, then asks what you want to make. Open a card to read the block first. Nothing is uploaded.') + '</p>' +
-      (opts.facts ? '<ul class="aq-facts" aria-label="' + esc(opts.factsLabel || 'Why agents use JustEdit') + '">' + opts.facts.map(function (f) { return '<li><b>' + esc(f[0]) + '</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul>' : '') +
+      '<p class="aq-lead">' + esc(opts.lead || 'Pick your coding agent, copy its block and paste it into a new chat. It connects Kanva, explains the tools and files, then asks what you want to make. Open a card to read the block first. Nothing is uploaded.') + '</p>' +
+      (opts.facts ? '<ul class="aq-facts" aria-label="' + esc(opts.factsLabel || 'Why agents use Kanva') + '">' + opts.facts.map(function (f) { return '<li><b>' + esc(f[0]) + '</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul>' : '') +
       (opts.steps ? '<ol class="aq-steps">' + opts.steps.map(function (s, i) { return '<li><b><span class="aq-step-n" aria-hidden="true">' + (i + 1) + '</span>' + esc(s[0]) + '</b>' + esc(s[1]) + '</li>'; }).join('') + '</ol>' : '') +
       '</div>' +
       '<div class="aq-box">' +

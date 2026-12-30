@@ -1,4 +1,4 @@
-/* JustEdit stock photos. Keys stay in localStorage. Nothing here is logged. */
+/* Kanva stock photos. Keys stay in localStorage. Nothing here is logged. */
 (function (global) {
   'use strict';
 
@@ -120,7 +120,7 @@
       keyHint: 'No key needed to search; register this device for a higher request limit.',
       creditText: 'Images from Openverse', creditUrl: 'https://openverse.org/',
       /* Openverse terms §4: an app using the API must say so, and that Openverse does not endorse it. */
-      disclaimer: 'JustEdit uses the Openverse API but is not endorsed or certified by Openverse.',
+      disclaimer: 'Kanva uses the Openverse API but is not endorsed or certified by Openverse.',
       termsUrl: 'https://docs.openverse.org/terms_of_service.html',
       supports: { orientation: true, page: true, vector: true }
     },
@@ -170,6 +170,7 @@
   /* providers() lists the photo libraries. providers({ kind: 'vector' }) or ({ kind: 'all' }) adds the vector-only ones
      (Iconify); the caller still checks supports.vector for a vector search. */
   function providers(opts) {
+    if (global.LE_YANDEX) return [];   /* Yandex build: no online photo libraries */
     var k = opts && opts.kind;
     var ids = k === 'vector' || k === 'all' ? PROVIDER_ORDER.concat(VECTOR_ONLY) : PROVIDER_ORDER;
     return ids.map(function (id) {
@@ -1121,11 +1122,11 @@
     var code = '';
     try { var b = new Uint8Array(6); crypto.getRandomValues(b); for (var i = 0; i < b.length; i++) code += (b[i] % 36).toString(36); }
     catch (e) { code = Math.random().toString(36).slice(2, 8); }
-    return String(base || 'JustEdit').slice(0, 180) + ' ' + code + Date.now().toString(36).slice(-3);
+    return String(base || 'Kanva').slice(0, 180) + ' ' + code + Date.now().toString(36).slice(-3);
   }
   function registerOpenverse(info, retried) {
     info = info || {};
-    var base = info.base || info.name || 'JustEdit';
+    var base = info.base || info.name || 'Kanva';
     var name = ovAppName(base);
     var description = String(info.description || 'Design Studio on this device. Searches Openverse and keeps images locally.').slice(0, 500);
     var email = String(info.email || '').replace(/^\s+|\s+$/g, '');
@@ -1688,6 +1689,7 @@
      sends no search to any library (the UI checks consent() before it calls search). */
   var CONSENT = 'le-online-libs';
   function consent() {
+    if (global.LE_YANDEX) return 'deny';   /* Yandex build: online libraries stay off */
     try { var v = JSON.parse(global.localStorage.getItem(CONSENT) || 'null'); return v === 'allow' || v === 'deny' ? v : ''; } catch (e) { return ''; }
   }
   function setConsent(v) {

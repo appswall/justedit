@@ -5,7 +5,7 @@
    layout with no sideways scroll. */
 const cases = {};
 
-const homeReady = (page) => page.waitForSelector('.sh-search input');
+const homeReady = (page) => page.waitForSelector('.sh-search input').then(() => page.click('.sh-search-toggle').catch(() => {}));
 const settled = (page) => page.waitForFunction(() => { const g = window.LE.home.resultGroups(); return g && Object.values(g).every((x) => x.done); }, null, { timeout: 30000 });
 
 cases['Enter opens the results page in place, with ?q= in the address; Back returns to the start'] = async ({ browser, base, h }) => {
@@ -63,6 +63,7 @@ cases['a reload or a shared link with ?q= shows the results; the Search button o
   await page.waitForSelector('.sh-sr');
   await page.click('.sh-sr-back');
   await page.waitForSelector('.sh-starts');
+  await page.click('.sh-search-toggle');
   await page.fill('.sh-search input', 'menu');
   await page.click('.sh-go');
   await page.waitForSelector('.sh-sr');
@@ -149,6 +150,7 @@ cases['the type-ahead list keeps arrows and Enter on a row, and its last row ope
   h.assert.equal(new URL(page.url()).searchParams.get('q'), 'insta');
   await page.goBack();
   await page.waitForSelector('.sh-starts');
+  await page.click('.sh-search-toggle');
   await page.fill('.sh-search input', 'insta');
   await page.waitForSelector('.sh-r');
   await page.press('.sh-search input', 'ArrowDown');

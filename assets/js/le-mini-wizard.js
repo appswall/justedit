@@ -1,4 +1,4 @@
-/* JustEdit mini apps: the wizard, and the AI prompt and import step (docs/MINIAPPS.md, "The wizard" and "AI prompt and
+/* Kanva mini apps: the wizard, and the AI prompt and import step (docs/MINIAPPS.md, "The wizard" and "AI prompt and
    import"). Loaded by the studio the first time a person opens the wizard (LE.miniShell.parts.wizard).
 
    The wizard is a mode of the studio, not a window over it: its panel takes the place of the library and the settings,
@@ -45,7 +45,7 @@
         copyText(area.value, area).then(function () { ctx.morph(copyB, 'Copied'); ctx.say('Prompt copied. Paste it into the assistant.', { done: true }); }, function () { area.focus(); area.select(); ctx.say('Select the prompt and copy it yourself: this browser would not copy it.', { bad: true }); });
       });
       var links = h('div', { class: 'mw-links', role: 'group', 'aria-label': 'Open an assistant in a new tab' }, ASSISTANTS.map(function (a) { return h('a', { class: 'btn mw-link', href: a[1], target: '_blank', rel: 'noopener noreferrer' }, [h('span', { text: a[0] }), icon('link')]); }));
-      out.push(sec(n++, 'Copy this into an AI assistant', [area, h('div', { class: 'mw-row' }, [copyB]), links, h('p', { class: 'mw-fine', text: 'JustEdit sends nothing. You copy the prompt and paste the answer yourself, so you choose what the assistant sees.' })]));
+      out.push(sec(n++, 'Copy this into an AI assistant', [area, h('div', { class: 'mw-row' }, [copyB]), links, h('p', { class: 'mw-fine', text: 'Kanva sends nothing. You copy the prompt and paste the answer yourself, so you choose what the assistant sees.' })]));
 
       var paste = h('textarea', { class: 'textarea mw-paste', rows: '7', 'aria-label': 'Paste the answer here', placeholder: 'Paste what the assistant wrote', spellcheck: 'false' });
       var found = h('p', { class: 'mw-found', role: 'status', 'aria-live': 'polite', text: 'Nothing pasted yet.' });

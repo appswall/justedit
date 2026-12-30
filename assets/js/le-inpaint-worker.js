@@ -1,4 +1,4 @@
-/* JustEdit object remover: worker (started by assets/js/le-inpaint.js only when someone removes something).
+/* Kanva object remover: worker (started by assets/js/le-inpaint.js only when someone removes something).
  *
  * Runs the fill model on onnxruntime-web (the processor for Quick, the graphics card for Best) and does the pixel work
  * around it (le-inpaint-core.js): the part of the photo around the hole goes in at 512 px, and the fill comes back at the

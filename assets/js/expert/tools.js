@@ -1,4 +1,4 @@
-/* JustEdit Expert: tool strip, tool registry, built-in tools and the shortcut map.
+/* Kanva Expert: tool strip, tool registry, built-in tools and the shortcut map.
  *
  *   LE.expert.tools.register({
  *     id: 'heal', key: 'J', label: 'Heal', icon: '<svg inner markup>' | icon name, cursor: 'crosshair', group: 'retouch', order: 40,

@@ -1,4 +1,4 @@
-/* JustEdit: resize the studios' side panel (Design Studio #sx-panel, PDF Studio #ps-panel). Loaded on demand by the
+/* Kanva: resize the studios' side panel (Design Studio #sx-panel, PDF Studio #ps-panel). Loaded on demand by the
    loader maps once the page is interactive; the saved width is applied before the first paint by the studio itself.
 
    A handle on the panel's right edge (role="separator"): drag it, or focus it and use the arrow keys (Shift for bigger

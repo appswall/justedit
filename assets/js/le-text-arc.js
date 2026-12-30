@@ -1,4 +1,4 @@
-/* JustEdit: text on an arc (a text layer's `curve`, degrees of sweep), drawn for le-objects.js once it is loaded; it
+/* Kanva: text on an arc (a text layer's `curve`, degrees of sweep), drawn for le-objects.js once it is loaded; it
    loads on the first draw of a curved text and before any export of one. The context is set to the layer's box. */
 (function (global) {
   'use strict';
