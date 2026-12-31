@@ -160,3 +160,6 @@ html[data-theme="dark"] .lys-sheet { --lys-glass: rgba(28, 28, 30, 0.68); }
   .lys-pbar .lys-prun { animation: none; opacity: 0; }
   .lys-progress.is-wait .lys-pbar .lys-pfill { width: 40% !important; }
 }
+
+.sh-font-sec,
+.lys-start[data-a="font"] { display: none !important; }
