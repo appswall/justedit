@@ -487,6 +487,20 @@
     }).join('');
   }
 
+  /* Create font: a blend of two Kanva originals (assets/js/le-font-blend.js). The dialog loads the font list itself. */
+  function fontBtnHtml() {
+    return '<section class="sh-sec sh-font-sec" aria-label="Create font"><button type="button" class="sh-font-btn">' +
+      '<span class="sh-start-ic">' + ic('text') + '</span><span class="sh-font-t"><b>Create font</b><small>Blend two Kanva originals into a new one</small></span>' + ic('arrow', 'sh-ic sh-font-go') + '</button></section>';
+  }
+  function openFontBlend(c) {
+    if (window.LE && LE.fontBlend && LE.fontBlend.open) { LE.fontBlend.open(); return; }
+    var s = d.createElement('script');
+    s.src = root() + 'assets/js/le-font-blend.js';
+    s.onload = function () { if (LE.fontBlend) LE.fontBlend.open(); };
+    s.onerror = function () { if (c && c.toast) c.toast('Could not open Create font.'); };
+    d.head.appendChild(s);
+  }
+
   /* ---------- Your designs ---------- */
   function businessDocs() {
     var out = [];
@@ -795,11 +809,14 @@
     var known = knownDesigns(), skel = known ? Math.min(6, known) : 0;
     main.innerHTML = (clean ? '' : '<h1>What are you making?</h1>' + '<div class="sh-resume" hidden></div>' + searchHtml()) +
       '<section class="sh-sec sh-starts-sec" aria-label="Start"><div class="sh-starts">' + startsHtml(c) + '</div></section>' +
+      (clean ? '' : fontBtnHtml()) +
       '<section class="sh-sec sh-designs-sec" aria-labelledby="sh-h-designs"' + (skel ? '' : ' hidden') + '>' + secHead('Your designs', 'sh-h-designs', clean ? '' : 'See all', 'designs') +
         '<div class="sh-row sh-designs-row"' + (skel ? ' aria-busy="true"' : '') + '>' + skelCards(skel) + '</div></section>' +
       (clean ? '' : '<section class="sh-sec sh-tpl-sec" aria-labelledby="sh-h-tpl">' + secHead('Templates for this week', 'sh-h-tpl', 'All', 'templates') + '<div class="sh-chips" role="group" aria-label="Template groups"></div><div class="sh-row sh-tpl-row" aria-busy="true">' + TPL_SKEL + '</div></section>' +
       (OFF.makers ? '' : '<div class="sx-start-sec mk-start le-load-stub" aria-busy="true"><div class="sx-sec-head"><h2>Quick makers</h2></div><div class="mk-row-cards"><span class="skel skel-cards"></span></div></div>'));
     if (!clean) wireSearch(c, main.querySelector('.sh-search'));
+    var fb = main.querySelector('.sh-font-btn');
+    if (fb) fb.onclick = function () { openFontBlend(c); };
     var dsec = main.querySelector('.sh-designs-sec'), drow = dsec.querySelector('.sh-row'), dmore = dsec.querySelector('.sh-link');
     if (dmore && known != null && known <= 6) dmore.hidden = true;
     designs().then(function (list) {

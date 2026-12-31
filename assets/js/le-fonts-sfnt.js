@@ -313,5 +313,5 @@
   }
   var decoderUp = false, decoderDead = null;
 
-  global.LEFontSfnt = { decode: decode, build: build, tables: tables, contoursOf: contoursOf, encodeCmap: encodeCmap };
+  global.LEFontSfnt = { decode: decode, build: build, tables: tables, contoursOf: contoursOf, encodeCmap: encodeCmap, encodeGlyph: encodeGlyph, writeSfnt: writeSfnt };
 })();

@@ -14,7 +14,7 @@ cases['studio home: sections in order, six starts with one filled, no rail, no h
   const r = await page.evaluate(() => {
     const vis = (e) => !!e && e.offsetParent !== null && e.getBoundingClientRect().width > 0;
     const main = document.querySelector('.sh-main');
-    const order = [...main.children].map((e) => (e.matches('h1') ? 'title' : e.matches('.sh-resume') ? 'resume' : e.matches('.sh-search') ? 'search' : e.matches('.sh-starts-sec') ? 'starts' : e.matches('.sh-designs-sec') ? 'designs' : e.matches('.sh-tpl-sec') ? 'templates' : e.matches('.mk-start') ? 'makers' : '?'));
+    const order = [...main.children].map((e) => (e.matches('h1') ? 'title' : e.matches('.sh-resume') ? 'resume' : e.matches('.sh-search') ? 'search' : e.matches('.sh-starts-sec') ? 'starts' : e.matches('.sh-font-sec') ? 'font' : e.matches('.sh-designs-sec') ? 'designs' : e.matches('.sh-tpl-sec') ? 'templates' : e.matches('.mk-start') ? 'makers' : '?'));
     return {
       order, starts: document.querySelectorAll('.sh-start').length, filled: document.querySelectorAll('.sh-start.is-primary').length,
       h1: main.querySelector('h1').textContent, railVisible: vis(document.getElementById('sx-rail')), download: vis(document.querySelector('.sx-download')),
@@ -22,7 +22,7 @@ cases['studio home: sections in order, six starts with one filled, no rail, no h
       chips: [...document.querySelectorAll('.sh-chip')].map((c) => c.textContent), side: [...document.querySelectorAll('.sh-side .sh-nav-it span')].map((s) => s.textContent)
     };
   });
-  h.assert.equal(r.order.join(','), 'title,resume,search,starts,designs,templates,makers', 'section order');
+  h.assert.equal(r.order.join(','), 'title,resume,search,starts,font,designs,templates,makers', 'section order');
   h.assert.equal(r.h1, 'What are you making?');
   h.assert.equal(r.starts, 6, 'six starts');
   h.assert.equal(r.filled, 1, 'one filled start');

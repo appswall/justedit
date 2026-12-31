@@ -29,7 +29,7 @@
   var TXT = {
     en: {
       brand: 'Ideas for creativity', create: 'Create', open: 'Open a photo', sizes: 'Pick a size',
-      cutout: 'Remove a background', custom: 'Custom size', designs: 'History',
+      cutout: 'Remove a background', custom: 'Custom size', font: 'Create font', designs: 'History',
       templates: 'Templates', makers: 'Builders',
       justNow: 'Just now', yday: 'Yesterday',
       minAgo: function (n) { return n + ' min ago'; }, hAgo: function (n) { return n + ' h ago'; }, dAgo: function (n) { return n + ' d ago'; },
@@ -40,7 +40,7 @@
     },
     ru: {
       brand: 'Идеи для творчества', create: 'Создать', open: 'Открыть фото', sizes: 'Выбрать размер',
-      cutout: 'Удалить фон', custom: 'Свой размер', designs: 'История',
+      cutout: 'Удалить фон', custom: 'Свой размер', font: 'Создать шрифт', designs: 'История',
       templates: 'Шаблоны', makers: 'Конструкторы',
       justNow: 'Только что', yday: 'Вчера',
       minAgo: function (n) { return n + ' мин назад'; }, hAgo: function (n) { return n + ' ч назад'; }, dAgo: function (n) { return n + ' дн. назад'; },
@@ -87,7 +87,8 @@
     cut: '<circle cx="12" cy="9" r="3.2"/><path d="M5.5 20c.6-3.6 3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M3 3h3M3 3v3M21 3h-3M21 3v3M3 21h3M3 21v-3M21 21h-3M21 21v-3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     folder: '<path d="M3.5 7a2 2 0 0 1 2-2H10l2 2.5h6.5a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
-    x: '<path d="M6 6l12 12M18 6 6 18"/>'
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    font: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'
   };
 
   var S = {
@@ -131,6 +132,7 @@
           '<button type="button" class="lys-start" data-a="sizes"><span class="lys-start-ic">' + ic(IC.size) + '</span><b>' + t.sizes + '</b></button>' +
           '<button type="button" class="lys-start" data-a="cutout"><span class="lys-start-ic">' + ic(IC.cut) + '</span><b>' + t.cutout + '</b></button>' +
           '<button type="button" class="lys-start" data-a="custom"><span class="lys-start-ic">' + ic(IC.plus) + '</span><b>' + t.custom + '</b></button>' +
+          '<button type="button" class="lys-start" data-a="font"><span class="lys-start-ic">' + ic(IC.font) + '</span><b>' + t.font + '</b></button>' +
         '</div>' +
         '<section class="lys-designs" hidden><h2>' + t.designs + '</h2><div class="lys-drow"></div></section>' +
       '</div></div>' +
@@ -186,6 +188,7 @@
     say('.lys-start[data-a="sizes"] b', t.sizes);
     say('.lys-start[data-a="cutout"] b', t.cutout);
     say('.lys-start[data-a="custom"] b', t.custom);
+    say('.lys-start[data-a="font"] b', t.font);
     say('.lys-designs h2', t.designs);
     say('.lys-tab[data-lystab="templates"] .lys-tab-label', t.templates);
     say('.lys-tab[data-lystab="makers"] .lys-tab-label', t.makers);
@@ -208,7 +211,19 @@
       return;
     }
     if (a === 'sizes') { request({ type: 'start', id: 'social' }); return; }
-    if (a === 'custom') { request({ type: 'start', id: 'custom' }); }
+    if (a === 'custom') { request({ type: 'start', id: 'custom' }); return; }
+    if (a === 'font') { openFontBlend(); return; }
+  }
+  /* Create font (assets/js/le-font-blend.js): the dialog opens over the start screen; the studio need not be loaded. */
+  function openFontBlend() {
+    var go = function () { if (global.LE && LE.fontBlend && LE.fontBlend.open) LE.fontBlend.open(); };
+    if (global.LE && LE.fontBlend) { go(); return; }
+    var s = d.createElement('script');
+    s.src = ROOT + 'assets/js/le-font-blend.js';
+    s.async = true;
+    s.onload = go;
+    s.onerror = function () { try { if (global.LEStudio && LEStudio.toast) LEStudio.toast(T().fail); } catch (e) {} };
+    d.body.appendChild(s);
   }
   function onFiles() {
     var files = [].slice.call(fileEl.files || []);
